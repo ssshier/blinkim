@@ -19,6 +19,8 @@ use theme::{dsh_theme, DshPalette};
 
 impl App for BlinkApp {
     fn ui(&mut self, ui: &mut Ui<'_>) {
+        // Ensure background BlinkEvents immediately wake cpui to repaint without user interaction
+        self.ensure_event_waker(ui);
         // Real-time event-driven refresh from BlinkClient broadcast channel
         self.drain_events();
 

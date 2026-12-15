@@ -491,12 +491,12 @@ impl BlinkClient {
             }
         });
 
-        // Retry lost acknowledgments on live connections. Offline peers are
-        // handled immediately by the first authenticated heartbeat.
+        // Retry lost acknowledgments on live connections, and proactively re-establish
+        // dropped connections when pending messages are waiting for a known peer.
         let weak = Arc::downgrade(&client);
         client.runtime.spawn(async move {
             loop {
-                tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+                tokio::time::sleep(std::time::Duration::from_secs(4)).await;
                 let Some(c) = weak.upgrade() else { break };
                 if c.shutdown_flag.load(Ordering::Relaxed) {
                     break;
@@ -504,10 +504,14 @@ impl BlinkClient {
                 if *c.lifecycle.read() == AppLifecycleState::Suspended {
                     continue;
                 }
-                for id in c.discovered.read().keys().copied() {
+                let peer_ids: Vec<DeviceId> = c.discovered.read().keys().copied().collect();
+                for id in peer_ids {
                     if let Some(addr) = c.net.peer_addr(id) {
                         if c.net.connected_peer(addr) == Some(id) {
                             c.retry_pending(id, addr);
+                        } else if c.store.has_pending_for(id).unwrap_or(false) {
+                            let hb = c.build_heartbeat();
+                            let _ = c.net.send_control(addr, &hb).await;
                         }
                     }
                 }

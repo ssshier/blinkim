@@ -128,6 +128,7 @@ pub struct BlinkApp {
     pub toast_msg: Option<String>,
     pub image_cache: std::collections::HashMap<[u8; 32], Option<cpui::Bitmap>>,
     pub preview_image: Option<ImagePreviewState>,
+    pub(crate) waker_started: bool,
 }
 
 impl BlinkApp {
@@ -179,6 +180,7 @@ impl BlinkApp {
             toast_msg: None,
             image_cache: std::collections::HashMap::new(),
             preview_image: None,
+            waker_started: false,
         };
         app.refresh();
         Ok(app)
@@ -273,10 +275,56 @@ impl BlinkApp {
             if let Ok(mems) = self.client.list_conversation_members(cid) {
                 self.active_members = mems;
             }
+            self.mark_active_conversation_read();
         } else {
             self.messages.clear();
             self.active_members.clear();
         }
+    }
+
+    /// Automatically clears unread badge when the user is viewing the active conversation.
+    pub(crate) fn mark_active_conversation_read(&mut self) {
+        if self.nav != NavView::Chat {
+            return;
+        }
+        let Some(cid) = self.active_conv else {
+            return;
+        };
+        let Some(conv) = self.conversations.iter_mut().find(|c| c.conv_id == cid) else {
+            return;
+        };
+        if conv.unread_count == 0 {
+            return;
+        }
+        let up_to_hlc = self
+            .messages
+            .last()
+            .map(|m| m.hlc_ts)
+            .unwrap_or(conv.last_msg_hlc);
+        if self.client.mark_read(cid, up_to_hlc).is_ok() {
+            conv.unread_count = 0;
+        }
+    }
+
+    /// Spawns a single background listener that wakes `cpui` immediately whenever a `BlinkEvent` arrives.
+    pub(crate) fn ensure_event_waker(&mut self, ui: &cpui::Ui<'_>) {
+        if self.waker_started {
+            return;
+        }
+        self.waker_started = true;
+        let waker = ui.waker();
+        let mut rx = self.client.subscribe_channel();
+        std::thread::Builder::new()
+            .name("blink-ui-waker".into())
+            .spawn(move || loop {
+                match rx.blocking_recv() {
+                    Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                        waker.wake();
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            })
+            .ok();
     }
 
     pub fn send_composer(&mut self) {

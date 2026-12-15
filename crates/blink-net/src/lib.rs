@@ -215,12 +215,26 @@ impl BlinkNetNode {
             .endpoint
             .connect(addr, "blinkim.local")
             .map_err(|e| BlinkError::Network(format!("quic connect init failed: {e}")))?;
-        let conn = connecting
+        let conn = tokio::time::timeout(std::time::Duration::from_secs(5), connecting)
             .await
+            .map_err(|_| BlinkError::Network("quic handshake timed out".into()))?
             .map_err(|e| BlinkError::Network(format!("quic handshake failed: {e}")))?;
         self.connections.write().insert(addr, conn.clone().into());
         spawn_stream_reader(conn.clone(), self.inbound_tx.clone());
         Ok(conn)
+    }
+
+    async fn write_frame(conn: &Connection, frame: &[u8]) -> BlinkResult<()> {
+        let mut send = conn
+            .open_uni()
+            .await
+            .map_err(|e| BlinkError::Network(format!("open_uni failed: {e}")))?;
+        send.write_all(frame)
+            .await
+            .map_err(|e| BlinkError::Network(format!("quic write failed: {e}")))?;
+        send.finish()
+            .map_err(|e| BlinkError::Network(format!("quic finish failed: {e}")))?;
+        Ok(())
     }
 
     async fn send_typed<T: Serialize>(
@@ -229,23 +243,29 @@ impl BlinkNetNode {
         kind: StreamKind,
         payload: &T,
     ) -> BlinkResult<()> {
-        let conn = self.get_or_connect(addr).await?;
-        let mut send = conn
-            .open_uni()
-            .await
-            .map_err(|e| BlinkError::Network(format!("open_uni failed: {e}")))?;
         let body = bincode::serialize(payload)
             .map_err(|e| BlinkError::Network(format!("bincode serialize failed: {e}")))?;
         let mut frame = Vec::with_capacity(5 + body.len());
         frame.push(kind as u8);
         frame.extend_from_slice(&(body.len() as u32).to_be_bytes());
         frame.extend_from_slice(&body);
-        send.write_all(&frame)
-            .await
-            .map_err(|e| BlinkError::Network(format!("quic write failed: {e}")))?;
-        send.finish()
-            .map_err(|e| BlinkError::Network(format!("quic finish failed: {e}")))?;
-        Ok(())
+
+        let conn = self.get_or_connect(addr).await?;
+        if Self::write_frame(&conn, &frame).await.is_ok() {
+            return Ok(());
+        }
+        // Evict stale/half-open connection and reconnect once immediately
+        {
+            let mut conns = self.connections.write();
+            if conns
+                .get(&addr)
+                .is_some_and(|e| e.conn.stable_id() == conn.stable_id())
+            {
+                conns.remove(&addr);
+            }
+        }
+        let fresh = self.get_or_connect(addr).await?;
+        Self::write_frame(&fresh, &frame).await
     }
 
     pub async fn send_control(&self, addr: SocketAddr, frame: &ControlFrame) -> BlinkResult<()> {
@@ -493,8 +513,16 @@ fn build_quic_configs(device_id: &DeviceId) -> BlinkResult<(ServerConfig, Client
     let cert_der = CertificateDer::from(cert.cert);
     let key_der = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(cert.key_pair.serialize_der()));
 
-    let server_cfg = ServerConfig::with_single_cert(vec![cert_der], key_der)
+    let mut transport = quinn::TransportConfig::default();
+    transport.keep_alive_interval(Some(std::time::Duration::from_secs(5)));
+    if let Ok(idle) = quinn::IdleTimeout::try_from(std::time::Duration::from_secs(20)) {
+        transport.max_idle_timeout(Some(idle));
+    }
+    let transport = Arc::new(transport);
+
+    let mut server_cfg = ServerConfig::with_single_cert(vec![cert_der], key_der)
         .map_err(|e| BlinkError::Network(format!("quic server cfg failed: {e}")))?;
+    server_cfg.transport_config(transport.clone());
 
     // Device identity authenticity is enforced at the E2EE Ed25519/Noise layer (TOFU + SPAKE2).
     let client_crypto = rustls::ClientConfig::builder()
@@ -503,7 +531,8 @@ fn build_quic_configs(device_id: &DeviceId) -> BlinkResult<(ServerConfig, Client
         .with_no_client_auth();
     let quic_client_crypto = quinn::crypto::rustls::QuicClientConfig::try_from(client_crypto)
         .map_err(|e| BlinkError::Network(format!("quic client crypto failed: {e}")))?;
-    let client_cfg = ClientConfig::new(Arc::new(quic_client_crypto));
+    let mut client_cfg = ClientConfig::new(Arc::new(quic_client_crypto));
+    client_cfg.transport_config(transport);
     Ok((server_cfg, client_cfg))
 }
 
