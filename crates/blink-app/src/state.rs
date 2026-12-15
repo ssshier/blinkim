@@ -1,0 +1,631 @@
+//! Application state, deferred UI actions, `BlinkEvent` subscription draining, and formatting helpers.
+
+use crate::theme::DshAccent;
+use blink_core::{
+    BlinkEvent, BlinkResult, BlobRecord, ClipboardItemRecord, ConversationId, ConversationSummary,
+    DeviceId, DeviceInfo, MessageId, MessageView, PlatformOs,
+};
+use blink_i18n::{I18n, Locale};
+use blink_sdk::{BlinkClient, BlinkConfig, DesktopAdapters, MemoryAdapters, PlatformAdapters};
+use cpui::IconName;
+use std::sync::Arc;
+use tokio::sync::broadcast::error::TryRecvError;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavView {
+    Chat,
+    Devices,
+    Clipboard,
+    Settings,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawerTab {
+    Files,
+    Clipboard,
+    Security,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipFilter {
+    All,
+    TextCode,
+    Files,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsTab {
+    Appearance,
+    Language,
+    Transport,
+    Identity,
+}
+
+#[derive(Clone, Debug)]
+pub struct PendingAttachment {
+    pub path: std::path::PathBuf,
+    pub name: String,
+    pub size_bytes: u64,
+    pub is_image: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct ImagePreviewState {
+    pub blake3_hash: [u8; 32],
+    pub title: String,
+    pub local_path: Option<std::path::PathBuf>,
+    pub is_clipboard_image: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct UiActions {
+    pub select_conv: Option<ConversationId>,
+    pub delete_conv: Option<ConversationId>,
+    pub open_peer_chat: Option<DeviceId>,
+    pub remove_device: Option<DeviceId>,
+    pub start_pair_peer: Option<DeviceId>,
+    pub confirm_pair: Option<(DeviceId, bool)>,
+    pub cancel_pair: bool,
+    pub trigger_send: bool,
+    pub trigger_clip: bool,
+    pub confirm_clip: Option<ConversationId>,
+    pub handle_composer_paste: Option<(String, Option<Vec<u8>>)>,
+    pub remove_attachment: Option<usize>,
+    pub forward_clip_text: Option<String>,
+    pub copy_text: Option<String>,
+    pub recall_msg: Option<MessageId>,
+    pub react_msg: Option<(MessageId, String)>,
+    pub set_reply: Option<(MessageId, String)>,
+    pub open_cmd_palette: bool,
+    pub open_new_dialog: bool,
+    pub open_invite_dialog: bool,
+    pub invite_group_members: Option<(ConversationId, Vec<DeviceId>)>,
+    pub set_dark_mode: Option<bool>,
+    pub set_accent: Option<DshAccent>,
+    pub set_locale: Option<Locale>,
+    pub connect_manual: bool,
+    pub clear_toast: bool,
+    pub open_path: Option<std::path::PathBuf>,
+    pub download_file: Option<(DeviceId, [u8; 32], String, u64, u32, [u8; 32])>,
+    pub open_image_preview: Option<ImagePreviewState>,
+    pub copy_image_blob: Option<[u8; 32]>,
+    pub download_clip_image: Option<(DeviceId, [u8; 32])>,
+}
+
+pub struct BlinkApp {
+    pub client: Arc<BlinkClient>,
+    pub(crate) event_rx: tokio::sync::broadcast::Receiver<BlinkEvent>,
+    pub i18n: I18n,
+    pub nav: NavView,
+    pub drawer_open: bool,
+    pub drawer_tab: DrawerTab,
+    pub clip_filter: ClipFilter,
+    pub settings_tab: SettingsTab,
+    pub dark_mode: bool,
+    pub accent: DshAccent,
+    pub auto_sync_clip: bool,
+    pub active_conv: Option<ConversationId>,
+    pub pending_clip: Option<ConversationId>,
+    pub conversations: Vec<ConversationSummary>,
+    pub discovered_devices: Vec<DeviceInfo>,
+    pub messages: Vec<MessageView>,
+    pub blobs: Vec<BlobRecord>,
+    pub clipboard_items: Vec<ClipboardItemRecord>,
+    pub active_members: Vec<DeviceId>,
+    pub composer_text: String,
+    pub pending_attachments: Vec<PendingAttachment>,
+    pub search_query: String,
+    pub clip_search_query: String,
+    pub palette_query: String,
+    pub reply_to: Option<(MessageId, String)>,
+    pub new_group_title: String,
+    pub new_group_selected: std::collections::HashSet<DeviceId>,
+    pub invite_group_selected: std::collections::HashSet<DeviceId>,
+    pub manual_peer_addr: String,
+    pub pairing_target: Option<DeviceId>,
+    pub pairing_pin_display: String,
+    pub pairing_pin_input: String,
+    pub toast_msg: Option<String>,
+    pub image_cache: std::collections::HashMap<[u8; 32], Option<cpui::Bitmap>>,
+    pub preview_image: Option<ImagePreviewState>,
+}
+
+impl BlinkApp {
+    pub fn initialize(config: BlinkConfig) -> BlinkResult<Self> {
+        let is_memory = config.data_dir == ":memory:";
+        let adapters: Arc<dyn PlatformAdapters> = if is_memory {
+            Arc::new(MemoryAdapters::default())
+        } else {
+            Arc::new(DesktopAdapters::new(&config.data_dir))
+        };
+        let client = BlinkClient::start(config, adapters)?;
+
+        let event_rx = client.subscribe_channel();
+        let conversations = client.list_conversations()?;
+        let active_conv = conversations.first().map(|c| c.conv_id);
+        let mut app = Self {
+            client,
+            event_rx,
+            i18n: I18n::new(Locale::ZhCn),
+            nav: NavView::Chat,
+            drawer_open: true,
+            drawer_tab: DrawerTab::Files,
+            clip_filter: ClipFilter::All,
+            settings_tab: SettingsTab::Appearance,
+            dark_mode: false,
+            accent: DshAccent::Mist,
+            auto_sync_clip: false,
+            pending_clip: None,
+            active_conv,
+            conversations,
+            discovered_devices: Vec::new(),
+            messages: Vec::new(),
+            blobs: Vec::new(),
+            clipboard_items: Vec::new(),
+            active_members: Vec::new(),
+            composer_text: String::new(),
+            pending_attachments: Vec::new(),
+            search_query: String::new(),
+            clip_search_query: String::new(),
+            palette_query: String::new(),
+            reply_to: None,
+            new_group_title: String::new(),
+            new_group_selected: std::collections::HashSet::new(),
+            invite_group_selected: std::collections::HashSet::new(),
+            manual_peer_addr: String::new(),
+            pairing_target: None,
+            pairing_pin_display: String::new(),
+            pairing_pin_input: String::new(),
+            toast_msg: None,
+            image_cache: std::collections::HashMap::new(),
+            preview_image: None,
+        };
+        app.refresh();
+        Ok(app)
+    }
+
+    /// Non-blocking drain of `BlinkClient` broadcast events to keep UI synchronized in real time.
+    pub fn drain_events(&mut self) -> bool {
+        let mut dirty = false;
+        loop {
+            match self.event_rx.try_recv() {
+                Ok(ev) => {
+                    dirty = true;
+                    match ev {
+                        BlinkEvent::PairingRequested { device_id } => {
+                            self.pairing_target = Some(device_id);
+                            self.pairing_pin_display.clear();
+                            self.pairing_pin_input.clear();
+                            self.toast_msg = Some(format!(
+                                "SPAKE2 pairing request from {}",
+                                device_id.short_fingerprint()
+                            ));
+                        }
+                        BlinkEvent::PairingFailed { device_id } if self.pairing_target == Some(device_id) => {
+                            self.pairing_target = None;
+                            self.pairing_pin_display.clear();
+                            self.pairing_pin_input.clear();
+                            self.toast_msg = Some(self.i18n.t("toast-pair-failed"));
+                        }
+                        BlinkEvent::DeviceVerified {
+                            device_id,
+                            trust_level,
+                        } => {
+                            if self.pairing_target == Some(device_id) {
+                                self.pairing_target = None;
+                                self.pairing_pin_display.clear();
+                                self.pairing_pin_input.clear();
+                                self.active_conv = Some(match trust_level {
+                                    blink_core::TrustLevel::SelfCluster => {
+                                        self.client.self_conversation_id()
+                                    }
+                                    _ => ConversationId::direct_chat(
+                                        self.client.self_device_id(),
+                                        device_id,
+                                    ),
+                                });
+                                self.nav = NavView::Chat;
+                                self.toast_msg = Some(match trust_level {
+                                    blink_core::TrustLevel::SelfCluster => {
+                                        self.i18n.t("toast-pair-self")
+                                    }
+                                    _ => self.i18n.t("toast-pair-trusted"),
+                                });
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                Err(TryRecvError::Lagged(_)) => {
+                    dirty = true;
+                }
+                Err(TryRecvError::Empty | TryRecvError::Closed) => break,
+            }
+        }
+        if dirty {
+            self.refresh();
+        }
+        dirty
+    }
+
+    pub fn refresh(&mut self) {
+        if let Ok(convs) = self.client.list_conversations() {
+            self.conversations = convs;
+        }
+        if !self
+            .active_conv
+            .map(|id| self.conversations.iter().any(|c| c.conv_id == id))
+            .unwrap_or(false)
+        {
+            self.active_conv = self.conversations.first().map(|c| c.conv_id);
+        }
+        self.discovered_devices = self.client.list_discovered_devices();
+        if let Ok(b) = self.client.list_blobs(50) {
+            self.blobs = b;
+        }
+        if let Ok(c) = self.client.list_clipboard_items(50) {
+            self.clipboard_items = c;
+        }
+        if let Some(cid) = self.active_conv {
+            if let Ok(msgs) = self.client.list_messages(cid, None, 200) {
+                self.messages = msgs;
+            }
+            if let Ok(mems) = self.client.list_conversation_members(cid) {
+                self.active_members = mems;
+            }
+        } else {
+            self.messages.clear();
+            self.active_members.clear();
+        }
+    }
+
+    pub fn send_composer(&mut self) {
+        let text = self.composer_text.trim().to_string();
+        let has_attachments = !self.pending_attachments.is_empty();
+        if text.is_empty() && !has_attachments {
+            return;
+        }
+        if let Some(cid) = self.active_conv {
+            if has_attachments {
+                let attachments = std::mem::take(&mut self.pending_attachments);
+                let mut sent_any = false;
+                for att in attachments {
+                    if let Some(s) = att.path.to_str() {
+                        if self.client.send_file(cid, s).is_ok() {
+                            sent_any = true;
+                        }
+                    }
+                }
+                if sent_any {
+                    self.toast_msg = Some(self.i18n.t("toast-file-sent"));
+                }
+            }
+            if !text.is_empty() {
+                let reply_id = self.reply_to.as_ref().map(|(id, _)| *id);
+                if text == "/clip" {
+                    match self.client.push_clipboard(cid) {
+                        Ok(_) => self.toast_msg = Some(self.i18n.t("toast-clip-pushed")),
+                        Err(e) => self.toast_msg = Some(format!("Clipboard error: {e}")),
+                    }
+                } else {
+                    let _ = self.client.send_text(cid, text, reply_id, vec![]);
+                }
+            }
+            self.composer_text.clear();
+            self.reply_to = None;
+            self.refresh();
+        }
+    }
+
+    pub(crate) fn stage_pasted_file(&mut self, path: std::path::PathBuf) {
+        if !path.is_file() {
+            return;
+        }
+        if self.pending_attachments.iter().any(|a| a.path == path) {
+            return;
+        }
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file")
+            .to_string();
+        let size_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let is_image = is_image_extension(&path);
+        self.pending_attachments.push(PendingAttachment {
+            path,
+            name,
+            size_bytes,
+            is_image,
+        });
+    }
+
+    pub(crate) fn stage_pasted_image(&mut self, png_bytes: &[u8]) {
+        if png_bytes.is_empty() {
+            return;
+        }
+        let dir = self.client.downloads_dir().join("pasted");
+        if std::fs::create_dir_all(&dir).is_err() {
+            return;
+        }
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let name = format!("pasted_{ts}.png");
+        let path = dir.join(&name);
+        if std::fs::write(&path, png_bytes).is_ok() {
+            self.pending_attachments.push(PendingAttachment {
+                path,
+                name,
+                size_bytes: png_bytes.len() as u64,
+                is_image: true,
+            });
+        }
+    }
+
+    pub(crate) fn filtered_conversations(&self) -> Vec<ConversationSummary> {
+        let q = self.search_query.trim().to_lowercase();
+        self.conversations
+            .iter()
+            .filter(|c| {
+                q.is_empty()
+                    || c.title.to_lowercase().contains(&q)
+                    || c.last_preview
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_lowercase()
+                        .contains(&q)
+            })
+            .cloned()
+            .collect()
+    }
+
+    pub(crate) fn copy_preview_image(&mut self, hash: &[u8; 32]) -> BlinkResult<()> {
+        // The clipboard adapter accepts PNG, even for JPEG and TIFF attachments.
+        let image = self.get_or_load_bitmap(hash)
+            .as_ref()
+            .and_then(cpui::ClipboardImage::from_bitmap)
+            .ok_or_else(|| blink_core::BlinkError::Clipboard("image unavailable".into()))?;
+        self.client.write_clipboard_image_png(image.png())
+    }
+
+    pub(crate) fn get_or_load_bitmap(&mut self, blake3_hash: &[u8; 32]) -> Option<cpui::Bitmap> {
+        if let Some(cached) = self.image_cache.get(blake3_hash) {
+            return cached.clone();
+        }
+        let blob = self.client.find_blob(blake3_hash).ok().flatten()?;
+        if blob.received_chunks < blob.total_chunks {
+            return None;
+        }
+        let local_path = blob.local_path?;
+        let bytes = std::fs::read(&local_path).ok()?;
+        let bmp = decode_bitmap_from_bytes(&bytes);
+        self.image_cache.insert(*blake3_hash, bmp.clone());
+        bmp
+    }
+}
+
+fn decode_bitmap_from_bytes(bytes: &[u8]) -> Option<cpui::Bitmap> {
+    if bytes.is_empty() {
+        return None;
+    }
+    if let Ok(bmp) = cpui::Bitmap::from_png(bytes) {
+        return Some(bmp);
+    }
+    if let Ok(bmp) = cpui::Bitmap::from_jpeg(bytes) {
+        return Some(bmp);
+    }
+    let dyn_img = image::load_from_memory(bytes).ok()?;
+    let rgba = dyn_img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    cpui::Bitmap::from_rgba(w, h, rgba.into_raw())
+}
+
+pub(crate) fn fit_image_size(src_w: u32, src_h: u32, max_w: f32, max_h: f32) -> (f32, f32) {
+    if src_w == 0 || src_h == 0 {
+        return (max_w.min(200.0), max_h.min(150.0));
+    }
+    let scale = (max_w / src_w as f32).min(max_h / src_h as f32).min(1.0);
+    (
+        (src_w as f32 * scale).round().max(1.0),
+        (src_h as f32 * scale).round().max(1.0),
+    )
+}
+
+pub(crate) fn format_bytes(bytes: u64) -> String {
+    if bytes >= 1024 * 1024 {
+        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+    } else if bytes >= 1024 {
+        format!("{:.1} KB", bytes as f64 / 1024.0)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+pub(crate) fn format_hlc_time(wall_ms: u64) -> String {
+    let secs = (wall_ms / 1000) % 86400;
+    let h = (secs / 3600) % 24;
+    let m = (secs / 60) % 60;
+    format!("{h:02}:{m:02}")
+}
+
+pub(crate) fn os_icon(os: PlatformOs) -> IconName {
+    match os {
+        PlatformOs::MacOs | PlatformOs::Linux => IconName::Laptop,
+        PlatformOs::Windows | PlatformOs::Unknown => IconName::Monitor,
+        PlatformOs::Android | PlatformOs::Ios => IconName::Smartphone,
+    }
+}
+
+pub(crate) fn short_initial(title: &str) -> String {
+    title
+        .chars()
+        .next()
+        .map(|c| c.to_string())
+        .unwrap_or_else(|| "B".into())
+}
+
+pub(crate) fn is_image_extension(path: &std::path::Path) -> bool {
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "heic" | "svg" | "tiff"
+    )
+}
+
+/// Reads file paths currently on the OS clipboard (e.g., files copied in Finder / Explorer).
+pub(crate) fn read_system_clipboard_files() -> Vec<std::path::PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        let script = "ObjC.import('AppKit'); var pb = $.NSPasteboard.generalPasteboard; var items = pb.pasteboardItems; var out = []; if (items && items.count) { for (var i = 0; i < items.count; i++) { var s = items.objectAtIndex(i).stringForType('public.file-url'); if (s && s.js) { var u = $.NSURL.URLWithString(s); var fp = u ? (u.filePathURL || u) : null; if (fp && fp.path && fp.path.js) out.push(fp.path.js); } } } out.join('\\n');";
+        if let Ok(output) = std::process::Command::new("osascript")
+            .args(["-l", "JavaScript", "-e", script])
+            .output()
+        {
+            if output.status.success() {
+                return String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty())
+                    .map(std::path::PathBuf::from)
+                    .filter(|p| p.is_file())
+                    .collect();
+            }
+        }
+        Vec::new()
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(output) = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "Get-Clipboard -Format FileDropList | ForEach-Object { $_.FullName }",
+            ])
+            .output()
+        {
+            if output.status.success() {
+                return String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty())
+                    .map(std::path::PathBuf::from)
+                    .filter(|p| p.is_file())
+                    .collect();
+            }
+        }
+        Vec::new()
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let raw = std::process::Command::new("wl-paste")
+            .args(["--type", "text/uri-list"])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .or_else(|| {
+                std::process::Command::new("xclip")
+                    .args(["-selection", "clipboard", "-t", "text/uri-list", "-o"])
+                    .output()
+                    .ok()
+                    .filter(|o| o.status.success())
+            });
+        let Some(output) = raw else {
+            return Vec::new();
+        };
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(str::trim)
+            .filter_map(|l| l.strip_prefix("file://"))
+            .map(|p| std::path::PathBuf::from(percent_decode_path(p)))
+            .filter(|p| p.is_file())
+            .collect()
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn percent_decode_path(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(val) = u8::from_str_radix(hex, 16) {
+                    out.push(val);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub(crate) fn open_in_file_manager(path: &std::path::Path) {
+    let target = if path.is_file() {
+        path.parent().unwrap_or(path)
+    } else {
+        path
+    };
+    let _ = std::fs::create_dir_all(target);
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("explorer").arg(target).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(target).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(target).spawn();
+}
+
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn preview_fits_portrait_panorama_and_small_images() {
+        assert_eq!(fit_image_size(712, 468, 280.0, 220.0), (280.0, 184.0));
+        assert_eq!(fit_image_size(400, 672, 452.0, 520.0), (310.0, 520.0));
+        assert_eq!(fit_image_size(3200, 80, 280.0, 220.0), (280.0, 7.0));
+        assert_eq!(fit_image_size(8, 6, 280.0, 220.0), (8.0, 6.0));
+    }
+
+    #[test]
+    fn preview_rejects_invalid_image_data() {
+        assert!(decode_bitmap_from_bytes(&[]).is_none());
+        assert!(decode_bitmap_from_bytes(b"not a PNG").is_none());
+        assert!(decode_bitmap_from_bytes(b"\x89PNG\r\n\x1a\n").is_none());
+    }
+
+    #[test]
+    fn jpeg_preview_copies_decoded_pixels_as_png() {
+        let mut bytes = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new(&mut bytes)
+            .encode(&[75; 3 * 8 * 16], 8, 16, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        assert!(is_image_extension(std::path::Path::new("portrait.JPEG")));
+        let bitmap = decode_bitmap_from_bytes(&bytes).unwrap();
+        assert_eq!(bitmap.size(), (8, 16));
+        let config = BlinkConfig {
+            data_dir: ":memory:".into(),
+            enable_lan_discovery: false,
+            ..BlinkConfig::default()
+        };
+        let mut app = BlinkApp::initialize(config.clone()).unwrap();
+        let adapter = Arc::new(MemoryAdapters::default());
+        app.client.shutdown();
+        app.client = BlinkClient::start(config, adapter.clone()).unwrap();
+        let hash = [42; 32];
+        app.image_cache.insert(hash, Some(bitmap.clone()));
+        app.copy_preview_image(&hash).unwrap();
+        let png = adapter.get_clipboard_image().unwrap();
+        let copied = cpui::Bitmap::from_png(&png).unwrap();
+        assert_eq!(copied.size(), bitmap.size());
+        assert_eq!(copied.rgba(), bitmap.rgba());
+        app.client.shutdown();
+    }
+}

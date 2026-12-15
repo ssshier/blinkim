@@ -1,0 +1,15 @@
+[package]
+name = "blink-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+blink-core.workspace = true
+blink-i18n.workspace = true
+blink-sdk.workspace = true
+cpui.workspace = true
+cpui-icons.workspace = true
+image.workspace = true
+tokio.workspace = true
+tracing.workspace = true

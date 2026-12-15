@@ -1,0 +1,281 @@
+//! VIEW 2: 局域网设备与配对 (2-Pane Floating Mist Glass)
+
+use crate::state::{os_icon, BlinkApp, UiActions};
+use crate::theme::DshPalette;
+use blink_core::TrustLevel;
+use cpui::{IconName, Ui};
+
+impl BlinkApp {
+    pub(crate) fn render_devices_view(
+        &mut self,
+        ui: &mut Ui<'_>,
+        pal: DshPalette,
+        self_fp: &str,
+        local_addr: std::net::SocketAddr,
+        act: &mut UiActions,
+    ) {
+        let devices_title = self.i18n.t("devices-title");
+        let devices_subtitle = self.i18n.t("devices-subtitle");
+        let self_identity = self.i18n.t("self-identity");
+        let manual_connect_label = self.i18n.t("manual-connect-label");
+        let action_quic_connect = self.i18n.t("action-quic-connect");
+        let protocol_version = self.i18n.t("protocol-version");
+        let devices_main_title = self.i18n.t("devices-main-title");
+        let devices_main_subtitle = self.i18n.t("devices-main-subtitle");
+        let action_refresh = self.i18n.t("action-refresh");
+        let spake_waiting = self.i18n.t("spake-waiting");
+        let spake_pin_placeholder = self.i18n.t("spake-pin-placeholder");
+        let action_trust_peer = self.i18n.t("action-trust-peer");
+        let action_join_self = self.i18n.t("action-join-self");
+        let spake_pin_label = self.i18n.t("spake-pin-label");
+        let devices_empty_title = self.i18n.t("devices-empty-title");
+        let devices_empty_desc = self.i18n.t("devices-empty-desc");
+        let trust_verified = self.i18n.t("trust-verified");
+        let trust_self = self.i18n.t("trust-self");
+        let trust_unverified = self.i18n.t("trust-unverified");
+        let action_start_pair = self.i18n.t("action-start-pair");
+        let action_open_chat = self.i18n.t("action-open-chat");
+        let action_delete_device = self.i18n.t("action-delete-device");
+        let action_cancel = self.i18n.t("action-cancel");
+        let status_offline = self.i18n.t("status-offline");
+
+        ui.column()
+            .w(284)
+            .h_fill()
+            .p(16)
+            .gap(14)
+            .rounded(18)
+            .bg_gradient(pal.glass_gradient())
+            .border(1, pal.glass_border)
+            .shadow(18, 4, pal.glass_shadow)
+            .children(|ui| {
+                ui.text(&devices_title).text_size(18).font_semibold();
+                ui.text(&devices_subtitle)
+                    .text_size(12)
+                    .text_color(pal.on_surface_variant);
+
+                ui.column()
+                    .w_fill()
+                    .p(12)
+                    .gap(4)
+                    .rounded(16)
+                    .bg(pal.surface_low)
+                    .border(1, pal.outline_variant)
+                    .children(|ui| {
+                        ui.text(&self_identity)
+                            .text_size(11)
+                            .text_color(pal.on_surface_variant);
+                        ui.text("BlinkIM Desktop").font_semibold();
+                        ui.text(format!("{self_fp} · :{}", local_addr.port()))
+                            .mono()
+                            .text_size(12)
+                            .text_color(pal.on_surface_variant);
+                    });
+
+                ui.column().w_fill().gap(8).children(|ui| {
+                    ui.text(&manual_connect_label)
+                        .text_size(12)
+                        .font_semibold();
+                    ui.text_input(&mut self.manual_peer_addr)
+                        .placeholder("192.168.1.24:4433")
+                        .w_fill();
+                    if ui.button(&action_quic_connect).w_fill().primary().clicked() {
+                        act.connect_manual = true;
+                    }
+                });
+
+                ui.spacer();
+                ui.row()
+                    .w_fill()
+                    .p(10)
+                    .rounded(12)
+                    .bg(pal.surface_container)
+                    .items_center()
+                    .children(|ui| {
+                        ui.text(&protocol_version)
+                            .text_size(11)
+                            .text_color(pal.on_surface_variant);
+                        ui.spacer();
+                        ui.text("_blinkim._udp v0.2")
+                            .mono()
+                            .text_size(11)
+                            .text_color(pal.purple);
+                    });
+            });
+
+        ui.scroll().fill().p(16).gap(16).children(|ui| {
+            ui.row().w_fill().items_center().children(|ui| {
+                ui.column().gap(2).children(|ui| {
+                    ui.text(&devices_main_title).text_size(20).font_semibold();
+                    ui.text(&devices_main_subtitle)
+                        .text_size(13)
+                        .text_color(pal.on_surface_variant);
+                });
+                ui.spacer();
+                if ui.button(&action_refresh).outline().clicked() {
+                    self.refresh();
+                }
+            });
+
+            if let Some(target) = self.pairing_target {
+                ui.row()
+                    .w_fill()
+                    .p(16)
+                    .gap(16)
+                    .items_center()
+                    .rounded(18)
+                    .bg_gradient(pal.glass_gradient())
+                    .border(1, pal.primary)
+                    .shadow(18, 4, pal.glass_shadow)
+                    .children(|ui| {
+                        ui.column().fill().gap(6).children(|ui| {
+                            ui.row().gap(8).items_center().children(|ui| {
+                                ui.icon(IconName::Shield).text_color(pal.warning);
+                                ui.text(&spake_waiting).font_semibold();
+                                ui.text(target.short_fingerprint())
+                                    .mono()
+                                    .text_size(12)
+                                    .text_color(pal.on_surface_variant);
+                            });
+                            ui.text_input(&mut self.pairing_pin_input)
+                                .placeholder(&spake_pin_placeholder)
+                                .w_fill();
+                            ui.row().gap(8).children(|ui| {
+                                if ui.button(&action_trust_peer).primary().clicked() {
+                                    act.confirm_pair = Some((target, false));
+                                }
+                                if ui.button(&action_join_self).outline().clicked() {
+                                    act.confirm_pair = Some((target, true));
+                                }
+                                if ui.button(&action_cancel).ghost().clicked() {
+                                    act.cancel_pair = true;
+                                }
+                            });
+                        });
+
+                        ui.column()
+                            .p(14)
+                            .gap(4)
+                            .items_center()
+                            .rounded(16)
+                            .bg(pal.surface_container)
+                            .border(1, pal.outline_variant)
+                            .children(|ui| {
+                                ui.text(&spake_pin_label)
+                                    .text_size(11)
+                                    .text_color(pal.on_surface_variant);
+                                ui.text(&self.pairing_pin_display)
+                                    .mono()
+                                    .text_size(24)
+                                    .font_semibold();
+                            });
+                    });
+            }
+
+            if self.discovered_devices.is_empty() {
+                ui.column()
+                    .w_fill()
+                    .p(32)
+                    .gap(8)
+                    .items_center()
+                    .rounded(18)
+                    .bg_gradient(pal.glass_gradient())
+                    .border(1, pal.glass_border)
+                    .shadow(16, 4, pal.glass_shadow)
+                    .children(|ui| {
+                        ui.icon(IconName::Wifi).text_color(pal.on_surface_variant);
+                        ui.text(&devices_empty_title).font_semibold();
+                        ui.text(&devices_empty_desc)
+                            .text_size(12)
+                            .text_color(pal.on_surface_variant);
+                    });
+            } else {
+                for dev in &self.discovered_devices {
+                    ui.row()
+                        .w_fill()
+                        .p(16)
+                        .gap(14)
+                        .items_center()
+                        .rounded(18)
+                        .bg_gradient(pal.glass_gradient())
+                        .border(1, pal.glass_border)
+                        .shadow(16, 4, pal.glass_shadow)
+                        .children(|ui| {
+                            ui.column()
+                                .w(44)
+                                .h(44)
+                                .rounded(12)
+                                .bg(pal.surface_container)
+                                .items_center()
+                                .justify_center()
+                                .children(|ui| {
+                                    ui.icon(os_icon(dev.os)).text_color(pal.on_surface);
+                                });
+                            ui.column().fill().gap(4).children(|ui| {
+                                ui.row().gap(8).items_center().children(|ui| {
+                                    ui.text(&dev.nickname).text_size(15).font_semibold();
+                                    ui.text(dev.device_id.short_fingerprint())
+                                        .mono()
+                                        .text_size(12)
+                                        .text_color(pal.on_surface_variant);
+                                    match dev.trust_level {
+                                        TrustLevel::Verified => {
+                                            ui.text(format!("● {trust_verified}"))
+                                                .text_size(11)
+                                                .text_color(pal.success);
+                                        }
+                                        TrustLevel::SelfCluster => {
+                                            ui.text(format!("● {trust_self}"))
+                                                .text_size(11)
+                                                .text_color(pal.success);
+                                        }
+                                        TrustLevel::Unverified => {
+                                            ui.text(format!("● {trust_unverified}"))
+                                                .text_size(11)
+                                                .text_color(pal.warning);
+                                        }
+                                    }
+                                });
+                                let addr_line = if dev.online {
+                                    format!(
+                                        "{} · {}:{}",
+                                        dev.os.as_str(),
+                                        dev.last_ip.as_deref().unwrap_or("LAN"),
+                                        dev.port
+                                    )
+                                } else {
+                                    format!(
+                                        "{} · {}:{} · {status_offline}",
+                                        dev.os.as_str(),
+                                        dev.last_ip.as_deref().unwrap_or("LAN"),
+                                        dev.port
+                                    )
+                                };
+                                ui.text(addr_line)
+                                    .mono()
+                                    .text_size(12)
+                                    .text_color(pal.on_surface_variant);
+                            });
+
+                            if ui.button(&action_start_pair).outline().clicked() {
+                                act.start_pair_peer = Some(dev.device_id);
+                            }
+                            if ui.button(&action_open_chat).primary().clicked() {
+                                act.open_peer_chat = Some(dev.device_id);
+                            }
+                            if ui
+                                .button("")
+                                .icon(IconName::Trash)
+                                .icon_only()
+                                .danger()
+                                .tooltip(&action_delete_device)
+                                .clicked()
+                            {
+                                act.remove_device = Some(dev.device_id);
+                            }
+                        });
+                }
+            }
+        });
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "blink"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+blink-app.workspace = true
+blink-sdk.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,288 @@
+//! VIEW 3: 跨端剪贴板中心 (2-Pane Floating Mist Glass)
+
+use crate::state::{fit_image_size, format_hlc_time, BlinkApp, ClipFilter, ImagePreviewState, UiActions};
+use crate::theme::DshPalette;
+use blink_core::{ClipboardContentType, ClipboardItemRecord};
+use cpui::{CursorIcon, IconName, Ui};
+
+impl BlinkApp {
+    pub(crate) fn render_clipboard_hub(
+        &mut self,
+        ui: &mut Ui<'_>,
+        pal: DshPalette,
+        act: &mut UiActions,
+    ) {
+        let clip_title = self.i18n.t("clip-title");
+        let clip_subtitle = self.i18n.t("clip-subtitle");
+        let clip_auto_title = self.i18n.t("clip-auto-title");
+        let clip_auto_desc = self.i18n.t("clip-auto-desc");
+        let clip_filter_label = self.i18n.t("clip-filter-label");
+        let clip_filter_all = self.i18n.t("clip-filter-all");
+        let clip_filter_text = self.i18n.t("clip-filter-text");
+        let clip_filter_files = self.i18n.t("clip-filter-files");
+        let clip_ring_label = self.i18n.t("clip-ring-label");
+        let clip_stream_title = self.i18n.t("clip-stream-title");
+        let clip_stream_subtitle = self.i18n.t("clip-stream-subtitle");
+        let action_push_clip = self.i18n.t("action-push-clip");
+        let clip_search_placeholder = self.i18n.t("clip-search-placeholder");
+        let clip_empty_title = self.i18n.t("clip-empty-title");
+        let clip_empty_desc = self.i18n.t("clip-empty-desc");
+        let clip_from_device = self.i18n.t("clip-from-device");
+        let action_write_clip_short = self.i18n.t("action-write-clip-short");
+        let action_forward_chat = self.i18n.t("action-forward-chat");
+
+        ui.column()
+            .w(284)
+            .h_fill()
+            .overflow_hidden()
+            .p(16)
+            .gap(14)
+            .rounded(18)
+            .bg_gradient(pal.glass_gradient())
+            .border(1, pal.glass_border)
+            .shadow(18, 4, pal.glass_shadow)
+            .children(|ui| {
+                ui.text(&clip_title).text_size(18).font_semibold();
+                ui.text(&clip_subtitle)
+                    .text_size(12)
+                    .text_color(pal.on_surface_variant);
+
+                ui.column()
+                    .w_fill()
+                    .p(12)
+                    .gap(4)
+                    .rounded(16)
+                    .bg(pal.surface_low)
+                    .border(1, pal.outline_variant)
+                    .children(|ui| {
+                        ui.text(&clip_auto_title).font_semibold().text_size(13);
+                        ui.text(&clip_auto_desc)
+                            .text_size(11)
+                            .text_color(pal.on_surface_variant);
+                    });
+
+                ui.text(&clip_filter_label)
+                    .text_size(11)
+                    .text_color(pal.on_surface_variant);
+
+                let filters = [
+                    (
+                        ClipFilter::All,
+                        IconName::Clipboard,
+                        format!("{clip_filter_all} ({})", self.clipboard_items.len()),
+                    ),
+                    (ClipFilter::TextCode, IconName::Code, clip_filter_text.clone()),
+                    (ClipFilter::Files, IconName::File, clip_filter_files.clone()),
+                ];
+                for (f, icon, label) in filters {
+                    let active = self.clip_filter == f;
+                    let row_bg = if active {
+                        pal.primary
+                    } else {
+                        pal.surface.alpha(0.0)
+                    };
+                    let fg = if active { pal.on_primary } else { pal.on_surface };
+                    let (_, resp) = ui
+                        .row()
+                        .w_fill()
+                        .px(14)
+                        .py(9)
+                        .gap(10)
+                        .items_center()
+                        .rounded(12)
+                        .bg(row_bg)
+                        .children_with_response(|ui| {
+                            ui.icon(icon).text_color(fg);
+                            ui.text(label).text_size(13).font_semibold().text_color(fg);
+                        });
+                    if resp.hovered() {
+                        ui.set_cursor(CursorIcon::Pointer);
+                    }
+                    if resp.clicked() {
+                        self.clip_filter = f;
+                    }
+                }
+
+                ui.spacer();
+                ui.row()
+                    .w_fill()
+                    .p(10)
+                    .rounded(12)
+                    .bg(pal.surface_container)
+                    .items_center()
+                    .children(|ui| {
+                        ui.text(&clip_ring_label)
+                            .text_size(11)
+                            .text_color(pal.on_surface_variant);
+                        ui.spacer();
+                        ui.text(format!("{} / 16", self.clipboard_items.len().min(16)))
+                            .mono()
+                            .text_size(11)
+                            .tabular_nums(true);
+                    });
+            });
+
+        ui.scroll().fill().p(16).gap(14).children(|ui| {
+            ui.row().w_fill().items_center().gap(12).children(|ui| {
+                ui.column().gap(2).children(|ui| {
+                    ui.text(&clip_stream_title).text_size(20).font_semibold();
+                    ui.text(&clip_stream_subtitle)
+                        .text_size(12)
+                        .text_color(pal.on_surface_variant);
+                });
+                ui.spacer();
+                if ui
+                    .button(&action_push_clip)
+                    .icon(IconName::Clipboard)
+                    .primary()
+                    .clicked()
+                {
+                    act.trigger_clip = true;
+                }
+            });
+
+            ui.text_input(&mut self.clip_search_query)
+                .icon(IconName::Search)
+                .placeholder(&clip_search_placeholder)
+                .w_fill()
+                .clearable();
+
+            let q = self.clip_search_query.trim().to_lowercase();
+            let filtered: Vec<ClipboardItemRecord> = self
+                .clipboard_items
+                .iter()
+                .filter(|c| q.is_empty() || c.preview_text.to_lowercase().contains(&q))
+                .cloned()
+                .collect();
+
+            if filtered.is_empty() {
+                ui.column()
+                    .w_fill()
+                    .p(32)
+                    .gap(8)
+                    .items_center()
+                    .rounded(18)
+                    .bg_gradient(pal.glass_gradient())
+                    .border(1, pal.glass_border)
+                    .shadow(16, 4, pal.glass_shadow)
+                    .children(|ui| {
+                        ui.icon(IconName::Clipboard)
+                            .text_color(pal.on_surface_variant);
+                        ui.text(&clip_empty_title).font_semibold();
+                        ui.text(&clip_empty_desc)
+                            .text_size(12)
+                            .text_color(pal.on_surface_variant);
+                    });
+            } else {
+                let image_click_preview = self.i18n.t("image-click-preview");
+                for item in filtered {
+                    let is_img = item.content_type == ClipboardContentType::Image;
+                    let target_hash = item.blob_hash.unwrap_or(item.blake3_hash);
+                    let bmp = if is_img {
+                        self.get_or_load_bitmap(&target_hash)
+                    } else {
+                        None
+                    };
+                    ui.column()
+                        .w_fill()
+                        .p(16)
+                        .gap(10)
+                        .rounded(18)
+                        .bg_gradient(pal.glass_gradient())
+                        .border(1, pal.glass_border)
+                        .shadow(16, 4, pal.glass_shadow)
+                        .children(|ui| {
+                            ui.row().w_fill().items_center().gap(8).children(|ui| {
+                                ui.icon(if is_img { IconName::Image } else { IconName::Code })
+                                    .text_color(pal.on_surface_variant);
+                                ui.text(format!(
+                                    "{clip_from_device} {}",
+                                    item.source_device.short_fingerprint()
+                                ))
+                                .mono()
+                                .text_size(12)
+                                .text_color(pal.on_surface_variant);
+                                ui.spacer();
+                                ui.text(format_hlc_time(item.created_at))
+                                    .mono()
+                                    .text_size(11)
+                                    .tabular_nums(true)
+                                    .text_color(pal.on_surface_variant);
+                            });
+
+                            if let Some(ref b) = bmp {
+                                let (sw, sh) = b.size();
+                                let (w, h) = fit_image_size(sw, sh, 320.0, 220.0);
+                                let (_, img_resp) = ui
+                                    .column()
+                                    .w(w + 12.0)
+                                    .h(h + 12.0)
+                                    .p(6)
+                                    .rounded(12)
+                                    .bg(pal.surface_container)
+                                    .children_with_response(|ui| {
+                                        ui.image(b).size(w, h).alt(&image_click_preview).tooltip(&image_click_preview);
+                                    });
+                                if img_resp.hovered() {
+                                    ui.set_cursor(CursorIcon::Pointer);
+                                }
+                                if img_resp.clicked() {
+                                    let local_path = self
+                                        .client
+                                        .find_blob(&target_hash)
+                                        .ok()
+                                        .flatten()
+                                        .and_then(|bl| bl.local_path.map(std::path::PathBuf::from));
+                                    act.open_image_preview = Some(ImagePreviewState {
+                                        blake3_hash: target_hash,
+                                        title: item.preview_text.clone(),
+                                        local_path,
+                                        is_clipboard_image: true,
+                                    });
+                                }
+                            } else {
+                                ui.column()
+                                    .w_fill()
+                                    .min_w(0)
+                                    .p(10)
+                                    .rounded(12)
+                                    .bg(pal.surface_container)
+                                    .children(|ui| {
+                                        ui.text(&item.preview_text)
+                                            .w_fill()
+                                            .line_clamp(8)
+                                            .mono()
+                                            .selectable()
+                                            .text_size(13);
+                                    });
+                            }
+
+                            ui.row().gap(8).children(|ui| {
+                                if ui
+                                    .button(&action_write_clip_short)
+                                    .small()
+                                    .primary()
+                                    .clicked()
+                                {
+                                    if is_img {
+                                        act.copy_image_blob = Some(target_hash);
+                                    } else {
+                                        act.copy_text = Some(item.preview_text.clone());
+                                    }
+                                }
+                                if !is_img
+                                    && ui
+                                        .button(&action_forward_chat)
+                                        .small()
+                                        .outline()
+                                        .clicked()
+                                {
+                                    act.forward_clip_text = Some(item.preview_text.clone());
+                                }
+                            });
+                        });
+                }
+            }
+        });
+    }
+}
