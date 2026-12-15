@@ -286,6 +286,23 @@ struct ActiveDownload {
     received_set: HashSet<u32>,
     sender_id: DeviceId,
     auto_write_clipboard: bool,
+    last_progress_emit: Option<std::time::Instant>,
+}
+
+const TRANSFER_PROGRESS_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+
+fn device_ui_changed(prev: Option<&DeviceInfo>, next: &DeviceInfo) -> bool {
+    let Some(old) = prev else {
+        return true;
+    };
+    old.nickname != next.nickname
+        || old.trust_level != next.trust_level
+        || old.os != next.os
+        || old.last_ip != next.last_ip
+        || old.port != next.port
+        || old.online != next.online
+        || old.ed25519_pub != next.ed25519_pub
+        || old.x25519_pub != next.x25519_pub
 }
 
 fn heartbeat_signing_bytes(
@@ -1244,6 +1261,7 @@ impl BlinkClient {
                     received_set: HashSet::new(),
                     sender_id: peer_id,
                     auto_write_clipboard: false,
+                    last_progress_emit: None,
                 });
             (0..total_chunks)
                 .filter(|idx| !entry.received_set.contains(idx))
@@ -1332,6 +1350,7 @@ impl BlinkClient {
                     received_set: HashSet::new(),
                     sender_id: peer_id,
                     auto_write_clipboard,
+                    last_progress_emit: None,
                 });
             if auto_write_clipboard {
                 entry.auto_write_clipboard = true;
@@ -2004,9 +2023,11 @@ impl BlinkClient {
                 let needs_key_exchange = dev.ed25519_pub == [0u8; 32];
                 let _ = self.store.upsert_device(&dev);
                 let previous = self.discovered.write().insert(dev.device_id, dev.clone());
-                let _ = self
-                    .events_tx
-                    .send(BlinkEvent::DeviceDiscovered(dev.clone()));
+                if device_ui_changed(previous.as_ref(), &dev) {
+                    let _ = self
+                        .events_tx
+                        .send(BlinkEvent::DeviceDiscovered(dev.clone()));
+                }
 
                 // Discovery can be one-way after a restart. Even a known peer needs
                 // our current listening port before it can send a reply.
@@ -2083,8 +2104,10 @@ impl BlinkClient {
                         online: true,
                     };
                     let _ = self.store.upsert_device(&dev);
-                    self.discovered.write().insert(device_id, dev.clone());
-                    let _ = self.events_tx.send(BlinkEvent::DeviceDiscovered(dev));
+                    let previous = self.discovered.write().insert(device_id, dev.clone());
+                    if device_ui_changed(previous.as_ref(), &dev) {
+                        let _ = self.events_tx.send(BlinkEvent::DeviceDiscovered(dev));
+                    }
 
                     if self.net.connected_peer(peer_addr) == Some(device_id) {
                         self.retry_pending(device_id, peer_addr);
@@ -2515,23 +2538,30 @@ impl BlinkClient {
                                     return;
                                 }
                             }
-                            let actual_size = std::fs::metadata(&dl.dest_path)
-                                .map(|m| m.len())
-                                .unwrap_or(dl.size_bytes);
-                            let _ = self.store.upsert_blob(&BlobRecord {
-                                blake3_hash,
-                                file_name: dl.file_name.clone(),
-                                size_bytes: actual_size,
-                                mime_type: dl.mime_type.clone(),
-                                local_path: Some(dl.dest_path.to_string_lossy().to_string()),
-                                received_chunks: received_count,
-                                total_chunks,
-                            });
-                            let _ = self.events_tx.send(BlinkEvent::TransferProgress {
-                                blake3_hash,
-                                received_chunks: received_count,
-                                total_chunks,
-                            });
+                            let should_emit = is_complete
+                                || dl
+                                    .last_progress_emit
+                                    .is_none_or(|t| t.elapsed() >= TRANSFER_PROGRESS_MIN_INTERVAL);
+                            if should_emit {
+                                dl.last_progress_emit = Some(std::time::Instant::now());
+                                let actual_size = std::fs::metadata(&dl.dest_path)
+                                    .map(|m| m.len())
+                                    .unwrap_or(dl.size_bytes);
+                                let _ = self.store.upsert_blob(&BlobRecord {
+                                    blake3_hash,
+                                    file_name: dl.file_name.clone(),
+                                    size_bytes: actual_size,
+                                    mime_type: dl.mime_type.clone(),
+                                    local_path: Some(dl.dest_path.to_string_lossy().to_string()),
+                                    received_chunks: received_count,
+                                    total_chunks,
+                                });
+                                let _ = self.events_tx.send(BlinkEvent::TransferProgress {
+                                    blake3_hash,
+                                    received_chunks: received_count,
+                                    total_chunks,
+                                });
+                            }
                             if is_complete {
                                 if dl.auto_write_clipboard {
                                     completed_clipboard_write =

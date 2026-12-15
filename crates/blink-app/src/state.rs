@@ -3,7 +3,7 @@
 use crate::theme::DshAccent;
 use blink_core::{
     BlinkEvent, BlinkResult, BlobRecord, ClipboardItemRecord, ConversationId, ConversationSummary,
-    DeviceId, DeviceInfo, MessageId, MessageView, PlatformOs,
+    DeviceId, DeviceInfo, MessageBody, MessageId, MessageView, PlatformOs,
 };
 use blink_i18n::{I18n, Locale};
 use blink_sdk::{BlinkClient, BlinkConfig, DesktopAdapters, MemoryAdapters, PlatformAdapters};
@@ -189,12 +189,25 @@ impl BlinkApp {
     /// Non-blocking drain of `BlinkClient` broadcast events to keep UI synchronized in real time.
     pub fn drain_events(&mut self) -> bool {
         let mut dirty = false;
+        let mut need_convs = false;
+        let mut need_msgs = false;
+        let mut need_devices = false;
+        let mut need_blobs = false;
+        let mut need_clipboard = false;
         loop {
             match self.event_rx.try_recv() {
                 Ok(ev) => {
                     dirty = true;
                     match ev {
+                        BlinkEvent::DeviceDiscovered(_) | BlinkEvent::DeviceOffline(_) => {
+                            need_devices = true;
+                        }
+                        BlinkEvent::DeviceRemoved(_) => {
+                            need_devices = true;
+                            need_convs = true;
+                        }
                         BlinkEvent::PairingRequested { device_id } => {
+                            need_devices = true;
                             self.pairing_target = Some(device_id);
                             self.pairing_pin_display.clear();
                             self.pairing_pin_input.clear();
@@ -203,16 +216,22 @@ impl BlinkApp {
                                 device_id.short_fingerprint()
                             ));
                         }
-                        BlinkEvent::PairingFailed { device_id } if self.pairing_target == Some(device_id) => {
-                            self.pairing_target = None;
-                            self.pairing_pin_display.clear();
-                            self.pairing_pin_input.clear();
-                            self.toast_msg = Some(self.i18n.t("toast-pair-failed"));
+                        BlinkEvent::PairingFailed { device_id } => {
+                            need_devices = true;
+                            if self.pairing_target == Some(device_id) {
+                                self.pairing_target = None;
+                                self.pairing_pin_display.clear();
+                                self.pairing_pin_input.clear();
+                                self.toast_msg = Some(self.i18n.t("toast-pair-failed"));
+                            }
                         }
                         BlinkEvent::DeviceVerified {
                             device_id,
                             trust_level,
                         } => {
+                            need_devices = true;
+                            need_convs = true;
+                            need_msgs = true;
                             if self.pairing_target == Some(device_id) {
                                 self.pairing_target = None;
                                 self.pairing_pin_display.clear();
@@ -235,50 +254,116 @@ impl BlinkApp {
                                 });
                             }
                         }
-                        _ => {}
+                        BlinkEvent::ConversationUpdated(_) | BlinkEvent::ConversationDeleted(_) => {
+                            need_convs = true;
+                            need_msgs = true;
+                        }
+                        BlinkEvent::MessageReceived(msg) => {
+                            need_convs = true;
+                            if self.active_conv == Some(msg.conv_id) {
+                                need_msgs = true;
+                            }
+                            if matches!(
+                                msg.body,
+                                MessageBody::File { .. }
+                                    | MessageBody::Image { .. }
+                                    | MessageBody::Clipboard { .. }
+                            ) {
+                                need_blobs = true;
+                            }
+                        }
+                        BlinkEvent::MessageStateChanged { conv_id, .. }
+                        | BlinkEvent::MessageRecalled { conv_id, .. }
+                        | BlinkEvent::ReactionUpdated { conv_id, .. } => {
+                            need_convs = true;
+                            if self.active_conv == Some(conv_id) {
+                                need_msgs = true;
+                            }
+                        }
+                        BlinkEvent::ClipboardSynced(_) => {
+                            need_clipboard = true;
+                        }
+                        BlinkEvent::TransferProgress { .. } => {
+                            need_blobs = true;
+                        }
                     }
                 }
                 Err(TryRecvError::Lagged(_)) => {
                     dirty = true;
+                    need_convs = true;
+                    need_msgs = true;
+                    need_devices = true;
+                    need_blobs = true;
+                    need_clipboard = true;
                 }
                 Err(TryRecvError::Empty | TryRecvError::Closed) => break,
             }
         }
         if dirty {
-            self.refresh();
+            self.refresh_scoped(
+                need_convs,
+                need_msgs,
+                need_devices,
+                need_blobs,
+                need_clipboard,
+            );
         }
         dirty
     }
 
     pub fn refresh(&mut self) {
-        if let Ok(convs) = self.client.list_conversations() {
-            self.conversations = convs;
-        }
-        if !self
-            .active_conv
-            .map(|id| self.conversations.iter().any(|c| c.conv_id == id))
-            .unwrap_or(false)
-        {
-            self.active_conv = self.conversations.first().map(|c| c.conv_id);
-        }
-        self.discovered_devices = self.client.list_discovered_devices();
-        if let Ok(b) = self.client.list_blobs(50) {
-            self.blobs = b;
-        }
-        if let Ok(c) = self.client.list_clipboard_items(50) {
-            self.clipboard_items = c;
-        }
-        if let Some(cid) = self.active_conv {
-            if let Ok(msgs) = self.client.list_messages(cid, None, 200) {
-                self.messages = msgs;
+        self.refresh_scoped(true, true, true, true, true);
+    }
+
+    fn refresh_scoped(
+        &mut self,
+        convs: bool,
+        mut msgs: bool,
+        devices: bool,
+        blobs: bool,
+        clipboard: bool,
+    ) {
+        if convs {
+            if let Ok(list) = self.client.list_conversations() {
+                self.conversations = list;
             }
-            if let Ok(mems) = self.client.list_conversation_members(cid) {
-                self.active_members = mems;
+            if !self
+                .active_conv
+                .map(|id| self.conversations.iter().any(|c| c.conv_id == id))
+                .unwrap_or(false)
+            {
+                self.active_conv = self.conversations.first().map(|c| c.conv_id);
+                msgs = true;
             }
+        }
+        if devices {
+            self.discovered_devices = self.client.list_discovered_devices();
+        }
+        if blobs {
+            if let Ok(b) = self.client.list_blobs(50) {
+                self.blobs = b;
+            }
+        }
+        if clipboard {
+            if let Ok(c) = self.client.list_clipboard_items(50) {
+                self.clipboard_items = c;
+            }
+        }
+        if msgs {
+            if let Some(cid) = self.active_conv {
+                if let Ok(list) = self.client.list_messages(cid, None, 200) {
+                    self.messages = list;
+                }
+                if let Ok(mems) = self.client.list_conversation_members(cid) {
+                    self.active_members = mems;
+                }
+            } else {
+                self.messages.clear();
+                self.active_members.clear();
+            }
+        }
+        if convs || msgs {
             self.mark_active_conversation_read();
-        } else {
-            self.messages.clear();
-            self.active_members.clear();
         }
     }
 
@@ -319,6 +404,8 @@ impl BlinkApp {
             .spawn(move || loop {
                 match rx.blocking_recv() {
                     Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                        // Coalesce burst events already queued in the channel into a single UI wake.
+                        while matches!(rx.try_recv(), Ok(_) | Err(TryRecvError::Lagged(_))) {}
                         waker.wake();
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
