@@ -87,6 +87,7 @@ pub struct BlinkNetNode {
     connect_lock: Arc<tokio::sync::Mutex<()>>,
     inbound_tx: mpsc::UnboundedSender<NetInbound>,
     mdns: Option<ServiceDaemon>,
+    local_info: tokio::sync::watch::Sender<DeviceInfo>,
 }
 
 impl BlinkNetNode {
@@ -115,7 +116,9 @@ impl BlinkNetNode {
             None
         };
 
+        let (local_info, updates) = tokio::sync::watch::channel(self_info);
         let node = Arc::new(Self {
+            local_info,
             endpoint: endpoint.clone(),
             local_addr,
             peers: peers.clone(),
@@ -145,7 +148,7 @@ impl BlinkNetNode {
 
         // Optional UDP broadcast fallback beacon
         if enable_lan_discovery {
-            spawn_udp_fallback(self_info, local_addr.port(), inbound_tx, peers);
+            spawn_udp_fallback(updates, local_addr.port(), inbound_tx, peers);
         }
 
         Ok(node)
@@ -153,6 +156,17 @@ impl BlinkNetNode {
 
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
+    }
+
+    pub fn device_name(&self) -> String {
+        self.local_info.borrow().nickname.clone()
+    }
+
+    pub fn set_device_name(&self, name: String) {
+        self.local_info.send_modify(|info| info.nickname = name);
+        if let Some(mdns) = &self.mdns {
+            advertise_mdns(mdns, &self.local_info.borrow(), self.local_addr.port());
+        }
     }
 
     pub fn register_peer_addr(&self, device_id: DeviceId, addr: SocketAddr) {
@@ -286,6 +300,7 @@ impl BlinkNetNode {
     }
 
     pub fn shutdown(&self) {
+        self.local_info.send_modify(|info| info.online = false);
         self.endpoint.close(0u32.into(), b"shutdown");
         if let Some(mdns) = &self.mdns {
             let _ = mdns.shutdown();
@@ -357,14 +372,7 @@ fn lan_ipv4(addresses: impl IntoIterator<Item = IpAddr>) -> Option<IpAddr> {
         .map(IpAddr::V4)
 }
 
-fn start_mdns_discovery(
-    self_info: &DeviceInfo,
-    quic_port: u16,
-    inbound_tx: mpsc::UnboundedSender<NetInbound>,
-    peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
-) -> BlinkResult<ServiceDaemon> {
-    let mdns = ServiceDaemon::new()
-        .map_err(|e| BlinkError::Network(format!("mdns daemon init failed: {e}")))?;
+fn advertise_mdns(mdns: &ServiceDaemon, self_info: &DeviceInfo, quic_port: u16) {
     let instance_name = format!("blink-{}", self_info.device_id.short_fingerprint());
     let host_name = format!("{instance_name}.local.");
     let mut props = HashMap::new();
@@ -384,7 +392,17 @@ fn start_mdns_discovery(
     ) {
         let _ = mdns.register(info.enable_addr_auto());
     }
+}
 
+fn start_mdns_discovery(
+    self_info: &DeviceInfo,
+    quic_port: u16,
+    inbound_tx: mpsc::UnboundedSender<NetInbound>,
+    peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
+) -> BlinkResult<ServiceDaemon> {
+    let mdns = ServiceDaemon::new()
+        .map_err(|e| BlinkError::Network(format!("mdns daemon init failed: {e}")))?;
+    advertise_mdns(&mdns, self_info, quic_port);
     let receiver = mdns
         .browse(MDNS_SERVICE_TYPE)
         .map_err(|e| BlinkError::Network(format!("mdns browse failed: {e}")))?;
@@ -436,7 +454,7 @@ fn start_mdns_discovery(
 }
 
 fn spawn_udp_fallback(
-    self_info: DeviceInfo,
+    mut updates: tokio::sync::watch::Receiver<DeviceInfo>,
     quic_port: u16,
     inbound_tx: mpsc::UnboundedSender<NetInbound>,
     peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
@@ -450,7 +468,8 @@ fn spawn_udp_fallback(
             },
         };
         let _ = sock.set_broadcast(true);
-        let beacon = UdpBeacon {
+        let self_info = updates.borrow().clone();
+        let mut beacon = UdpBeacon {
             did: self_info.device_id,
             name: self_info.nickname.clone(),
             ed25519_pub: self_info.ed25519_pub,
@@ -459,18 +478,22 @@ fn spawn_udp_fallback(
             quic_port,
             v: PROTOCOL_VERSION,
         };
-        let Ok(beacon_bytes) = bincode::serialize(&beacon) else {
-            return;
-        };
-        let _ = sock.send_to(&beacon_bytes, "255.255.255.255:47899").await;
-
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(8));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut buf = [0u8; 2048];
         loop {
             tokio::select! {
+                result = updates.changed() => {
+                    if result.is_err() || !updates.borrow().online {
+                        break;
+                    }
+                    beacon.name = updates.borrow().nickname.clone();
+                    interval.reset_immediately();
+                }
                 _ = interval.tick() => {
-                    let _ = sock.send_to(&beacon_bytes, "255.255.255.255:47899").await;
+                    if let Ok(bytes) = bincode::serialize(&beacon) {
+                        let _ = sock.send_to(&bytes, "255.255.255.255:47899").await;
+                    }
                 }
                 res = sock.recv_from(&mut buf) => {
                     let Ok((n, from)) = res else {

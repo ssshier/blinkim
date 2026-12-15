@@ -249,7 +249,7 @@ fun ChatListScreen(
                     ) {
                         ConversationGlassCard(
                             conv = conv,
-                            hasOnlinePeer = state.onlinePeerCount > 0 && conv.convType == ConversationType.CHAT,
+                            hasOnlinePeer = state.isPeerOnline(conv.convId),
                             onClick = {
                                 if (revealedId != null) revealedId = null
                                 else onOpenConversation(conv.convId)

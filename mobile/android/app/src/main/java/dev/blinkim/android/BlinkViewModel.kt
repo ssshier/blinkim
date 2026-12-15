@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.blinkim.android.ui.i18n.BlinkLocale
@@ -61,7 +62,7 @@ data class BlinkUiState(
     val selfDeviceId: ByteArray = ByteArray(0),
     val selfFingerprint: String = "----",
     val localPort: Int = 0,
-    val deviceName: String = Build.MODEL ?: "Android",
+    val deviceName: String = "",
     val conversations: List<FfiConversationSummary> = emptyList(),
     val activeConvId: ByteArray? = null,
     val messages: List<FfiMessageView> = emptyList(),
@@ -89,6 +90,9 @@ data class BlinkUiState(
     val onlinePeerCount: Int
         get() = devices.count { it.online }
 
+    fun isPeerOnline(convId: ByteArray): Boolean =
+        devices.any { it.online && it.directChatId.contentEquals(convId) }
+
     val totalUnreadCount: Int
         get() = conversations.sumOf { it.unreadCount.toInt() }
 }
@@ -110,7 +114,11 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 adapters.acquireMulticastLock()
-                val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android" }
+                val deviceName = runCatching {
+                    Settings.Global.getString(getApplication<Application>().contentResolver, Settings.Global.DEVICE_NAME)
+                }.getOrNull()?.trim().orEmpty().ifBlank {
+                    "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android" }
+                }
                 val dataDir = File(getApplication<Application>().filesDir, "blinkim-db").absolutePath
                 val cfg = FfiBlinkConfig(
                     dataDir = dataDir,
@@ -137,7 +145,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isReady = true,
                         initError = null,
-                        deviceName = deviceName,
+                        deviceName = engine.deviceName(),
                         selfDeviceId = engine.selfDeviceId(),
                         selfFingerprint = engine.selfFingerprint(),
                         localPort = engine.localPort().toInt(),
@@ -156,10 +164,30 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setDeviceName(name: String?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val engine = client ?: return@launch
+            runCatching { engine.setDeviceName(name) }
+                .onSuccess { saved ->
+                    _uiState.update { it.copy(deviceName = saved, toastMessage = strings().nameSaved) }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(toastMessage = error.message ?: strings().invalidName) }
+                }
+        }
+    }
+
     private fun handleEngineEvent(event: FfiBlinkEvent) {
         viewModelScope.launch(Dispatchers.IO) {
             when (event) {
-                is FfiBlinkEvent.DeviceDiscovered -> refreshDevices()
+                is FfiBlinkEvent.DeviceDiscovered -> {
+                    refreshDevices()
+                    val peer = event.device
+                    if (_uiState.value.conversations.any {
+                            it.convId.contentEquals(peer.directChatId) && it.title != peer.nickname
+                        }) refreshConversations()
+                }
+                is FfiBlinkEvent.DeviceOffline -> refreshDevices()
                 is FfiBlinkEvent.PairingRequested -> {
                     val peerName = _uiState.value.devices
                         .firstOrNull { it.deviceId.contentEquals(event.deviceId) }

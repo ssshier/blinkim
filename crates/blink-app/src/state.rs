@@ -122,6 +122,7 @@ pub struct BlinkApp {
     pub new_group_selected: std::collections::HashSet<DeviceId>,
     pub invite_group_selected: std::collections::HashSet<DeviceId>,
     pub manual_peer_addr: String,
+    pub device_name_input: String,
     pub pairing_target: Option<DeviceId>,
     pub pairing_pin_display: String,
     pub pairing_pin_input: String,
@@ -145,6 +146,7 @@ impl BlinkApp {
         let conversations = client.list_conversations()?;
         let active_conv = conversations.first().map(|c| c.conv_id);
         let mut app = Self {
+            device_name_input: client.device_name(),
             client,
             event_rx,
             i18n: I18n::new(Locale::ZhCn),
@@ -199,7 +201,18 @@ impl BlinkApp {
                 Ok(ev) => {
                     dirty = true;
                     match ev {
-                        BlinkEvent::DeviceDiscovered(_) | BlinkEvent::DeviceOffline(_) => {
+                        BlinkEvent::DeviceDiscovered(dev) => {
+                            need_devices = true;
+                            let chat = ConversationId::direct_chat(
+                                self.client.self_device_id(),
+                                dev.device_id,
+                            );
+                            need_convs |= self
+                                .conversations
+                                .iter()
+                                .any(|c| c.conv_id == chat && c.title != dev.nickname);
+                        }
+                        BlinkEvent::DeviceOffline(_) => {
                             need_devices = true;
                         }
                         BlinkEvent::DeviceRemoved(_) => {

@@ -61,7 +61,10 @@ impl BlinkApp {
                                     .font_semibold();
                             });
                         ui.column().fill().gap(2).children(|ui| {
-                            ui.text("BlinkIM Desktop").text_size(13).font_semibold();
+                            ui.text(self.client.device_name())
+                                .truncate()
+                                .text_size(13)
+                                .font_semibold();
                             ui.text(format!("Ed25519 · {self_fp}"))
                                 .mono()
                                 .text_size(11)
@@ -512,6 +515,31 @@ impl BlinkApp {
                         .children(|ui| {
                             ui.text(&identity_title).text_size(14).font_semibold();
 
+                            ui.text(self.i18n.t("settings-device-name")).text_size(13);
+                            ui.row().w_fill().items_center().gap(8).children(|ui| {
+                                ui.column().fill().children(|ui| {
+                                    ui.text_input(&mut self.device_name_input).w_fill();
+                                });
+                                let save = ui.button(self.i18n.t("action-save")).primary().clicked();
+                                let reset = ui
+                                    .button(self.i18n.t("action-reset-name"))
+                                    .outline()
+                                    .clicked();
+                                if save || reset {
+                                    let name = save.then(|| self.device_name_input.clone());
+                                    self.toast_msg = Some(match self.client.set_device_name(name) {
+                                        Ok(saved) => {
+                                            self.device_name_input = saved;
+                                            self.i18n.t("toast-name-saved")
+                                        }
+                                        Err(blink_core::BlinkError::InvalidArgument(_)) => {
+                                            self.i18n.t("invalid-device-name")
+                                        }
+                                        Err(error) => error.to_string(),
+                                    });
+                                }
+                            });
+
                             ui.row()
                                 .w_fill()
                                 .px(14)
@@ -521,8 +549,10 @@ impl BlinkApp {
                                 .bg(pal.surface_low)
                                 .border(1, pal.outline_variant)
                                 .children(|ui| {
-                                    ui.column().gap(2).children(|ui| {
-                                        ui.text("BlinkIM Desktop").font_semibold();
+                                    ui.column().fill().gap(2).children(|ui| {
+                                        ui.text(self.client.device_name())
+                                            .truncate()
+                                            .font_semibold();
                                         ui.text(format!("Ed25519 · {self_fp}"))
                                             .mono()
                                             .text_size(12)

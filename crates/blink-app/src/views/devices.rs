@@ -65,7 +65,9 @@ impl BlinkApp {
                         ui.text(&self_identity)
                             .text_size(11)
                             .text_color(pal.on_surface_variant);
-                        ui.text("BlinkIM Desktop").font_semibold();
+                        ui.text(self.client.device_name())
+                            .truncate()
+                            .font_semibold();
                         ui.text(format!("{self_fp} · :{}", local_addr.port()))
                             .mono()
                             .text_size(12)

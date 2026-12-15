@@ -43,6 +43,31 @@ pub struct BlinkConfig {
 }
 
 impl BlinkConfig {
+    pub fn system_device_name() -> String {
+        #[cfg(target_os = "macos")]
+        if let Ok(output) = std::process::Command::new("/usr/sbin/scutil")
+            .args(["--get", "ComputerName"])
+            .output()
+        {
+            let name = String::from_utf8_lossy(&output.stdout);
+            if output.status.success() && !name.trim().is_empty() {
+                return name.trim().to_owned();
+            }
+        }
+        #[cfg(unix)]
+        if let Ok(output) = std::process::Command::new("/bin/hostname").output() {
+            let name = String::from_utf8_lossy(&output.stdout);
+            if output.status.success() && !name.trim().is_empty() {
+                return name.trim().to_owned();
+            }
+        }
+        ["COMPUTERNAME", "HOSTNAME"]
+            .iter()
+            .filter_map(|key| std::env::var(key).ok())
+            .find(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| std::env::consts::OS.to_owned())
+    }
+
     /// Returns the OS-standard per-user data directory for BlinkIM:
     /// - Windows: `%LOCALAPPDATA%\BlinkIM`
     /// - macOS: `~/Library/Application Support/BlinkIM`
@@ -99,7 +124,7 @@ impl Default for BlinkConfig {
     fn default() -> Self {
         Self {
             data_dir: Self::default_data_dir().to_string_lossy().to_string(),
-            device_name: "BlinkIM-Device".to_string(),
+            device_name: Self::system_device_name(),
             listen_port: 0,
             auto_download_limit: DEFAULT_AUTO_DOWNLOAD_LIMIT,
             enable_lan_discovery: true,
@@ -290,6 +315,8 @@ struct ActiveDownload {
 }
 
 const TRANSFER_PROGRESS_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+// Allow three missed eight-second LAN beacons. Live QUIC routes have their own keepalive.
+const PEER_TIMEOUT_MS: u64 = 24_000;
 
 fn device_ui_changed(prev: Option<&DeviceInfo>, next: &DeviceInfo) -> bool {
     let Some(old) = prev else {
@@ -369,6 +396,7 @@ fn group_key_signing_bytes(
 pub struct BlinkClient {
     config: BlinkConfig,
     runtime: Runtime,
+    workers: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     identity: Arc<DeviceIdentity>,
     store: Arc<BlinkStore>,
     clock: Arc<HlcClock>,
@@ -425,7 +453,9 @@ impl BlinkClient {
 
         let self_device = DeviceInfo {
             device_id: identity.device_id(),
-            nickname: config.device_name.clone(),
+            nickname: store
+                .device_name_override(identity.device_id())?
+                .unwrap_or_else(|| config.device_name.clone()),
             ed25519_pub: identity.ed25519_public(),
             x25519_pub: identity.x25519_public(),
             trust_level: TrustLevel::SelfCluster,
@@ -482,6 +512,7 @@ impl BlinkClient {
         let client = Arc::new(Self {
             config,
             runtime,
+            workers: Mutex::new(Vec::new()),
             identity: identity.clone(),
             store: store.clone(),
             clock: clock.clone(),
@@ -499,7 +530,7 @@ impl BlinkClient {
         });
 
         let c_weak = Arc::downgrade(&client);
-        client.runtime.spawn(async move {
+        client.spawn_worker(async move {
             while let Some(ev) = inbound_rx.recv().await {
                 let Some(c) = c_weak.upgrade() else {
                     break;
@@ -508,10 +539,24 @@ impl BlinkClient {
             }
         });
 
+        // A failed dial can block the delivery loop for several seconds per peer.
+        // Keep presence independent of that loop, even while the app is suspended.
+        let weak = Arc::downgrade(&client);
+        client.spawn_worker(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+                let Some(c) = weak.upgrade() else { break };
+                if c.shutdown_flag.load(Ordering::Relaxed) {
+                    break;
+                }
+                c.expire_peers(current_wall_ms());
+            }
+        });
+
         // Retry lost acknowledgments on live connections, and proactively re-establish
         // dropped connections when pending messages are waiting for a known peer.
         let weak = Arc::downgrade(&client);
-        client.runtime.spawn(async move {
+        client.spawn_worker(async move {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(4)).await;
                 let Some(c) = weak.upgrade() else { break };
@@ -538,7 +583,7 @@ impl BlinkClient {
         // Background clipboard auto-sync loop (disabled in `:memory:` test mode)
         if !is_memory_mode {
             let c_clip = Arc::downgrade(&client);
-            client.runtime.spawn(async move {
+            client.spawn_worker(async move {
                 let mut last_seen_hash: Option<[u8; 32]> = None;
                 let mut ticker = tokio::time::interval(std::time::Duration::from_millis(1000));
                 ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -604,13 +649,71 @@ impl BlinkClient {
         self.auto_clipboard_sync.load(Ordering::Relaxed)
     }
 
+    // Workers that upgrade a weak client reference must release it before the
+    // caller drops the runtime or reopens the same database on Windows.
+    fn spawn_worker(&self, task: impl std::future::Future<Output = ()> + Send + 'static) {
+        let mut workers = self.workers.lock();
+        if !self.shutdown_flag.load(Ordering::Relaxed) {
+            workers.retain(|worker| !worker.is_finished());
+            workers.push(self.runtime.spawn(task));
+        }
+    }
+
     pub fn shutdown(&self) {
         self.shutdown_flag.store(true, Ordering::Relaxed);
+        let workers = std::mem::take(&mut *self.workers.lock());
+        for worker in &workers {
+            worker.abort();
+        }
         self.net.shutdown();
+        if tokio::runtime::Handle::try_current().is_err() {
+            self.runtime.block_on(async {
+                for worker in workers {
+                    let _ = worker.await;
+                }
+            });
+        }
     }
 
     pub fn on_app_lifecycle(&self, state: AppLifecycleState) {
         *self.lifecycle.write() = state;
+    }
+
+    pub fn device_name(&self) -> String {
+        self.net.device_name()
+    }
+
+    /// None clears the override and restores the platform name supplied at startup.
+    pub fn set_device_name(&self, name: Option<String>) -> BlinkResult<String> {
+        let effective = match name.as_deref() {
+            Some(value) => {
+                let value = value.trim();
+                if value.is_empty()
+                    || value.chars().count() > 60
+                    || value.chars().any(char::is_control)
+                {
+                    return Err(BlinkError::InvalidArgument("invalid device name".into()));
+                }
+                value.to_owned()
+            }
+            None => self.config.device_name.clone(),
+        };
+        self.store
+            .set_local_name(self.self_device_id(), &effective, name.is_some())?;
+        self.net.set_device_name(effective.clone());
+        let hb = self.build_heartbeat();
+        for id in self.discovered.read().keys() {
+            if let Some(addr) = self.net.peer_addr(*id) {
+                if self.net.connected_peer(addr) == Some(*id) {
+                    let net = self.net.clone();
+                    let hb = hb.clone();
+                    self.runtime.spawn(async move {
+                        let _ = net.send_control(addr, &hb).await;
+                    });
+                }
+            }
+        }
+        Ok(effective)
     }
 
     pub fn on_network_changed(&self) {
@@ -639,7 +742,7 @@ impl BlinkClient {
         let signature = self.identity.sign(&sig_payload).to_vec();
         ControlFrame::Heartbeat {
             device_id,
-            nickname: self.config.device_name.clone(),
+            nickname: self.device_name(),
             ed25519_pub,
             x25519_pub,
             os: PlatformOs::current(),
@@ -675,7 +778,23 @@ impl BlinkClient {
         Ok(())
     }
 
+    fn expire_peers(&self, now: u64) {
+        for (id, dev) in self.discovered.write().iter_mut() {
+            if dev.online
+                && now.saturating_sub(dev.last_seen_at) >= PEER_TIMEOUT_MS
+                && !self
+                    .net
+                    .peer_addr(*id)
+                    .is_some_and(|addr| self.net.connected_peer(addr) == Some(*id))
+            {
+                dev.online = false;
+                let _ = self.events_tx.send(BlinkEvent::DeviceOffline(*id));
+            }
+        }
+    }
+
     pub fn list_discovered_devices(&self) -> Vec<DeviceInfo> {
+        self.expire_peers(current_wall_ms());
         let mut merged: HashMap<DeviceId, DeviceInfo> = HashMap::new();
         if let Ok(stored) = self.store.list_devices() {
             for mut d in stored {
@@ -690,7 +809,13 @@ impl BlinkClient {
                 merged.insert(*id, dev.clone());
             }
         }
-        let mut list: Vec<DeviceInfo> = merged.into_values().collect();
+        let mut list: Vec<DeviceInfo> = merged
+            .into_values()
+            .filter(|d| {
+                d.device_id != self.self_device_id()
+                    && (d.online || d.trust_level != TrustLevel::Unverified)
+            })
+            .collect();
         list.sort_by(|a, b| {
             b.online
                 .cmp(&a.online)
@@ -1737,7 +1862,7 @@ impl BlinkClient {
 
     fn retry_pending(self: &Arc<Self>, id: DeviceId, addr: SocketAddr) {
         let weak = Arc::downgrade(self);
-        self.runtime.spawn(async move {
+        self.spawn_worker(async move {
             let mut cursor = 0;
             loop {
                 let Some(c) = weak.upgrade() else { break };
@@ -2033,7 +2158,7 @@ impl BlinkClient {
                 // our current listening port before it can send a reply.
                 let new_route = previous
                     .as_ref()
-                    .is_none_or(|old| old.last_ip != dev.last_ip || old.port != dev.port);
+                    .is_none_or(|old| !old.online || old.last_ip != dev.last_ip || old.port != dev.port);
                 // The endpoint can survive an interruption at the same IP and
                 // port even though its previous QUIC connection is gone.
                 let reconnect = self
@@ -2632,6 +2757,134 @@ mod tests {
         let (client_b, adapt_b) = start_test_node("Bob-Phone");
         connect_pair(&client_a, &client_b);
         (client_a, client_b, adapt_a, adapt_b)
+    }
+
+    #[test]
+    fn device_name_override_persists_until_reset() {
+        let path = std::env::temp_dir().join(format!("blink-name-{}", uuid::Uuid::now_v7()));
+        let mut config = BlinkConfig {
+            data_dir: path.to_string_lossy().into_owned(),
+            enable_lan_discovery: false,
+            ..BlinkConfig::default()
+        };
+        let adapters = Arc::new(MemoryAdapters::default());
+        let client = BlinkClient::start(config.clone(), adapters.clone()).unwrap();
+        assert_eq!(client.device_name(), BlinkConfig::system_device_name());
+        let id = client.self_device_id();
+        assert_eq!(
+            client.set_device_name(Some("  工作电脑  ".into())).unwrap(),
+            "工作电脑"
+        );
+        for invalid in [" ".to_owned(), "a\nb".to_owned(), "字".repeat(61)] {
+            assert!(client.set_device_name(Some(invalid)).is_err());
+        }
+        assert_eq!(
+            client.store.get_device(id).unwrap().unwrap().nickname,
+            "工作电脑"
+        );
+        client.shutdown();
+        drop(client);
+
+        config.device_name = "System B".into();
+        let client = BlinkClient::start(config.clone(), adapters.clone()).unwrap();
+        assert_eq!(client.device_name(), "工作电脑");
+        assert_eq!(client.set_device_name(None).unwrap(), "System B");
+        client.shutdown();
+        drop(client);
+
+        config.device_name = "System C".into();
+        let client = BlinkClient::start(config, adapters).unwrap();
+        assert_eq!(client.self_device_id(), id);
+        assert_eq!(client.device_name(), "System C");
+        client.shutdown();
+        drop(client);
+        std::fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn name_changes_reach_connected_peer_and_direct_chat() {
+        let (a, b, _, _) = start_test_pair();
+        let id = a.self_device_id();
+        wait_for(&b, || {
+            b.list_discovered_devices()
+                .iter()
+                .any(|d| d.device_id == id && d.online)
+        });
+        let chat = b.open_direct_chat(id).unwrap();
+        for (name, expected) in [
+            (Some("New name".into()), "New name"),
+            (None, "Alice-Desktop"),
+        ] {
+            a.set_device_name(name).unwrap();
+            wait_for(&b, || {
+                b.list_discovered_devices()
+                    .iter()
+                    .any(|d| d.nickname == expected)
+            });
+            assert!(b
+                .list_conversations()
+                .unwrap()
+                .iter()
+                .any(|c| c.conv_id == chat.conv_id && c.title == expected));
+        }
+        b.expire_peers(current_wall_ms() + PEER_TIMEOUT_MS);
+        assert!(b.list_discovered_devices()[0].online);
+        a.shutdown();
+        b.shutdown();
+    }
+
+    #[test]
+    fn only_trusted_offline_peers_remain_visible() {
+        let (client, _) = start_test_node("local");
+        let mut events = client.subscribe_channel();
+        let mut peer = client
+            .store
+            .get_device(client.self_device_id())
+            .unwrap()
+            .unwrap();
+        peer.is_self = false;
+        let seen = current_wall_ms();
+        peer.last_seen_at = seen;
+        for (index, trust) in [
+            TrustLevel::Verified,
+            TrustLevel::SelfCluster,
+            TrustLevel::Unverified,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            peer.device_id = DeviceId::from_ed25519_pub(&[index as u8; 32]);
+            peer.trust_level = trust;
+            client.store.upsert_device(&peer).unwrap();
+        }
+        let stored = client.list_discovered_devices();
+        assert_eq!(stored.len(), 2);
+        assert!(stored
+            .iter()
+            .all(|d| !d.online && d.trust_level != TrustLevel::Unverified));
+        peer.online = true;
+        client
+            .discovered
+            .write()
+            .insert(peer.device_id, peer.clone());
+        client.expire_peers(seen + PEER_TIMEOUT_MS - 1);
+        assert_eq!(
+            client
+                .list_discovered_devices()
+                .iter()
+                .filter(|d| d.online)
+                .count(),
+            1
+        );
+        client.expire_peers(seen + PEER_TIMEOUT_MS);
+        assert!(
+            matches!(events.try_recv(), Ok(BlinkEvent::DeviceOffline(id)) if id == peer.device_id)
+        );
+        assert_eq!(client.list_discovered_devices().len(), 2);
+        assert!(client.store.get_device(peer.device_id).unwrap().is_some());
+        client.expire_peers(seen + PEER_TIMEOUT_MS + 1000);
+        assert!(events.try_recv().is_err());
+        client.shutdown();
     }
 
     #[test]

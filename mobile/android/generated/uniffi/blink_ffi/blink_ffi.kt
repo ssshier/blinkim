@@ -847,6 +847,10 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -888,6 +892,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_delete_conversation(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_blobs(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -934,6 +940,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_auto_clipboard_sync(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1072,6 +1080,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_blobs(
@@ -1117,6 +1127,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_auto_clipboard_sync(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown(
     ): Short
@@ -1174,6 +1186,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation() != 33305.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131.toShort()) {
@@ -1243,6 +1258,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_auto_clipboard_sync() != 31143.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name() != 48803.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown() != 48477.toShort()) {
@@ -1691,6 +1709,8 @@ public interface FfiBlinkClientInterface {
     
     fun `deleteConversation`(`convId`: kotlin.ByteArray)
     
+    fun `deviceName`(): kotlin.String
+
     fun `inviteToGroup`(`convId`: kotlin.ByteArray, `memberIds`: List<kotlin.ByteArray>): List<kotlin.ByteArray>
     
     fun `listBlobs`(`limit`: kotlin.UInt): List<FfiBlobRecord>
@@ -1737,6 +1757,8 @@ public interface FfiBlinkClientInterface {
     
     fun `setAutoClipboardSync`(`enabled`: kotlin.Boolean)
     
+    fun `setDeviceName`(`name`: kotlin.String?): kotlin.String
+
     fun `shutdown`()
     
     fun `startPairing`(`deviceId`: kotlin.ByteArray): kotlin.String
@@ -1913,6 +1935,18 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     
     
+
+    override fun `deviceName`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(
+        it, _status)
+}
+    }
+    )
+    }
+
 
     
     @Throws(FfiBlinkException::class)override fun `inviteToGroup`(`convId`: kotlin.ByteArray, `memberIds`: List<kotlin.ByteArray>): List<kotlin.ByteArray> {
@@ -2198,6 +2232,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     
     
+
+
+    @Throws(FfiBlinkException::class)override fun `setDeviceName`(`name`: kotlin.String?): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(
+        it, FfiConverterOptionalString.lower(`name`),_status)
+}
+    }
+    )
+    }
+
 
     override fun `shutdown`()
         = 
@@ -2498,6 +2545,7 @@ public object FfiConverterTypeFfiConversationSummary: FfiConverterRustBuffer<Ffi
 
 data class FfiDeviceInfo (
     var `deviceId`: kotlin.ByteArray, 
+    var `directChatId`: kotlin.ByteArray,
     var `shortFingerprint`: kotlin.String, 
     var `nickname`: kotlin.String, 
     var `trustLevel`: kotlin.UByte, 
@@ -2517,6 +2565,7 @@ public object FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer<FfiDeviceInf
     override fun read(buf: ByteBuffer): FfiDeviceInfo {
         return FfiDeviceInfo(
             FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterUByte.read(buf),
@@ -2529,6 +2578,7 @@ public object FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer<FfiDeviceInf
 
     override fun allocationSize(value: FfiDeviceInfo) = (
             FfiConverterByteArray.allocationSize(value.`deviceId`) +
+            FfiConverterByteArray.allocationSize(value.`directChatId`) +
             FfiConverterString.allocationSize(value.`shortFingerprint`) +
             FfiConverterString.allocationSize(value.`nickname`) +
             FfiConverterUByte.allocationSize(value.`trustLevel`) +
@@ -2540,6 +2590,7 @@ public object FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer<FfiDeviceInf
 
     override fun write(value: FfiDeviceInfo, buf: ByteBuffer) {
             FfiConverterByteArray.write(value.`deviceId`, buf)
+            FfiConverterByteArray.write(value.`directChatId`, buf)
             FfiConverterString.write(value.`shortFingerprint`, buf)
             FfiConverterString.write(value.`nickname`, buf)
             FfiConverterUByte.write(value.`trustLevel`, buf)
@@ -2795,6 +2846,11 @@ public object FfiConverterTypeFfiBlinkError : FfiConverterRustBuffer<FfiBlinkExc
 
 sealed class FfiBlinkEvent {
     
+    data class DeviceOffline(
+        val `deviceId`: kotlin.ByteArray) : FfiBlinkEvent() {
+        companion object
+    }
+
     data class DeviceDiscovered(
         val `device`: FfiDeviceInfo) : FfiBlinkEvent() {
         companion object
@@ -2871,45 +2927,48 @@ sealed class FfiBlinkEvent {
 public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEvent>{
     override fun read(buf: ByteBuffer): FfiBlinkEvent {
         return when(buf.getInt()) {
-            1 -> FfiBlinkEvent.DeviceDiscovered(
+            1 -> FfiBlinkEvent.DeviceOffline(
+                FfiConverterByteArray.read(buf),
+                )
+            2 -> FfiBlinkEvent.DeviceDiscovered(
                 FfiConverterTypeFfiDeviceInfo.read(buf),
                 )
-            2 -> FfiBlinkEvent.PairingRequested(
+            3 -> FfiBlinkEvent.PairingRequested(
                 FfiConverterByteArray.read(buf),
                 FfiConverterString.read(buf),
                 )
-            3 -> FfiBlinkEvent.PairingFailed(
+            4 -> FfiBlinkEvent.PairingFailed(
                 FfiConverterByteArray.read(buf),
                 )
-            4 -> FfiBlinkEvent.DeviceVerified(
+            5 -> FfiBlinkEvent.DeviceVerified(
                 FfiConverterByteArray.read(buf),
                 FfiConverterUByte.read(buf),
                 )
-            5 -> FfiBlinkEvent.ConversationUpdated(
+            6 -> FfiBlinkEvent.ConversationUpdated(
                 FfiConverterTypeFfiConversationSummary.read(buf),
                 )
-            6 -> FfiBlinkEvent.MessageReceived(
+            7 -> FfiBlinkEvent.MessageReceived(
                 FfiConverterTypeFfiMessageView.read(buf),
                 )
-            7 -> FfiBlinkEvent.MessageStateChanged(
+            8 -> FfiBlinkEvent.MessageStateChanged(
                 FfiConverterByteArray.read(buf),
                 FfiConverterByteArray.read(buf),
                 FfiConverterUByte.read(buf),
                 )
-            8 -> FfiBlinkEvent.MessageRecalled(
+            9 -> FfiBlinkEvent.MessageRecalled(
                 FfiConverterByteArray.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            9 -> FfiBlinkEvent.ReactionUpdated(
+            10 -> FfiBlinkEvent.ReactionUpdated(
                 FfiConverterByteArray.read(buf),
                 FfiConverterByteArray.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            10 -> FfiBlinkEvent.ClipboardSynced(
+            11 -> FfiBlinkEvent.ClipboardSynced(
                 FfiConverterTypeFfiClipboardItemRecord.read(buf),
                 )
-            11 -> FfiBlinkEvent.TransferProgress(
+            12 -> FfiBlinkEvent.TransferProgress(
                 FfiConverterByteArray.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
@@ -2919,6 +2978,13 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
     }
 
     override fun allocationSize(value: FfiBlinkEvent) = when(value) {
+        is FfiBlinkEvent.DeviceOffline -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`deviceId`)
+            )
+        }
         is FfiBlinkEvent.DeviceDiscovered -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -3010,53 +3076,58 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
 
     override fun write(value: FfiBlinkEvent, buf: ByteBuffer) {
         when(value) {
-            is FfiBlinkEvent.DeviceDiscovered -> {
+            is FfiBlinkEvent.DeviceOffline -> {
                 buf.putInt(1)
+                FfiConverterByteArray.write(value.`deviceId`, buf)
+                Unit
+            }
+            is FfiBlinkEvent.DeviceDiscovered -> {
+                buf.putInt(2)
                 FfiConverterTypeFfiDeviceInfo.write(value.`device`, buf)
                 Unit
             }
             is FfiBlinkEvent.PairingRequested -> {
-                buf.putInt(2)
+                buf.putInt(3)
                 FfiConverterByteArray.write(value.`deviceId`, buf)
                 FfiConverterString.write(value.`shortFingerprint`, buf)
                 Unit
             }
             is FfiBlinkEvent.PairingFailed -> {
-                buf.putInt(3)
+                buf.putInt(4)
                 FfiConverterByteArray.write(value.`deviceId`, buf)
                 Unit
             }
             is FfiBlinkEvent.DeviceVerified -> {
-                buf.putInt(4)
+                buf.putInt(5)
                 FfiConverterByteArray.write(value.`deviceId`, buf)
                 FfiConverterUByte.write(value.`trustLevel`, buf)
                 Unit
             }
             is FfiBlinkEvent.ConversationUpdated -> {
-                buf.putInt(5)
+                buf.putInt(6)
                 FfiConverterTypeFfiConversationSummary.write(value.`conversation`, buf)
                 Unit
             }
             is FfiBlinkEvent.MessageReceived -> {
-                buf.putInt(6)
+                buf.putInt(7)
                 FfiConverterTypeFfiMessageView.write(value.`message`, buf)
                 Unit
             }
             is FfiBlinkEvent.MessageStateChanged -> {
-                buf.putInt(7)
+                buf.putInt(8)
                 FfiConverterByteArray.write(value.`convId`, buf)
                 FfiConverterByteArray.write(value.`msgId`, buf)
                 FfiConverterUByte.write(value.`state`, buf)
                 Unit
             }
             is FfiBlinkEvent.MessageRecalled -> {
-                buf.putInt(8)
+                buf.putInt(9)
                 FfiConverterByteArray.write(value.`convId`, buf)
                 FfiConverterByteArray.write(value.`msgId`, buf)
                 Unit
             }
             is FfiBlinkEvent.ReactionUpdated -> {
-                buf.putInt(9)
+                buf.putInt(10)
                 FfiConverterByteArray.write(value.`convId`, buf)
                 FfiConverterByteArray.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`emoji`, buf)
@@ -3064,12 +3135,12 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 Unit
             }
             is FfiBlinkEvent.ClipboardSynced -> {
-                buf.putInt(10)
+                buf.putInt(11)
                 FfiConverterTypeFfiClipboardItemRecord.write(value.`item`, buf)
                 Unit
             }
             is FfiBlinkEvent.TransferProgress -> {
-                buf.putInt(11)
+                buf.putInt(12)
                 FfiConverterByteArray.write(value.`blake3Hash`, buf)
                 FfiConverterUInt.write(value.`receivedChunks`, buf)
                 FfiConverterUInt.write(value.`totalChunks`, buf)

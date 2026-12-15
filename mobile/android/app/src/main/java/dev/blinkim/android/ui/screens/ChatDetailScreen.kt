@@ -234,17 +234,19 @@ fun ChatDetailScreen(
                             )
                         }
                     }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 1.dp, y = 1.dp)
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(palette.glassTop)
-                            .padding(1.5.dp)
-                            .clip(CircleShape)
-                            .background(palette.success),
-                    )
+                    if (conv != null && state.isPeerOnline(conv.convId)) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 1.dp, y = 1.dp)
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(palette.glassTop)
+                                .padding(1.5.dp)
+                                .clip(CircleShape)
+                                .background(palette.success),
+                        )
+                    }
                 }
 
                 Column(

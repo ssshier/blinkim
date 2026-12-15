@@ -35,6 +35,7 @@ pub struct FfiBlinkConfig {
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiDeviceInfo {
     pub device_id: Vec<u8>,
+    pub direct_chat_id: Vec<u8>,
     pub short_fingerprint: String,
     pub nickname: String,
     pub trust_level: u8,
@@ -119,6 +120,9 @@ pub enum FfiAppLifecycleState {
 
 #[derive(Clone, Debug, uniffi::Enum)]
 pub enum FfiBlinkEvent {
+    DeviceOffline {
+        device_id: Vec<u8>,
+    },
     DeviceDiscovered {
         device: FfiDeviceInfo,
     },
@@ -200,9 +204,12 @@ impl PlatformAdapters for AdapterBridge {
     }
 }
 
-fn map_device(d: &blink_core::DeviceInfo) -> FfiDeviceInfo {
+fn map_device(d: &blink_core::DeviceInfo, local: DeviceId) -> FfiDeviceInfo {
     FfiDeviceInfo {
         device_id: d.device_id.as_bytes().to_vec(),
+        direct_chat_id: ConversationId::direct_chat(local, d.device_id)
+            .as_bytes()
+            .to_vec(),
         short_fingerprint: d.device_id.short_fingerprint(),
         nickname: d.nickname.clone(),
         trust_level: d.trust_level as u8,
@@ -322,9 +329,14 @@ struct ListenerBridge(Box<dyn FfiBlinkEventListener>, std::sync::Weak<BlinkClien
 impl BlinkEventListener for ListenerBridge {
     fn on_event(&self, event: BlinkEvent) {
         let mapped = match event {
-            BlinkEvent::DeviceDiscovered(d) => FfiBlinkEvent::DeviceDiscovered {
-                device: map_device(&d),
-            },
+            BlinkEvent::DeviceDiscovered(d) => {
+                let Some(client) = self.1.upgrade() else {
+                    return;
+                };
+                FfiBlinkEvent::DeviceDiscovered {
+                    device: map_device(&d, client.self_device_id()),
+                }
+            }
             BlinkEvent::PairingRequested { device_id } => FfiBlinkEvent::PairingRequested {
                 device_id: device_id.as_bytes().to_vec(),
                 short_fingerprint: device_id.short_fingerprint(),
@@ -386,8 +398,10 @@ impl BlinkEventListener for ListenerBridge {
                 received_chunks,
                 total_chunks,
             },
-            BlinkEvent::DeviceOffline(_)
-            | BlinkEvent::DeviceRemoved(_)
+            BlinkEvent::DeviceOffline(id) => FfiBlinkEvent::DeviceOffline {
+                device_id: id.as_bytes().to_vec(),
+            },
+            BlinkEvent::DeviceRemoved(_)
             | BlinkEvent::ConversationDeleted(_) => return,
         };
         self.0.on_event(mapped);
@@ -442,6 +456,14 @@ impl FfiBlinkClient {
         self.inner.self_fingerprint()
     }
 
+    pub fn device_name(&self) -> String {
+        self.inner.device_name()
+    }
+
+    pub fn set_device_name(&self, name: Option<String>) -> Result<String, FfiBlinkError> {
+        Ok(self.inner.set_device_name(name)?)
+    }
+
     pub fn local_port(&self) -> u16 {
         self.inner.local_addr().port()
     }
@@ -463,7 +485,7 @@ impl FfiBlinkClient {
         self.inner
             .list_discovered_devices()
             .iter()
-            .map(map_device)
+            .map(|device| map_device(device, self.inner.self_device_id()))
             .collect()
     }
 

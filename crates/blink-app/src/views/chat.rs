@@ -225,7 +225,7 @@ impl BlinkApp {
                             ui.spacer();
                             ui.text(format!(
                                 "● {} {lan_online_suffix}",
-                                self.discovered_devices.len()
+                                self.discovered_devices.iter().filter(|d| d.online).count()
                             ))
                             .mono()
                             .text_size(11)
@@ -233,7 +233,7 @@ impl BlinkApp {
                             .text_color(pal.success);
                         });
 
-                        if let Some(dev) = self.discovered_devices.first() {
+                        if let Some(dev) = self.discovered_devices.iter().find(|d| d.online) {
                             ui.row()
                                 .w_fill()
                                 .p(8)
@@ -1401,7 +1401,7 @@ impl BlinkApp {
                             .font_semibold();
                             for m in &self.active_members {
                                 let member_name = if *m == self_id {
-                                    "BlinkIM Desktop".to_string()
+                                    self.client.device_name()
                                 } else {
                                     self.discovered_devices
                                         .iter()

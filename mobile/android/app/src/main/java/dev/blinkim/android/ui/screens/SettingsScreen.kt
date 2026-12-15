@@ -31,10 +31,16 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +63,7 @@ import dev.blinkim.android.ui.theme.ThemeMode
 @Composable
 fun SettingsScreen(
     state: BlinkUiState,
+    onSetDeviceName: (String?) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSelectAccent: (DshAccent) -> Unit,
     onSelectLocale: (BlinkLocale) -> Unit,
@@ -79,6 +86,9 @@ fun SettingsScreen(
         ) {
             // 1. Self Identity Glass Card (matching reference _1)
             item(key = "self_identity") {
+                var draft by rememberSaveable(state.deviceName) { mutableStateOf(state.deviceName) }
+                val name = draft.trim()
+                val valid = name.codePointCount(0, name.length) in 1..60 && name.none { it.isISOControl() }
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 18.dp,
@@ -132,6 +142,34 @@ fun SettingsScreen(
                         )
                     }
                     Spacer(Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        label = { Text(strings.deviceNameLabel) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        isError = state.isReady && !valid,
+                        enabled = state.isReady,
+                    )
+                    if (state.isReady && !valid) {
+                        Text(strings.invalidName, color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            enabled = state.isReady,
+                            onClick = {
+                                draft = state.deviceName
+                                onSetDeviceName(null)
+                            },
+                        ) { Text(strings.resetName) }
+                        TextButton(
+                            enabled = state.isReady && valid && name != state.deviceName,
+                            onClick = { onSetDeviceName(name) },
+                        ) { Text(strings.saveName) }
+                    }
                     Button(
                         onClick = onCopyFingerprint,
                         shape = CircleShape,

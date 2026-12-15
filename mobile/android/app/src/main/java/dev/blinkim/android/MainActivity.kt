@@ -251,6 +251,7 @@ private fun BlinkRootApp(
                         )
                         BlinkTab.SETTINGS -> SettingsScreen(
                             state = state,
+                            onSetDeviceName = vm::setDeviceName,
                             onSelectThemeMode = { vm.setThemeMode(it) },
                             onSelectAccent = { vm.setAccent(it) },
                             onSelectLocale = { vm.setLocale(it) },

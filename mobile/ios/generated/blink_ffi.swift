@@ -562,6 +562,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func deleteConversation(convId: Data) throws 
     
+    func deviceName()  -> String
+
     func inviteToGroup(convId: Data, memberIds: [Data]) throws  -> [Data]
     
     func listBlobs(limit: UInt32) throws  -> [FfiBlobRecord]
@@ -608,6 +610,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func setAutoClipboardSync(enabled: Bool) 
     
+    func setDeviceName(name: String?) throws  -> String
+
     func shutdown() 
     
     func startPairing(deviceId: Data) throws  -> String
@@ -731,6 +735,13 @@ open func deleteConversation(convId: Data)throws  {try rustCallWithError(FfiConv
 }
 }
     
+open func deviceName() -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(self.uniffiClonePointer(),$0
+    )
+})
+}
+
 open func inviteToGroup(convId: Data, memberIds: [Data])throws  -> [Data] {
     return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(self.uniffiClonePointer(),
@@ -918,6 +929,14 @@ open func setAutoClipboardSync(enabled: Bool) {try! rustCall() {
 }
 }
     
+open func setDeviceName(name: String?)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(self.uniffiClonePointer(),
+        FfiConverterOptionString.lower(name),$0
+    )
+})
+}
+
 open func shutdown() {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(self.uniffiClonePointer(),$0
     )
@@ -1411,6 +1430,7 @@ public func FfiConverterTypeFfiConversationSummary_lower(_ value: FfiConversatio
 
 public struct FfiDeviceInfo {
     public var deviceId: Data
+    public var directChatId: Data
     public var shortFingerprint: String
     public var nickname: String
     public var trustLevel: UInt8
@@ -1421,8 +1441,9 @@ public struct FfiDeviceInfo {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(deviceId: Data, shortFingerprint: String, nickname: String, trustLevel: UInt8, osName: String, lastIp: String?, port: UInt16, online: Bool) {
+    public init(deviceId: Data, directChatId: Data, shortFingerprint: String, nickname: String, trustLevel: UInt8, osName: String, lastIp: String?, port: UInt16, online: Bool) {
         self.deviceId = deviceId
+        self.directChatId = directChatId
         self.shortFingerprint = shortFingerprint
         self.nickname = nickname
         self.trustLevel = trustLevel
@@ -1438,6 +1459,9 @@ public struct FfiDeviceInfo {
 extension FfiDeviceInfo: Equatable, Hashable {
     public static func ==(lhs: FfiDeviceInfo, rhs: FfiDeviceInfo) -> Bool {
         if lhs.deviceId != rhs.deviceId {
+            return false
+        }
+        if lhs.directChatId != rhs.directChatId {
             return false
         }
         if lhs.shortFingerprint != rhs.shortFingerprint {
@@ -1466,6 +1490,7 @@ extension FfiDeviceInfo: Equatable, Hashable {
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(deviceId)
+        hasher.combine(directChatId)
         hasher.combine(shortFingerprint)
         hasher.combine(nickname)
         hasher.combine(trustLevel)
@@ -1485,6 +1510,7 @@ public struct FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer {
         return
             try FfiDeviceInfo(
                 deviceId: FfiConverterData.read(from: &buf), 
+                directChatId: FfiConverterData.read(from: &buf),
                 shortFingerprint: FfiConverterString.read(from: &buf), 
                 nickname: FfiConverterString.read(from: &buf), 
                 trustLevel: FfiConverterUInt8.read(from: &buf), 
@@ -1497,6 +1523,7 @@ public struct FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer {
 
     public static func write(_ value: FfiDeviceInfo, into buf: inout [UInt8]) {
         FfiConverterData.write(value.deviceId, into: &buf)
+        FfiConverterData.write(value.directChatId, into: &buf)
         FfiConverterString.write(value.shortFingerprint, into: &buf)
         FfiConverterString.write(value.nickname, into: &buf)
         FfiConverterUInt8.write(value.trustLevel, into: &buf)
@@ -1961,6 +1988,8 @@ extension FfiBlinkError: Foundation.LocalizedError {
 
 public enum FfiBlinkEvent {
     
+    case deviceOffline(deviceId: Data
+    )
     case deviceDiscovered(device: FfiDeviceInfo
     )
     case pairingRequested(deviceId: Data, shortFingerprint: String
@@ -1996,37 +2025,40 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
-        case 1: return .deviceDiscovered(device: try FfiConverterTypeFfiDeviceInfo.read(from: &buf)
+        case 1: return .deviceOffline(deviceId: try FfiConverterData.read(from: &buf)
         )
         
-        case 2: return .pairingRequested(deviceId: try FfiConverterData.read(from: &buf), shortFingerprint: try FfiConverterString.read(from: &buf)
+        case 2: return .deviceDiscovered(device: try FfiConverterTypeFfiDeviceInfo.read(from: &buf)
         )
         
-        case 3: return .pairingFailed(deviceId: try FfiConverterData.read(from: &buf)
+        case 3: return .pairingRequested(deviceId: try FfiConverterData.read(from: &buf), shortFingerprint: try FfiConverterString.read(from: &buf)
         )
         
-        case 4: return .deviceVerified(deviceId: try FfiConverterData.read(from: &buf), trustLevel: try FfiConverterUInt8.read(from: &buf)
+        case 4: return .pairingFailed(deviceId: try FfiConverterData.read(from: &buf)
         )
         
-        case 5: return .conversationUpdated(conversation: try FfiConverterTypeFfiConversationSummary.read(from: &buf)
+        case 5: return .deviceVerified(deviceId: try FfiConverterData.read(from: &buf), trustLevel: try FfiConverterUInt8.read(from: &buf)
         )
         
-        case 6: return .messageReceived(message: try FfiConverterTypeFfiMessageView.read(from: &buf)
+        case 6: return .conversationUpdated(conversation: try FfiConverterTypeFfiConversationSummary.read(from: &buf)
         )
         
-        case 7: return .messageStateChanged(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf), state: try FfiConverterUInt8.read(from: &buf)
+        case 7: return .messageReceived(message: try FfiConverterTypeFfiMessageView.read(from: &buf)
         )
         
-        case 8: return .messageRecalled(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf)
+        case 8: return .messageStateChanged(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf), state: try FfiConverterUInt8.read(from: &buf)
         )
         
-        case 9: return .reactionUpdated(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf), emoji: try FfiConverterString.read(from: &buf), senderId: try FfiConverterData.read(from: &buf)
+        case 9: return .messageRecalled(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf)
         )
         
-        case 10: return .clipboardSynced(item: try FfiConverterTypeFfiClipboardItemRecord.read(from: &buf)
+        case 10: return .reactionUpdated(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf), emoji: try FfiConverterString.read(from: &buf), senderId: try FfiConverterData.read(from: &buf)
         )
         
-        case 11: return .transferProgress(blake3Hash: try FfiConverterData.read(from: &buf), receivedChunks: try FfiConverterUInt32.read(from: &buf), totalChunks: try FfiConverterUInt32.read(from: &buf)
+        case 11: return .clipboardSynced(item: try FfiConverterTypeFfiClipboardItemRecord.read(from: &buf)
+        )
+
+        case 12: return .transferProgress(blake3Hash: try FfiConverterData.read(from: &buf), receivedChunks: try FfiConverterUInt32.read(from: &buf), totalChunks: try FfiConverterUInt32.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -2037,53 +2069,58 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         switch value {
         
         
-        case let .deviceDiscovered(device):
+        case let .deviceOffline(deviceId):
             writeInt(&buf, Int32(1))
+            FfiConverterData.write(deviceId, into: &buf)
+
+
+        case let .deviceDiscovered(device):
+            writeInt(&buf, Int32(2))
             FfiConverterTypeFfiDeviceInfo.write(device, into: &buf)
             
         
         case let .pairingRequested(deviceId,shortFingerprint):
-            writeInt(&buf, Int32(2))
+            writeInt(&buf, Int32(3))
             FfiConverterData.write(deviceId, into: &buf)
             FfiConverterString.write(shortFingerprint, into: &buf)
             
         
         case let .pairingFailed(deviceId):
-            writeInt(&buf, Int32(3))
+            writeInt(&buf, Int32(4))
             FfiConverterData.write(deviceId, into: &buf)
             
         
         case let .deviceVerified(deviceId,trustLevel):
-            writeInt(&buf, Int32(4))
+            writeInt(&buf, Int32(5))
             FfiConverterData.write(deviceId, into: &buf)
             FfiConverterUInt8.write(trustLevel, into: &buf)
             
         
         case let .conversationUpdated(conversation):
-            writeInt(&buf, Int32(5))
+            writeInt(&buf, Int32(6))
             FfiConverterTypeFfiConversationSummary.write(conversation, into: &buf)
             
         
         case let .messageReceived(message):
-            writeInt(&buf, Int32(6))
+            writeInt(&buf, Int32(7))
             FfiConverterTypeFfiMessageView.write(message, into: &buf)
             
         
         case let .messageStateChanged(convId,msgId,state):
-            writeInt(&buf, Int32(7))
+            writeInt(&buf, Int32(8))
             FfiConverterData.write(convId, into: &buf)
             FfiConverterData.write(msgId, into: &buf)
             FfiConverterUInt8.write(state, into: &buf)
             
         
         case let .messageRecalled(convId,msgId):
-            writeInt(&buf, Int32(8))
+            writeInt(&buf, Int32(9))
             FfiConverterData.write(convId, into: &buf)
             FfiConverterData.write(msgId, into: &buf)
             
         
         case let .reactionUpdated(convId,msgId,emoji,senderId):
-            writeInt(&buf, Int32(9))
+            writeInt(&buf, Int32(10))
             FfiConverterData.write(convId, into: &buf)
             FfiConverterData.write(msgId, into: &buf)
             FfiConverterString.write(emoji, into: &buf)
@@ -2091,12 +2128,12 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
             
         
         case let .clipboardSynced(item):
-            writeInt(&buf, Int32(10))
+            writeInt(&buf, Int32(11))
             FfiConverterTypeFfiClipboardItemRecord.write(item, into: &buf)
             
         
         case let .transferProgress(blake3Hash,receivedChunks,totalChunks):
-            writeInt(&buf, Int32(11))
+            writeInt(&buf, Int32(12))
             FfiConverterData.write(blake3Hash, into: &buf)
             FfiConverterUInt32.write(receivedChunks, into: &buf)
             FfiConverterUInt32.write(totalChunks, into: &buf)
@@ -2739,6 +2776,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation() != 33305) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2806,6 +2846,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_auto_clipboard_sync() != 31143) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name() != 48803) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown() != 48477) {

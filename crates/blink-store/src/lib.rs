@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS devices (
     last_seen_at    INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS local_device_names (
+    device_id BLOB PRIMARY KEY REFERENCES devices(device_id) ON DELETE CASCADE,
+    name TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS conversations (
     conv_id         BLOB PRIMARY KEY,
     conv_type       INTEGER NOT NULL,
@@ -356,6 +361,41 @@ impl BlinkStore {
         Ok(())
     }
 
+    pub fn device_name_override(&self, id: DeviceId) -> BlinkResult<Option<String>> {
+        self.conn
+            .lock()
+            .query_row(
+                "SELECT name FROM local_device_names WHERE device_id = ?1",
+                [id.as_bytes().as_slice()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
+    pub fn set_local_name(&self, id: DeviceId, name: &str, custom: bool) -> BlinkResult<()> {
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let key = id.as_bytes().as_slice();
+        tx.execute(
+            "UPDATE devices SET nickname = ?2 WHERE device_id = ?1 AND is_self = 1",
+            params![key, name],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        if custom {
+            tx.execute(
+                "INSERT OR REPLACE INTO local_device_names VALUES (?1, ?2)",
+                params![key, name],
+            )
+        } else {
+            tx.execute("DELETE FROM local_device_names WHERE device_id = ?1", [key])
+        }
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.commit().map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
     pub fn set_device_trust(&self, device_id: DeviceId, level: TrustLevel) -> BlinkResult<()> {
         let conn = self.conn.lock();
         conn.execute(
@@ -551,7 +591,12 @@ impl BlinkStore {
         let conn = self.conn.lock();
         let mut stmt = conn
             .prepare(
-                "SELECT c.conv_id, c.conv_type, c.title, c.current_epoch, c.pinned, c.muted,
+                "SELECT c.conv_id, c.conv_type,
+                        COALESCE((SELECT d.nickname FROM conversation_members cm
+                                  JOIN devices d ON d.device_id = cm.device_id
+                                  WHERE c.conv_type = 0 AND cm.conv_id = c.conv_id AND d.is_self = 0
+                                  LIMIT 1), c.title),
+                        c.current_epoch, c.pinned, c.muted,
                         c.unread_count, c.last_msg_hlc, c.updated_at,
                         (SELECT m.body_json FROM messages m WHERE m.conv_id = c.conv_id ORDER BY m.hlc_ts DESC LIMIT 1)
                  FROM conversations c
