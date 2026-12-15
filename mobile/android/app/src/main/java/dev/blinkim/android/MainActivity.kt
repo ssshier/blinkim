@@ -1,10 +1,14 @@
 package dev.blinkim.android
 
+import android.content.Intent
 import android.os.Bundle
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -54,6 +59,7 @@ import dev.blinkim.android.ui.screens.DevicesScreen
 import dev.blinkim.android.ui.screens.SettingsScreen
 import dev.blinkim.android.ui.theme.BlinkTheme
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
+import kotlinx.coroutines.flow.first
 import uniffi.blink_ffi.FfiAppLifecycleState
 import uniffi.blink_ffi.FfiConversationSummary
 
@@ -90,8 +96,30 @@ private fun BlinkRootApp(
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var currentTab by rememberSaveable { mutableStateOf(BlinkTab.CHATS) }
+
+    // Keep the result tied to the queued download even if the user changes chats.
+    val ready = state.readyFiles.firstOrNull()
+    var pickingKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val savePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (pickingKey == ready?.key) vm.saveDownloadedFile(uri)
+        pickingKey = null
+    }
+    LaunchedEffect(ready?.key, lifecycleOwner) {
+        if (ready == null || pickingKey == ready.key) return@LaunchedEffect
+        lifecycleOwner.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+        pickingKey = ready.key
+        try {
+            savePicker.launch(state.fileLocations[ready.messageId])
+        } catch (_: android.content.ActivityNotFoundException) {
+            pickingKey = null
+            vm.saveDownloadedFile(null, pickerFailed = true)
+        }
+    }
 
     var deletionTarget by remember { mutableStateOf<FfiConversationSummary?>(null) }
     deletionTarget?.let { target ->
@@ -206,6 +234,21 @@ private fun BlinkRootApp(
                         onDeleteConversation = { deletionTarget = it },
                         onSendText = { vm.sendText(it) },
                         onSendFile = { vm.sendPickedFile(it) },
+                        onDownloadFile = vm::downloadFile,
+                        onOpenLocation = { folder ->
+                            val view = Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            runCatching { context.startActivity(view) }.onFailure {
+                                // Some document providers do not offer a directory viewer.
+                                val browse = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType("*/*")
+                                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder)
+                                runCatching { context.startActivity(browse) }
+                                    .onFailure { vm.locationUnavailable() }
+                            }
+                        },
                         onPushClipboard = { vm.pushClipboardToActiveChat() },
                         onCopyText = { vm.copyToSystemClipboard(it) },
                         onReply = { vm.setReplyTarget(it) },

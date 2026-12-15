@@ -28,7 +28,7 @@ class ChatAndDevicesTest {
                     Column(Modifier.width(if (text == narrow) 240.dp else 360.dp)) {
                         val message = FfiMessageView(
                             byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), "1234-5678",
-                            1_750_000_000_000uL shl 16, 0u, null, text, 2u, false, emptyList(), null,
+                            1_750_000_000_000uL shl 16, 0u, null, text, 2u, false, emptyList(), null, null,
                         )
                         MessageBubbleRow(
                             msg = message, isSelf = text != narrow, replySnippet = null,
@@ -49,7 +49,7 @@ class ChatAndDevicesTest {
     }
 
     @Test fun deleteRequiresConfirmationAndTargetsExactPeer() {
-        val first = FfiDeviceInfo(ByteArray(16), "ABCD-0001", "QA", 0u, "macOS", null, 123u, false)
+        val first = FfiDeviceInfo(ByteArray(16), ByteArray(32), "ABCD-0001", "QA", 0u, "macOS", null, 123u, false)
         val second = first.copy(deviceId = ByteArray(16).apply { this[15] = 2 }, shortFingerprint = "ABCD-0002")
         val removed = mutableListOf<ByteArray>()
         compose.setContent {

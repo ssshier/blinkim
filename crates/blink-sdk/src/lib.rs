@@ -1336,6 +1336,53 @@ impl BlinkClient {
         Ok(())
     }
 
+    /// Resolve the sender and file key from the stored message, including after restart.
+    pub fn request_message_download(
+        &self,
+        id: MessageId,
+        dest_dir: PathBuf,
+    ) -> BlinkResult<PathBuf> {
+        let msg = self
+            .store
+            .get_message(id)?
+            .ok_or_else(|| BlinkError::NotFound("attachment message".into()))?;
+        self.download_attachment(&msg, dest_dir)
+    }
+
+    fn download_attachment(&self, msg: &MessageView, dest_dir: PathBuf) -> BlinkResult<PathBuf> {
+        match &msg.body {
+            MessageBody::File {
+                file_name,
+                size_bytes,
+                blake3_hash,
+                file_key,
+                ..
+            }
+            | MessageBody::Image {
+                file_name,
+                size_bytes,
+                blake3_hash,
+                file_key,
+                ..
+            } => {
+                let chunks = match &msg.body {
+                    MessageBody::File { total_chunks, .. } => *total_chunks,
+                    _ => size_bytes.div_ceil(DEFAULT_CHUNK_SIZE as u64).max(1) as u32,
+                };
+                self.request_file_download(
+                    msg.sender_id,
+                    *blake3_hash,
+                    file_name.clone(),
+                    *size_bytes,
+                    chunks,
+                    *file_key,
+                    dest_dir,
+                )
+            }
+            _ => Err(BlinkError::InvalidArgument("not a file attachment".into())),
+        }
+    }
+
     /// Request a chunked BLAKE3 file download from a peer with bounded concurrency,
     /// bitmap chunk tracking, instant LAN dedup, and final BLAKE3 integrity verification.
     #[allow(clippy::too_many_arguments)]
@@ -1349,11 +1396,12 @@ impl BlinkClient {
         file_key: [u8; 32],
         dest_dir: PathBuf,
     ) -> BlinkResult<PathBuf> {
-        // Instant LAN deduplication if complete blob already exists locally
+        // Serialize cache checks and registration with the final verified write.
+        let mut downloads = self.active_downloads.lock();
         if let Some(existing) = self.store.find_blob(&blake3_hash)? {
-            if existing.received_chunks >= existing.total_chunks {
+            if existing.total_chunks > 0 && existing.received_chunks >= existing.total_chunks {
                 if let Some(lp) = existing.local_path {
-                    if PathBuf::from(&lp).exists() {
+                    if std::fs::metadata(&lp).is_ok_and(|m| m.is_file() && m.len() == size_bytes) {
                         return Ok(PathBuf::from(lp));
                     }
                 }
@@ -1368,31 +1416,32 @@ impl BlinkClient {
         let dest_dir = dest_dir.join(hex::encode(blake3_hash));
         std::fs::create_dir_all(&dest_dir)
             .map_err(|e| BlinkError::Storage(format!("create download dir failed: {e}")))?;
-        let base_name = std::path::Path::new(&file_name).file_name()
+        let base_name = std::path::Path::new(&file_name)
+            .file_name()
             .ok_or_else(|| BlinkError::InvalidArgument("missing attachment name".into()))?;
         let dest_path = dest_dir.join(base_name);
 
-        let missing_chunks: Vec<u32> = {
-            let mut downloads = self.active_downloads.lock();
-            let entry = downloads
-                .entry(blake3_hash)
-                .or_insert_with(|| ActiveDownload {
-                    dest_path: dest_path.clone(),
-                    file_key,
-                    file_name: file_name.clone(),
-                    mime_type: "application/octet-stream".into(),
-                    size_bytes,
-                    total_chunks,
-                    received_set: HashSet::new(),
-                    sender_id: peer_id,
-                    auto_write_clipboard: false,
-                    last_progress_emit: None,
-                });
-            (0..total_chunks)
-                .filter(|idx| !entry.received_set.contains(idx))
-                .collect()
-        };
-
+        let entry = downloads
+            .entry(blake3_hash)
+            .or_insert_with(|| ActiveDownload {
+                dest_path,
+                file_key,
+                file_name: file_name.clone(),
+                mime_type: "application/octet-stream".into(),
+                size_bytes,
+                total_chunks,
+                received_set: HashSet::new(),
+                sender_id: peer_id,
+                auto_write_clipboard: false,
+                last_progress_emit: None,
+            });
+        // Resume the existing partial file even when the same content was sent
+        // under another name. Requests must use the active transfer's key.
+        let dest_path = entry.dest_path.clone();
+        let file_key = entry.file_key;
+        let missing_chunks: Vec<u32> = (0..total_chunks)
+            .filter(|idx| !entry.received_set.contains(idx))
+            .collect();
         let received_now = total_chunks.saturating_sub(missing_chunks.len() as u32);
         self.store.upsert_blob(&BlobRecord {
             blake3_hash,
@@ -1403,6 +1452,7 @@ impl BlinkClient {
             received_chunks: received_now,
             total_chunks,
         })?;
+        drop(downloads);
 
         let requester_id = self.identity.device_id();
         let net = self.net.clone();
@@ -1461,8 +1511,8 @@ impl BlinkClient {
         let file_name = format!("clipboard-{}.png", hex::encode(&blake3_hash[..4]));
         let file_key = blake3::derive_key("blinkim-clipboard-blob-v1", &blake3_hash);
 
+        let mut downloads = self.active_downloads.lock();
         let need_chunk_0 = {
-            let mut downloads = self.active_downloads.lock();
             let entry = downloads
                 .entry(blake3_hash)
                 .or_insert_with(|| ActiveDownload {
@@ -1492,6 +1542,7 @@ impl BlinkClient {
             received_chunks: 0,
             total_chunks: 1,
         })?;
+        drop(downloads);
 
         if need_chunk_0 {
             let requester_id = self.identity.device_id();
@@ -2090,8 +2141,8 @@ impl BlinkClient {
                 }
                 ClipboardContentType::FileRef => {}
             }
-            MessageBody::File { file_name, size_bytes, mime_type, blake3_hash, file_key, .. }
-            | MessageBody::Image { file_name, size_bytes, mime_type, blake3_hash, file_key, .. } => {
+            MessageBody::File { file_name, size_bytes, mime_type, blake3_hash, .. }
+            | MessageBody::Image { file_name, size_bytes, mime_type, blake3_hash, .. } => {
                 let total_chunks = match &msg.body {
                     MessageBody::File { total_chunks, .. } => *total_chunks,
                     _ => size_bytes.div_ceil(DEFAULT_CHUNK_SIZE as u64).max(1) as u32,
@@ -2108,15 +2159,7 @@ impl BlinkClient {
                 if self.config.data_dir != ":memory:"
                     && *size_bytes <= self.config.auto_download_limit
                 {
-                    let _ = self.request_file_download(
-                        msg.sender_id,
-                        *blake3_hash,
-                        file_name.clone(),
-                        *size_bytes,
-                        total_chunks,
-                        *file_key,
-                        self.downloads_dir(),
-                    );
+                    let _ = self.download_attachment(&msg, self.downloads_dir());
                 }
             }
             _ => {}
@@ -3471,7 +3514,6 @@ mod tests {
     #[test]
     fn chunked_blake3_file_transfer_over_quic() {
         let (client_a, client_b, _, _) = start_test_pair();
-        let alice_id = client_a.self_device_id();
         let bob_id = client_b.self_device_id();
 
         let tmp_dir = std::env::temp_dir().join(format!("blinkim-test-{}", current_wall_ms()));
@@ -3485,11 +3527,8 @@ mod tests {
             .send_file(chat.conv_id, src_file.to_str().unwrap())
             .unwrap();
         let MessageBody::File {
-            file_name,
-            size_bytes,
             blake3_hash,
             total_chunks,
-            file_key,
             ..
         } = file_msg.body
         else {
@@ -3499,16 +3538,18 @@ mod tests {
 
         let mut rx_b = client_b.subscribe_channel();
         let dl_dir = tmp_dir.join("downloads");
+        // The phone has only the message ID, not the sender's file key or path.
+        wait_for(&client_b, || {
+            client_b.find_blob(&blake3_hash).unwrap().is_some()
+        });
+        assert!(client_b
+            .find_blob(&blake3_hash)
+            .unwrap()
+            .unwrap()
+            .local_path
+            .is_none());
         let dest = client_b
-            .request_file_download(
-                alice_id,
-                blake3_hash,
-                file_name,
-                size_bytes,
-                total_chunks,
-                file_key,
-                dl_dir,
-            )
+            .request_message_download(file_msg.msg_id, dl_dir.clone())
             .unwrap();
 
         client_b.runtime.block_on(async {
@@ -3533,6 +3574,16 @@ mod tests {
         let downloaded = std::fs::read(&dest).unwrap();
         assert_eq!(downloaded.len(), payload.len());
         assert_eq!(*blake3::hash(&downloaded).as_bytes(), blake3_hash);
+        assert_eq!(
+            client_b
+                .request_message_download(file_msg.msg_id, dl_dir.clone())
+                .unwrap(),
+            dest
+        );
+        client_b.store.recall_message(file_msg.msg_id).unwrap();
+        assert!(client_b
+            .request_message_download(file_msg.msg_id, dl_dir)
+            .is_err());
         let _ = std::fs::remove_dir_all(&tmp_dir);
 
         client_a.shutdown();

@@ -1,15 +1,19 @@
 package dev.blinkim.android.ui.screens
 
+import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.ConversationType
+import dev.blinkim.android.toHexPrefix
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import uniffi.blink_ffi.FfiBlobRecord
 import uniffi.blink_ffi.FfiConversationSummary
+import uniffi.blink_ffi.FfiMessageView
 
 class ConversationActionsTest {
     @get:Rule val compose = createComposeRule()
@@ -60,6 +64,42 @@ class ConversationActionsTest {
         compose.runOnIdle { assertSame(direct, deleted.single()) }
     }
 
+    @Test fun fileActionsLiveInTheMessageSheetAndRememberTheSavedDirectory() {
+        val file = FfiBlobRecord(ByteArray(32), "report.pdf", 42uL, "application/pdf", null, 0u, 1u)
+        val message = FfiMessageView(
+            ByteArray(16), direct.convId, byteArrayOf(3), "1234-5678", 0uL, 2u, null,
+            "report.pdf", 2u, false, emptyList(), null, file,
+        )
+        val state = mutableStateOf(
+            BlinkUiState(conversations = chats, activeConvId = direct.convId, messages = listOf(message)),
+        )
+        val folder = Uri.parse("content://test/tree/downloads/document/downloads")
+        val downloads = mutableListOf<FfiMessageView>()
+        val opened = mutableListOf<Uri>()
+        compose.setContent {
+            ChatDetailScreen(
+                state = state.value, onBack = {}, onDeleteConversation = {}, onSendText = {},
+                onSendFile = {}, onPushClipboard = {}, onCopyText = {}, onReply = {},
+                onReact = { _, _ -> }, onRecall = {}, onDownloadFile = { downloads.add(it) },
+                onOpenLocation = { opened.add(it) },
+            )
+        }
+        compose.onNodeWithText("下载").assertDoesNotExist()
+        compose.onNodeWithText("report.pdf").performClick()
+        compose.onNodeWithText("打开文件位置").assertIsNotEnabled()
+        compose.onNodeWithText("下载").performClick()
+        compose.runOnIdle {
+            assertSame(message, downloads.single())
+            state.value = state.value.copy(fileLocations = mapOf(message.msgId.toHexPrefix(16) to folder))
+        }
+        compose.onNodeWithContentDescription("会话操作").performClick()
+        compose.onNodeWithText("端到端加密与会话文件").performClick()
+        compose.onAllNodesWithText("report.pdf").onLast().performClick()
+        compose.onNodeWithText("重新下载").assertIsEnabled()
+        compose.onNodeWithText("打开文件位置").performClick()
+        compose.runOnIdle { assertSame(folder, opened.single()) }
+    }
+
     @Test fun detailMenuProtectsBuiltInConversation() {
         val active = mutableStateOf(self)
         val selected = mutableListOf<FfiConversationSummary>()
@@ -68,7 +108,7 @@ class ConversationActionsTest {
                 state = BlinkUiState(conversations = chats, activeConvId = active.value.convId),
                 onBack = {}, onDeleteConversation = { selected.add(it) }, onSendText = {},
                 onSendFile = {}, onPushClipboard = {}, onCopyText = {}, onReply = {},
-                onReact = { _, _ -> }, onRecall = {},
+                onReact = { _, _ -> }, onRecall = {}, onDownloadFile = {}, onOpenLocation = {},
             )
         }
         val menu = compose.onNodeWithContentDescription("会话操作")

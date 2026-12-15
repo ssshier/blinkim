@@ -1032,7 +1032,13 @@ impl BlinkStore {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT(blake3_hash) DO UPDATE SET
                 local_path = COALESCE(excluded.local_path, blobs.local_path),
-                received_chunks = MAX(blobs.received_chunks, excluded.received_chunks)",
+                received_chunks = CASE WHEN excluded.local_path IS NULL THEN blobs.received_chunks
+                                       ELSE excluded.received_chunks END,
+                total_chunks = CASE WHEN excluded.local_path IS NULL THEN blobs.total_chunks
+                                    ELSE excluded.total_chunks END,
+                size_bytes = CASE WHEN excluded.local_path IS NOT NULL
+                                       AND excluded.received_chunks >= excluded.total_chunks
+                                  THEN excluded.size_bytes ELSE blobs.size_bytes END",
             params![
                 blob.blake3_hash.as_slice(),
                 blob.file_name,
@@ -1112,6 +1118,20 @@ impl BlinkStore {
             deleted_at: row.get::<_, Option<i64>>(10)?.map(|v| v as u64),
             reactions: BTreeMap::new(),
         })
+    }
+
+    pub fn get_message(&self, id: MessageId) -> BlinkResult<Option<MessageView>> {
+        self.conn
+            .lock()
+            .query_row(
+                "SELECT msg_id, conv_id, sender_id, hlc_ts, epoch, msg_type, reply_to_id,
+                        body_json, state, edited_at, deleted_at
+                 FROM messages WHERE msg_id = ?1 AND deleted_at IS NULL",
+                params![id.as_bytes().as_slice()],
+                |row| self.decode_message(row),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))
     }
 
     pub fn has_pending_for(&self, peer: DeviceId) -> BlinkResult<bool> {
@@ -1267,6 +1287,36 @@ impl BlinkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_offer_preserves_cache_but_new_transfer_resets_progress() {
+        let store = BlinkStore::open_in_memory().unwrap();
+        let mut record = BlobRecord {
+            blake3_hash: [8; 32],
+            file_name: "report.pdf".into(),
+            size_bytes: 600_000,
+            mime_type: "application/pdf".into(),
+            local_path: Some("first/report.pdf".into()),
+            received_chunks: 2,
+            total_chunks: 2,
+        };
+        store.upsert_blob(&record).unwrap();
+        record.local_path = None;
+        record.received_chunks = 0;
+        store.upsert_blob(&record).unwrap();
+        let saved = store.find_blob(&record.blake3_hash).unwrap().unwrap();
+        assert_eq!(saved.received_chunks, 2);
+        assert_eq!(saved.local_path.as_deref(), Some("first/report.pdf"));
+
+        // The local file was removed. A partial replacement must not be
+        // offered to the Android document picker as a completed download.
+        record.local_path = Some("second/report.pdf".into());
+        store.upsert_blob(&record).unwrap();
+        let restarted = store.find_blob(&record.blake3_hash).unwrap().unwrap();
+        assert_eq!(restarted.local_path, record.local_path);
+        assert_eq!(restarted.received_chunks, 0);
+        assert_eq!(restarted.total_chunks, 2);
+    }
 
     #[test]
     fn discovery_placeholder_is_filled_once_and_keeps_the_peer_keys() {

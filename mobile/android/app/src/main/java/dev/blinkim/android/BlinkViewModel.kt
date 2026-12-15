@@ -1,17 +1,24 @@
 package dev.blinkim.android
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.webkit.MimeTypeMap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.blinkim.android.ui.i18n.BlinkLocale
 import dev.blinkim.android.ui.i18n.blinkStringsFor
 import dev.blinkim.android.ui.theme.DshAccent
 import dev.blinkim.android.ui.theme.ThemeMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +29,6 @@ import uniffi.blink_ffi.FfiBlinkClient
 import uniffi.blink_ffi.FfiBlinkConfig
 import uniffi.blink_ffi.FfiBlinkEvent
 import uniffi.blink_ffi.FfiBlinkEventListener
-import uniffi.blink_ffi.FfiBlobRecord
 import uniffi.blink_ffi.FfiClipboardItemRecord
 import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiDeviceInfo
@@ -55,6 +61,8 @@ data class OutgoingPairingState(
     val pin: String,
 )
 
+data class ReadyFile(val key: String, val messageId: String, val name: String, val source: File)
+
 data class BlinkUiState(
     val isReady: Boolean = false,
     val initError: String? = null,
@@ -77,7 +85,9 @@ data class BlinkUiState(
     val clipboardItems: List<FfiClipboardItemRecord> = emptyList(),
     val clipSearchQuery: String = "",
     val clipFilter: ClipboardFilter = ClipboardFilter.ALL,
-    val blobs: List<FfiBlobRecord> = emptyList(),
+    val downloading: Set<String> = emptySet(),
+    val readyFiles: List<ReadyFile> = emptyList(),
+    val fileLocations: Map<String, Uri> = emptyMap(),
     val transferProgress: Map<String, Pair<Int, Int>> = emptyMap(),
     val autoClipboardSync: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -99,6 +109,7 @@ data class BlinkUiState(
 
 class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val adapters = BlinkAndroidAdapters(application)
+    private val locations = application.getSharedPreferences("download_locations", Context.MODE_PRIVATE)
     private var client: FfiBlinkClient? = null
 
     private val _uiState = MutableStateFlow(BlinkUiState())
@@ -253,7 +264,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     refreshConversations()
                 }
                 is FfiBlinkEvent.TransferProgress -> {
-                    val key = event.blake3Hash.toHexPrefix()
+                    val key = event.blake3Hash.toHexPrefix(32)
                     _uiState.update { state ->
                         val next = state.transferProgress.toMutableMap()
                         if (event.receivedChunks >= event.totalChunks) {
@@ -263,7 +274,6 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         state.copy(transferProgress = next)
                     }
-                    refreshBlobs()
                     if (event.receivedChunks >= event.totalChunks) {
                         _uiState.value.activeConvId?.let { refreshMessages(it) }
                     }
@@ -277,7 +287,6 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             refreshConversations()
             refreshDevices()
             refreshClipboard()
-            refreshBlobs()
             _uiState.value.activeConvId?.let { refreshMessages(it) }
         }
     }
@@ -302,8 +311,15 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private fun refreshMessages(convId: ByteArray) {
         val engine = client ?: return
         runCatching { engine.listMessages(convId, null, 200u) }.onSuccess { list ->
+            val folders = list.mapNotNull { msg ->
+                if (msg.file == null) return@mapNotNull null
+                val id = msg.msgId.toHexPrefix(16)
+                locations.getString(id, null)?.let { id to Uri.parse(it) }
+            }.toMap()
             _uiState.update { state ->
-                if (state.activeConvId?.contentEquals(convId) == true) state.copy(messages = list) else state
+                if (state.activeConvId?.contentEquals(convId) == true) {
+                    state.copy(messages = list, fileLocations = folders)
+                } else state
             }
             if (_uiState.value.activeConvId?.contentEquals(convId) != true) return
             list.lastOrNull()?.let { last ->
@@ -316,13 +332,6 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val engine = client ?: return
         runCatching { engine.listClipboardItems(50u) }.onSuccess { list ->
             _uiState.update { it.copy(clipboardItems = list) }
-        }
-    }
-
-    private fun refreshBlobs() {
-        val engine = client ?: return
-        runCatching { engine.listBlobs(50u) }.onSuccess { list ->
-            _uiState.update { it.copy(blobs = list) }
         }
     }
 
@@ -420,6 +429,98 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun downloadFile(message: FfiMessageView) {
+        val engine = client ?: return
+        val file = message.file ?: return
+        val key = file.blake3Hash.toHexPrefix(32)
+        if (message.isRecalled || key in _uiState.value.downloading) return
+        _uiState.update { it.copy(downloading = it.downloading + key) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                // Small attachments may already be transferring automatically. Join
+                // that transfer before requesting missing chunks from the sender.
+                var requested = false
+                var lastProgress = SystemClock.elapsedRealtime()
+                var received = file.receivedChunks
+                while (true) {
+                    val blob = engine.findBlob(file.blake3Hash)
+                    val path = blob?.localPath
+                    if (path != null) {
+                        val source = File(path)
+                        check(source.isFile && source.length().toULong() == file.sizeBytes)
+                        val name = file.fileName.substringAfterLast('/').substringAfterLast('\\')
+                            .filterNot { it.isISOControl() }.trim().ifBlank { "attachment.bin" }
+                        val ready = ReadyFile(key, message.msgId.toHexPrefix(16), name, source)
+                        _uiState.update { it.copy(readyFiles = it.readyFiles + ready) }
+                        break
+                    }
+                    val now = SystemClock.elapsedRealtime()
+                    if (blob != null && blob.receivedChunks > received) {
+                        received = blob.receivedChunks
+                        lastProgress = now
+                    }
+                    if (!requested && (key !in _uiState.value.transferProgress || now - lastProgress >= 3000)) {
+                        engine.requestMessageDownload(message.msgId)
+                        requested = true
+                        lastProgress = now
+                    }
+                    check(now - lastProgress < 30_000)
+                    delay(350)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update { it.copy(downloading = it.downloading - key, transferProgress = it.transferProgress - key) }
+                showToast(strings().downloadFailed)
+            }
+        }
+    }
+
+    fun saveDownloadedFile(tree: Uri?, pickerFailed: Boolean = false) {
+        val ready = _uiState.value.readyFiles.firstOrNull() ?: return
+        _uiState.update { it.copy(readyFiles = it.readyFiles.drop(1)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (tree != null) {
+                    val resolver = getApplication<Application>().contentResolver
+                    val folder = DocumentsContract.buildDocumentUriUsingTree(
+                        tree, DocumentsContract.getTreeDocumentId(tree),
+                    )
+                    val extension = ready.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                        ?: "application/octet-stream"
+                    val uri = checkNotNull(DocumentsContract.createDocument(resolver, folder, mime, ready.name))
+                    try {
+                        val bytes = ready.source.inputStream().use { input ->
+                            checkNotNull(resolver.openOutputStream(uri, "w")).use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                        check(bytes == ready.source.length())
+                    } catch (error: Exception) {
+                        runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                        throw error
+                    }
+                    // Reopen this directory after restart without retaining write access.
+                    runCatching { resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    locations.edit().putString(ready.messageId, folder.toString()).apply()
+                    _uiState.update {
+                        it.copy(fileLocations = it.fileLocations + (ready.messageId to folder))
+                    }
+                    showToast(strings().fileSaved)
+                } else if (pickerFailed) {
+                    showToast(strings().saveFileFailed)
+                }
+            } catch (_: Exception) {
+                showToast(strings().saveFileFailed)
+            } finally {
+                _uiState.update { it.copy(downloading = it.downloading - ready.key) }
+            }
+        }
+    }
+
+    fun locationUnavailable() = showToast(strings().openLocationFailed)
+
     fun sendPickedFile(uri: Uri) {
         val engine = client ?: return
         val convId = _uiState.value.activeConvId ?: return
@@ -446,7 +547,6 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             }.onSuccess {
                 refreshMessages(convId)
                 refreshConversations()
-                refreshBlobs()
                 showToast(strings().toastFileSent)
             }.onFailure { err ->
                 showToast(err.message ?: "File send failed")

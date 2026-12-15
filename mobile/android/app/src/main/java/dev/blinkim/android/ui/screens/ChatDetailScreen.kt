@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -112,6 +113,8 @@ fun ChatDetailScreen(
     onDeleteConversation: (FfiConversationSummary) -> Unit,
     onSendText: (String) -> Unit,
     onSendFile: (Uri) -> Unit,
+    onDownloadFile: (FfiMessageView) -> Unit,
+    onOpenLocation: (Uri) -> Unit,
     onPushClipboard: () -> Unit,
     onCopyText: (String) -> Unit,
     onReply: (FfiMessageView?) -> Unit,
@@ -393,9 +396,12 @@ fun ChatDetailScreen(
                             state.messages.firstOrNull { it.msgId.contentEquals(targetId) }?.plainText
                         }
                     }
+                    val fileKey = msg.file?.blake3Hash?.toHexPrefix(32)
                     MessageBubbleRow(
                         msg = msg,
                         isSelf = isSelf,
+                        downloading = fileKey != null && fileKey in state.downloading,
+                        progress = fileKey?.let { state.transferProgress[it] },
                         replySnippet = replySnippet,
                         onCopyText = onCopyText,
                         onPreview = { previewId = msg.msgId },
@@ -552,7 +558,12 @@ fun ChatDetailScreen(
     }
 
     // Image messages expose the same actions on long press.
-    actionSheetMessage?.let { msg ->
+    actionSheetMessage?.let { selected ->
+        val msg = state.messages.firstOrNull { it.msgId.contentEquals(selected.msgId) && !it.isRecalled }
+        if (msg == null) {
+            LaunchedEffect(selected) { actionSheetMessage = null }
+            return@let
+        }
         val isSelf = msg.senderId.contentEquals(state.selfDeviceId)
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -564,6 +575,7 @@ fun ChatDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -623,7 +635,7 @@ fun ChatDetailScreen(
                         )
                     }
                     Text(
-                        text = msg.plainText,
+                        text = msg.file?.let { "${it.fileName} · ${formatBytes(it.sizeBytes)}" } ?: msg.plainText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.onSurface,
                         maxLines = 2,
@@ -639,6 +651,37 @@ fun ChatDetailScreen(
                         .background(palette.surfaceLow)
                         .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(16.dp)),
                 ) {
+                    msg.file?.let { file ->
+                        val key = file.blake3Hash.toHexPrefix(32)
+                        val busy = key in state.downloading
+                        val folder = state.fileLocations[msg.msgId.toHexPrefix(16)]
+                        BottomSheetActionRow(
+                            icon = Icons.Rounded.ArrowDownward,
+                            label = when {
+                                busy -> strings.downloading
+                                folder != null -> strings.downloadAgain
+                                else -> strings.downloadFile
+                            },
+                            tint = if (busy) palette.onSurfaceVariant else palette.primary,
+                            enabled = !busy,
+                            onClick = {
+                                actionSheetMessage = null
+                                onDownloadFile(msg)
+                            },
+                        )
+                        HorizontalDivider(color = palette.outlineVariant)
+                        BottomSheetActionRow(
+                            icon = Icons.Rounded.FolderOpen,
+                            label = strings.openFileLocation,
+                            tint = if (folder == null) palette.onSurfaceVariant.copy(alpha = 0.55f) else palette.onSurface,
+                            enabled = folder != null,
+                            onClick = {
+                                actionSheetMessage = null
+                                folder?.let(onOpenLocation)
+                            },
+                        )
+                        HorizontalDivider(color = palette.outlineVariant)
+                    }
                     BottomSheetActionRow(
                         icon = Icons.Rounded.ContentCopy,
                         label = strings.actionCopyMsg,
@@ -777,6 +820,11 @@ fun ChatDetailScreen(
 
     // Security & Shared Files Bottom Sheet
     if (showSecuritySheet) {
+        // Keep the originating message so identical names and files shared in
+        // multiple chats always use the correct sender and attachment key.
+        val files = remember(state.messages) {
+            state.messages.asReversed().filter { !it.isRecalled && it.file != null }
+        }
         ModalBottomSheet(
             onDismissRequest = { showSecuritySheet = false },
             containerColor = palette.surfaceHigh,
@@ -785,6 +833,7 @@ fun ChatDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -821,12 +870,12 @@ fun ChatDetailScreen(
                 }
 
                 Text(
-                    text = "${strings.recentFiles} (${state.blobs.size})",
+                    text = "${strings.recentFiles} (${files.size})",
                     style = MaterialTheme.typography.titleSmall,
                     color = palette.onSurface,
                 )
 
-                if (state.blobs.isEmpty()) {
+                if (files.isEmpty()) {
                     Text(
                         text = strings.emptyFiles,
                         style = MaterialTheme.typography.bodySmall,
@@ -838,12 +887,18 @@ fun ChatDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(bottom = 16.dp),
                     ) {
-                        state.blobs.take(6).forEach { blob ->
+                        files.take(6).forEach { message ->
+                            val blob = message.file ?: return@forEach
+                            val key = blob.blake3Hash.toHexPrefix(32)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(palette.surfaceContainer)
+                                    .clickable {
+                                        showSecuritySheet = false
+                                        actionSheetMessage = message
+                                    }
                                     .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -871,12 +926,13 @@ fun ChatDetailScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${formatBytes(blob.sizeBytes)} · ${blob.receivedChunks}/${blob.totalChunks} ${strings.chunksSuffix}",
+                                        text = fileStatus(blob.sizeBytes, key in state.downloading, state.transferProgress[key]),
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = palette.onSurfaceVariant,
                                     )
                                 }
+                                Icon(Icons.Rounded.MoreHoriz, contentDescription = null, tint = palette.onSurfaceVariant)
                             }
                         }
                     }
@@ -887,16 +943,27 @@ fun ChatDetailScreen(
 }
 
 @Composable
+private fun fileStatus(size: ULong, downloading: Boolean, progress: Pair<Int, Int>?): String {
+    val label = formatBytes(size)
+    return when {
+        progress != null && progress.second > 0 -> "$label · ${progress.first * 100L / progress.second}%"
+        downloading -> "$label · ${LocalBlinkStrings.current.downloading}"
+        else -> label
+    }
+}
+
+@Composable
 private fun BottomSheetActionRow(
     icon: ImageVector,
     label: String,
     tint: Color,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -926,6 +993,8 @@ internal fun MessageBubbleRow(
     onPreview: () -> Unit,
     onTapMessage: () -> Unit,
     onLongPressMessage: () -> Unit,
+    downloading: Boolean = false,
+    progress: Pair<Int, Int>? = null,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -1072,7 +1141,7 @@ internal fun MessageBubbleRow(
                         }
                         Column {
                             Text(
-                                text = msg.plainText,
+                                text = msg.file?.fileName ?: msg.plainText,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = palette.onSurface,
                                 maxLines = 2,
@@ -1080,7 +1149,7 @@ internal fun MessageBubbleRow(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = strings.fileDedupTag,
+                                text = msg.file?.let { fileStatus(it.sizeBytes, downloading, progress) } ?: strings.fileDedupTag,
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = palette.success,

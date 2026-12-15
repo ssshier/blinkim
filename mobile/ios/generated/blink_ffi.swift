@@ -564,6 +564,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func deviceName()  -> String
 
+    func findBlob(hash: Data) throws  -> FfiBlobRecord?
+
     func inviteToGroup(convId: Data, memberIds: [Data]) throws  -> [Data]
     
     func listBlobs(limit: UInt32) throws  -> [FfiBlobRecord]
@@ -596,6 +598,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func requestFileDownload(peerId: Data, blake3Hash: Data, fileName: String, sizeBytes: UInt64, totalChunks: UInt32, fileKey: Data, destDir: String) throws  -> String
     
+    func requestMessageDownload(msgId: Data) throws
+
     func requestSync(peerId: Data, convId: Data) throws 
     
     func searchMessages(query: String, limit: UInt32) throws  -> [FfiSearchHit]
@@ -742,6 +746,14 @@ open func deviceName() -> String {
 })
 }
 
+open func findBlob(hash: Data)throws  -> FfiBlobRecord? {
+    return try  FfiConverterOptionTypeFfiBlobRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(self.uniffiClonePointer(),
+        FfiConverterData.lower(hash),$0
+    )
+})
+}
+
 open func inviteToGroup(convId: Data, memberIds: [Data])throws  -> [Data] {
     return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(self.uniffiClonePointer(),
@@ -871,6 +883,13 @@ open func requestFileDownload(peerId: Data, blake3Hash: Data, fileName: String, 
 })
 }
     
+open func requestMessageDownload(msgId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_request_message_download(self.uniffiClonePointer(),
+        FfiConverterData.lower(msgId),$0
+    )
+}
+}
+
 open func requestSync(peerId: Data, convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(self.uniffiClonePointer(),
         FfiConverterData.lower(peerId),
@@ -1643,10 +1662,11 @@ public struct FfiMessageView {
     public var isRecalled: Bool
     public var reactionsSummary: [String]
     public var image: FfiImageAttachment?
+    public var file: FfiBlobRecord?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(msgId: Data, convId: Data, senderId: Data, senderFingerprint: String, hlcTs: UInt64, msgType: UInt8, replyToId: Data?, plainText: String, state: UInt8, isRecalled: Bool, reactionsSummary: [String], image: FfiImageAttachment?) {
+    public init(msgId: Data, convId: Data, senderId: Data, senderFingerprint: String, hlcTs: UInt64, msgType: UInt8, replyToId: Data?, plainText: String, state: UInt8, isRecalled: Bool, reactionsSummary: [String], image: FfiImageAttachment?, file: FfiBlobRecord?) {
         self.msgId = msgId
         self.convId = convId
         self.senderId = senderId
@@ -1659,6 +1679,7 @@ public struct FfiMessageView {
         self.isRecalled = isRecalled
         self.reactionsSummary = reactionsSummary
         self.image = image
+        self.file = file
     }
 }
 
@@ -1702,6 +1723,9 @@ extension FfiMessageView: Equatable, Hashable {
         if lhs.image != rhs.image {
             return false
         }
+        if lhs.file != rhs.file {
+            return false
+        }
         return true
     }
 
@@ -1718,6 +1742,7 @@ extension FfiMessageView: Equatable, Hashable {
         hasher.combine(isRecalled)
         hasher.combine(reactionsSummary)
         hasher.combine(image)
+        hasher.combine(file)
     }
 }
 
@@ -1740,7 +1765,8 @@ public struct FfiConverterTypeFfiMessageView: FfiConverterRustBuffer {
                 state: FfiConverterUInt8.read(from: &buf), 
                 isRecalled: FfiConverterBool.read(from: &buf), 
                 reactionsSummary: FfiConverterSequenceString.read(from: &buf), 
-                image: FfiConverterOptionTypeFfiImageAttachment.read(from: &buf)
+                image: FfiConverterOptionTypeFfiImageAttachment.read(from: &buf),
+                file: FfiConverterOptionTypeFfiBlobRecord.read(from: &buf)
         )
     }
 
@@ -1757,6 +1783,7 @@ public struct FfiConverterTypeFfiMessageView: FfiConverterRustBuffer {
         FfiConverterBool.write(value.isRecalled, into: &buf)
         FfiConverterSequenceString.write(value.reactionsSummary, into: &buf)
         FfiConverterOptionTypeFfiImageAttachment.write(value.image, into: &buf)
+        FfiConverterOptionTypeFfiBlobRecord.write(value.file, into: &buf)
     }
 }
 
@@ -2519,6 +2546,30 @@ fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeFfiBlobRecord: FfiConverterRustBuffer {
+    typealias SwiftType = FfiBlobRecord?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeFfiBlobRecord.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeFfiBlobRecord.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeFfiImageAttachment: FfiConverterRustBuffer {
     typealias SwiftType = FfiImageAttachment?
 
@@ -2779,6 +2830,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob() != 14221) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2825,6 +2879,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_file_download() != 6652) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_message_download() != 59518) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync() != 44089) {

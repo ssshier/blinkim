@@ -71,6 +71,7 @@ pub struct FfiMessageView {
     pub is_recalled: bool,
     pub reactions_summary: Vec<String>,
     pub image: Option<FfiImageAttachment>,
+    pub file: Option<FfiBlobRecord>,
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -270,6 +271,42 @@ fn image_source(body: &blink_core::MessageBody) -> Option<(&[u8; 32], &str)> {
 }
 
 fn map_msg(m: &blink_core::MessageView, client: &BlinkClient) -> FfiMessageView {
+    use blink_core::MessageBody;
+    let file = match &m.body {
+        MessageBody::File {
+            blake3_hash,
+            file_name,
+            size_bytes,
+            ..
+        }
+        | MessageBody::Image {
+            blake3_hash,
+            file_name,
+            size_bytes,
+            ..
+        } => {
+            let mut record = client
+                .find_blob(blake3_hash)
+                .ok()
+                .flatten()
+                .as_ref()
+                .map(map_blob)
+                .unwrap_or_else(|| FfiBlobRecord {
+                    blake3_hash: blake3_hash.to_vec(),
+                    file_name: file_name.clone(),
+                    size_bytes: *size_bytes,
+                    mime_type: "application/octet-stream".into(),
+                    local_path: None,
+                    received_chunks: 0,
+                    total_chunks: 0,
+                });
+            // A hash can occur in several messages under different names.
+            record.file_name = file_name.clone();
+            record.size_bytes = *size_bytes;
+            Some(record)
+        }
+        _ => None,
+    };
     let reactions_summary = m
         .reactions
         .iter()
@@ -290,13 +327,16 @@ fn map_msg(m: &blink_core::MessageView, client: &BlinkClient) -> FfiMessageView 
         image: image_source(&m.body).map(|(hash, name)| FfiImageAttachment {
             blake3_hash: hash.to_vec(),
             file_name: name.to_owned(),
-            local_path: client
-                .find_blob(hash)
-                .ok()
-                .flatten()
-                .filter(|blob| blob.total_chunks > 0 && blob.received_chunks >= blob.total_chunks)
-                .and_then(|blob| blob.local_path),
+            local_path: match &file {
+                Some(blob) => blob.local_path.clone(),
+                None => client
+                    .find_blob(hash)
+                    .ok()
+                    .flatten()
+                    .and_then(|b| map_blob(&b).local_path),
+            },
         }),
+        file,
     }
 }
 
@@ -306,7 +346,13 @@ fn map_blob(b: &blink_core::BlobRecord) -> FfiBlobRecord {
         file_name: b.file_name.clone(),
         size_bytes: b.size_bytes,
         mime_type: b.mime_type.clone(),
-        local_path: b.local_path.clone(),
+        local_path: b.local_path.clone().filter(|path| {
+            b.total_chunks > 0
+                && b.received_chunks >= b.total_chunks
+                // Older clipboard records did not store the final size.
+                && std::fs::metadata(path)
+                    .is_ok_and(|m| m.is_file() && (b.size_bytes == 0 || m.len() == b.size_bytes))
+        }),
         received_chunks: b.received_chunks,
         total_chunks: b.total_chunks,
     }
@@ -633,6 +679,21 @@ impl FfiBlinkClient {
         Ok(msgs.iter().map(|m| map_msg(m, &self.inner)).collect())
     }
 
+    pub fn request_message_download(&self, msg_id: Vec<u8>) -> Result<(), FfiBlinkError> {
+        self.inner.request_message_download(
+            MessageId::from_slice(&msg_id)?,
+            self.inner.downloads_dir(),
+        )?;
+        Ok(())
+    }
+
+    pub fn find_blob(&self, hash: Vec<u8>) -> Result<Option<FfiBlobRecord>, FfiBlinkError> {
+        let hash = hash.try_into().map_err(|_| FfiBlinkError::Failure {
+            reason: "blake3_hash must be 32 bytes".into(),
+        })?;
+        Ok(self.inner.find_blob(&hash)?.as_ref().map(map_blob))
+    }
+
     pub fn list_blobs(&self, limit: u32) -> Result<Vec<FfiBlobRecord>, FfiBlinkError> {
         Ok(self.inner.list_blobs(limit)?.iter().map(map_blob).collect())
     }
@@ -742,6 +803,27 @@ impl FfiBlinkClient {
 mod image_tests {
     use super::*;
     use blink_core::{ClipboardContentType, MessageBody};
+
+    #[test]
+    fn only_complete_local_files_are_available_to_export() {
+        let path = std::env::current_exe().unwrap();
+        let mut blob = blink_core::BlobRecord {
+            blake3_hash: [7; 32],
+            file_name: "report.pdf".into(),
+            size_bytes: path.metadata().unwrap().len(),
+            mime_type: "application/pdf".into(),
+            local_path: Some(path.to_string_lossy().into_owned()),
+            received_chunks: 1,
+            total_chunks: 2,
+        };
+        assert!(map_blob(&blob).local_path.is_none());
+        blob.received_chunks = 2;
+        assert_eq!(map_blob(&blob).local_path, blob.local_path);
+        blob.size_bytes += 1;
+        assert!(map_blob(&blob).local_path.is_none());
+        blob.local_path = None;
+        assert!(map_blob(&blob).local_path.is_none());
+    }
 
     fn file(name: &str, mime: &str, value: u8) -> MessageBody {
         MessageBody::File {
