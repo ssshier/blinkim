@@ -1,0 +1,162 @@
+//! `xtask`: Automated test, check, UniFFI Kotlin/Swift binding generation,
+//! and Android (.aar) / iOS (BlinkFFI.xcframework) build pipelines.
+
+use std::env;
+use std::fs;
+use std::path::Path;
+use std::process::{Command, ExitCode};
+
+fn run(cmd: &str, args: &[&str]) -> bool {
+    println!(">> {cmd} {}", args.join(" "));
+    match Command::new(cmd).args(args).status() {
+        Ok(s) => s.success(),
+        Err(e) => {
+            eprintln!("failed to run {cmd}: {e}");
+            false
+        }
+    }
+}
+
+fn find_ffi_cdylib() -> Option<String> {
+    for candidate in [
+        "target/debug/libblink_ffi.so",
+        "target/debug/libblink_ffi.dylib",
+        "target/debug/blink_ffi.dll",
+        "target/release/libblink_ffi.so",
+        "target/release/libblink_ffi.dylib",
+        "target/release/blink_ffi.dll",
+    ] {
+        if Path::new(candidate).exists() {
+            return Some(candidate.to_string());
+        }
+    }
+    None
+}
+
+fn main() -> ExitCode {
+    let task = env::args().nth(1).unwrap_or_else(|| "help".to_string());
+    match task.as_str() {
+        "test" => {
+            if run("cargo", &["test", "--workspace"]) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        "check" => {
+            if run("cargo", &["check", "--workspace"]) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        "gen-bindings" => {
+            if !run("cargo", &["build", "-p", "blink-ffi", "--lib"]) {
+                return ExitCode::FAILURE;
+            }
+            let Some(lib_path) = find_ffi_cdylib() else {
+                eprintln!("could not locate compiled blink_ffi shared library in target/");
+                return ExitCode::FAILURE;
+            };
+            let _ = fs::create_dir_all("mobile/android/generated");
+            let _ = fs::create_dir_all("mobile/ios/generated");
+            let ok_kt = run(
+                "cargo",
+                &[
+                    "run",
+                    "-p",
+                    "blink-ffi",
+                    "--bin",
+                    "uniffi-bindgen",
+                    "--",
+                    "generate",
+                    "--library",
+                    &lib_path,
+                    "--language",
+                    "kotlin",
+                    "--out-dir",
+                    "mobile/android/generated",
+                ],
+            );
+            let ok_sw = run(
+                "cargo",
+                &[
+                    "run",
+                    "-p",
+                    "blink-ffi",
+                    "--bin",
+                    "uniffi-bindgen",
+                    "--",
+                    "generate",
+                    "--library",
+                    &lib_path,
+                    "--language",
+                    "swift",
+                    "--out-dir",
+                    "mobile/ios/generated",
+                ],
+            );
+            if ok_kt && ok_sw {
+                println!("Generated Kotlin & Swift bindings under mobile/android/generated and mobile/ios/generated");
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        "build-android" => {
+            let ok = run(
+                "cargo",
+                &[
+                    "ndk",
+                    "-t",
+                    "arm64-v8a",
+                    "-t",
+                    "armeabi-v7a",
+                    "-t",
+                    "x86_64",
+                    "-o",
+                    "dist/android/jniLibs",
+                    "build",
+                    "--release",
+                    "-p",
+                    "blink-ffi",
+                ],
+            );
+            if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "build-ios" => {
+            let ok1 = run(
+                "cargo",
+                &[
+                    "build",
+                    "--release",
+                    "-p",
+                    "blink-ffi",
+                    "--target",
+                    "aarch64-apple-ios",
+                ],
+            );
+            let ok2 = run(
+                "cargo",
+                &[
+                    "build",
+                    "--release",
+                    "-p",
+                    "blink-ffi",
+                    "--target",
+                    "aarch64-apple-ios-sim",
+                ],
+            );
+            if ok1 && ok2 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        _ => {
+            println!("BlinkIM xtask commands:");
+            println!("  cargo run -p xtask -- test          Run all workspace unit & E2E tests");
+            println!("  cargo run -p xtask -- check         Check entire 11-crate workspace");
+            println!("  cargo run -p xtask -- gen-bindings  Generate Kotlin & Swift UniFFI bindings");
+            println!("  cargo run -p xtask -- build-android Build Android JNI libs (.aar pipeline)");
+            println!("  cargo run -p xtask -- build-ios     Build iOS static libs (XCFramework pipeline)");
+            ExitCode::SUCCESS
+        }
+    }
+}

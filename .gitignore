@@ -1,0 +1,22 @@
+/target
+/dist
+.DS_Store
+*.db
+*.db-wal
+*.db-shm
+device_identity.key
+blinkim-data/
+:memory:/
+
+# Android / Gradle
+mobile/android/.gradle/
+mobile/android/.idea/
+mobile/android/local.properties
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/app/src/main/jniLibs/
+*.iml
+
+# iOS / SwiftPM
+mobile/ios/.build/
+mobile/ios/.swiftpm/

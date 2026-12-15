@@ -1,0 +1,71 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/blink-core",
+    "crates/blink-crypto",
+    "crates/blink-store",
+    "crates/blink-net",
+    "crates/blink-clipboard",
+    "crates/blink-sdk",
+    "crates/blink-ffi",
+    "crates/blink-i18n",
+    "crates/blink-app",
+    "crates/blink",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+# Internal crates
+blink-core = { path = "crates/blink-core" }
+blink-crypto = { path = "crates/blink-crypto" }
+blink-store = { path = "crates/blink-store" }
+blink-net = { path = "crates/blink-net" }
+blink-clipboard = { path = "crates/blink-clipboard" }
+blink-sdk = { path = "crates/blink-sdk" }
+blink-i18n = { path = "crates/blink-i18n" }
+blink-app = { path = "crates/blink-app" }
+
+# Core & serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+bincode = "1.3"
+thiserror = "2.0"
+uuid = { version = "1.11", features = ["v7", "serde"] }
+hex = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+parking_lot = "0.12"
+
+# Crypto
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+x25519-dalek = { version = "2.0", features = ["static_secrets"] }
+chacha20poly1305 = "0.10"
+blake3 = "1.5"
+spake2 = "0.4"
+rand = "0.8"
+
+# Storage
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+# Networking & Async
+tokio = { version = "1.42", features = ["full"] }
+quinn = "0.11"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rcgen = "0.13"
+mdns-sd = "0.11"
+
+# Clipboard & i18n
+arboard = "3.4"
+png = "0.18"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff"] }
+fluent-bundle = "0.16"
+unic-langid = "0.9"
+
+# Desktop UI
+cpui = { version = "0.3", features = ["jpeg"] }
+cpui-icons = "0.3"
