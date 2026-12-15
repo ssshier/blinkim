@@ -1,6 +1,8 @@
 //! `xtask`: Automated test, check, UniFFI Kotlin/Swift binding generation,
 //! and Android (.aar) / iOS (BlinkFFI.xcframework) build pipelines.
 
+mod windows_icon;
+
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -36,6 +38,13 @@ fn find_ffi_cdylib() -> Option<String> {
 fn main() -> ExitCode {
     let task = env::args().nth(1).unwrap_or_else(|| "help".to_string());
     match task.as_str() {
+        "gen-windows-icons" => match windows_icon::generate() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("failed to generate Windows icons: {err}");
+                ExitCode::FAILURE
+            }
+        },
         "test" => {
             if run("cargo", &["test", "--workspace"]) {
                 ExitCode::SUCCESS
@@ -156,6 +165,7 @@ fn main() -> ExitCode {
             println!("  cargo run -p xtask -- gen-bindings  Generate Kotlin & Swift UniFFI bindings");
             println!("  cargo run -p xtask -- build-android Build Android JNI libs (.aar pipeline)");
             println!("  cargo run -p xtask -- build-ios     Build iOS static libs (XCFramework pipeline)");
+            println!("  cargo run -p xtask -- gen-windows-icons  Generate Windows icons from the macOS SVG");
             ExitCode::SUCCESS
         }
     }

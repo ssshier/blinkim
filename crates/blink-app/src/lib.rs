@@ -77,16 +77,7 @@ impl App for BlinkApp {
                     .drag_window()
                     .children(|ui| {
                         ui.row().gap(8).items_center().children(|ui| {
-                            ui.column()
-                                .w(20)
-                                .h(20)
-                                .rounded(6)
-                                .bg(pal.primary)
-                                .items_center()
-                                .justify_center()
-                                .children(|ui| {
-                                    ui.icon(IconName::Zap).text_color(pal.on_primary);
-                                });
+                            ui.image(application_icon()).size(24.0, 24.0).alt("BlinkIM");
                             ui.text("BlinkIM")
                                 .text_size(13)
                                 .font_semibold()
@@ -570,6 +561,14 @@ fn to_cpui_locale(loc: Locale) -> cpui::Locale {
     }
 }
 
+fn application_icon() -> &'static cpui::Bitmap {
+    static ICON: std::sync::OnceLock<cpui::Bitmap> = std::sync::OnceLock::new();
+    ICON.get_or_init(|| {
+        cpui::Bitmap::from_png(include_bytes!("../../../assets/blinkim-windows.png"))
+            .expect("embedded application icon is valid PNG")
+    })
+}
+
 pub fn run_desktop_app(config: BlinkConfig) -> BlinkResult<()> {
     let app = BlinkApp::initialize(config)?;
     let opts = Options::new("BlinkIM")
@@ -577,6 +576,8 @@ pub fn run_desktop_app(config: BlinkConfig) -> BlinkResult<()> {
         .min_size(860, 580)
         .locale(to_cpui_locale(app.i18n.locale()))
         .theme(dsh_theme(false, DshAccent::Mist));
+    #[cfg(target_os = "windows")]
+    let opts = opts.icon(application_icon().clone());
     #[cfg(target_os = "macos")]
     let opts = opts.integrated_title_bar(true);
     #[cfg(not(target_os = "macos"))]

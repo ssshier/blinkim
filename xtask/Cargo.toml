@@ -3,3 +3,7 @@ name = "xtask"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
+[dependencies]
+ico = "0.6"
+resvg = { version = "0.44", default-features = false }

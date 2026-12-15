@@ -42,7 +42,7 @@ blinkim/
 ├── mobile/
 │   ├── android/          # Jetpack Compose Android 客户端工程
 │   └── ios/              # Swift Package 与 UniFFI 生成绑定
-├── scripts/              # macOS .app 打包脚本与 Android JNI 构建脚本
+├── scripts/              # Windows、macOS 桌面打包与 Android JNI 构建脚本
 ├── assets/               # 应用图标资源
 └── xtask/                # 测试、检查、绑定生成与移动端构建自动化任务
 ```
@@ -70,6 +70,16 @@ cargo run -p blink
 # 在 macOS 上构建 Release 应用包（输出 dist/BlinkIM.app，附带临时本地签名）
 ./scripts/build-macos.sh
 ```
+
+在 Windows x64 上安装 Rust MSVC 工具链、Windows SDK 和 Inno Setup 6，然后运行：
+
+```powershell
+.\scripts\build-windows.ps1
+# 输出 dist/BlinkIM-<版本>-windows-x86_64-setup.exe
+```
+
+Windows 构建会从与 macOS 相同的 SVG 生成安装程序、可执行文件和任务栏图标。安装包默认安装到当前用户目录；卸载不会删除 `%LOCALAPPDATA%\BlinkIM` 中的用户数据。生成的安装包未签名。
+如需临时覆盖 Cargo 的配置（例如镜像地址），可通过 `-CargoConfig` 传入 Cargo 的 `--config` 配置项。
 
 ### 移动端绑定与构建
 
