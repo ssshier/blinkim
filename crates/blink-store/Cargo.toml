@@ -1,0 +1,15 @@
+[package]
+name = "blink-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+blink-core.workspace = true
+blake3.workspace = true
+chacha20poly1305.workspace = true
+hex.workspace = true
+parking_lot.workspace = true
+rand.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true

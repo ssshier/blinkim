@@ -1,0 +1,119 @@
+//! `blink-i18n`: Fluent-based localization (Chinese, English, Japanese, Korean).
+
+use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
+use unic_langid::LanguageIdentifier;
+
+const ZH_CN_FTL: &str = include_str!("../locales/zh-CN/main.ftl");
+const EN_US_FTL: &str = include_str!("../locales/en-US/main.ftl");
+const JA_JP_FTL: &str = include_str!("../locales/ja-JP/main.ftl");
+const KO_KR_FTL: &str = include_str!("../locales/ko-KR/main.ftl");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Locale {
+    ZhCn,
+    EnUs,
+    JaJp,
+    KoKr,
+}
+
+impl Locale {
+    pub const ALL: [Locale; 4] = [Locale::ZhCn, Locale::EnUs, Locale::JaJp, Locale::KoKr];
+
+    pub fn tag(self) -> &'static str {
+        match self {
+            Locale::ZhCn => "zh-CN",
+            Locale::EnUs => "en-US",
+            Locale::JaJp => "ja-JP",
+            Locale::KoKr => "ko-KR",
+        }
+    }
+
+    pub fn native_name(self) -> &'static str {
+        match self {
+            Locale::ZhCn => "简体中文",
+            Locale::EnUs => "English",
+            Locale::JaJp => "日本語",
+            Locale::KoKr => "한국어",
+        }
+    }
+
+    pub fn short_code(self) -> &'static str {
+        match self {
+            Locale::ZhCn => "中",
+            Locale::EnUs => "EN",
+            Locale::JaJp => "日",
+            Locale::KoKr => "한",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Locale::ZhCn => Locale::EnUs,
+            Locale::EnUs => Locale::JaJp,
+            Locale::JaJp => Locale::KoKr,
+            Locale::KoKr => Locale::ZhCn,
+        }
+    }
+}
+
+pub struct I18n {
+    locale: Locale,
+    bundle: FluentBundle<FluentResource>,
+}
+
+impl I18n {
+    pub fn new(locale: Locale) -> Self {
+        let source = match locale {
+            Locale::ZhCn => ZH_CN_FTL,
+            Locale::EnUs => EN_US_FTL,
+            Locale::JaJp => JA_JP_FTL,
+            Locale::KoKr => KO_KR_FTL,
+        };
+        let langid: LanguageIdentifier = locale.tag().parse().expect("valid langid");
+        let mut bundle = FluentBundle::new(vec![langid]);
+        let res = FluentResource::try_new(source.to_string()).expect("valid FTL resource");
+        bundle.add_resource(res).expect("add FTL resource");
+        Self { locale, bundle }
+    }
+
+    pub fn locale(&self) -> Locale {
+        self.locale
+    }
+
+    pub fn t(&self, key: &str) -> String {
+        self.t_args(key, None)
+    }
+
+    pub fn t_args(&self, key: &str, args: Option<&FluentArgs<'_>>) -> String {
+        let Some(msg) = self.bundle.get_message(key) else {
+            return key.to_string();
+        };
+        let Some(pattern) = msg.value() else {
+            return key.to_string();
+        };
+        let mut errors = Vec::new();
+        self.bundle
+            .format_pattern(pattern, args, &mut errors)
+            .into_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loads_all_four_locales() {
+        let zh = I18n::new(Locale::ZhCn);
+        let en = I18n::new(Locale::EnUs);
+        let ja = I18n::new(Locale::JaJp);
+        let ko = I18n::new(Locale::KoKr);
+        assert_eq!(zh.t("nav-messages"), "消息会话");
+        assert_eq!(en.t("nav-messages"), "Messages");
+        assert_eq!(ja.t("nav-messages"), "メッセージ");
+        assert_eq!(ko.t("nav-messages"), "메시지");
+        assert_eq!(zh.locale().tag(), "zh-CN");
+        assert_eq!(ja.locale().tag(), "ja-JP");
+        assert_eq!(ko.locale().tag(), "ko-KR");
+    }
+}

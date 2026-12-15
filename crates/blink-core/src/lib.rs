@@ -1,0 +1,804 @@
+//! `blink-core`: Pure-Rust domain models, 64-bit Hybrid Logical Clock (HLC),
+//! message state machine, wire protocol types, and incremental event bus models.
+
+use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fmt;
+use std::time::{SystemTime, UNIX_EPOCH};
+use thiserror::Error;
+use uuid::Uuid;
+
+pub const PROTOCOL_VERSION: u16 = 1;
+pub const MDNS_SERVICE_TYPE: &str = "_blinkim._udp.local.";
+pub const DEFAULT_AUTO_DOWNLOAD_LIMIT: u64 = 5 * 1024 * 1024; // 5 MiB
+pub const CLIPBOARD_INLINE_LIMIT: u64 = 10 * 1024 * 1024; // 10 MiB
+
+#[derive(Debug, Error)]
+pub enum BlinkError {
+    #[error("invalid argument: {0}")]
+    InvalidArgument(String),
+    #[error("not found: {0}")]
+    NotFound(String),
+    #[error("crypto error: {0}")]
+    Crypto(String),
+    #[error("storage error: {0}")]
+    Storage(String),
+    #[error("network error: {0}")]
+    Network(String),
+    #[error("pairing error: {0}")]
+    Pairing(String),
+    #[error("clipboard error: {0}")]
+    Clipboard(String),
+    #[error("permission denied: {0}")]
+    PermissionDenied(String),
+    #[error("internal error: {0}")]
+    Internal(String),
+}
+
+pub type BlinkResult<T> = Result<T, BlinkError>;
+
+/// 32-byte global unique device identifier: `BLAKE3(ed25519_public_key)`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct DeviceId(pub [u8; 32]);
+
+impl DeviceId {
+    pub fn from_ed25519_pub(pub_key: &[u8; 32]) -> Self {
+        Self(*blake3::hash(pub_key).as_bytes())
+    }
+
+    pub fn from_slice(bytes: &[u8]) -> BlinkResult<Self> {
+        let arr: [u8; 32] = bytes
+            .try_into()
+            .map_err(|_| BlinkError::InvalidArgument("DeviceId must be 32 bytes".into()))?;
+        Ok(Self(arr))
+    }
+
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+
+    pub fn to_hex(&self) -> String {
+        hex::encode(self.0)
+    }
+
+    /// 8-character human-readable short fingerprint, e.g. `A7F3-92C1`.
+    pub fn short_fingerprint(&self) -> String {
+        let h = hex::encode_upper(&self.0[..4]);
+        format!("{}-{}", &h[0..4], &h[4..8])
+    }
+}
+
+impl fmt::Debug for DeviceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "DeviceId({})", self.short_fingerprint())
+    }
+}
+
+impl fmt::Display for DeviceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.short_fingerprint())
+    }
+}
+
+/// 32-byte conversation identifier.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct ConversationId(pub [u8; 32]);
+
+impl ConversationId {
+    /// Deterministic 1v1 Chat ID: `blake3("chat" || sort(device_a, device_b))`.
+    pub fn direct_chat(a: DeviceId, b: DeviceId) -> Self {
+        let (first, second) = if a.0 <= b.0 { (a.0, b.0) } else { (b.0, a.0) };
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(b"chat");
+        hasher.update(&first);
+        hasher.update(&second);
+        Self(*hasher.finalize().as_bytes())
+    }
+
+    /// Group conversation ID derived from a fresh UUIDv7.
+    pub fn new_group() -> Self {
+        let uuid = Uuid::now_v7();
+        let mut bytes = [0u8; 32];
+        bytes[..16].copy_from_slice(uuid.as_bytes());
+        bytes[16..].copy_from_slice(&blake3::hash(uuid.as_bytes()).as_bytes()[..16]);
+        Self(bytes)
+    }
+
+    /// Shared Self-Cluster conversation ID derived from cluster secret/seed.
+    pub fn self_cluster(seed: &[u8]) -> Self {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(b"self_cluster");
+        hasher.update(seed);
+        Self(*hasher.finalize().as_bytes())
+    }
+
+    pub fn from_slice(bytes: &[u8]) -> BlinkResult<Self> {
+        let arr: [u8; 32] = bytes
+            .try_into()
+            .map_err(|_| BlinkError::InvalidArgument("ConversationId must be 32 bytes".into()))?;
+        Ok(Self(arr))
+    }
+
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+
+    pub fn to_hex(&self) -> String {
+        hex::encode(self.0)
+    }
+}
+
+impl fmt::Debug for ConversationId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ConvId({})", &self.to_hex()[..8])
+    }
+}
+
+/// 16-byte UUIDv7 message identifier.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct MessageId(pub [u8; 16]);
+
+impl MessageId {
+    pub fn new() -> Self {
+        Self(*Uuid::now_v7().as_bytes())
+    }
+
+    pub fn from_slice(bytes: &[u8]) -> BlinkResult<Self> {
+        let arr: [u8; 16] = bytes
+            .try_into()
+            .map_err(|_| BlinkError::InvalidArgument("MessageId must be 16 bytes".into()))?;
+        Ok(Self(arr))
+    }
+
+    pub fn as_bytes(&self) -> &[u8; 16] {
+        &self.0
+    }
+
+    pub fn to_hex(&self) -> String {
+        hex::encode(self.0)
+    }
+}
+
+impl Default for MessageId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl fmt::Debug for MessageId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "MsgId({})", &self.to_hex()[..8])
+    }
+}
+
+/// 64-bit Hybrid Logical Clock timestamp:
+/// upper 48 bits = physical milliseconds since Unix epoch,
+/// lower 16 bits = monotonic logical counter.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+pub struct HlcTimestamp(pub u64);
+
+impl HlcTimestamp {
+    pub const COUNTER_MASK: u64 = 0xFFFF;
+    pub const MAX_WALL_MS: u64 = (1u64 << 48) - 1;
+
+    pub fn new(wall_ms: u64, counter: u16) -> Self {
+        let clamped_ms = wall_ms & Self::MAX_WALL_MS;
+        Self((clamped_ms << 16) | (counter as u64))
+    }
+
+    pub fn wall_ms(self) -> u64 {
+        self.0 >> 16
+    }
+
+    pub fn counter(self) -> u16 {
+        (self.0 & Self::COUNTER_MASK) as u16
+    }
+
+    pub fn as_u64(self) -> u64 {
+        self.0
+    }
+}
+
+/// Thread-safe Hybrid Logical Clock generator.
+#[derive(Debug)]
+pub struct HlcClock {
+    last: Mutex<HlcTimestamp>,
+}
+
+impl HlcClock {
+    pub fn new() -> Self {
+        Self {
+            last: Mutex::new(HlcTimestamp::new(current_wall_ms(), 0)),
+        }
+    }
+
+    pub fn with_initial(initial: HlcTimestamp) -> Self {
+        Self {
+            last: Mutex::new(initial),
+        }
+    }
+
+    pub fn now(&self) -> HlcTimestamp {
+        self.now_with_wall(current_wall_ms())
+    }
+
+    pub fn now_with_wall(&self, physical_ms: u64) -> HlcTimestamp {
+        let mut last = self.last.lock();
+        let last_ms = last.wall_ms();
+        let next = if physical_ms > last_ms {
+            HlcTimestamp::new(physical_ms, 0)
+        } else if last.counter() < u16::MAX {
+            HlcTimestamp::new(last_ms, last.counter() + 1)
+        } else {
+            HlcTimestamp::new(last_ms + 1, 0)
+        };
+        *last = next;
+        next
+    }
+
+    pub fn receive(&self, remote: HlcTimestamp) -> HlcTimestamp {
+        self.receive_with_wall(remote, current_wall_ms())
+    }
+
+    pub fn receive_with_wall(&self, remote: HlcTimestamp, physical_ms: u64) -> HlcTimestamp {
+        let mut last = self.last.lock();
+        let last_ms = last.wall_ms();
+        let remote_ms = remote.wall_ms();
+        let max_ms = physical_ms.max(last_ms).max(remote_ms);
+
+        let next = if max_ms == last_ms && max_ms == remote_ms {
+            let next_c = last.counter().max(remote.counter()).saturating_add(1);
+            HlcTimestamp::new(max_ms, next_c)
+        } else if max_ms == last_ms {
+            HlcTimestamp::new(max_ms, last.counter().saturating_add(1))
+        } else if max_ms == remote_ms {
+            HlcTimestamp::new(max_ms, remote.counter().saturating_add(1))
+        } else {
+            HlcTimestamp::new(max_ms, 0)
+        };
+        *last = next;
+        next
+    }
+
+    pub fn latest(&self) -> HlcTimestamp {
+        *self.last.lock()
+    }
+}
+
+impl Default for HlcClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+pub fn current_wall_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum TrustLevel {
+    Unverified = 0,
+    Verified = 1,
+    SelfCluster = 2,
+}
+
+impl TrustLevel {
+    pub fn from_i64(v: i64) -> Self {
+        match v {
+            1 => Self::Verified,
+            2 => Self::SelfCluster,
+            _ => Self::Unverified,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PlatformOs {
+    Windows,
+    MacOs,
+    Linux,
+    Ios,
+    Android,
+    Unknown,
+}
+
+impl PlatformOs {
+    pub fn current() -> Self {
+        if cfg!(target_os = "windows") {
+            Self::Windows
+        } else if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else if cfg!(target_os = "linux") {
+            Self::Linux
+        } else if cfg!(target_os = "ios") {
+            Self::Ios
+        } else if cfg!(target_os = "android") {
+            Self::Android
+        } else {
+            Self::Unknown
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Windows => "win",
+            Self::MacOs => "mac",
+            Self::Linux => "linux",
+            Self::Ios => "ios",
+            Self::Android => "android",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    pub fn parse_str(s: &str) -> Self {
+        match s {
+            "win" | "windows" => Self::Windows,
+            "mac" | "macos" => Self::MacOs,
+            "linux" => Self::Linux,
+            "ios" => Self::Ios,
+            "android" => Self::Android,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DeviceInfo {
+    pub device_id: DeviceId,
+    pub nickname: String,
+    pub ed25519_pub: [u8; 32],
+    pub x25519_pub: [u8; 32],
+    pub trust_level: TrustLevel,
+    pub is_self: bool,
+    pub os: PlatformOs,
+    pub last_ip: Option<String>,
+    pub port: u16,
+    pub last_seen_at: u64,
+    pub online: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum ConversationType {
+    Chat = 0,
+    Group = 1,
+    SelfCluster = 2,
+}
+
+impl ConversationType {
+    pub fn from_i64(v: i64) -> Self {
+        match v {
+            1 => Self::Group,
+            2 => Self::SelfCluster,
+            _ => Self::Chat,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum MemberRole {
+    Member = 0,
+    Owner = 1,
+}
+
+impl MemberRole {
+    pub fn from_i64(v: i64) -> Self {
+        if v == 1 {
+            Self::Owner
+        } else {
+            Self::Member
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ConversationSummary {
+    pub conv_id: ConversationId,
+    pub conv_type: ConversationType,
+    pub title: String,
+    pub current_epoch: u64,
+    pub pinned: bool,
+    pub muted: bool,
+    pub unread_count: u32,
+    pub last_msg_hlc: HlcTimestamp,
+    pub last_preview: Option<String>,
+    pub updated_at: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum MsgType {
+    Text = 0,
+    Image = 1,
+    File = 2,
+    Clipboard = 3,
+    System = 4,
+}
+
+impl MsgType {
+    pub fn from_i64(v: i64) -> Self {
+        match v {
+            1 => Self::Image,
+            2 => Self::File,
+            3 => Self::Clipboard,
+            4 => Self::System,
+            _ => Self::Text,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum DeliveryState {
+    Sending = 0,
+    Sent = 1,
+    Delivered = 2,
+    Read = 3,
+    Failed = 4,
+}
+
+impl DeliveryState {
+    pub fn from_i64(v: i64) -> Self {
+        match v {
+            1 => Self::Sent,
+            2 => Self::Delivered,
+            3 => Self::Read,
+            4 => Self::Failed,
+            _ => Self::Sending,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MessageBody {
+    Text {
+        text: String,
+        #[serde(default)]
+        mentions: Vec<DeviceId>,
+    },
+    Image {
+        file_name: String,
+        size_bytes: u64,
+        mime_type: String,
+        blake3_hash: [u8; 32],
+        #[serde(default)]
+        thumbnail_b64: Option<String>,
+        file_key: [u8; 32],
+    },
+    File {
+        file_name: String,
+        size_bytes: u64,
+        mime_type: String,
+        blake3_hash: [u8; 32],
+        total_chunks: u32,
+        file_key: [u8; 32],
+    },
+    Clipboard {
+        content_type: ClipboardContentType,
+        preview_text: String,
+        blake3_hash: [u8; 32],
+        #[serde(default)]
+        blob_hash: Option<[u8; 32]>,
+    },
+    System {
+        action: String,
+        detail: String,
+    },
+    Recalled,
+}
+
+impl MessageBody {
+    pub fn msg_type(&self) -> MsgType {
+        match self {
+            Self::Text { .. } | Self::Recalled => MsgType::Text,
+            Self::Image { .. } => MsgType::Image,
+            Self::File { .. } => MsgType::File,
+            Self::Clipboard { .. } => MsgType::Clipboard,
+            Self::System { .. } => MsgType::System,
+        }
+    }
+
+    pub fn plain_text(&self) -> String {
+        match self {
+            Self::Text { text, .. } => text.clone(),
+            Self::Image { file_name, .. } => format!("[图片] {file_name}"),
+            Self::File { file_name, .. } => format!("[文件] {file_name}"),
+            Self::Clipboard { preview_text, .. } => preview_text.clone(),
+            Self::System { detail, .. } => detail.clone(),
+            Self::Recalled => "[消息已撤回]".to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum ClipboardContentType {
+    Text = 0,
+    Image = 1,
+    FileRef = 2,
+}
+
+impl ClipboardContentType {
+    pub fn from_i64(v: i64) -> Self {
+        match v {
+            1 => Self::Image,
+            2 => Self::FileRef,
+            _ => Self::Text,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct MessageView {
+    pub msg_id: MessageId,
+    pub conv_id: ConversationId,
+    pub sender_id: DeviceId,
+    pub hlc_ts: HlcTimestamp,
+    pub epoch: u64,
+    pub msg_type: MsgType,
+    pub reply_to_id: Option<MessageId>,
+    pub body: MessageBody,
+    pub state: DeliveryState,
+    pub edited_at: Option<u64>,
+    pub deleted_at: Option<u64>,
+    pub reactions: BTreeMap<String, Vec<DeviceId>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SearchHit {
+    pub msg_id: MessageId,
+    pub conv_id: ConversationId,
+    pub snippet: String,
+    pub hlc_ts: HlcTimestamp,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BlobRecord {
+    pub blake3_hash: [u8; 32],
+    pub file_name: String,
+    pub size_bytes: u64,
+    pub mime_type: String,
+    pub local_path: Option<String>,
+    pub received_chunks: u32,
+    pub total_chunks: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ClipboardItemRecord {
+    pub item_id: [u8; 16],
+    pub blake3_hash: [u8; 32],
+    pub source_device: DeviceId,
+    pub content_type: ClipboardContentType,
+    pub preview_text: String,
+    pub blob_hash: Option<[u8; 32]>,
+    pub created_at: u64,
+}
+
+/// Wire protocol frames multiplexed over QUIC Control stream.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum ControlFrame {
+    Heartbeat {
+        device_id: DeviceId,
+        nickname: String,
+        ed25519_pub: [u8; 32],
+        x25519_pub: [u8; 32],
+        os: PlatformOs,
+        listen_port: u16,
+        #[serde(default)]
+        signature: Vec<u8>,
+    },
+    Typing {
+        conv_id: ConversationId,
+        sender_id: DeviceId,
+        is_typing: bool,
+    },
+    DeliveryAck {
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        new_hlc: HlcTimestamp,
+    },
+    ReadReceipt {
+        conv_id: ConversationId,
+        reader_id: DeviceId,
+        up_to_hlc: HlcTimestamp,
+    },
+    /// Gossip State Vector Sync: request events strictly newer than `latest_hlc`.
+    SyncHello {
+        from_device: DeviceId,
+        conv_id: ConversationId,
+        latest_hlc: HlcTimestamp,
+    },
+    /// Batch encrypted catch-up frames returned in response to `SyncHello`.
+    MissingEvents {
+        conv_id: ConversationId,
+        frames: Vec<EncryptedMessageEnvelope>,
+    },
+    /// Encrypted Group Epoch key distribution over 1v1 E2EE channel.
+    GroupKeyDist {
+        sender_id: DeviceId,
+        conv_id: ConversationId,
+        title: String,
+        epoch: u64,
+        members: Vec<DeviceId>,
+        nonce: [u8; 24],
+        wrapped_key: Vec<u8>,
+        #[serde(default)]
+        signature: Vec<u8>,
+    },
+    /// Remote message recall tombstone sync.
+    MessageRecall {
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        sender_id: DeviceId,
+        #[serde(default)]
+        signature: Vec<u8>,
+    },
+    /// Remote emoji reaction sync.
+    ReactionAdd {
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        emoji: String,
+        sender_id: DeviceId,
+        #[serde(default)]
+        signature: Vec<u8>,
+    },
+    PairingInit {
+        from_device: DeviceId,
+        spake_msg: Vec<u8>,
+    },
+    PairingResponse {
+        from_device: DeviceId,
+        spake_msg: Vec<u8>,
+        confirm_mac: [u8; 32],
+        #[serde(default)]
+        mark_as_self: bool,
+    },
+    // Appended to preserve bincode discriminants. V1 pairing is retired.
+    PairingStart {
+        from_device: DeviceId,
+        spake_msg: Vec<u8>,
+    },
+    PairingProof {
+        from_device: DeviceId,
+        spake_msg: Vec<u8>,
+        proof: [u8; 32],
+        request_self: bool,
+    },
+    PairingFinish {
+        from_device: DeviceId,
+        proof: Option<[u8; 32]>,
+        agreed_self: bool,
+    },
+    SignedDeliveryAck {
+        recipient: DeviceId,
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        new_hlc: HlcTimestamp,
+        signature: Vec<u8>,
+    },
+}
+
+/// Signed & encrypted message envelope transmitted over Message/Clipboard stream.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct EncryptedMessageEnvelope {
+    pub msg_id: MessageId,
+    pub conv_id: ConversationId,
+    pub sender_id: DeviceId,
+    pub hlc_ts: HlcTimestamp,
+    pub epoch: u64,
+    pub nonce: [u8; 24],
+    pub ciphertext: Vec<u8>,
+    pub signature: Vec<u8>,
+}
+
+/// Blob transfer request/chunk frames over Blob stream (with resume support).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum BlobFrame {
+    RequestChunk {
+        requester_id: DeviceId,
+        blake3_hash: [u8; 32],
+        chunk_index: u32,
+        file_key: [u8; 32],
+    },
+    ChunkData {
+        blake3_hash: [u8; 32],
+        chunk_index: u32,
+        total_chunks: u32,
+        nonce: [u8; 24],
+        ciphertext: Vec<u8>,
+    },
+    Complete {
+        blake3_hash: [u8; 32],
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AppLifecycleState {
+    Foreground,
+    Background,
+    Suspended,
+}
+
+/// Incremental UI/SDK events pushed to subscribers.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum BlinkEvent {
+    DeviceDiscovered(DeviceInfo),
+    DeviceOffline(DeviceId),
+    DeviceRemoved(DeviceId),
+    PairingRequested {
+        device_id: DeviceId,
+    },
+    PairingFailed {
+        device_id: DeviceId,
+    },
+    DeviceVerified {
+        device_id: DeviceId,
+        trust_level: TrustLevel,
+    },
+    ConversationUpdated(ConversationSummary),
+    ConversationDeleted(ConversationId),
+    MessageReceived(MessageView),
+    MessageStateChanged {
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        state: DeliveryState,
+    },
+    MessageRecalled {
+        conv_id: ConversationId,
+        msg_id: MessageId,
+    },
+    ReactionUpdated {
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        emoji: String,
+        sender_id: DeviceId,
+    },
+    ClipboardSynced(ClipboardItemRecord),
+    TransferProgress {
+        blake3_hash: [u8; 32],
+        received_chunks: u32,
+        total_chunks: u32,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_chat_id_is_symmetric() {
+        let a = DeviceId::from_ed25519_pub(&[1u8; 32]);
+        let b = DeviceId::from_ed25519_pub(&[2u8; 32]);
+        assert_eq!(
+            ConversationId::direct_chat(a, b),
+            ConversationId::direct_chat(b, a)
+        );
+        assert_eq!(a.short_fingerprint().len(), 9);
+        assert_eq!(&a.short_fingerprint()[4..5], "-");
+    }
+
+    #[test]
+    fn hlc_preserves_monotonicity_and_causality() {
+        let clock = HlcClock::with_initial(HlcTimestamp::new(1_000, 0));
+        let t1 = clock.now_with_wall(1_000);
+        let t2 = clock.now_with_wall(1_000);
+        assert!(t2 > t1);
+        assert_eq!(t2.wall_ms(), 1_000);
+        assert_eq!(t2.counter(), t1.counter() + 1);
+
+        let remote = HlcTimestamp::new(1_500, 7);
+        let merged = clock.receive_with_wall(remote, 1_000);
+        assert!(merged > remote);
+        assert_eq!(merged.wall_ms(), 1_500);
+        assert_eq!(merged.counter(), 8);
+    }
+}

@@ -1,0 +1,1389 @@
+//! `blink-store`: Local SQLite WAL + FTS5 persistence layer and content-addressed Blob store.
+
+use blink_core::{
+    current_wall_ms, BlinkError, BlinkResult, BlobRecord, ClipboardContentType,
+    ClipboardItemRecord, ConversationId, ConversationSummary, ConversationType, DeliveryState,
+    DeviceId, DeviceInfo, HlcTimestamp, MemberRole, MessageBody, MessageId, MessageView, MsgType,
+    PlatformOs, SearchHit, TrustLevel,
+};
+use chacha20poly1305::aead::{Aead, KeyInit};
+use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+use parking_lot::Mutex;
+use rand::RngCore;
+use rusqlite::{params, Connection, OptionalExtension};
+
+const ENC_PREFIX: &str = "enc:v1:";
+use std::collections::BTreeMap;
+use std::path::Path;
+
+const SCHEMA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS devices (
+    device_id       BLOB PRIMARY KEY,
+    nickname        TEXT NOT NULL,
+    ed25519_pub     BLOB NOT NULL,
+    x25519_pub      BLOB NOT NULL,
+    trust_level     INTEGER NOT NULL DEFAULT 0,
+    is_self         INTEGER NOT NULL DEFAULT 0,
+    os_name         TEXT NOT NULL DEFAULT 'unknown',
+    last_ip         TEXT,
+    port            INTEGER NOT NULL DEFAULT 0,
+    last_seen_at    INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS conversations (
+    conv_id         BLOB PRIMARY KEY,
+    conv_type       INTEGER NOT NULL,
+    title           TEXT NOT NULL,
+    current_epoch   INTEGER NOT NULL DEFAULT 0,
+    pinned          INTEGER NOT NULL DEFAULT 0,
+    muted           INTEGER NOT NULL DEFAULT 0,
+    unread_count    INTEGER NOT NULL DEFAULT 0,
+    last_msg_hlc    INTEGER NOT NULL DEFAULT 0,
+    updated_at      INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS group_keys (
+    conv_id BLOB PRIMARY KEY REFERENCES conversations(conv_id) ON DELETE CASCADE,
+    epoch INTEGER NOT NULL,
+    sealed_key TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS conversation_members (
+    conv_id         BLOB NOT NULL,
+    device_id       BLOB NOT NULL,
+    role            INTEGER NOT NULL DEFAULT 0,
+    last_read_hlc   INTEGER NOT NULL DEFAULT 0,
+    joined_epoch    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (conv_id, device_id)
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    msg_id          BLOB PRIMARY KEY,
+    conv_id         BLOB NOT NULL,
+    sender_id       BLOB NOT NULL,
+    hlc_ts          INTEGER NOT NULL,
+    epoch           INTEGER NOT NULL DEFAULT 0,
+    msg_type        INTEGER NOT NULL,
+    reply_to_id     BLOB,
+    body_json       TEXT NOT NULL,
+    state           INTEGER NOT NULL DEFAULT 0,
+    edited_at       INTEGER,
+    deleted_at      INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_messages_conv_hlc ON messages(conv_id, hlc_ts DESC);
+
+CREATE TABLE IF NOT EXISTS pending_deliveries (
+    recipient BLOB NOT NULL,
+    msg_id BLOB NOT NULL REFERENCES messages(msg_id) ON DELETE CASCADE,
+    PRIMARY KEY (recipient, msg_id)
+);
+CREATE INDEX IF NOT EXISTS pending_by_message ON pending_deliveries(msg_id);
+CREATE TRIGGER IF NOT EXISTS cancel_removed_member AFTER DELETE ON conversation_members
+BEGIN
+    DELETE FROM pending_deliveries WHERE recipient = OLD.device_id AND msg_id IN
+        (SELECT msg_id FROM messages WHERE conv_id = OLD.conv_id);
+END;
+
+CREATE TABLE IF NOT EXISTS message_reactions (
+    msg_id          BLOB NOT NULL,
+    device_id       BLOB NOT NULL,
+    emoji           TEXT NOT NULL,
+    PRIMARY KEY (msg_id, device_id, emoji)
+);
+
+CREATE TABLE IF NOT EXISTS blobs (
+    blake3_hash     BLOB PRIMARY KEY,
+    file_name       TEXT NOT NULL,
+    size_bytes      INTEGER NOT NULL,
+    mime_type       TEXT NOT NULL,
+    local_path      TEXT,
+    received_chunks INTEGER NOT NULL DEFAULT 0,
+    total_chunks    INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS clipboard_items (
+    item_id         BLOB PRIMARY KEY,
+    blake3_hash     BLOB NOT NULL,
+    source_device   BLOB NOT NULL,
+    content_type    INTEGER NOT NULL,
+    preview_text    TEXT NOT NULL,
+    blob_hash       BLOB,
+    created_at      INTEGER NOT NULL
+);
+
+DROP TABLE IF EXISTS messages_fts;
+"#;
+
+const FTS_SCHEMA_SQL: &str = r#"
+CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+    msg_id UNINDEXED,
+    conv_id UNINDEXED,
+    plain_text,
+    tokenize = 'unicode61'
+);
+"#;
+pub struct BlinkStore {
+    conn: Mutex<Connection>,
+    fts_conn: Mutex<Connection>,
+    storage_key: Option<[u8; 32]>,
+}
+
+impl BlinkStore {
+    pub fn open<P: AsRef<Path>>(path: P) -> BlinkResult<Self> {
+        Self::open_internal(path, None)
+    }
+
+    /// Open persistent SQLite WAL store with ChaCha20-Poly1305 at-rest encryption for
+    /// message bodies & clipboard previews, keeping FTS5 strictly in memory.
+    pub fn open_with_key<P: AsRef<Path>>(path: P, key: [u8; 32]) -> BlinkResult<Self> {
+        Self::open_internal(path, Some(key))
+    }
+
+    fn open_internal<P: AsRef<Path>>(path: P, key: Option<[u8; 32]>) -> BlinkResult<Self> {
+        if let Some(parent) = path.as_ref().parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| BlinkError::Storage(format!("create data dir failed: {e}")))?;
+            }
+        }
+        let conn = Connection::open(path)
+            .map_err(|e| BlinkError::Storage(format!("sqlite open failed: {e}")))?;
+        Self::init_conn(conn, key)
+    }
+
+    pub fn open_in_memory() -> BlinkResult<Self> {
+        let conn = Connection::open_in_memory()
+            .map_err(|e| BlinkError::Storage(format!("sqlite memory open failed: {e}")))?;
+        Self::init_conn(conn, None)
+    }
+
+    pub fn open_in_memory_with_key(key: [u8; 32]) -> BlinkResult<Self> {
+        let conn = Connection::open_in_memory()
+            .map_err(|e| BlinkError::Storage(format!("sqlite memory open failed: {e}")))?;
+        Self::init_conn(conn, Some(key))
+    }
+
+    pub fn is_encrypted(&self) -> bool {
+        self.storage_key.is_some()
+    }
+
+    /// Keep only the latest epoch. Bind its group and epoch inside the sealed payload.
+    pub fn save_group_key(
+        &self,
+        id: ConversationId,
+        epoch: u64,
+        key: &[u8; 32],
+    ) -> BlinkResult<()> {
+        if !self.is_encrypted() {
+            return Err(BlinkError::Crypto(
+                "group keys require encrypted storage".into(),
+            ));
+        }
+        let data = serde_json::to_string(&(id, epoch, key))
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let sealed = self.seal_text(&data)?;
+        self.conn
+            .lock()
+            .execute(
+                "INSERT INTO group_keys (conv_id, epoch, sealed_key) VALUES (?1, ?2, ?3)
+             ON CONFLICT(conv_id) DO UPDATE SET epoch=excluded.epoch, sealed_key=excluded.sealed_key
+             WHERE excluded.epoch >= group_keys.epoch",
+                params![id.as_bytes().as_slice(), epoch, sealed],
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn load_group_keys(&self) -> BlinkResult<Vec<(ConversationId, u64, [u8; 32])>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare("SELECT conv_id, epoch, sealed_key FROM group_keys")
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, Vec<u8>>(0)?,
+                    row.get::<_, u64>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut keys = Vec::new();
+        for row in rows {
+            let (id, epoch, sealed) = row.map_err(|e| BlinkError::Storage(e.to_string()))?;
+            if !sealed.starts_with(ENC_PREFIX) {
+                return Err(BlinkError::Crypto("unsealed group key".into()));
+            }
+            let record: (ConversationId, u64, [u8; 32]) =
+                serde_json::from_str(&self.open_text(&sealed))
+                    .map_err(|_| BlinkError::Crypto("cannot decrypt group key".into()))?;
+            if record.0.as_bytes().as_slice() != id || record.1 != epoch {
+                return Err(BlinkError::Crypto("group key metadata mismatch".into()));
+            }
+            keys.push(record);
+        }
+        Ok(keys)
+    }
+
+    fn seal_text(&self, plain: &str) -> BlinkResult<String> {
+        let Some(key) = self.storage_key else {
+            return Ok(plain.to_string());
+        };
+        let cipher = ChaCha20Poly1305::new_from_slice(&key)
+            .map_err(|e| BlinkError::Crypto(format!("storage cipher init failed: {e}")))?;
+        let mut nonce_bytes = [0u8; 12];
+        rand::thread_rng().fill_bytes(&mut nonce_bytes);
+        let ct = cipher
+            .encrypt(Nonce::from_slice(&nonce_bytes), plain.as_bytes())
+            .map_err(|e| BlinkError::Crypto(format!("storage encrypt failed: {e}")))?;
+        Ok(format!(
+            "{ENC_PREFIX}{}:{}",
+            hex::encode(nonce_bytes),
+            hex::encode(ct)
+        ))
+    }
+
+    fn open_text_with_key(key: Option<[u8; 32]>, stored: &str) -> String {
+        let Some(rest) = stored.strip_prefix(ENC_PREFIX) else {
+            return stored.to_string();
+        };
+        let Some(key) = key else {
+            return stored.to_string();
+        };
+        let Some((nonce_hex, ct_hex)) = rest.split_once(':') else {
+            return String::new();
+        };
+        let (Ok(nb), Ok(ct)) = (hex::decode(nonce_hex), hex::decode(ct_hex)) else {
+            return String::new();
+        };
+        if nb.len() != 12 {
+            return String::new();
+        }
+        let Ok(cipher) = ChaCha20Poly1305::new_from_slice(&key) else {
+            return String::new();
+        };
+        cipher
+            .decrypt(Nonce::from_slice(&nb), ct.as_slice())
+            .ok()
+            .and_then(|v| String::from_utf8(v).ok())
+            .unwrap_or_default()
+    }
+
+    fn open_text(&self, stored: &str) -> String {
+        Self::open_text_with_key(self.storage_key, stored)
+    }
+
+    fn init_conn(conn: Connection, key: Option<[u8; 32]>) -> BlinkResult<Self> {
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = NORMAL;
+             PRAGMA foreign_keys = ON;",
+        )
+        .map_err(|e| BlinkError::Storage(format!("pragma setup failed: {e}")))?;
+        conn.execute_batch(SCHEMA_SQL)
+            .map_err(|e| BlinkError::Storage(format!("schema migration failed: {e}")))?;
+
+        let fts_conn = Connection::open_in_memory()
+            .map_err(|e| BlinkError::Storage(format!("in-memory fts5 open failed: {e}")))?;
+        fts_conn
+            .execute_batch(FTS_SCHEMA_SQL)
+            .map_err(|e| BlinkError::Storage(format!("in-memory fts5 schema failed: {e}")))?;
+
+        // Hydrate in-memory FTS5 index from decrypted persisted messages
+        {
+            let mut stmt = conn
+                .prepare("SELECT msg_id, conv_id, body_json FROM messages WHERE deleted_at IS NULL")
+                .map_err(|e| BlinkError::Storage(e.to_string()))?;
+            let rows = stmt
+                .query_map([], |row| {
+                    let mid_b: Vec<u8> = row.get(0)?;
+                    let cid_b: Vec<u8> = row.get(1)?;
+                    let raw_body: String = row.get(2)?;
+                    Ok((mid_b, cid_b, raw_body))
+                })
+                .map_err(|e| BlinkError::Storage(e.to_string()))?;
+            for r in rows {
+                let (mid_b, cid_b, raw_body) = r.map_err(|e| BlinkError::Storage(e.to_string()))?;
+                let body_json = Self::open_text_with_key(key, &raw_body);
+                if let Ok(body) = serde_json::from_str::<MessageBody>(&body_json) {
+                    if !matches!(body, MessageBody::Recalled) {
+                        let _ = fts_conn.execute(
+                            "INSERT INTO messages_fts (msg_id, conv_id, plain_text) VALUES (?1, ?2, ?3)",
+                            params![hex::encode(&mid_b), hex::encode(&cid_b), body.plain_text()],
+                        );
+                    }
+                }
+            }
+        }
+
+        Ok(Self {
+            conn: Mutex::new(conn),
+            fts_conn: Mutex::new(fts_conn),
+            storage_key: key,
+        })
+    }
+
+    pub fn upsert_device(&self, dev: &DeviceInfo) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO devices (device_id, nickname, ed25519_pub, x25519_pub, trust_level, is_self, os_name, last_ip, port, last_seen_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT(device_id) DO UPDATE SET
+                nickname = excluded.nickname,
+                ed25519_pub = CASE WHEN devices.ed25519_pub = zeroblob(32)
+                    THEN excluded.ed25519_pub ELSE devices.ed25519_pub END,
+                x25519_pub = CASE WHEN devices.x25519_pub = zeroblob(32)
+                    THEN excluded.x25519_pub ELSE devices.x25519_pub END,
+                trust_level = MAX(devices.trust_level, excluded.trust_level),
+                os_name = excluded.os_name,
+                last_ip = COALESCE(excluded.last_ip, devices.last_ip),
+                port = CASE WHEN excluded.port > 0 THEN excluded.port ELSE devices.port END,
+                last_seen_at = excluded.last_seen_at",
+            params![
+                dev.device_id.as_bytes().as_slice(),
+                dev.nickname,
+                dev.ed25519_pub.as_slice(),
+                dev.x25519_pub.as_slice(),
+                dev.trust_level as i64,
+                i64::from(dev.is_self),
+                dev.os.as_str(),
+                dev.last_ip,
+                dev.port as i64,
+                dev.last_seen_at as i64,
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn set_device_trust(&self, device_id: DeviceId, level: TrustLevel) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "UPDATE devices SET trust_level = ?1 WHERE device_id = ?2",
+            params![level as i64, device_id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn delete_device(&self, device_id: DeviceId) -> BlinkResult<()> {
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let is_self: Option<i64> = tx
+            .query_row(
+                "SELECT is_self FROM devices WHERE device_id = ?1",
+                params![device_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        if is_self == Some(1) {
+            return Err(BlinkError::PermissionDenied(
+                "cannot delete local self device".into(),
+            ));
+        }
+        tx.execute(
+            "DELETE FROM conversation_members WHERE device_id = ?1",
+            params![device_id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute(
+            "DELETE FROM devices WHERE device_id = ?1 AND is_self = 0",
+            params![device_id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn get_device(&self, device_id: DeviceId) -> BlinkResult<Option<DeviceInfo>> {
+        let conn = self.conn.lock();
+        conn.query_row(
+            "SELECT device_id, nickname, ed25519_pub, x25519_pub, trust_level, is_self, os_name, last_ip, port, last_seen_at
+             FROM devices WHERE device_id = ?1",
+            params![device_id.as_bytes().as_slice()],
+            Self::row_to_device,
+        )
+        .optional()
+        .map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
+    pub fn list_devices(&self) -> BlinkResult<Vec<DeviceInfo>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT device_id, nickname, ed25519_pub, x25519_pub, trust_level, is_self, os_name, last_ip, port, last_seen_at
+                 FROM devices ORDER BY is_self DESC, last_seen_at DESC",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([], Self::row_to_device)
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| BlinkError::Storage(e.to_string()))?);
+        }
+        Ok(out)
+    }
+
+    fn row_to_device(row: &rusqlite::Row<'_>) -> rusqlite::Result<DeviceInfo> {
+        let did_b: Vec<u8> = row.get(0)?;
+        let ed_b: Vec<u8> = row.get(2)?;
+        let x_b: Vec<u8> = row.get(3)?;
+        let os_str: String = row.get(6)?;
+        Ok(DeviceInfo {
+            device_id: DeviceId::from_slice(&did_b).unwrap_or(DeviceId([0u8; 32])),
+            nickname: row.get(1)?,
+            ed25519_pub: ed_b.try_into().unwrap_or([0u8; 32]),
+            x25519_pub: x_b.try_into().unwrap_or([0u8; 32]),
+            trust_level: TrustLevel::from_i64(row.get(4)?),
+            is_self: row.get::<_, i64>(5)? != 0,
+            os: PlatformOs::parse_str(&os_str),
+            last_ip: row.get(7)?,
+            port: row.get::<_, i64>(8)? as u16,
+            last_seen_at: row.get::<_, i64>(9)? as u64,
+            online: false,
+        })
+    }
+
+    pub fn upsert_conversation(&self, conv: &ConversationSummary) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO conversations (conv_id, conv_type, title, current_epoch, pinned, muted, unread_count, last_msg_hlc, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT(conv_id) DO UPDATE SET
+                title = excluded.title,
+                current_epoch = MAX(conversations.current_epoch, excluded.current_epoch),
+                pinned = excluded.pinned,
+                muted = excluded.muted,
+                updated_at = excluded.updated_at",
+            params![
+                conv.conv_id.as_bytes().as_slice(),
+                conv.conv_type as i64,
+                conv.title,
+                conv.current_epoch as i64,
+                i64::from(conv.pinned),
+                i64::from(conv.muted),
+                conv.unread_count as i64,
+                conv.last_msg_hlc.as_u64() as i64,
+                conv.updated_at as i64,
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn add_conversation_member(
+        &self,
+        conv_id: ConversationId,
+        device_id: DeviceId,
+        role: MemberRole,
+        joined_epoch: u64,
+    ) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT OR IGNORE INTO conversation_members (conv_id, device_id, role, last_read_hlc, joined_epoch)
+             VALUES (?1, ?2, ?3, 0, ?4)",
+            params![
+                conv_id.as_bytes().as_slice(),
+                device_id.as_bytes().as_slice(),
+                role as i64,
+                joined_epoch as i64,
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn remove_conversation_member(
+        &self,
+        conv_id: ConversationId,
+        device_id: DeviceId,
+    ) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "DELETE FROM conversation_members WHERE conv_id = ?1 AND device_id = ?2",
+            params![
+                conv_id.as_bytes().as_slice(),
+                device_id.as_bytes().as_slice()
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn delete_conversation(&self, conv_id: ConversationId) -> BlinkResult<()> {
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let cid = conv_id.as_bytes().as_slice();
+        tx.execute(
+            "DELETE FROM message_reactions WHERE msg_id IN (SELECT msg_id FROM messages WHERE conv_id = ?1)",
+            params![cid],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute("DELETE FROM messages WHERE conv_id = ?1", params![cid])
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute(
+            "DELETE FROM conversation_members WHERE conv_id = ?1",
+            params![cid],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute("DELETE FROM conversations WHERE conv_id = ?1", params![cid])
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        {
+            let fts = self.fts_conn.lock();
+            let _ = fts.execute(
+                "DELETE FROM messages_fts WHERE conv_id = ?1",
+                params![conv_id.to_hex()],
+            );
+        }
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn list_conversations(&self) -> BlinkResult<Vec<ConversationSummary>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT c.conv_id, c.conv_type, c.title, c.current_epoch, c.pinned, c.muted,
+                        c.unread_count, c.last_msg_hlc, c.updated_at,
+                        (SELECT m.body_json FROM messages m WHERE m.conv_id = c.conv_id ORDER BY m.hlc_ts DESC LIMIT 1)
+                 FROM conversations c
+                 ORDER BY c.pinned DESC, c.last_msg_hlc DESC, c.updated_at DESC",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |row| {
+                let cid_b: Vec<u8> = row.get(0)?;
+                let last_body_json: Option<String> = row.get(9)?;
+                let preview = last_body_json.and_then(|j| {
+                    let dec = Self::open_text_with_key(self.storage_key, &j);
+                    serde_json::from_str::<MessageBody>(&dec)
+                        .ok()
+                        .map(|b| b.plain_text())
+                });
+                Ok(ConversationSummary {
+                    conv_id: ConversationId::from_slice(&cid_b)
+                        .unwrap_or(ConversationId([0u8; 32])),
+                    conv_type: ConversationType::from_i64(row.get(1)?),
+                    title: row.get(2)?,
+                    current_epoch: row.get::<_, i64>(3)? as u64,
+                    pinned: row.get::<_, i64>(4)? != 0,
+                    muted: row.get::<_, i64>(5)? != 0,
+                    unread_count: row.get::<_, i64>(6)? as u32,
+                    last_msg_hlc: HlcTimestamp(row.get::<_, i64>(7)? as u64),
+                    last_preview: preview,
+                    updated_at: row.get::<_, i64>(8)? as u64,
+                })
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| BlinkError::Storage(e.to_string()))?);
+        }
+        Ok(out)
+    }
+
+    pub fn insert_message(&self, msg: &MessageView, increment_unread: bool) -> BlinkResult<()> {
+        self.persist_message(msg, increment_unread, false)
+    }
+
+    pub fn insert_outgoing(&self, msg: &MessageView) -> BlinkResult<()> {
+        // A stale clipboard snapshot must never overwrite the current clipboard.
+        self.persist_message(msg, false, msg.msg_type != MsgType::Clipboard)
+    }
+
+    fn persist_message(
+        &self,
+        msg: &MessageView,
+        increment_unread: bool,
+        queue: bool,
+    ) -> BlinkResult<()> {
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let body_json_plain = serde_json::to_string(&msg.body)
+            .map_err(|e| BlinkError::Storage(format!("serialize body failed: {e}")))?;
+        let body_json = self.seal_text(&body_json_plain)?;
+        let reply_bytes = msg.reply_to_id.map(|r| r.as_bytes().to_vec());
+
+        let inserted = tx
+            .execute(
+                "INSERT OR IGNORE INTO messages (msg_id, conv_id, sender_id, hlc_ts, epoch, msg_type, reply_to_id, body_json, state, edited_at, deleted_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                params![
+                    msg.msg_id.as_bytes().as_slice(),
+                    msg.conv_id.as_bytes().as_slice(),
+                    msg.sender_id.as_bytes().as_slice(),
+                    msg.hlc_ts.as_u64() as i64,
+                    msg.epoch as i64,
+                    msg.msg_type as i64,
+                    reply_bytes,
+                    body_json,
+                    msg.state as i64,
+                    msg.edited_at.map(|v| v as i64),
+                    msg.deleted_at.map(|v| v as i64),
+                ],
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+
+        if inserted == 0 {
+            return Ok(());
+        }
+        // Capture membership at send time, even when discovery has no address yet.
+        if queue {
+            tx.execute(
+                "INSERT INTO pending_deliveries (recipient, msg_id)
+                 SELECT device_id, ?1 FROM conversation_members WHERE conv_id = ?2 AND device_id <> ?3",
+                params![msg.msg_id.as_bytes().as_slice(), msg.conv_id.as_bytes().as_slice(), msg.sender_id.as_bytes().as_slice()],
+            ).map_err(|e| BlinkError::Storage(e.to_string()))?;
+        }
+        if !matches!(msg.body, MessageBody::Recalled) {
+            let fts = self.fts_conn.lock();
+            let _ = fts.execute(
+                "INSERT INTO messages_fts (msg_id, conv_id, plain_text) VALUES (?1, ?2, ?3)",
+                params![
+                    msg.msg_id.to_hex(),
+                    msg.conv_id.to_hex(),
+                    msg.body.plain_text()
+                ],
+            );
+        }
+
+        let unread_delta = if increment_unread { 1i64 } else { 0i64 };
+        tx.execute(
+            "UPDATE conversations
+             SET last_msg_hlc = MAX(last_msg_hlc, ?1),
+                 unread_count = unread_count + ?2,
+                 updated_at = ?3
+             WHERE conv_id = ?4",
+            params![
+                msg.hlc_ts.as_u64() as i64,
+                unread_delta,
+                current_wall_ms() as i64,
+                msg.conv_id.as_bytes().as_slice(),
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    /// A group is delivered only once every original recipient has acknowledged.
+    pub fn acknowledge(
+        &self,
+        recipient: DeviceId,
+        conv: ConversationId,
+        msg: MessageId,
+        sender: DeviceId,
+    ) -> BlinkResult<bool> {
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute(
+            "DELETE FROM pending_deliveries WHERE recipient = ?1 AND msg_id = ?2
+             AND EXISTS (SELECT 1 FROM messages WHERE msg_id = ?2 AND conv_id = ?3 AND sender_id = ?4)",
+            params![recipient.as_bytes().as_slice(), msg.as_bytes().as_slice(), conv.as_bytes().as_slice(), sender.as_bytes().as_slice()],
+        ).map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let updated = tx.execute(
+            "UPDATE messages SET state = ?1 WHERE msg_id = ?2 AND conv_id = ?3 AND sender_id = ?4
+             AND state = ?5 AND deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM pending_deliveries WHERE msg_id = ?2)
+             AND EXISTS (SELECT 1 FROM conversation_members WHERE conv_id = ?3 AND device_id = ?6)",
+            params![DeliveryState::Delivered as i64, msg.as_bytes().as_slice(), conv.as_bytes().as_slice(),
+                sender.as_bytes().as_slice(), DeliveryState::Sent as i64, recipient.as_bytes().as_slice()],
+        ).map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(updated > 0)
+    }
+
+    pub fn update_message_state(&self, msg_id: MessageId, state: DeliveryState) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "UPDATE messages SET state = MAX(state, ?1) WHERE msg_id = ?2",
+            params![state as i64, msg_id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn mark_conversation_read(
+        &self,
+        conv_id: ConversationId,
+        reader_id: DeviceId,
+        up_to_hlc: HlcTimestamp,
+    ) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "UPDATE conversations SET unread_count = 0 WHERE conv_id = ?1",
+            params![conv_id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        conn.execute(
+            "UPDATE conversation_members SET last_read_hlc = MAX(last_read_hlc, ?1)
+             WHERE conv_id = ?2 AND device_id = ?3",
+            params![
+                up_to_hlc.as_u64() as i64,
+                conv_id.as_bytes().as_slice(),
+                reader_id.as_bytes().as_slice(),
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        conn.execute(
+            "UPDATE messages SET state = ?1 WHERE conv_id = ?2 AND hlc_ts <= ?3
+             AND state < ?1 AND sender_id <> ?4",
+            params![
+                DeliveryState::Read as i64,
+                conv_id.as_bytes().as_slice(),
+                up_to_hlc.as_u64() as i64,
+                reader_id.as_bytes().as_slice(),
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn get_message_sender(&self, msg_id: MessageId) -> BlinkResult<Option<DeviceId>> {
+        let conn = self.conn.lock();
+        let sender_bytes: Option<Vec<u8>> = conn
+            .query_row(
+                "SELECT sender_id FROM messages WHERE msg_id = ?1",
+                params![msg_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        match sender_bytes {
+            Some(b) => Ok(Some(DeviceId::from_slice(&b)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn recall_message(&self, msg_id: MessageId) -> BlinkResult<Option<ConversationId>> {
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let conv_bytes: Option<Vec<u8>> = tx
+            .query_row(
+                "SELECT conv_id FROM messages WHERE msg_id = ?1",
+                params![msg_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+
+        let Some(cid_b) = conv_bytes else {
+            return Ok(None);
+        };
+        tx.execute(
+            "DELETE FROM pending_deliveries WHERE msg_id = ?1",
+            params![msg_id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let recalled_plain = serde_json::to_string(&MessageBody::Recalled)
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let recalled_json = self.seal_text(&recalled_plain)?;
+        tx.execute(
+            "UPDATE messages SET body_json = ?1, deleted_at = ?2 WHERE msg_id = ?3",
+            params![
+                recalled_json,
+                current_wall_ms() as i64,
+                msg_id.as_bytes().as_slice()
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        {
+            let fts = self.fts_conn.lock();
+            let _ = fts.execute(
+                "DELETE FROM messages_fts WHERE msg_id = ?1",
+                params![msg_id.to_hex()],
+            );
+        }
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(Some(ConversationId::from_slice(&cid_b)?))
+    }
+
+    pub fn add_reaction(
+        &self,
+        msg_id: MessageId,
+        device_id: DeviceId,
+        emoji: &str,
+    ) -> BlinkResult<Option<ConversationId>> {
+        let conn = self.conn.lock();
+        let conv_bytes: Option<Vec<u8>> = conn
+            .query_row(
+                "SELECT conv_id FROM messages WHERE msg_id = ?1",
+                params![msg_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let Some(cid_b) = conv_bytes else {
+            return Ok(None);
+        };
+        conn.execute(
+            "INSERT OR IGNORE INTO message_reactions (msg_id, device_id, emoji) VALUES (?1, ?2, ?3)",
+            params![msg_id.as_bytes().as_slice(), device_id.as_bytes().as_slice(), emoji],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(Some(ConversationId::from_slice(&cid_b)?))
+    }
+
+    pub fn list_messages(
+        &self,
+        conv_id: ConversationId,
+        before_hlc: Option<HlcTimestamp>,
+        limit: u32,
+    ) -> BlinkResult<Vec<MessageView>> {
+        let conn = self.conn.lock();
+        let max_hlc = before_hlc.map(|h| h.as_u64() as i64).unwrap_or(i64::MAX);
+        let mut stmt = conn
+            .prepare(
+                "SELECT msg_id, conv_id, sender_id, hlc_ts, epoch, msg_type, reply_to_id, body_json, state, edited_at, deleted_at
+                 FROM messages
+                 WHERE conv_id = ?1 AND hlc_ts < ?2
+                 ORDER BY hlc_ts DESC
+                 LIMIT ?3",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(
+                params![conv_id.as_bytes().as_slice(), max_hlc, limit as i64],
+                |row| {
+                    let mid_b: Vec<u8> = row.get(0)?;
+                    let cid_b: Vec<u8> = row.get(1)?;
+                    let sid_b: Vec<u8> = row.get(2)?;
+                    let reply_b: Option<Vec<u8>> = row.get(6)?;
+                    let raw_body: String = row.get(7)?;
+                    let body_json = self.open_text(&raw_body);
+                    let body: MessageBody =
+                        serde_json::from_str(&body_json).unwrap_or(MessageBody::Recalled);
+                    Ok(MessageView {
+                        msg_id: MessageId::from_slice(&mid_b).unwrap_or_default(),
+                        conv_id: ConversationId::from_slice(&cid_b)
+                            .unwrap_or(ConversationId([0u8; 32])),
+                        sender_id: DeviceId::from_slice(&sid_b).unwrap_or(DeviceId([0u8; 32])),
+                        hlc_ts: HlcTimestamp(row.get::<_, i64>(3)? as u64),
+                        epoch: row.get::<_, i64>(4)? as u64,
+                        msg_type: MsgType::from_i64(row.get(5)?),
+                        reply_to_id: reply_b.and_then(|b| MessageId::from_slice(&b).ok()),
+                        body,
+                        state: DeliveryState::from_i64(row.get(8)?),
+                        edited_at: row.get::<_, Option<i64>>(9)?.map(|v| v as u64),
+                        deleted_at: row.get::<_, Option<i64>>(10)?.map(|v| v as u64),
+                        reactions: BTreeMap::new(),
+                    })
+                },
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+
+        let mut msgs = Vec::new();
+        for r in rows {
+            let mut m = r.map_err(|e| BlinkError::Storage(e.to_string()))?;
+            m.reactions = Self::load_reactions_locked(&conn, m.msg_id)?;
+            msgs.push(m);
+        }
+        msgs.reverse(); // return chronological order
+        Ok(msgs)
+    }
+
+    fn load_reactions_locked(
+        conn: &Connection,
+        msg_id: MessageId,
+    ) -> BlinkResult<BTreeMap<String, Vec<DeviceId>>> {
+        let mut stmt = conn
+            .prepare("SELECT emoji, device_id FROM message_reactions WHERE msg_id = ?1")
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![msg_id.as_bytes().as_slice()], |r| {
+                let emoji: String = r.get(0)?;
+                let did_b: Vec<u8> = r.get(1)?;
+                Ok((
+                    emoji,
+                    DeviceId::from_slice(&did_b).unwrap_or(DeviceId([0u8; 32])),
+                ))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut map: BTreeMap<String, Vec<DeviceId>> = BTreeMap::new();
+        for r in rows {
+            let (emoji, did) = r.map_err(|e| BlinkError::Storage(e.to_string()))?;
+            map.entry(emoji).or_default().push(did);
+        }
+        Ok(map)
+    }
+
+    /// Full-text search via SQLite FTS5 powering Ctrl/Cmd+K command palette.
+    pub fn search_messages(&self, query: &str, limit: u32) -> BlinkResult<Vec<SearchHit>> {
+        let q = query.trim();
+        if q.is_empty() {
+            return Ok(Vec::new());
+        }
+        let fts = self.fts_conn.lock();
+        let conn = self.conn.lock();
+        let mut stmt = fts
+            .prepare(
+                "SELECT f.msg_id, f.conv_id, snippet(messages_fts, 2, '[', ']', '...', 12)
+                 FROM messages_fts f
+                 WHERE messages_fts MATCH ?1
+                 LIMIT ?2",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+
+        let rows = stmt
+            .query_map(params![q, limit as i64], |row| {
+                let mid_hex: String = row.get(0)?;
+                let cid_hex: String = row.get(1)?;
+                let snippet: String = row.get(2)?;
+                Ok((mid_hex, cid_hex, snippet))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+
+        let mut hits = Vec::new();
+        for r in rows {
+            let (mid_hex, cid_hex, snippet) = r.map_err(|e| BlinkError::Storage(e.to_string()))?;
+            let mid_b = hex::decode(&mid_hex).unwrap_or_default();
+            let cid_b = hex::decode(&cid_hex).unwrap_or_default();
+            let (Ok(msg_id), Ok(conv_id)) = (
+                MessageId::from_slice(&mid_b),
+                ConversationId::from_slice(&cid_b),
+            ) else {
+                continue;
+            };
+            let hlc: i64 = conn
+                .query_row(
+                    "SELECT hlc_ts FROM messages WHERE msg_id = ?1",
+                    params![msg_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            hits.push(SearchHit {
+                msg_id,
+                conv_id,
+                snippet,
+                hlc_ts: HlcTimestamp(hlc as u64),
+            });
+        }
+        Ok(hits)
+    }
+
+    /// Content-addressed blob upsert & LAN instant deduplication lookup.
+    pub fn upsert_blob(&self, blob: &BlobRecord) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO blobs (blake3_hash, file_name, size_bytes, mime_type, local_path, received_chunks, total_chunks)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(blake3_hash) DO UPDATE SET
+                local_path = COALESCE(excluded.local_path, blobs.local_path),
+                received_chunks = MAX(blobs.received_chunks, excluded.received_chunks)",
+            params![
+                blob.blake3_hash.as_slice(),
+                blob.file_name,
+                blob.size_bytes as i64,
+                blob.mime_type,
+                blob.local_path,
+                blob.received_chunks as i64,
+                blob.total_chunks as i64,
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn find_blob(&self, hash: &[u8; 32]) -> BlinkResult<Option<BlobRecord>> {
+        let conn = self.conn.lock();
+        conn.query_row(
+            "SELECT blake3_hash, file_name, size_bytes, mime_type, local_path, received_chunks, total_chunks
+             FROM blobs WHERE blake3_hash = ?1",
+            params![hash.as_slice()],
+            |r| {
+                let h: Vec<u8> = r.get(0)?;
+                Ok(BlobRecord {
+                    blake3_hash: h.try_into().unwrap_or([0u8; 32]),
+                    file_name: r.get(1)?,
+                    size_bytes: r.get::<_, i64>(2)? as u64,
+                    mime_type: r.get(3)?,
+                    local_path: r.get(4)?,
+                    received_chunks: r.get::<_, i64>(5)? as u32,
+                    total_chunks: r.get::<_, i64>(6)? as u32,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
+    pub fn insert_clipboard_item(&self, item: &ClipboardItemRecord) -> BlinkResult<()> {
+        let sealed_preview = self.seal_text(&item.preview_text)?;
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT OR REPLACE INTO clipboard_items (item_id, blake3_hash, source_device, content_type, preview_text, blob_hash, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                item.item_id.as_slice(),
+                item.blake3_hash.as_slice(),
+                item.source_device.as_bytes().as_slice(),
+                item.content_type as i64,
+                sealed_preview,
+                item.blob_hash.map(|b| b.to_vec()),
+                item.created_at as i64,
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    fn decode_message(&self, row: &rusqlite::Row<'_>) -> rusqlite::Result<MessageView> {
+        let mid_b: Vec<u8> = row.get(0)?;
+        let cid_b: Vec<u8> = row.get(1)?;
+        let sid_b: Vec<u8> = row.get(2)?;
+        let reply_b: Option<Vec<u8>> = row.get(6)?;
+        let raw_body: String = row.get(7)?;
+        let body_json = self.open_text(&raw_body);
+        let body: MessageBody = serde_json::from_str(&body_json).unwrap_or(MessageBody::Recalled);
+        Ok(MessageView {
+            msg_id: MessageId::from_slice(&mid_b).unwrap_or_default(),
+            conv_id: ConversationId::from_slice(&cid_b).unwrap_or(ConversationId([0u8; 32])),
+            sender_id: DeviceId::from_slice(&sid_b).unwrap_or(DeviceId([0u8; 32])),
+            hlc_ts: HlcTimestamp(row.get::<_, i64>(3)? as u64),
+            epoch: row.get::<_, i64>(4)? as u64,
+            msg_type: MsgType::from_i64(row.get(5)?),
+            reply_to_id: reply_b.and_then(|b| MessageId::from_slice(&b).ok()),
+            body,
+            state: DeliveryState::from_i64(row.get(8)?),
+            edited_at: row.get::<_, Option<i64>>(9)?.map(|v| v as u64),
+            deleted_at: row.get::<_, Option<i64>>(10)?.map(|v| v as u64),
+            reactions: BTreeMap::new(),
+        })
+    }
+
+    pub fn has_pending_for(&self, peer: DeviceId) -> BlinkResult<bool> {
+        self.conn
+            .lock()
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM pending_deliveries WHERE recipient = ?1)",
+                params![peer.as_bytes().as_slice()],
+                |row| row.get(0),
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
+    pub fn pending_for(
+        &self,
+        peer: DeviceId,
+        after: i64,
+        limit: u32,
+    ) -> BlinkResult<Vec<(i64, MessageView)>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT m.msg_id, m.conv_id, m.sender_id, m.hlc_ts, m.epoch, m.msg_type, m.reply_to_id,
+                    m.body_json, m.state, m.edited_at, m.deleted_at, p.rowid
+             FROM pending_deliveries p JOIN messages m ON m.msg_id = p.msg_id
+             JOIN conversation_members cm ON cm.conv_id = m.conv_id AND cm.device_id = p.recipient
+             WHERE p.recipient = ?1 AND p.rowid > ?2 AND m.deleted_at IS NULL
+             ORDER BY p.rowid LIMIT ?3"
+        ).map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![peer.as_bytes().as_slice(), after, limit], |row| {
+                Ok((row.get(11)?, self.decode_message(row)?))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
+    pub fn list_messages_after(
+        &self,
+        conv_id: ConversationId,
+        after_hlc: HlcTimestamp,
+        limit: u32,
+    ) -> BlinkResult<Vec<MessageView>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT msg_id, conv_id, sender_id, hlc_ts, epoch, msg_type, reply_to_id, body_json, state, edited_at, deleted_at
+                 FROM messages
+                 WHERE conv_id = ?1 AND hlc_ts > ?2
+                 ORDER BY hlc_ts ASC
+                 LIMIT ?3",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(
+                params![
+                    conv_id.as_bytes().as_slice(),
+                    after_hlc.as_u64() as i64,
+                    limit as i64
+                ],
+                |row| self.decode_message(row),
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut msgs = Vec::new();
+        for r in rows {
+            let mut m = r.map_err(|e| BlinkError::Storage(e.to_string()))?;
+            m.reactions = Self::load_reactions_locked(&conn, m.msg_id)?;
+            msgs.push(m);
+        }
+        Ok(msgs)
+    }
+
+    pub fn list_conversation_members(&self, conv_id: ConversationId) -> BlinkResult<Vec<DeviceId>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare("SELECT device_id FROM conversation_members WHERE conv_id = ?1")
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![conv_id.as_bytes().as_slice()], |r| {
+                let b: Vec<u8> = r.get(0)?;
+                Ok(DeviceId::from_slice(&b).unwrap_or(DeviceId([0u8; 32])))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| BlinkError::Storage(e.to_string()))?);
+        }
+        Ok(out)
+    }
+
+    pub fn list_blobs(&self, limit: u32) -> BlinkResult<Vec<BlobRecord>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT blake3_hash, file_name, size_bytes, mime_type, local_path, received_chunks, total_chunks
+                 FROM blobs ORDER BY rowid DESC LIMIT ?1",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![limit as i64], |r| {
+                let h: Vec<u8> = r.get(0)?;
+                Ok(BlobRecord {
+                    blake3_hash: h.try_into().unwrap_or([0u8; 32]),
+                    file_name: r.get(1)?,
+                    size_bytes: r.get::<_, i64>(2)? as u64,
+                    mime_type: r.get(3)?,
+                    local_path: r.get(4)?,
+                    received_chunks: r.get::<_, i64>(5)? as u32,
+                    total_chunks: r.get::<_, i64>(6)? as u32,
+                })
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| BlinkError::Storage(e.to_string()))?);
+        }
+        Ok(out)
+    }
+
+    pub fn list_clipboard_items(&self, limit: u32) -> BlinkResult<Vec<ClipboardItemRecord>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT item_id, blake3_hash, source_device, content_type, preview_text, blob_hash, created_at
+                 FROM clipboard_items ORDER BY created_at DESC LIMIT ?1",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![limit as i64], |r| {
+                let iid: Vec<u8> = r.get(0)?;
+                let h: Vec<u8> = r.get(1)?;
+                let src: Vec<u8> = r.get(2)?;
+                let bh: Option<Vec<u8>> = r.get(5)?;
+                Ok(ClipboardItemRecord {
+                    item_id: iid.try_into().unwrap_or([0u8; 16]),
+                    blake3_hash: h.try_into().unwrap_or([0u8; 32]),
+                    source_device: DeviceId::from_slice(&src).unwrap_or(DeviceId([0u8; 32])),
+                    content_type: ClipboardContentType::from_i64(r.get(3)?),
+                    preview_text: self.open_text(&r.get::<_, String>(4)?),
+                    blob_hash: bh.and_then(|v| v.try_into().ok()),
+                    created_at: r.get::<_, i64>(6)? as u64,
+                })
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| BlinkError::Storage(e.to_string()))?);
+        }
+        Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discovery_placeholder_is_filled_once_and_keeps_the_peer_keys() {
+        let store = BlinkStore::open_in_memory().unwrap();
+        let mut peer = DeviceInfo {
+            device_id: DeviceId::from_ed25519_pub(&[7; 32]),
+            nickname: "phone".into(),
+            ed25519_pub: [0; 32],
+            x25519_pub: [0; 32],
+            trust_level: TrustLevel::Unverified,
+            is_self: false,
+            os: PlatformOs::Android,
+            last_ip: None,
+            port: 12345,
+            last_seen_at: 1,
+            online: true,
+        };
+        store.upsert_device(&peer).unwrap();
+        peer.ed25519_pub = [7; 32];
+        peer.x25519_pub = [8; 32];
+        store.upsert_device(&peer).unwrap();
+        peer.ed25519_pub = [0; 32];
+        peer.x25519_pub = [0; 32];
+        store.upsert_device(&peer).unwrap();
+        let saved = store.get_device(peer.device_id).unwrap().unwrap();
+        assert_eq!(saved.ed25519_pub, [7; 32]);
+        assert_eq!(saved.x25519_pub, [8; 32]);
+    }
+
+    #[test]
+    fn store_messages_fts_search_and_recall() {
+        let store = BlinkStore::open_in_memory().unwrap();
+        let dev = DeviceId::from_ed25519_pub(&[9u8; 32]);
+        let conv_id = ConversationId::new_group();
+        store
+            .upsert_conversation(&ConversationSummary {
+                conv_id,
+                conv_type: ConversationType::Group,
+                title: "LAN Dev Group".into(),
+                current_epoch: 1,
+                pinned: false,
+                muted: false,
+                unread_count: 0,
+                last_msg_hlc: HlcTimestamp::new(100, 0),
+                last_preview: None,
+                updated_at: 100,
+            })
+            .unwrap();
+
+        let msg_id = MessageId::new();
+        store
+            .insert_message(
+                &MessageView {
+                    msg_id,
+                    conv_id,
+                    sender_id: dev,
+                    hlc_ts: HlcTimestamp::new(200, 1),
+                    epoch: 1,
+                    msg_type: MsgType::Text,
+                    reply_to_id: None,
+                    body: MessageBody::Text {
+                        text: "BlinkIM QUIC multipath test".into(),
+                        mentions: vec![],
+                    },
+                    state: DeliveryState::Sent,
+                    edited_at: None,
+                    deleted_at: None,
+                    reactions: BTreeMap::new(),
+                },
+                false,
+            )
+            .unwrap();
+
+        let hits = store.search_messages("QUIC", 10).unwrap();
+        store
+            .mark_conversation_read(conv_id, dev, HlcTimestamp::new(201, 0))
+            .unwrap();
+        assert_eq!(
+            store.list_messages(conv_id, None, 1).unwrap()[0].state,
+            DeliveryState::Sent
+        );
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].msg_id, msg_id);
+
+        store.add_reaction(msg_id, dev, "🔥").unwrap();
+        let msgs = store.list_messages(conv_id, None, 20).unwrap();
+        assert_eq!(msgs.len(), 1);
+        assert_eq!(msgs[0].reactions.get("🔥").unwrap().len(), 1);
+
+        store.recall_message(msg_id).unwrap();
+        assert!(store.search_messages("QUIC", 10).unwrap().is_empty());
+        let after = store.list_messages(conv_id, None, 20).unwrap();
+        assert!(matches!(after[0].body, MessageBody::Recalled));
+    }
+
+    #[test]
+    fn at_rest_encryption_hides_plaintext_on_disk_while_fts_works() {
+        let tmp = std::env::temp_dir().join(format!("blinkim_enc_test_{}.db", current_wall_ms()));
+        let key = [42u8; 32];
+        let secret = "TOP_SECRET_LAN_PAYLOAD_991827";
+        let dev = DeviceId::from_ed25519_pub(&[3u8; 32]);
+        let conv_id = ConversationId::new_group();
+
+        {
+            let store = BlinkStore::open_with_key(&tmp, key).unwrap();
+            assert!(store.is_encrypted());
+            store
+                .upsert_conversation(&ConversationSummary {
+                    conv_id,
+                    conv_type: ConversationType::Group,
+                    title: "Encrypted Test".into(),
+                    current_epoch: 1,
+                    pinned: false,
+                    muted: false,
+                    unread_count: 0,
+                    last_msg_hlc: HlcTimestamp::new(100, 0),
+                    last_preview: None,
+                    updated_at: 100,
+                })
+                .unwrap();
+            store
+                .insert_message(
+                    &MessageView {
+                        msg_id: MessageId::new(),
+                        conv_id,
+                        sender_id: dev,
+                        hlc_ts: HlcTimestamp::new(200, 1),
+                        epoch: 1,
+                        msg_type: MsgType::Text,
+                        reply_to_id: None,
+                        body: MessageBody::Text {
+                            text: secret.into(),
+                            mentions: vec![],
+                        },
+                        state: DeliveryState::Sent,
+                        edited_at: None,
+                        deleted_at: None,
+                        reactions: BTreeMap::new(),
+                    },
+                    false,
+                )
+                .unwrap();
+        }
+
+        let raw_db = std::fs::read(&tmp).unwrap();
+        let needle = secret.as_bytes();
+        assert!(
+            !raw_db.windows(needle.len()).any(|w| w == needle),
+            "plaintext leaked into sqlite db file!"
+        );
+
+        let reopened = BlinkStore::open_with_key(&tmp, key).unwrap();
+        let msgs = reopened.list_messages(conv_id, None, 10).unwrap();
+        assert_eq!(msgs.len(), 1);
+        assert_eq!(msgs[0].body.plain_text(), secret);
+        let hits = reopened
+            .search_messages("TOP_SECRET_LAN_PAYLOAD_991827", 5)
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(tmp.with_extension("db-wal"));
+        let _ = std::fs::remove_file(tmp.with_extension("db-shm"));
+    }
+}
