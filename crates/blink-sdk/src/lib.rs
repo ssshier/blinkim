@@ -1,0 +1,3304 @@
+//! `blink-sdk`: Cross-platform Headless IM Engine Facade (`BlinkClient`).
+//! Supports 1v1 E2EE Chat, Group Epoch key rotation & distribution, Gossip offline catch-up,
+//! BLAKE3 chunked file transfer with bounded concurrency & bitmap resume, signed control frames,
+//! two-way SPAKE2 device pairing, and anti-loop background clipboard sync.
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use blink_clipboard::SystemClipboard;
+use blink_clipboard::{prepare_clipboard_payload, ClipboardAntiLoopGuard, PreparedClipboard};
+use blink_core::{
+    current_wall_ms, AppLifecycleState, BlinkError, BlinkEvent, BlinkResult, BlobFrame, BlobRecord,
+    ClipboardContentType, ClipboardItemRecord, ControlFrame, ConversationId, ConversationSummary,
+    ConversationType, DeliveryState, DeviceId, DeviceInfo, EncryptedMessageEnvelope, HlcClock,
+    HlcTimestamp, MemberRole, MessageBody, MessageId, MessageView, PlatformOs, SearchHit,
+    TrustLevel, DEFAULT_AUTO_DOWNLOAD_LIMIT,
+};
+use blink_crypto::{
+    aead_decrypt, aead_encrypt, generate_pairing_pin, hash_stream, DeviceIdentity, FileChunkCipher,
+    GroupKeyManager, GroupKeyProvider, Spake2PairingSession, StoredIdentitySecret,
+    DEFAULT_CHUNK_SIZE,
+};
+use blink_net::{BlinkNetNode, NetInbound};
+use blink_store::BlinkStore;
+use parking_lot::{Mutex, RwLock};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
+use tokio::sync::{broadcast, mpsc, Semaphore};
+
+const MAX_CONCURRENT_CHUNK_REQUESTS: usize = 8;
+
+#[derive(Clone, Debug)]
+pub struct BlinkConfig {
+    pub data_dir: String,
+    pub device_name: String,
+    pub listen_port: u16,
+    pub auto_download_limit: u64,
+    pub enable_lan_discovery: bool,
+}
+
+impl BlinkConfig {
+    /// Returns the OS-standard per-user data directory for BlinkIM:
+    /// - Windows: `%LOCALAPPDATA%\BlinkIM`
+    /// - macOS: `~/Library/Application Support/BlinkIM`
+    /// - Linux/Unix: `$XDG_DATA_HOME/blinkim` or `~/.local/share/blinkim`
+    pub fn default_data_dir() -> PathBuf {
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(local) = std::env::var("LOCALAPPDATA") {
+                if !local.is_empty() {
+                    return PathBuf::from(local).join("BlinkIM");
+                }
+            }
+            if let Ok(profile) = std::env::var("USERPROFILE") {
+                if !profile.is_empty() {
+                    return PathBuf::from(profile)
+                        .join("AppData")
+                        .join("Local")
+                        .join("BlinkIM");
+                }
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            if let Ok(home) = std::env::var("HOME") {
+                if !home.is_empty() {
+                    return PathBuf::from(home)
+                        .join("Library")
+                        .join("Application Support")
+                        .join("BlinkIM");
+                }
+            }
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+                if !xdg.is_empty() {
+                    return PathBuf::from(xdg).join("blinkim");
+                }
+            }
+            if let Ok(home) = std::env::var("HOME") {
+                if !home.is_empty() {
+                    return PathBuf::from(home)
+                        .join(".local")
+                        .join("share")
+                        .join("blinkim");
+                }
+            }
+        }
+        PathBuf::from("./blinkim-data")
+    }
+}
+
+impl Default for BlinkConfig {
+    fn default() -> Self {
+        Self {
+            data_dir: Self::default_data_dir().to_string_lossy().to_string(),
+            device_name: "BlinkIM-Device".to_string(),
+            listen_port: 0,
+            auto_download_limit: DEFAULT_AUTO_DOWNLOAD_LIMIT,
+            enable_lan_discovery: true,
+        }
+    }
+}
+
+/// Platform-specific capability adapter (KeyStore / Clipboard / Network / FileIO).
+pub trait PlatformAdapters: Send + Sync {
+    fn load_identity_secret(&self) -> Option<Vec<u8>>;
+    fn save_identity_secret(&self, bytes: &[u8]) -> BlinkResult<()>;
+    fn read_clipboard_text(&self) -> BlinkResult<String>;
+    fn write_clipboard_text(&self, text: &str) -> BlinkResult<()>;
+    fn read_clipboard_image_png(&self) -> BlinkResult<Vec<u8>> {
+        Err(BlinkError::Clipboard("clipboard image unsupported".into()))
+    }
+    fn write_clipboard_image_png(&self, _png_bytes: &[u8]) -> BlinkResult<()> {
+        Err(BlinkError::Clipboard("clipboard image unsupported".into()))
+    }
+}
+
+/// Default desktop adapter storing identity secret in `data_dir`.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub struct DesktopAdapters {
+    key_path: PathBuf,
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+impl DesktopAdapters {
+    pub fn new(data_dir: impl Into<PathBuf>) -> Self {
+        let mut p = data_dir.into();
+        p.push("device_identity.key");
+        Self { key_path: p }
+    }
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+impl PlatformAdapters for DesktopAdapters {
+    fn load_identity_secret(&self) -> Option<Vec<u8>> {
+        std::fs::read(&self.key_path).ok()
+    }
+
+    fn save_identity_secret(&self, bytes: &[u8]) -> BlinkResult<()> {
+        if let Some(parent) = self.key_path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| BlinkError::Storage(format!("create key dir failed: {e}")))?;
+        }
+        std::fs::write(&self.key_path, bytes)
+            .map_err(|e| BlinkError::Storage(format!("save key failed: {e}")))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ =
+                std::fs::set_permissions(&self.key_path, std::fs::Permissions::from_mode(0o600));
+        }
+        Ok(())
+    }
+
+    fn read_clipboard_text(&self) -> BlinkResult<String> {
+        SystemClipboard::read_text()
+    }
+
+    fn write_clipboard_text(&self, text: &str) -> BlinkResult<()> {
+        SystemClipboard::write_text(text)
+    }
+
+    fn read_clipboard_image_png(&self) -> BlinkResult<Vec<u8>> {
+        SystemClipboard::read_image_png()
+    }
+
+    fn write_clipboard_image_png(&self, png_bytes: &[u8]) -> BlinkResult<()> {
+        SystemClipboard::write_image_png(png_bytes)
+    }
+}
+
+/// In-memory adapter ideal for unit/integration tests and headless CI.
+#[derive(Default)]
+pub struct MemoryAdapters {
+    secret: Mutex<Option<Vec<u8>>>,
+    clipboard: Mutex<String>,
+    clipboard_image: Mutex<Option<Vec<u8>>>,
+}
+
+impl MemoryAdapters {
+    pub fn set_clipboard(&self, text: impl Into<String>) {
+        *self.clipboard.lock() = text.into();
+        *self.clipboard_image.lock() = None;
+    }
+
+    pub fn set_clipboard_image(&self, png_bytes: Vec<u8>) {
+        *self.clipboard_image.lock() = Some(png_bytes);
+        self.clipboard.lock().clear();
+    }
+
+    pub fn get_clipboard_image(&self) -> Option<Vec<u8>> {
+        self.clipboard_image.lock().clone()
+    }
+}
+
+impl PlatformAdapters for MemoryAdapters {
+    fn load_identity_secret(&self) -> Option<Vec<u8>> {
+        self.secret.lock().clone()
+    }
+
+    fn save_identity_secret(&self, bytes: &[u8]) -> BlinkResult<()> {
+        *self.secret.lock() = Some(bytes.to_vec());
+        Ok(())
+    }
+
+    fn read_clipboard_text(&self) -> BlinkResult<String> {
+        Ok(self.clipboard.lock().clone())
+    }
+
+    fn write_clipboard_text(&self, text: &str) -> BlinkResult<()> {
+        *self.clipboard.lock() = text.to_string();
+        Ok(())
+    }
+
+    fn read_clipboard_image_png(&self) -> BlinkResult<Vec<u8>> {
+        self.clipboard_image
+            .lock()
+            .clone()
+            .ok_or_else(|| BlinkError::Clipboard("no clipboard image".into()))
+    }
+
+    fn write_clipboard_image_png(&self, png_bytes: &[u8]) -> BlinkResult<()> {
+        *self.clipboard_image.lock() = Some(png_bytes.to_vec());
+        Ok(())
+    }
+}
+
+pub trait BlinkEventListener: Send + Sync {
+    fn on_event(&self, event: BlinkEvent);
+}
+
+struct PendingPairing {
+    started: std::time::Instant,
+    phase: PairingPhase,
+}
+
+enum PairingPhase {
+    Initiator {
+        pin: String,
+        session: Spake2PairingSession,
+        allow_self: bool,
+    },
+    Incoming(Vec<u8>),
+    AwaitingProof {
+        key: [u8; 32],
+        request_self: bool,
+    },
+}
+
+// SPAKE2 already binds the device IDs and the exchange transcript. Use
+// distinct role proofs, never the shared secret itself, on the wire.
+fn pairing_proof(key: &[u8; 32], initiator: bool, self_cluster: bool) -> blake3::Hash {
+    let mut mac = blake3::Hasher::new_keyed(key);
+    mac.update(b"blinkim.pairing.proof.v2");
+    mac.update(&[initiator as u8, self_cluster as u8]);
+    mac.finalize()
+}
+
+fn ack_payload(
+    recipient: DeviceId,
+    conv: ConversationId,
+    msg: MessageId,
+    hlc: HlcTimestamp,
+) -> Vec<u8> {
+    let mut bytes = b"blinkim.delivery.v1".to_vec();
+    bytes.extend_from_slice(recipient.as_bytes());
+    bytes.extend_from_slice(conv.as_bytes());
+    bytes.extend_from_slice(msg.as_bytes());
+    bytes.extend_from_slice(&hlc.as_u64().to_le_bytes());
+    bytes
+}
+
+struct ActiveDownload {
+    dest_path: PathBuf,
+    file_key: [u8; 32],
+    file_name: String,
+    mime_type: String,
+    size_bytes: u64,
+    total_chunks: u32,
+    received_set: HashSet<u32>,
+    sender_id: DeviceId,
+    auto_write_clipboard: bool,
+}
+
+fn heartbeat_signing_bytes(
+    device_id: &DeviceId,
+    ed25519_pub: &[u8; 32],
+    x25519_pub: &[u8; 32],
+    listen_port: u16,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(110);
+    out.extend_from_slice(b"blinkim.hb.v1");
+    out.extend_from_slice(device_id.as_bytes());
+    out.extend_from_slice(ed25519_pub);
+    out.extend_from_slice(x25519_pub);
+    out.extend_from_slice(&listen_port.to_be_bytes());
+    out
+}
+
+fn recall_signing_bytes(
+    conv_id: &ConversationId,
+    msg_id: &MessageId,
+    sender_id: &DeviceId,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(96);
+    out.extend_from_slice(b"blinkim.recall.v1");
+    out.extend_from_slice(conv_id.as_bytes());
+    out.extend_from_slice(msg_id.as_bytes());
+    out.extend_from_slice(sender_id.as_bytes());
+    out
+}
+
+fn reaction_signing_bytes(
+    conv_id: &ConversationId,
+    msg_id: &MessageId,
+    emoji: &str,
+    sender_id: &DeviceId,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(96 + emoji.len());
+    out.extend_from_slice(b"blinkim.react.v1");
+    out.extend_from_slice(conv_id.as_bytes());
+    out.extend_from_slice(msg_id.as_bytes());
+    out.extend_from_slice(sender_id.as_bytes());
+    out.extend_from_slice(emoji.as_bytes());
+    out
+}
+
+fn group_key_signing_bytes(
+    sender_id: &DeviceId,
+    conv_id: &ConversationId,
+    epoch: u64,
+    nonce: &[u8; 24],
+    wrapped_key: &[u8],
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(112 + wrapped_key.len());
+    out.extend_from_slice(b"blinkim.gkey.v1");
+    out.extend_from_slice(sender_id.as_bytes());
+    out.extend_from_slice(conv_id.as_bytes());
+    out.extend_from_slice(&epoch.to_be_bytes());
+    out.extend_from_slice(nonce);
+    out.extend_from_slice(wrapped_key);
+    out
+}
+
+/// Unified Headless IM Client managing Tokio runtime, SQLite WAL store, E2EE, and QUIC transport.
+pub struct BlinkClient {
+    config: BlinkConfig,
+    runtime: Runtime,
+    identity: Arc<DeviceIdentity>,
+    store: Arc<BlinkStore>,
+    clock: Arc<HlcClock>,
+    group_keys: Arc<GroupKeyManager>,
+    clipboard_guard: Arc<ClipboardAntiLoopGuard>,
+    adapters: Arc<dyn PlatformAdapters>,
+    net: Arc<BlinkNetNode>,
+    events_tx: broadcast::Sender<BlinkEvent>,
+    discovered: Arc<RwLock<HashMap<DeviceId, DeviceInfo>>>,
+    pending_pairings: Arc<Mutex<HashMap<DeviceId, PendingPairing>>>,
+    active_downloads: Mutex<HashMap<[u8; 32], ActiveDownload>>,
+    lifecycle: RwLock<AppLifecycleState>,
+    auto_clipboard_sync: Arc<AtomicBool>,
+    shutdown_flag: Arc<AtomicBool>,
+}
+
+impl BlinkClient {
+    pub fn start(
+        config: BlinkConfig,
+        adapters: Arc<dyn PlatformAdapters>,
+    ) -> BlinkResult<Arc<Self>> {
+        let runtime = RuntimeBuilder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .thread_name("blink-sdk-worker")
+            .build()
+            .map_err(|e| BlinkError::Internal(format!("tokio runtime failed: {e}")))?;
+
+        let identity = if let Some(raw) = adapters.load_identity_secret() {
+            let stored: StoredIdentitySecret = serde_json::from_slice(&raw)
+                .map_err(|e| BlinkError::Crypto(format!("corrupt stored identity: {e}")))?;
+            Arc::new(DeviceIdentity::from_stored(&stored))
+        } else {
+            let id = DeviceIdentity::generate();
+            let raw = serde_json::to_vec(&id.export_secret())
+                .map_err(|e| BlinkError::Crypto(format!("serialize identity failed: {e}")))?;
+            adapters.save_identity_secret(&raw)?;
+            Arc::new(id)
+        };
+
+        let storage_key = blake3::derive_key(
+            "blinkim-local-storage-v1",
+            &identity.export_secret().ed25519_secret,
+        );
+        let store = if config.data_dir == ":memory:" {
+            Arc::new(BlinkStore::open_in_memory_with_key(storage_key)?)
+        } else {
+            let data_root = PathBuf::from(&config.data_dir);
+            let _ = std::fs::create_dir_all(data_root.join("blobs"));
+            let _ = std::fs::create_dir_all(data_root.join("downloads"));
+            let db_path = data_root.join("blinkim.db");
+            Arc::new(BlinkStore::open_with_key(db_path, storage_key)?)
+        };
+
+        let self_device = DeviceInfo {
+            device_id: identity.device_id(),
+            nickname: config.device_name.clone(),
+            ed25519_pub: identity.ed25519_public(),
+            x25519_pub: identity.x25519_public(),
+            trust_level: TrustLevel::SelfCluster,
+            is_self: true,
+            os: PlatformOs::current(),
+            last_ip: None,
+            port: config.listen_port,
+            last_seen_at: current_wall_ms(),
+            online: true,
+        };
+        store.upsert_device(&self_device)?;
+
+        let self_conv_id = ConversationId::self_cluster(identity.device_id().as_bytes());
+        store.upsert_conversation(&ConversationSummary {
+            conv_id: self_conv_id,
+            conv_type: ConversationType::SelfCluster,
+            title: "我的设备".to_string(),
+            current_epoch: 1,
+            pinned: true,
+            muted: false,
+            unread_count: 0,
+            last_msg_hlc: HlcTimestamp::default(),
+            last_preview: None,
+            updated_at: current_wall_ms(),
+        })?;
+        store.add_conversation_member(self_conv_id, identity.device_id(), MemberRole::Owner, 1)?;
+
+        let (inbound_tx, mut inbound_rx) = mpsc::unbounded_channel();
+        let net = runtime.block_on(async {
+            BlinkNetNode::start(
+                config.listen_port,
+                self_device.clone(),
+                inbound_tx,
+                config.enable_lan_discovery,
+            )
+        })?;
+
+        let (events_tx, _) = broadcast::channel(512);
+        let clock = Arc::new(HlcClock::new());
+        let group_keys = Arc::new(GroupKeyManager::new());
+        for (conv_id, epoch, key) in store.load_group_keys()? {
+            group_keys.install_epoch_key(blink_crypto::GroupEpochKey {
+                conv_id,
+                epoch,
+                key,
+            });
+        }
+        let clipboard_guard = Arc::new(ClipboardAntiLoopGuard::new(identity.device_id()));
+        let discovered = Arc::new(RwLock::new(HashMap::new()));
+        let auto_clipboard_sync = Arc::new(AtomicBool::new(false));
+        let shutdown_flag = Arc::new(AtomicBool::new(false));
+
+        let is_memory_mode = config.data_dir == ":memory:";
+        let client = Arc::new(Self {
+            config,
+            runtime,
+            identity: identity.clone(),
+            store: store.clone(),
+            clock: clock.clone(),
+            group_keys: group_keys.clone(),
+            clipboard_guard,
+            adapters,
+            net: net.clone(),
+            events_tx: events_tx.clone(),
+            discovered: discovered.clone(),
+            pending_pairings: Arc::new(Mutex::new(HashMap::new())),
+            active_downloads: Mutex::new(HashMap::new()),
+            lifecycle: RwLock::new(AppLifecycleState::Foreground),
+            auto_clipboard_sync,
+            shutdown_flag,
+        });
+
+        let c_weak = Arc::downgrade(&client);
+        client.runtime.spawn(async move {
+            while let Some(ev) = inbound_rx.recv().await {
+                let Some(c) = c_weak.upgrade() else {
+                    break;
+                };
+                c.handle_net_inbound(ev).await;
+            }
+        });
+
+        // Retry lost acknowledgments on live connections. Offline peers are
+        // handled immediately by the first authenticated heartbeat.
+        let weak = Arc::downgrade(&client);
+        client.runtime.spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+                let Some(c) = weak.upgrade() else { break };
+                if c.shutdown_flag.load(Ordering::Relaxed) {
+                    break;
+                }
+                if *c.lifecycle.read() == AppLifecycleState::Suspended {
+                    continue;
+                }
+                for id in c.discovered.read().keys().copied() {
+                    if let Some(addr) = c.net.peer_addr(id) {
+                        if c.net.connected_peer(addr) == Some(id) {
+                            c.retry_pending(id, addr);
+                        }
+                    }
+                }
+            }
+        });
+
+        // Background clipboard auto-sync loop (disabled in `:memory:` test mode)
+        if !is_memory_mode {
+            let c_clip = Arc::downgrade(&client);
+            client.runtime.spawn(async move {
+                let mut last_seen_hash: Option<[u8; 32]> = None;
+                let mut ticker = tokio::time::interval(std::time::Duration::from_millis(1000));
+                ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    ticker.tick().await;
+                    let Some(c) = c_clip.upgrade() else {
+                        break;
+                    };
+                    if c.shutdown_flag.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if !c.auto_clipboard_sync.load(Ordering::Relaxed) {
+                        continue;
+                    }
+                    if *c.lifecycle.read() == AppLifecycleState::Suspended {
+                        continue;
+                    }
+                    let hash = match c.adapters.read_clipboard_text() {
+                        Ok(text) if !text.trim().is_empty() => {
+                            *blake3::hash(text.as_bytes()).as_bytes()
+                        }
+                        _ => match c.adapters.read_clipboard_image_png() {
+                            Ok(png) if !png.is_empty() => *blake3::hash(&png).as_bytes(),
+                            _ => continue,
+                        },
+                    };
+                    if last_seen_hash == Some(hash) {
+                        continue;
+                    }
+                    last_seen_hash = Some(hash);
+                    if c.clipboard_guard.should_ignore_local_event(&hash) {
+                        continue;
+                    }
+                    let _ = c.push_clipboard(c.self_conversation_id());
+                }
+            });
+        }
+
+        Ok(client)
+    }
+
+    pub fn self_device_id(&self) -> DeviceId {
+        self.identity.device_id()
+    }
+
+    pub fn self_fingerprint(&self) -> String {
+        self.identity.device_id().short_fingerprint()
+    }
+
+    pub fn local_addr(&self) -> SocketAddr {
+        self.net.local_addr()
+    }
+
+    pub fn self_conversation_id(&self) -> ConversationId {
+        ConversationId::self_cluster(self.identity.device_id().as_bytes())
+    }
+
+    pub fn set_auto_clipboard_sync(&self, enabled: bool) {
+        self.auto_clipboard_sync.store(enabled, Ordering::Relaxed);
+    }
+
+    pub fn auto_clipboard_sync(&self) -> bool {
+        self.auto_clipboard_sync.load(Ordering::Relaxed)
+    }
+
+    pub fn shutdown(&self) {
+        self.shutdown_flag.store(true, Ordering::Relaxed);
+        self.net.shutdown();
+    }
+
+    pub fn on_app_lifecycle(&self, state: AppLifecycleState) {
+        *self.lifecycle.write() = state;
+    }
+
+    pub fn on_network_changed(&self) {
+        let peers: Vec<SocketAddr> = self
+            .discovered
+            .read()
+            .keys()
+            .filter_map(|id| self.net.peer_addr(*id))
+            .collect();
+        let hb = self.build_heartbeat();
+        let net = self.net.clone();
+        self.runtime.spawn(async move {
+            for addr in peers {
+                let _ = net.send_control(addr, &hb).await;
+            }
+        });
+    }
+
+    fn build_heartbeat(&self) -> ControlFrame {
+        let device_id = self.identity.device_id();
+        let ed25519_pub = self.identity.ed25519_public();
+        let x25519_pub = self.identity.x25519_public();
+        let listen_port = self.net.local_addr().port();
+        let sig_payload =
+            heartbeat_signing_bytes(&device_id, &ed25519_pub, &x25519_pub, listen_port);
+        let signature = self.identity.sign(&sig_payload).to_vec();
+        ControlFrame::Heartbeat {
+            device_id,
+            nickname: self.config.device_name.clone(),
+            ed25519_pub,
+            x25519_pub,
+            os: PlatformOs::current(),
+            listen_port,
+            signature,
+        }
+    }
+
+    /// Connect to a remote peer by raw `IP:Port` string (triggers signed Heartbeat exchange).
+    pub fn connect_manual_address(&self, ip_port: &str) -> BlinkResult<()> {
+        let addr: SocketAddr = ip_port
+            .trim()
+            .parse()
+            .map_err(|_| BlinkError::InvalidArgument("invalid IP:Port format".into()))?;
+        let hb = self.build_heartbeat();
+        let net = self.net.clone();
+        self.runtime.spawn(async move {
+            let _ = net.send_control(addr, &hb).await;
+        });
+        Ok(())
+    }
+
+    pub fn add_manual_peer(&self, peer: DeviceInfo, addr: SocketAddr) -> BlinkResult<()> {
+        self.net.register_peer_addr(peer.device_id, addr);
+        self.store.upsert_device(&peer)?;
+        self.discovered.write().insert(peer.device_id, peer.clone());
+        let _ = self.events_tx.send(BlinkEvent::DeviceDiscovered(peer));
+        let hb = self.build_heartbeat();
+        let net = self.net.clone();
+        self.runtime.spawn(async move {
+            let _ = net.send_control(addr, &hb).await;
+        });
+        Ok(())
+    }
+
+    pub fn list_discovered_devices(&self) -> Vec<DeviceInfo> {
+        let mut merged: HashMap<DeviceId, DeviceInfo> = HashMap::new();
+        if let Ok(stored) = self.store.list_devices() {
+            for mut d in stored {
+                if !d.is_self {
+                    d.online = false;
+                    merged.insert(d.device_id, d);
+                }
+            }
+        }
+        for (id, dev) in self.discovered.read().iter() {
+            if !dev.is_self {
+                merged.insert(*id, dev.clone());
+            }
+        }
+        let mut list: Vec<DeviceInfo> = merged.into_values().collect();
+        list.sort_by(|a, b| {
+            b.online
+                .cmp(&a.online)
+                .then_with(|| (b.trust_level as u8).cmp(&(a.trust_level as u8)))
+                .then_with(|| b.last_seen_at.cmp(&a.last_seen_at))
+        });
+        list
+    }
+
+    /// Delete a paired/discovered peer device and clear its trust state & memberships.
+    pub fn remove_device(&self, device_id: DeviceId) -> BlinkResult<()> {
+        if device_id == self.identity.device_id() {
+            return Err(BlinkError::PermissionDenied(
+                "cannot delete local self device".into(),
+            ));
+        }
+        self.pending_pairings.lock().remove(&device_id);
+        self.discovered.write().remove(&device_id);
+        let _ = self
+            .store
+            .remove_conversation_member(self.self_conversation_id(), device_id);
+        self.store.delete_device(device_id)?;
+        let _ = self.events_tx.send(BlinkEvent::DeviceRemoved(device_id));
+        Ok(())
+    }
+
+    /// Delete a 1v1 chat or group conversation (protects the built-in SelfCluster conversation).
+    pub fn delete_conversation(&self, conv_id: ConversationId) -> BlinkResult<()> {
+        if conv_id == self.self_conversation_id() {
+            return Err(BlinkError::PermissionDenied(
+                "cannot delete built-in self cluster conversation".into(),
+            ));
+        }
+        self.store.delete_conversation(conv_id)?;
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationDeleted(conv_id));
+        Ok(())
+    }
+
+    pub fn data_dir(&self) -> PathBuf {
+        PathBuf::from(&self.config.data_dir)
+    }
+
+    pub fn blobs_dir(&self) -> PathBuf {
+        self.data_dir().join("blobs")
+    }
+
+    pub fn downloads_dir(&self) -> PathBuf {
+        self.data_dir().join("downloads")
+    }
+
+    pub fn is_storage_encrypted(&self) -> bool {
+        self.store.is_encrypted()
+    }
+
+    pub fn find_blob(&self, blake3_hash: &[u8; 32]) -> BlinkResult<Option<BlobRecord>> {
+        self.store.find_blob(blake3_hash)
+    }
+
+    pub fn list_blobs(&self, limit: u32) -> BlinkResult<Vec<BlobRecord>> {
+        self.store.list_blobs(limit)
+    }
+
+    /// Cache an outbound file into `<data_dir>/blobs/<blake3_hex>` (hard-link first, copy fallback)
+    /// so peers can still pull chunks even if the user later moves or deletes the original file.
+    fn effective_blobs_dir(&self) -> PathBuf {
+        if self.config.data_dir == ":memory:" {
+            std::env::temp_dir()
+                .join("blinkim-mem-blobs")
+                .join(self.self_fingerprint())
+        } else {
+            self.blobs_dir()
+        }
+    }
+
+    fn cache_local_blob(&self, src_path: &std::path::Path, blake3_hash: &[u8; 32]) -> PathBuf {
+        if self.config.data_dir == ":memory:" {
+            return src_path.to_path_buf();
+        }
+        let dir = self.blobs_dir();
+        if std::fs::create_dir_all(&dir).is_err() {
+            return src_path.to_path_buf();
+        }
+        let target = dir.join(hex::encode(blake3_hash));
+        if target.exists() {
+            return target;
+        }
+        if std::fs::hard_link(src_path, &target).is_ok() {
+            return target;
+        }
+        if std::fs::copy(src_path, &target).is_ok() {
+            return target;
+        }
+        src_path.to_path_buf()
+    }
+
+    fn cache_clipboard_bytes(&self, blake3_hash: &[u8; 32], bytes: &[u8]) -> BlinkResult<PathBuf> {
+        let dir = self.effective_blobs_dir();
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| BlinkError::Storage(format!("create blob dir failed: {e}")))?;
+        let target = dir.join(hex::encode(blake3_hash));
+        if !target.exists() {
+            std::fs::write(&target, bytes)
+                .map_err(|e| BlinkError::Storage(format!("write clipboard blob failed: {e}")))?;
+        }
+        Ok(target)
+    }
+
+    pub fn list_clipboard_items(&self, limit: u32) -> BlinkResult<Vec<ClipboardItemRecord>> {
+        self.store.list_clipboard_items(limit)
+    }
+
+    pub fn list_conversation_members(&self, conv_id: ConversationId) -> BlinkResult<Vec<DeviceId>> {
+        self.store.list_conversation_members(conv_id)
+    }
+
+    pub fn write_clipboard_text(&self, text: &str) -> BlinkResult<()> {
+        self.adapters.write_clipboard_text(text)
+    }
+
+    pub fn write_clipboard_image_png(&self, png_bytes: &[u8]) -> BlinkResult<()> {
+        self.adapters.write_clipboard_image_png(png_bytes)
+    }
+
+    pub fn write_clipboard_image_from_blob(&self, blake3_hash: &[u8; 32]) -> BlinkResult<()> {
+        let Some(blob) = self.store.find_blob(blake3_hash)? else {
+            return Err(BlinkError::NotFound("clipboard image blob not found".into()));
+        };
+        let Some(local_path) = blob.local_path else {
+            return Err(BlinkError::NotFound("clipboard image not downloaded yet".into()));
+        };
+        let bytes = std::fs::read(&local_path)
+            .map_err(|e| BlinkError::Storage(format!("read clipboard image blob failed: {e}")))?;
+        self.adapters.write_clipboard_image_png(&bytes)
+    }
+
+    fn begin_pairing(&self, device_id: DeviceId, phase: PairingPhase) {
+        let started = std::time::Instant::now();
+        self.pending_pairings
+            .lock()
+            .insert(device_id, PendingPairing { started, phase });
+        let pending = self.pending_pairings.clone();
+        let events = self.events_tx.clone();
+        self.runtime.spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(120)).await;
+            let mut pending = pending.lock();
+            if pending
+                .get(&device_id)
+                .is_some_and(|p| p.started == started)
+            {
+                pending.remove(&device_id);
+                let _ = events.send(BlinkEvent::PairingFailed { device_id });
+            }
+        });
+    }
+
+    pub fn cancel_pairing(&self, device_id: DeviceId) {
+        self.pending_pairings.lock().remove(&device_id);
+    }
+
+    fn send_pairing_frame(&self, device_id: DeviceId, addr: SocketAddr, frame: ControlFrame) {
+        let net = self.net.clone();
+        let pending = self.pending_pairings.clone();
+        let started = pending.lock().get(&device_id).map(|p| p.started);
+        let events = self.events_tx.clone();
+        self.runtime.spawn(async move {
+            if net.send_control(addr, &frame).await.is_err() {
+                let mut pending = pending.lock();
+                if started.is_some() && pending.get(&device_id).map(|p| p.started) == started {
+                    pending.remove(&device_id);
+                    let _ = events.send(BlinkEvent::PairingFailed { device_id });
+                }
+            }
+        });
+    }
+
+    pub fn start_pairing(&self, device_id: DeviceId) -> BlinkResult<String> {
+        let addr = self
+            .net
+            .peer_addr(device_id)
+            .ok_or_else(|| BlinkError::Pairing("peer is offline".into()))?;
+        let pin = generate_pairing_pin();
+        let session = Spake2PairingSession::start_initiator(&pin, self.self_device_id(), device_id);
+        let frame = ControlFrame::PairingStart {
+            from_device: self.self_device_id(),
+            spake_msg: session.outbound_message().to_vec(),
+        };
+        self.begin_pairing(
+            device_id,
+            PairingPhase::Initiator {
+                pin: pin.clone(),
+                session,
+                allow_self: false,
+            },
+        );
+        self.send_pairing_frame(device_id, addr, frame);
+        Ok(pin)
+    }
+
+    /// Submission only. Trust changes are announced through DeviceVerified.
+    pub fn confirm_pairing(
+        &self,
+        device_id: DeviceId,
+        pin: &str,
+        mark_as_self: bool,
+    ) -> BlinkResult<()> {
+        if pin.len() != 6 || !pin.chars().all(|c| c.is_ascii_digit()) {
+            return Err(BlinkError::Pairing("PIN must be 6 digits".into()));
+        }
+        let mut pairings = self.pending_pairings.lock();
+        let pending = pairings
+            .get_mut(&device_id)
+            .ok_or_else(|| BlinkError::Pairing("no active pairing request".into()))?;
+        match &mut pending.phase {
+            PairingPhase::Initiator {
+                pin: expected,
+                allow_self,
+                ..
+            } => {
+                if expected != pin {
+                    return Err(BlinkError::Pairing("PIN mismatch".into()));
+                }
+                *allow_self = mark_as_self;
+            }
+            PairingPhase::Incoming(peer_msg) => {
+                let addr = self
+                    .net
+                    .peer_addr(device_id)
+                    .ok_or_else(|| BlinkError::Pairing("peer is offline".into()))?;
+                let session =
+                    Spake2PairingSession::start_responder(pin, device_id, self.self_device_id());
+                let spake_msg = session.outbound_message().to_vec();
+                let key = session.finish(peer_msg)?;
+                pending.phase = PairingPhase::AwaitingProof {
+                    key,
+                    request_self: mark_as_self,
+                };
+                drop(pairings);
+                self.send_pairing_frame(
+                    device_id,
+                    addr,
+                    ControlFrame::PairingProof {
+                        from_device: self.self_device_id(),
+                        spake_msg,
+                        proof: *pairing_proof(&key, false, mark_as_self).as_bytes(),
+                        request_self: mark_as_self,
+                    },
+                );
+            }
+            PairingPhase::AwaitingProof { .. } => {
+                return Err(BlinkError::Pairing("already awaiting confirmation".into()));
+            }
+        }
+        Ok(())
+    }
+
+    fn elevate_device_trust(&self, device_id: DeviceId, mark_as_self: bool) -> BlinkResult<()> {
+        let level = if mark_as_self {
+            TrustLevel::SelfCluster
+        } else {
+            TrustLevel::Verified
+        };
+        self.store.set_device_trust(device_id, level)?;
+        if let Some(dev) = self.discovered.write().get_mut(&device_id) {
+            dev.trust_level = level;
+        }
+        if mark_as_self {
+            let _ = self.store.add_conversation_member(
+                self.self_conversation_id(),
+                device_id,
+                MemberRole::Member,
+                1,
+            );
+        } else {
+            self.store
+                .remove_conversation_member(self.self_conversation_id(), device_id)?;
+            self.open_direct_chat(device_id)?;
+        }
+        let _ = self.events_tx.send(BlinkEvent::DeviceVerified {
+            device_id,
+            trust_level: level,
+        });
+        Ok(())
+    }
+
+    pub fn open_direct_chat(&self, peer_device_id: DeviceId) -> BlinkResult<ConversationSummary> {
+        let conv_id = ConversationId::direct_chat(self.identity.device_id(), peer_device_id);
+        let title = self
+            .store
+            .get_device(peer_device_id)?
+            .map(|d| d.nickname)
+            .unwrap_or_else(|| peer_device_id.short_fingerprint());
+        let summary = ConversationSummary {
+            conv_id,
+            conv_type: ConversationType::Chat,
+            title,
+            current_epoch: 0,
+            pinned: false,
+            muted: false,
+            unread_count: 0,
+            last_msg_hlc: HlcTimestamp::default(),
+            last_preview: None,
+            updated_at: current_wall_ms(),
+        };
+        self.store.upsert_conversation(&summary)?;
+        self.store.add_conversation_member(
+            conv_id,
+            self.identity.device_id(),
+            MemberRole::Owner,
+            0,
+        )?;
+        self.store
+            .add_conversation_member(conv_id, peer_device_id, MemberRole::Member, 0)?;
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationUpdated(summary.clone()));
+        Ok(summary)
+    }
+
+    /// Create an encrypted Group conversation, rotate Epoch 1 key, and distribute it
+    /// to every online member over their 1v1 E2EE channel.
+    pub fn create_group(
+        &self,
+        title: String,
+        member_ids: Vec<DeviceId>,
+    ) -> BlinkResult<ConversationSummary> {
+        let conv_id = ConversationId::new_group();
+        let epoch_key = self.group_keys.rotate_epoch(conv_id);
+        let mut all_members = vec![self.identity.device_id()];
+        for m in &member_ids {
+            if !all_members.contains(m) {
+                all_members.push(*m);
+            }
+        }
+        let summary = ConversationSummary {
+            conv_id,
+            conv_type: ConversationType::Group,
+            title: title.clone(),
+            current_epoch: epoch_key.epoch,
+            pinned: false,
+            muted: false,
+            unread_count: 0,
+            last_msg_hlc: HlcTimestamp::default(),
+            last_preview: None,
+            updated_at: current_wall_ms(),
+        };
+        self.store.upsert_conversation(&summary)?;
+        self.store
+            .save_group_key(conv_id, epoch_key.epoch, &epoch_key.key)?;
+        self.store.add_conversation_member(
+            conv_id,
+            self.identity.device_id(),
+            MemberRole::Owner,
+            epoch_key.epoch,
+        )?;
+        for m in &member_ids {
+            self.store
+                .add_conversation_member(conv_id, *m, MemberRole::Member, epoch_key.epoch)?;
+        }
+
+        // Distribute signed & wrapped Epoch key to each member over 1v1 E2EE
+        for m in &member_ids {
+            let Some(peer) = self.store.get_device(*m).ok().flatten() else {
+                continue;
+            };
+            let Some(addr) = self.net.peer_addr(*m) else {
+                continue;
+            };
+            if let Ok((nonce, wrapped_key)) =
+                GroupKeyManager::wrap_for_member(&self.identity, &peer.x25519_pub, &epoch_key)
+            {
+                let sig_payload = group_key_signing_bytes(
+                    &self.identity.device_id(),
+                    &conv_id,
+                    epoch_key.epoch,
+                    &nonce,
+                    &wrapped_key,
+                );
+                let signature = self.identity.sign(&sig_payload).to_vec();
+                let dist = ControlFrame::GroupKeyDist {
+                    sender_id: self.identity.device_id(),
+                    conv_id,
+                    title: title.clone(),
+                    epoch: epoch_key.epoch,
+                    members: all_members.clone(),
+                    nonce,
+                    wrapped_key,
+                    signature,
+                };
+                let net = self.net.clone();
+                self.runtime.spawn(async move {
+                    let _ = net.send_control(addr, &dist).await;
+                });
+            }
+        }
+
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationUpdated(summary.clone()));
+        Ok(summary)
+    }
+
+    /// Invite additional devices into an existing Group conversation, rotating the Epoch key
+    /// and distributing the new key + full member list over each member's 1v1 E2EE channel.
+    pub fn invite_to_group(
+        &self,
+        conv_id: ConversationId,
+        new_members: Vec<DeviceId>,
+    ) -> BlinkResult<Vec<DeviceId>> {
+        let existing_conv = self
+            .store
+            .list_conversations()?
+            .into_iter()
+            .find(|c| c.conv_id == conv_id)
+            .ok_or_else(|| BlinkError::NotFound("group conversation not found".into()))?;
+        if existing_conv.conv_type != ConversationType::Group {
+            return Err(BlinkError::InvalidArgument(
+                "only group conversations support inviting members".into(),
+            ));
+        }
+
+        let mut all_members = self.store.list_conversation_members(conv_id)?;
+        let self_id = self.identity.device_id();
+        if !all_members.contains(&self_id) {
+            all_members.push(self_id);
+        }
+        for m in new_members {
+            if !all_members.contains(&m) {
+                all_members.push(m);
+            }
+        }
+
+        let epoch_key = self.group_keys.rotate_epoch(conv_id);
+        let updated_summary = ConversationSummary {
+            current_epoch: epoch_key.epoch,
+            updated_at: current_wall_ms(),
+            ..existing_conv
+        };
+        self.store.upsert_conversation(&updated_summary)?;
+        self.store
+            .save_group_key(conv_id, epoch_key.epoch, &epoch_key.key)?;
+        for m in &all_members {
+            let role = if *m == self_id {
+                MemberRole::Owner
+            } else {
+                MemberRole::Member
+            };
+            self.store
+                .add_conversation_member(conv_id, *m, role, epoch_key.epoch)?;
+        }
+
+        // Distribute new rotated Epoch key to all peer members
+        for m in &all_members {
+            if *m == self_id {
+                continue;
+            }
+            let Some(peer) = self.store.get_device(*m).ok().flatten() else {
+                continue;
+            };
+            let Some(addr) = self.net.peer_addr(*m) else {
+                continue;
+            };
+            if let Ok((nonce, wrapped_key)) =
+                GroupKeyManager::wrap_for_member(&self.identity, &peer.x25519_pub, &epoch_key)
+            {
+                let sig_payload = group_key_signing_bytes(
+                    &self_id,
+                    &conv_id,
+                    epoch_key.epoch,
+                    &nonce,
+                    &wrapped_key,
+                );
+                let signature = self.identity.sign(&sig_payload).to_vec();
+                let dist = ControlFrame::GroupKeyDist {
+                    sender_id: self_id,
+                    conv_id,
+                    title: updated_summary.title.clone(),
+                    epoch: epoch_key.epoch,
+                    members: all_members.clone(),
+                    nonce,
+                    wrapped_key,
+                    signature,
+                };
+                let net = self.net.clone();
+                self.runtime.spawn(async move {
+                    let _ = net.send_control(addr, &dist).await;
+                });
+            }
+        }
+
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationUpdated(updated_summary));
+        Ok(all_members)
+    }
+
+    /// Initiate Gossip State Vector Sync (`SyncHello`) with a peer to catch up missed messages.
+    pub fn request_sync(&self, peer_id: DeviceId, conv_id: ConversationId) -> BlinkResult<()> {
+        let Some(addr) = self.net.peer_addr(peer_id) else {
+            return Err(BlinkError::Network("peer address unknown".into()));
+        };
+        let latest_hlc = self
+            .store
+            .list_messages(conv_id, None, 1)?
+            .last()
+            .map(|m| m.hlc_ts)
+            .unwrap_or_default();
+        let hello = ControlFrame::SyncHello {
+            from_device: self.identity.device_id(),
+            conv_id,
+            latest_hlc,
+        };
+        let net = self.net.clone();
+        self.runtime.spawn(async move {
+            let _ = net.send_control(addr, &hello).await;
+        });
+        Ok(())
+    }
+
+    /// Request a chunked BLAKE3 file download from a peer with bounded concurrency,
+    /// bitmap chunk tracking, instant LAN dedup, and final BLAKE3 integrity verification.
+    #[allow(clippy::too_many_arguments)]
+    pub fn request_file_download(
+        &self,
+        peer_id: DeviceId,
+        blake3_hash: [u8; 32],
+        file_name: String,
+        size_bytes: u64,
+        total_chunks: u32,
+        file_key: [u8; 32],
+        dest_dir: PathBuf,
+    ) -> BlinkResult<PathBuf> {
+        // Instant LAN deduplication if complete blob already exists locally
+        if let Some(existing) = self.store.find_blob(&blake3_hash)? {
+            if existing.received_chunks >= existing.total_chunks {
+                if let Some(lp) = existing.local_path {
+                    if PathBuf::from(&lp).exists() {
+                        return Ok(PathBuf::from(lp));
+                    }
+                }
+            }
+        }
+        let Some(addr) = self.net.peer_addr(peer_id) else {
+            return Err(BlinkError::Network("peer address unknown".into()));
+        };
+        // Android providers commonly reuse names (e.g. image.jpg). Keep each
+        // download separate so a later attachment cannot replace an earlier preview.
+        #[cfg(target_os = "android")]
+        let dest_dir = dest_dir.join(hex::encode(blake3_hash));
+        std::fs::create_dir_all(&dest_dir)
+            .map_err(|e| BlinkError::Storage(format!("create download dir failed: {e}")))?;
+        let base_name = std::path::Path::new(&file_name).file_name()
+            .ok_or_else(|| BlinkError::InvalidArgument("missing attachment name".into()))?;
+        let dest_path = dest_dir.join(base_name);
+
+        let missing_chunks: Vec<u32> = {
+            let mut downloads = self.active_downloads.lock();
+            let entry = downloads
+                .entry(blake3_hash)
+                .or_insert_with(|| ActiveDownload {
+                    dest_path: dest_path.clone(),
+                    file_key,
+                    file_name: file_name.clone(),
+                    mime_type: "application/octet-stream".into(),
+                    size_bytes,
+                    total_chunks,
+                    received_set: HashSet::new(),
+                    sender_id: peer_id,
+                    auto_write_clipboard: false,
+                });
+            (0..total_chunks)
+                .filter(|idx| !entry.received_set.contains(idx))
+                .collect()
+        };
+
+        let received_now = total_chunks.saturating_sub(missing_chunks.len() as u32);
+        self.store.upsert_blob(&BlobRecord {
+            blake3_hash,
+            file_name,
+            size_bytes,
+            mime_type: "application/octet-stream".into(),
+            local_path: Some(dest_path.to_string_lossy().to_string()),
+            received_chunks: received_now,
+            total_chunks,
+        })?;
+
+        let requester_id = self.identity.device_id();
+        let net = self.net.clone();
+        let sem = Arc::new(Semaphore::new(MAX_CONCURRENT_CHUNK_REQUESTS));
+        self.runtime.spawn(async move {
+            for idx in missing_chunks {
+                let Ok(permit) = sem.clone().acquire_owned().await else {
+                    break;
+                };
+                let net_c = net.clone();
+                tokio::spawn(async move {
+                    let _permit = permit;
+                    let req = BlobFrame::RequestChunk {
+                        requester_id,
+                        blake3_hash,
+                        chunk_index: idx,
+                        file_key,
+                    };
+                    let _ = net_c.send_blob(addr, &req).await;
+                });
+            }
+        });
+        Ok(dest_path)
+    }
+
+    pub fn request_clipboard_image_download(
+        &self,
+        peer_id: DeviceId,
+        blake3_hash: [u8; 32],
+        auto_write_clipboard: bool,
+    ) -> BlinkResult<PathBuf> {
+        if let Some(existing) = self.store.find_blob(&blake3_hash)? {
+            if existing.received_chunks >= existing.total_chunks {
+                if let Some(lp) = existing.local_path {
+                    let p = PathBuf::from(&lp);
+                    if p.exists() {
+                        if auto_write_clipboard && self.auto_clipboard_sync() {
+                            if let Ok(bytes) = std::fs::read(&p) {
+                                self.clipboard_guard
+                                    .record_remote_write(blake3_hash, peer_id);
+                                let _ = self.adapters.write_clipboard_image_png(&bytes);
+                            }
+                        }
+                        return Ok(p);
+                    }
+                }
+            }
+        }
+        let Some(addr) = self.net.peer_addr(peer_id) else {
+            return Err(BlinkError::Network("peer address unknown".into()));
+        };
+        let dir = self.effective_blobs_dir();
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| BlinkError::Storage(format!("create blob dir failed: {e}")))?;
+        let dest_path = dir.join(hex::encode(blake3_hash));
+        let file_name = format!("clipboard-{}.png", hex::encode(&blake3_hash[..4]));
+        let file_key = blake3::derive_key("blinkim-clipboard-blob-v1", &blake3_hash);
+
+        let need_chunk_0 = {
+            let mut downloads = self.active_downloads.lock();
+            let entry = downloads
+                .entry(blake3_hash)
+                .or_insert_with(|| ActiveDownload {
+                    dest_path: dest_path.clone(),
+                    file_key,
+                    file_name: file_name.clone(),
+                    mime_type: "image/png".into(),
+                    size_bytes: 0,
+                    total_chunks: 1,
+                    received_set: HashSet::new(),
+                    sender_id: peer_id,
+                    auto_write_clipboard,
+                });
+            if auto_write_clipboard {
+                entry.auto_write_clipboard = true;
+            }
+            !entry.received_set.contains(&0)
+        };
+
+        self.store.upsert_blob(&BlobRecord {
+            blake3_hash,
+            file_name,
+            size_bytes: 0,
+            mime_type: "image/png".into(),
+            local_path: Some(dest_path.to_string_lossy().to_string()),
+            received_chunks: 0,
+            total_chunks: 1,
+        })?;
+
+        if need_chunk_0 {
+            let requester_id = self.identity.device_id();
+            let net = self.net.clone();
+            self.runtime.spawn(async move {
+                let req = BlobFrame::RequestChunk {
+                    requester_id,
+                    blake3_hash,
+                    chunk_index: 0,
+                    file_key,
+                };
+                let _ = net.send_blob(addr, &req).await;
+            });
+        }
+        Ok(dest_path)
+    }
+
+    pub fn list_conversations(&self) -> BlinkResult<Vec<ConversationSummary>> {
+        self.store.list_conversations()
+    }
+
+    pub fn list_messages(
+        &self,
+        conv_id: ConversationId,
+        before_hlc: Option<HlcTimestamp>,
+        limit: u32,
+    ) -> BlinkResult<Vec<MessageView>> {
+        self.store.list_messages(conv_id, before_hlc, limit)
+    }
+
+    pub fn search_messages(&self, query: &str, limit: u32) -> BlinkResult<Vec<SearchHit>> {
+        self.store.search_messages(query, limit)
+    }
+
+    pub fn send_text(
+        &self,
+        conv_id: ConversationId,
+        text: String,
+        reply_to: Option<MessageId>,
+        mentions: Vec<DeviceId>,
+    ) -> BlinkResult<MessageView> {
+        let body = MessageBody::Text { text, mentions };
+        self.send_body(conv_id, body, reply_to)
+    }
+
+    pub fn send_file(&self, conv_id: ConversationId, file_path: &str) -> BlinkResult<MessageView> {
+        let path = PathBuf::from(file_path);
+        let file = File::open(&path)
+            .map_err(|e| BlinkError::InvalidArgument(format!("cannot open file: {e}")))?;
+        let (hash, size_bytes, total_chunks) = hash_stream(file, DEFAULT_CHUNK_SIZE)?;
+        let file_name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("file.bin")
+            .to_string();
+        let file_key = FileChunkCipher::generate_file_key();
+
+        let managed_path = self.cache_local_blob(&path, &hash);
+        self.store.upsert_blob(&BlobRecord {
+            blake3_hash: hash,
+            file_name: file_name.clone(),
+            size_bytes,
+            mime_type: "application/octet-stream".into(),
+            local_path: Some(managed_path.to_string_lossy().to_string()),
+            received_chunks: total_chunks,
+            total_chunks,
+        })?;
+
+        let body = MessageBody::File {
+            file_name,
+            size_bytes,
+            mime_type: "application/octet-stream".into(),
+            blake3_hash: hash,
+            total_chunks,
+            file_key,
+        };
+        self.send_body(conv_id, body, None)
+    }
+
+    pub fn push_clipboard(&self, conv_id: ConversationId) -> BlinkResult<MessageView> {
+        let (content_type, preview_text, raw_bytes, mime_type) = match self.adapters.read_clipboard_text() {
+            Ok(text) if !text.trim().is_empty() => (
+                ClipboardContentType::Text,
+                text.chars().take(120).collect::<String>(),
+                text.into_bytes(),
+                "text/plain",
+            ),
+            _ => match self.adapters.read_clipboard_image_png() {
+                Ok(png) if !png.is_empty() => (
+                    ClipboardContentType::Image,
+                    format!("[Image {} KB]", (png.len() + 1023) / 1024),
+                    png,
+                    "image/png",
+                ),
+                _ => return Err(BlinkError::Clipboard("clipboard is empty".into())),
+            },
+        };
+
+        let raw_hash = *blake3::hash(&raw_bytes).as_bytes();
+        let raw_len = raw_bytes.len() as u64;
+        let total_chunks = ((raw_bytes.len().max(1) + DEFAULT_CHUNK_SIZE - 1) / DEFAULT_CHUNK_SIZE) as u32;
+        if content_type == ClipboardContentType::Image || raw_len > blink_core::CLIPBOARD_INLINE_LIMIT {
+            let cached_path = self.cache_clipboard_bytes(&raw_hash, &raw_bytes)?;
+            let ext = if content_type == ClipboardContentType::Image { "png" } else { "txt" };
+            let file_name = format!("clipboard-{}.{ext}", hex::encode(&raw_hash[..4]));
+            self.store.upsert_blob(&BlobRecord {
+                blake3_hash: raw_hash,
+                file_name,
+                size_bytes: raw_len,
+                mime_type: mime_type.into(),
+                local_path: Some(cached_path.to_string_lossy().to_string()),
+                received_chunks: total_chunks,
+                total_chunks,
+            })?;
+        }
+
+        let prepared = prepare_clipboard_payload(
+            self.identity.device_id(),
+            content_type,
+            preview_text,
+            raw_bytes,
+        );
+        match prepared {
+            PreparedClipboard::Inline { record, .. } => {
+                self.store.insert_clipboard_item(&record)?;
+                let _ = self
+                    .events_tx
+                    .send(BlinkEvent::ClipboardSynced(record.clone()));
+                let body = MessageBody::Clipboard {
+                    content_type: record.content_type,
+                    preview_text: record.preview_text,
+                    blake3_hash: record.blake3_hash,
+                    blob_hash: record.blob_hash,
+                };
+                self.send_body(conv_id, body, None)
+            }
+            PreparedClipboard::DowngradedToFileCard {
+                blake3_hash,
+                size_bytes,
+                suggested_name,
+            } => {
+                let body = MessageBody::File {
+                    file_name: suggested_name,
+                    size_bytes,
+                    mime_type: mime_type.into(),
+                    blake3_hash,
+                    total_chunks,
+                    file_key: FileChunkCipher::generate_file_key(),
+                };
+                self.send_body(conv_id, body, None)
+            }
+        }
+    }
+
+    /// Resolve only the intended recipient devices for a given conversation
+    /// (never broadcast 1v1 or group payloads to unrelated LAN peers).
+    fn target_peers_for_conversation(&self, conv_id: ConversationId) -> Vec<DeviceInfo> {
+        let self_id = self.identity.device_id();
+        let mut member_ids: HashSet<DeviceId> = self
+            .store
+            .list_conversation_members(conv_id)
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+
+        if conv_id == self.self_conversation_id() {
+            for dev in self.discovered.read().values() {
+                if dev.trust_level == TrustLevel::SelfCluster {
+                    member_ids.insert(dev.device_id);
+                }
+            }
+        }
+
+        member_ids.remove(&self_id);
+        let discovered_map = self.discovered.read();
+        let mut targets = Vec::with_capacity(member_ids.len());
+        for mid in member_ids {
+            if let Some(dev) = discovered_map.get(&mid).cloned() {
+                if dev.ed25519_pub != [0u8; 32] {
+                    targets.push(dev);
+                    continue;
+                }
+            }
+            if let Ok(Some(dev)) = self.store.get_device(mid) {
+                if dev.ed25519_pub != [0u8; 32] {
+                    targets.push(dev);
+                }
+            }
+        }
+        if conv_id == self.self_conversation_id() {
+            targets.retain(|dev| dev.trust_level == TrustLevel::SelfCluster);
+        }
+        targets
+    }
+
+    fn encrypt_envelope_for_peer(
+        &self,
+        msg: &MessageView,
+        peer_x25519_pub: &[u8; 32],
+    ) -> BlinkResult<EncryptedMessageEnvelope> {
+        let plaintext = serde_json::to_vec(msg)
+            .map_err(|e| BlinkError::Internal(format!("serialize msg failed: {e}")))?;
+        let key = if msg.epoch > 0 {
+            self.group_keys
+                .key_for_epoch(msg.conv_id, msg.epoch)
+                .ok_or_else(|| BlinkError::Crypto("missing group epoch key".into()))?
+        } else {
+            self.identity.shared_secret(peer_x25519_pub)
+        };
+        let (nonce, ciphertext) = aead_encrypt(&key, msg.conv_id.as_bytes(), &plaintext)?;
+        let sig = self.identity.sign(&ciphertext).to_vec();
+        Ok(EncryptedMessageEnvelope {
+            msg_id: msg.msg_id,
+            conv_id: msg.conv_id,
+            sender_id: self.identity.device_id(),
+            hlc_ts: msg.hlc_ts,
+            epoch: msg.epoch,
+            nonce,
+            ciphertext,
+            signature: sig,
+        })
+    }
+
+    fn send_body(
+        &self,
+        conv_id: ConversationId,
+        body: MessageBody,
+        reply_to_id: Option<MessageId>,
+    ) -> BlinkResult<MessageView> {
+        let hlc_ts = self.clock.now();
+        let epoch = self
+            .group_keys
+            .current_epoch(conv_id)
+            .map(|(e, _)| e)
+            .unwrap_or(0);
+        let msg = MessageView {
+            msg_id: MessageId::new(),
+            conv_id,
+            sender_id: self.identity.device_id(),
+            hlc_ts,
+            epoch,
+            msg_type: body.msg_type(),
+            reply_to_id,
+            body,
+            state: DeliveryState::Sent,
+            edited_at: None,
+            deleted_at: None,
+            reactions: BTreeMap::new(),
+        };
+
+        self.store.insert_outgoing(&msg)?;
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::MessageReceived(msg.clone()));
+
+        let peers = self.target_peers_for_conversation(conv_id);
+        for peer in peers {
+            let Some(addr) = self.net.peer_addr(peer.device_id) else {
+                continue;
+            };
+            let Ok(envelope) = self.encrypt_envelope_for_peer(&msg, &peer.x25519_pub) else {
+                continue;
+            };
+            let net = self.net.clone();
+            self.runtime.spawn(async move {
+                let _ = net.send_message(addr, &envelope).await;
+            });
+        }
+
+        Ok(msg)
+    }
+
+    pub fn mark_read(&self, conv_id: ConversationId, up_to_hlc: HlcTimestamp) -> BlinkResult<()> {
+        self.store
+            .mark_conversation_read(conv_id, self.identity.device_id(), up_to_hlc)
+    }
+
+    pub fn add_reaction(&self, msg_id: MessageId, emoji: String) -> BlinkResult<()> {
+        if let Some(conv_id) = self
+            .store
+            .add_reaction(msg_id, self.identity.device_id(), &emoji)?
+        {
+            let _ = self.events_tx.send(BlinkEvent::ReactionUpdated {
+                conv_id,
+                msg_id,
+                emoji: emoji.clone(),
+                sender_id: self.identity.device_id(),
+            });
+            let sig_payload =
+                reaction_signing_bytes(&conv_id, &msg_id, &emoji, &self.identity.device_id());
+            let signature = self.identity.sign(&sig_payload).to_vec();
+            let frame = ControlFrame::ReactionAdd {
+                conv_id,
+                msg_id,
+                emoji,
+                sender_id: self.identity.device_id(),
+                signature,
+            };
+            self.send_control_to_conversation(conv_id, frame);
+        }
+        Ok(())
+    }
+
+    pub fn recall_message(&self, msg_id: MessageId) -> BlinkResult<()> {
+        if let Some(orig_sender) = self.store.get_message_sender(msg_id)? {
+            if orig_sender != self.identity.device_id() {
+                return Err(BlinkError::PermissionDenied(
+                    "only the original sender can recall a message".into(),
+                ));
+            }
+        }
+        if let Some(conv_id) = self.store.recall_message(msg_id)? {
+            let _ = self
+                .events_tx
+                .send(BlinkEvent::MessageRecalled { conv_id, msg_id });
+            let sig_payload = recall_signing_bytes(&conv_id, &msg_id, &self.identity.device_id());
+            let signature = self.identity.sign(&sig_payload).to_vec();
+            let frame = ControlFrame::MessageRecall {
+                conv_id,
+                msg_id,
+                sender_id: self.identity.device_id(),
+                signature,
+            };
+            self.send_control_to_conversation(conv_id, frame);
+        }
+        Ok(())
+    }
+
+    fn send_control_to_conversation(&self, conv_id: ConversationId, frame: ControlFrame) {
+        for peer in self.target_peers_for_conversation(conv_id) {
+            if let Some(addr) = self.net.peer_addr(peer.device_id) {
+                let net = self.net.clone();
+                let f = frame.clone();
+                self.runtime.spawn(async move {
+                    let _ = net.send_control(addr, &f).await;
+                });
+            }
+        }
+    }
+
+    pub fn subscribe_events(&self, listener: Box<dyn BlinkEventListener>) {
+        let mut rx = self.events_tx.subscribe();
+        self.runtime.spawn(async move {
+            while let Ok(ev) = rx.recv().await {
+                listener.on_event(ev);
+            }
+        });
+    }
+
+    pub fn subscribe_channel(&self) -> broadcast::Receiver<BlinkEvent> {
+        self.events_tx.subscribe()
+    }
+
+    /// Remap a peer's `SelfCluster` conversation ID (`self_cluster(peer_id)`) onto
+    /// this device's own `SelfCluster` conversation (`self_cluster(self_id)`) so all
+    /// paired devices in "我的设备" share a single unified thread.
+    fn map_inbound_conv_id(
+        &self,
+        wire_conv_id: ConversationId,
+        peer_id: DeviceId,
+    ) -> ConversationId {
+        if wire_conv_id == ConversationId::self_cluster(peer_id.as_bytes()) {
+            self.self_conversation_id()
+        } else {
+            wire_conv_id
+        }
+    }
+
+    fn retry_pending(self: &Arc<Self>, id: DeviceId, addr: SocketAddr) {
+        let weak = Arc::downgrade(self);
+        self.runtime.spawn(async move {
+            let mut cursor = 0;
+            loop {
+                let Some(c) = weak.upgrade() else { break };
+                let Ok(Some(peer)) = c.store.get_device(id) else {
+                    break;
+                };
+                if c.net.connected_peer(addr) != Some(id) {
+                    break;
+                }
+                let Ok(batch) = c.store.pending_for(id, cursor, 64) else {
+                    break;
+                };
+                if batch.is_empty() {
+                    break;
+                }
+                for (row, msg) in batch {
+                    cursor = row;
+                    if msg.sender_id != c.self_device_id()
+                        || matches!(
+                            msg.body,
+                            MessageBody::Recalled | MessageBody::Clipboard { .. }
+                        )
+                    {
+                        continue;
+                    }
+                    if msg.conv_id == c.self_conversation_id()
+                        && peer.trust_level != TrustLevel::SelfCluster
+                    {
+                        continue;
+                    }
+                    let Ok(envelope) = c.encrypt_envelope_for_peer(&msg, &peer.x25519_pub) else {
+                        continue;
+                    };
+                    if c.net.send_message(addr, &envelope).await.is_err() {
+                        return;
+                    }
+                }
+            }
+        });
+    }
+
+    async fn send_delivery_ack(
+        &self,
+        addr: SocketAddr,
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        new_hlc: HlcTimestamp,
+    ) {
+        let recipient = self.self_device_id();
+        let signature = self
+            .identity
+            .sign(&ack_payload(recipient, conv_id, msg_id, new_hlc))
+            .to_vec();
+        let ack = ControlFrame::SignedDeliveryAck {
+            recipient,
+            conv_id,
+            msg_id,
+            new_hlc,
+            signature,
+        };
+        let _ = self.net.send_control(addr, &ack).await;
+    }
+
+    fn acknowledge_delivery(
+        &self,
+        peer: DeviceId,
+        conv_id: ConversationId,
+        msg_id: MessageId,
+        new_hlc: HlcTimestamp,
+    ) {
+        if self
+            .store
+            .acknowledge(peer, conv_id, msg_id, self.self_device_id())
+            .unwrap_or(false)
+        {
+            let _ = self.clock.receive(new_hlc);
+            let _ = self.events_tx.send(BlinkEvent::MessageStateChanged {
+                conv_id,
+                msg_id,
+                state: DeliveryState::Delivered,
+            });
+        }
+    }
+
+    async fn ingest_encrypted_envelope(
+        &self,
+        envelope: EncryptedMessageEnvelope,
+        reply_ack_to: Option<SocketAddr>,
+    ) {
+        let Some(peer) = self.store.get_device(envelope.sender_id).ok().flatten() else {
+            return;
+        };
+        if DeviceIdentity::verify(&peer.ed25519_pub, &envelope.ciphertext, &envelope.signature)
+            .is_err()
+        {
+            return;
+        }
+        let key = if envelope.epoch > 0 {
+            self.group_keys
+                .key_for_epoch(envelope.conv_id, envelope.epoch)
+                .unwrap_or_else(|| self.identity.shared_secret(&peer.x25519_pub))
+        } else {
+            self.identity.shared_secret(&peer.x25519_pub)
+        };
+        let Ok(plain) = aead_decrypt(
+            &key,
+            &envelope.nonce,
+            envelope.conv_id.as_bytes(),
+            &envelope.ciphertext,
+        ) else {
+            return;
+        };
+        let Ok(mut msg) = serde_json::from_slice::<MessageView>(&plain) else {
+            return;
+        };
+        if msg.msg_id != envelope.msg_id
+            || msg.conv_id != envelope.conv_id
+            || msg.sender_id != envelope.sender_id
+            || msg.epoch != envelope.epoch
+        {
+            return;
+        }
+        let is_peer_self_cluster =
+            envelope.conv_id == ConversationId::self_cluster(envelope.sender_id.as_bytes());
+        if envelope.conv_id == self.self_conversation_id()
+            || (is_peer_self_cluster && peer.trust_level != TrustLevel::SelfCluster)
+        {
+            return;
+        }
+        let merged_hlc = self.clock.receive(msg.hlc_ts);
+        // A lost ack must not repeat side effects, unread increments or FTS entries.
+        if let Ok(Some(sender)) = self.store.get_message_sender(msg.msg_id) {
+            if let Some(addr) = reply_ack_to.filter(|_| sender == msg.sender_id) {
+                self.send_delivery_ack(addr, envelope.conv_id, msg.msg_id, merged_hlc)
+                    .await;
+            }
+            return;
+        }
+        msg.state = DeliveryState::Delivered;
+
+        msg.conv_id = self.map_inbound_conv_id(envelope.conv_id, envelope.sender_id);
+
+        let existing = self
+            .store
+            .list_conversations()
+            .ok()
+            .and_then(|v| v.into_iter().find(|c| c.conv_id == msg.conv_id));
+
+        let conv_type = if is_peer_self_cluster {
+            ConversationType::SelfCluster
+        } else if let Some(ref ex) = existing {
+            ex.conv_type
+        } else if msg.epoch > 0 {
+            ConversationType::Group
+        } else {
+            ConversationType::Chat
+        };
+        let title = existing
+            .as_ref()
+            .map(|c| c.title.clone())
+            .unwrap_or_else(|| {
+                if is_peer_self_cluster {
+                    "我的设备".to_string()
+                } else {
+                    peer.nickname.clone()
+                }
+            });
+        let pinned = existing
+            .as_ref()
+            .map(|c| c.pinned)
+            .unwrap_or(is_peer_self_cluster);
+        let muted = existing.as_ref().map(|c| c.muted).unwrap_or(false);
+
+        let _ = self.store.upsert_conversation(&ConversationSummary {
+            conv_id: msg.conv_id,
+            conv_type,
+            title,
+            current_epoch: msg.epoch,
+            pinned,
+            muted,
+            unread_count: 0,
+            last_msg_hlc: msg.hlc_ts,
+            last_preview: Some(msg.body.plain_text()),
+            updated_at: current_wall_ms(),
+        });
+        // Ensure both participants are registered as members for targeted replies/reactions
+        let _ = self.store.add_conversation_member(
+            msg.conv_id,
+            self.identity.device_id(),
+            MemberRole::Member,
+            msg.epoch,
+        );
+        let _ = self.store.add_conversation_member(
+            msg.conv_id,
+            envelope.sender_id,
+            MemberRole::Member,
+            msg.epoch,
+        );
+        if self.store.insert_message(&msg, true).is_err() {
+            return;
+        }
+
+        match &msg.body {
+            MessageBody::Clipboard {
+                content_type,
+                preview_text,
+                blake3_hash,
+                blob_hash,
+            } => match content_type {
+                ClipboardContentType::Text => {
+                    if is_peer_self_cluster && self.auto_clipboard_sync() {
+                        self.clipboard_guard
+                            .record_remote_write(*blake3_hash, msg.sender_id);
+                        let _ = self.adapters.write_clipboard_text(preview_text);
+                    }
+                }
+                ClipboardContentType::Image => {
+                    let target_hash = blob_hash.unwrap_or(*blake3_hash);
+                    let auto_write = is_peer_self_cluster && self.auto_clipboard_sync();
+                    let _ = self.request_clipboard_image_download(
+                        msg.sender_id,
+                        target_hash,
+                        auto_write,
+                    );
+                }
+                ClipboardContentType::FileRef => {}
+            }
+            MessageBody::File { file_name, size_bytes, mime_type, blake3_hash, file_key, .. }
+            | MessageBody::Image { file_name, size_bytes, mime_type, blake3_hash, file_key, .. } => {
+                let total_chunks = match &msg.body {
+                    MessageBody::File { total_chunks, .. } => *total_chunks,
+                    _ => size_bytes.div_ceil(DEFAULT_CHUNK_SIZE as u64).max(1) as u32,
+                };
+                let _ = self.store.upsert_blob(&BlobRecord {
+                    blake3_hash: *blake3_hash,
+                    file_name: file_name.clone(),
+                    size_bytes: *size_bytes,
+                    mime_type: mime_type.clone(),
+                    local_path: None,
+                    received_chunks: 0,
+                    total_chunks,
+                });
+                if self.config.data_dir != ":memory:"
+                    && *size_bytes <= self.config.auto_download_limit
+                {
+                    let _ = self.request_file_download(
+                        msg.sender_id,
+                        *blake3_hash,
+                        file_name.clone(),
+                        *size_bytes,
+                        total_chunks,
+                        *file_key,
+                        self.downloads_dir(),
+                    );
+                }
+            }
+            _ => {}
+        }
+
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::MessageReceived(msg.clone()));
+
+        if let Some(peer_addr) = reply_ack_to {
+            self.send_delivery_ack(peer_addr, envelope.conv_id, msg.msg_id, merged_hlc)
+                .await;
+        }
+    }
+
+    async fn handle_net_inbound(self: &Arc<Self>, inbound: NetInbound) {
+        match inbound {
+            NetInbound::PeerDiscovered(mut dev) => {
+                // Preserve stored trust level & valid public keys if already known
+                if let Ok(Some(existing)) = self.store.get_device(dev.device_id) {
+                    if (existing.trust_level as u8) > (dev.trust_level as u8) {
+                        dev.trust_level = existing.trust_level;
+                    }
+                    if dev.ed25519_pub == [0u8; 32] && existing.ed25519_pub != [0u8; 32] {
+                        dev.ed25519_pub = existing.ed25519_pub;
+                        dev.x25519_pub = existing.x25519_pub;
+                    }
+                }
+                let needs_key_exchange = dev.ed25519_pub == [0u8; 32];
+                let _ = self.store.upsert_device(&dev);
+                let previous = self.discovered.write().insert(dev.device_id, dev.clone());
+                let _ = self
+                    .events_tx
+                    .send(BlinkEvent::DeviceDiscovered(dev.clone()));
+
+                // Discovery can be one-way after a restart. Even a known peer needs
+                // our current listening port before it can send a reply.
+                let new_route = previous
+                    .as_ref()
+                    .is_none_or(|old| old.last_ip != dev.last_ip || old.port != dev.port);
+                // The endpoint can survive an interruption at the same IP and
+                // port even though its previous QUIC connection is gone.
+                let reconnect = self
+                    .net
+                    .peer_addr(dev.device_id)
+                    .is_some_and(|addr| self.net.connected_peer(addr) != Some(dev.device_id))
+                    && self.store.has_pending_for(dev.device_id).unwrap_or(false);
+                if needs_key_exchange || new_route || reconnect {
+                    // A QUIC connection to the previous port can still look live.
+                    let advertised = dev
+                        .last_ip
+                        .as_deref()
+                        .and_then(|ip| ip.parse().ok())
+                        .map(|ip| SocketAddr::new(ip, dev.port));
+                    if let Some(addr) = advertised.or_else(|| self.net.peer_addr(dev.device_id)) {
+                        let hb = self.build_heartbeat();
+                        let net = self.net.clone();
+                        self.runtime.spawn(async move {
+                            let _ = net.send_control(addr, &hb).await;
+                        });
+                    }
+                }
+            }
+            NetInbound::Control { peer_addr, frame } => match frame {
+                ControlFrame::Heartbeat {
+                    device_id,
+                    nickname,
+                    ed25519_pub,
+                    x25519_pub,
+                    os,
+                    listen_port,
+                    signature,
+                } => {
+                    // Verify DeviceId binding and Ed25519 signature
+                    if DeviceId::from_ed25519_pub(&ed25519_pub) != device_id {
+                        return;
+                    }
+                    let sig_payload =
+                        heartbeat_signing_bytes(&device_id, &ed25519_pub, &x25519_pub, listen_port);
+                    if DeviceIdentity::verify(&ed25519_pub, &sig_payload, &signature).is_err() {
+                        return;
+                    }
+
+                    let addr = SocketAddr::new(peer_addr.ip(), listen_port);
+                    self.net.register_peer_addr(device_id, addr);
+
+                    let needs_reply = self.net.register_heartbeat(device_id, peer_addr);
+
+                    let preserved_trust = self
+                        .store
+                        .get_device(device_id)
+                        .ok()
+                        .flatten()
+                        .map(|d| d.trust_level)
+                        .unwrap_or(TrustLevel::Unverified);
+
+                    let dev = DeviceInfo {
+                        device_id,
+                        nickname,
+                        ed25519_pub,
+                        x25519_pub,
+                        trust_level: preserved_trust,
+                        is_self: false,
+                        os,
+                        last_ip: Some(peer_addr.ip().to_string()),
+                        port: listen_port,
+                        last_seen_at: current_wall_ms(),
+                        online: true,
+                    };
+                    let _ = self.store.upsert_device(&dev);
+                    self.discovered.write().insert(device_id, dev.clone());
+                    let _ = self.events_tx.send(BlinkEvent::DeviceDiscovered(dev));
+
+                    if self.net.connected_peer(peer_addr) == Some(device_id) {
+                        self.retry_pending(device_id, peer_addr);
+                    }
+                    // Discovery can be one-way. Respond over the incoming QUIC connection.
+                    if needs_reply {
+                        let hb = self.build_heartbeat();
+                        let _ = self.net.send_control(peer_addr, &hb).await;
+                    }
+                }
+                ControlFrame::PairingInit { .. } | ControlFrame::PairingResponse { .. } => {}
+                ControlFrame::PairingStart {
+                    from_device,
+                    spake_msg,
+                } => {
+                    if from_device == self.self_device_id()
+                        || spake_msg.len() != 33
+                        || self.store.get_device(from_device).ok().flatten().is_none()
+                    {
+                        return;
+                    }
+                    self.begin_pairing(from_device, PairingPhase::Incoming(spake_msg));
+                    let _ = self.events_tx.send(BlinkEvent::PairingRequested {
+                        device_id: from_device,
+                    });
+                }
+                ControlFrame::PairingProof {
+                    from_device,
+                    spake_msg,
+                    proof,
+                    request_self,
+                } => {
+                    let pending = {
+                        let mut pending = self.pending_pairings.lock();
+                        if !matches!(
+                            pending.get(&from_device).map(|p| &p.phase),
+                            Some(PairingPhase::Initiator { .. })
+                        ) {
+                            return;
+                        }
+                        pending.remove(&from_device)
+                    };
+                    let Some(PendingPairing {
+                        phase:
+                            PairingPhase::Initiator {
+                                session,
+                                allow_self,
+                                ..
+                            },
+                        ..
+                    }) = pending
+                    else {
+                        return;
+                    };
+                    let key = session.finish(&spake_msg).ok().filter(|key| {
+                        pairing_proof(key, false, request_self) == blake3::Hash::from_bytes(proof)
+                    });
+                    let agreed_self = allow_self && request_self;
+                    let reply = ControlFrame::PairingFinish {
+                        from_device: self.self_device_id(),
+                        proof: key.map(|k| *pairing_proof(&k, true, agreed_self).as_bytes()),
+                        agreed_self,
+                    };
+                    let sent = self.net.send_control(peer_addr, &reply).await.is_ok();
+                    if key.is_none()
+                        || !sent
+                        || self.elevate_device_trust(from_device, agreed_self).is_err()
+                    {
+                        let _ = self.events_tx.send(BlinkEvent::PairingFailed {
+                            device_id: from_device,
+                        });
+                    }
+                }
+                ControlFrame::PairingFinish {
+                    from_device,
+                    proof,
+                    agreed_self,
+                } => {
+                    let valid = {
+                        let mut pending = self.pending_pairings.lock();
+                        let Some(PendingPairing {
+                            phase: PairingPhase::AwaitingProof { key, request_self },
+                            ..
+                        }) = pending.get(&from_device)
+                        else {
+                            return;
+                        };
+                        let ok = (!agreed_self || *request_self)
+                            && proof.is_some_and(|mac| {
+                                pairing_proof(key, true, agreed_self)
+                                    == blake3::Hash::from_bytes(mac)
+                            });
+                        pending.remove(&from_device);
+                        ok
+                    };
+                    if !valid || self.elevate_device_trust(from_device, agreed_self).is_err() {
+                        let _ = self.events_tx.send(BlinkEvent::PairingFailed {
+                            device_id: from_device,
+                        });
+                    }
+                }
+                ControlFrame::SignedDeliveryAck {
+                    recipient,
+                    conv_id,
+                    msg_id,
+                    new_hlc,
+                    signature,
+                } => {
+                    let Ok(Some(peer)) = self.store.get_device(recipient) else {
+                        return;
+                    };
+                    let bytes = ack_payload(recipient, conv_id, msg_id, new_hlc);
+                    if DeviceIdentity::verify(&peer.ed25519_pub, &bytes, &signature).is_ok() {
+                        self.acknowledge_delivery(recipient, conv_id, msg_id, new_hlc);
+                    }
+                }
+                ControlFrame::DeliveryAck {
+                    conv_id,
+                    msg_id,
+                    new_hlc,
+                } => {
+                    // Legacy peers did not carry their identity in the ack.
+                    if let Some(peer) = self.net.connected_peer(peer_addr) {
+                        self.acknowledge_delivery(peer, conv_id, msg_id, new_hlc);
+                    }
+                }
+                ControlFrame::ReadReceipt {
+                    conv_id,
+                    reader_id,
+                    up_to_hlc,
+                } => {
+                    let local_conv_id = self.map_inbound_conv_id(conv_id, reader_id);
+                    let _ = self
+                        .store
+                        .mark_conversation_read(local_conv_id, reader_id, up_to_hlc);
+                }
+                ControlFrame::SyncHello {
+                    from_device,
+                    conv_id,
+                    latest_hlc,
+                } => {
+                    let local_conv_id = self.map_inbound_conv_id(conv_id, from_device);
+                    if !self
+                        .store
+                        .list_conversation_members(local_conv_id)
+                        .unwrap_or_default()
+                        .contains(&from_device)
+                    {
+                        return;
+                    }
+                    if local_conv_id == self.self_conversation_id()
+                        && !self
+                            .store
+                            .get_device(from_device)
+                            .ok()
+                            .flatten()
+                            .is_some_and(|peer| peer.trust_level == TrustLevel::SelfCluster)
+                    {
+                        return;
+                    }
+                    let Ok(missing) =
+                        self.store
+                            .list_messages_after(local_conv_id, latest_hlc, 200)
+                    else {
+                        return;
+                    };
+                    let Some(peer) = self.store.get_device(from_device).ok().flatten() else {
+                        return;
+                    };
+                    let mut frames = Vec::with_capacity(missing.len());
+                    for m in &missing {
+                        if m.sender_id != self.self_device_id()
+                            || m.deleted_at.is_some()
+                            || matches!(m.body, MessageBody::Clipboard { .. })
+                        {
+                            continue;
+                        }
+                        if let Ok(env) = self.encrypt_envelope_for_peer(m, &peer.x25519_pub) {
+                            frames.push(env);
+                        }
+                    }
+                    if !frames.is_empty() {
+                        let target = self.net.peer_addr(from_device).unwrap_or(peer_addr);
+                        let resp = ControlFrame::MissingEvents { conv_id, frames };
+                        let _ = self.net.send_control(target, &resp).await;
+                    }
+                }
+                ControlFrame::MissingEvents { frames, .. } => {
+                    for env in frames {
+                        self.ingest_encrypted_envelope(env, None).await;
+                    }
+                }
+                ControlFrame::GroupKeyDist {
+                    sender_id,
+                    conv_id,
+                    title,
+                    epoch,
+                    members,
+                    nonce,
+                    wrapped_key,
+                    signature,
+                } => {
+                    let Some(sender) = self.store.get_device(sender_id).ok().flatten() else {
+                        return;
+                    };
+                    let sig_payload =
+                        group_key_signing_bytes(&sender_id, &conv_id, epoch, &nonce, &wrapped_key);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_payload, &signature)
+                        .is_err()
+                    {
+                        return;
+                    }
+                    let Ok(record) = GroupKeyManager::unwrap_from_sender(
+                        &self.identity,
+                        &sender.x25519_pub,
+                        conv_id,
+                        epoch,
+                        &nonce,
+                        &wrapped_key,
+                    ) else {
+                        return;
+                    };
+                    let summary = ConversationSummary {
+                        conv_id,
+                        conv_type: ConversationType::Group,
+                        title,
+                        current_epoch: epoch,
+                        pinned: false,
+                        muted: false,
+                        unread_count: 0,
+                        last_msg_hlc: HlcTimestamp::default(),
+                        last_preview: None,
+                        updated_at: current_wall_ms(),
+                    };
+                    if self.store.upsert_conversation(&summary).is_err()
+                        || self
+                            .store
+                            .save_group_key(conv_id, epoch, &record.key)
+                            .is_err()
+                    {
+                        return;
+                    }
+                    self.group_keys.install_epoch_key(record);
+                    for m in members {
+                        let role = if m == sender_id {
+                            MemberRole::Owner
+                        } else {
+                            MemberRole::Member
+                        };
+                        let _ = self.store.add_conversation_member(conv_id, m, role, epoch);
+                    }
+                    let _ = self
+                        .events_tx
+                        .send(BlinkEvent::ConversationUpdated(summary));
+                }
+                ControlFrame::MessageRecall {
+                    conv_id,
+                    msg_id,
+                    sender_id,
+                    signature,
+                } => {
+                    let Some(sender) = self.store.get_device(sender_id).ok().flatten() else {
+                        return;
+                    };
+                    let sig_payload = recall_signing_bytes(&conv_id, &msg_id, &sender_id);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_payload, &signature)
+                        .is_err()
+                    {
+                        return;
+                    }
+                    // Only the original message sender may recall a message
+                    let Ok(Some(orig_sender)) = self.store.get_message_sender(msg_id) else {
+                        return;
+                    };
+                    if orig_sender != sender_id {
+                        return;
+                    }
+                    let local_conv_id = self.map_inbound_conv_id(conv_id, sender_id);
+                    let _ = self.store.recall_message(msg_id);
+                    let _ = self.events_tx.send(BlinkEvent::MessageRecalled {
+                        conv_id: local_conv_id,
+                        msg_id,
+                    });
+                }
+                ControlFrame::ReactionAdd {
+                    conv_id,
+                    msg_id,
+                    emoji,
+                    sender_id,
+                    signature,
+                } => {
+                    let Some(sender) = self.store.get_device(sender_id).ok().flatten() else {
+                        return;
+                    };
+                    let sig_payload = reaction_signing_bytes(&conv_id, &msg_id, &emoji, &sender_id);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_payload, &signature)
+                        .is_err()
+                    {
+                        return;
+                    }
+                    let local_conv_id = self.map_inbound_conv_id(conv_id, sender_id);
+                    let _ = self.store.add_reaction(msg_id, sender_id, &emoji);
+                    let _ = self.events_tx.send(BlinkEvent::ReactionUpdated {
+                        conv_id: local_conv_id,
+                        msg_id,
+                        emoji,
+                        sender_id,
+                    });
+                }
+                ControlFrame::Typing { .. } => {}
+            },
+            NetInbound::Message {
+                peer_addr,
+                envelope,
+            } => {
+                self.ingest_encrypted_envelope(envelope, Some(peer_addr))
+                    .await;
+            }
+            NetInbound::Blob { peer_addr, frame } => match frame {
+                BlobFrame::RequestChunk {
+                    requester_id,
+                    blake3_hash,
+                    chunk_index,
+                    file_key,
+                } => {
+                    let Some(blob) = self.store.find_blob(&blake3_hash).ok().flatten() else {
+                        return;
+                    };
+                    let Some(local_path) = blob.local_path else {
+                        return;
+                    };
+                    let Ok(mut f) = File::open(&local_path) else {
+                        return;
+                    };
+                    let offset = (chunk_index as u64) * (DEFAULT_CHUNK_SIZE as u64);
+                    if f.seek(SeekFrom::Start(offset)).is_err() {
+                        return;
+                    }
+                    let mut buf = vec![0u8; DEFAULT_CHUNK_SIZE];
+                    let Ok(n) = f.read(&mut buf) else {
+                        return;
+                    };
+                    buf.truncate(n);
+                    let cipher = FileChunkCipher::new(file_key, blake3_hash);
+                    let Ok((nonce, ciphertext)) = cipher.encrypt_chunk(chunk_index, &buf) else {
+                        return;
+                    };
+                    let target = self.net.peer_addr(requester_id).unwrap_or(peer_addr);
+                    let resp = BlobFrame::ChunkData {
+                        blake3_hash,
+                        chunk_index,
+                        total_chunks: blob.total_chunks,
+                        nonce,
+                        ciphertext,
+                    };
+                    let _ = self.net.send_blob(target, &resp).await;
+                }
+                BlobFrame::ChunkData {
+                    blake3_hash,
+                    chunk_index,
+                    total_chunks,
+                    nonce,
+                    ciphertext,
+                } => {
+                    let mut completed_clipboard_write: Option<(PathBuf, DeviceId)> = None;
+                    {
+                        let mut downloads = self.active_downloads.lock();
+                        let Some(dl) = downloads.get_mut(&blake3_hash) else {
+                            return;
+                        };
+                        if total_chunks > dl.total_chunks {
+                            let old_total = dl.total_chunks;
+                            dl.total_chunks = total_chunks;
+                            if let Some(addr) = self.net.peer_addr(dl.sender_id) {
+                                let requester_id = self.identity.device_id();
+                                let file_key = dl.file_key;
+                                let net = self.net.clone();
+                                let sem = Arc::new(Semaphore::new(MAX_CONCURRENT_CHUNK_REQUESTS));
+                                self.runtime.spawn(async move {
+                                    for idx in old_total..total_chunks {
+                                        let Ok(permit) = sem.clone().acquire_owned().await else {
+                                            break;
+                                        };
+                                        let net_c = net.clone();
+                                        tokio::spawn(async move {
+                                            let _permit = permit;
+                                            let req = BlobFrame::RequestChunk {
+                                                requester_id,
+                                                blake3_hash,
+                                                chunk_index: idx,
+                                                file_key,
+                                            };
+                                            let _ = net_c.send_blob(addr, &req).await;
+                                        });
+                                    }
+                                });
+                            }
+                        }
+                        if chunk_index >= dl.total_chunks || dl.received_set.contains(&chunk_index) {
+                            return;
+                        }
+                        let cipher = FileChunkCipher::new(dl.file_key, blake3_hash);
+                        let Ok(plain) = cipher.decrypt_chunk(chunk_index, &nonce, &ciphertext) else {
+                            return;
+                        };
+                        let Ok(mut f) = OpenOptions::new()
+                            .create(true)
+                            .write(true)
+                            .open(&dl.dest_path)
+                        else {
+                            return;
+                        };
+                        let offset = (chunk_index as u64) * (DEFAULT_CHUNK_SIZE as u64);
+                        if f.seek(SeekFrom::Start(offset)).is_ok() && f.write_all(&plain).is_ok() {
+                            let _ = f.flush();
+                            dl.received_set.insert(chunk_index);
+                            let received_count = dl.received_set.len() as u32;
+                            let is_complete = received_count >= total_chunks;
+                            if is_complete {
+                                // Verify full-file BLAKE3 integrity before finalizing
+                                let verified = File::open(&dl.dest_path)
+                                    .ok()
+                                    .and_then(|file| hash_stream(file, DEFAULT_CHUNK_SIZE).ok())
+                                    .map(|(actual_hash, _, _)| actual_hash == blake3_hash)
+                                    .unwrap_or(false);
+                                if !verified {
+                                    dl.received_set.clear();
+                                    return;
+                                }
+                            }
+                            let actual_size = std::fs::metadata(&dl.dest_path)
+                                .map(|m| m.len())
+                                .unwrap_or(dl.size_bytes);
+                            let _ = self.store.upsert_blob(&BlobRecord {
+                                blake3_hash,
+                                file_name: dl.file_name.clone(),
+                                size_bytes: actual_size,
+                                mime_type: dl.mime_type.clone(),
+                                local_path: Some(dl.dest_path.to_string_lossy().to_string()),
+                                received_chunks: received_count,
+                                total_chunks,
+                            });
+                            let _ = self.events_tx.send(BlinkEvent::TransferProgress {
+                                blake3_hash,
+                                received_chunks: received_count,
+                                total_chunks,
+                            });
+                            if is_complete {
+                                if dl.auto_write_clipboard {
+                                    completed_clipboard_write =
+                                        Some((dl.dest_path.clone(), dl.sender_id));
+                                }
+                                downloads.remove(&blake3_hash);
+                            }
+                        }
+                    }
+                    if let Some((dest_path, sender_id)) = completed_clipboard_write {
+                        if self.auto_clipboard_sync() {
+                            if let Ok(bytes) = std::fs::read(&dest_path) {
+                                self.clipboard_guard
+                                    .record_remote_write(blake3_hash, sender_id);
+                                let _ = self.adapters.write_clipboard_image_png(&bytes);
+                            }
+                        }
+                    }
+                }
+                BlobFrame::Complete { .. } => {}
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::{IpAddr, Ipv4Addr};
+    use std::time::Duration;
+
+    fn start_test_node(name: &str) -> (Arc<BlinkClient>, Arc<MemoryAdapters>) {
+        let adapt = Arc::new(MemoryAdapters::default());
+        let client = BlinkClient::start(
+            BlinkConfig {
+                data_dir: ":memory:".into(),
+                device_name: name.into(),
+                listen_port: 0,
+                auto_download_limit: DEFAULT_AUTO_DOWNLOAD_LIMIT,
+                enable_lan_discovery: false,
+            },
+            adapt.clone(),
+        )
+        .unwrap();
+        (client, adapt)
+    }
+
+    fn connect_pair(a: &Arc<BlinkClient>, b: &Arc<BlinkClient>) {
+        let addr_a = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), a.local_addr().port());
+        let addr_b = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), b.local_addr().port());
+        let mut info_a = a.store.get_device(a.self_device_id()).unwrap().unwrap();
+        let mut info_b = b.store.get_device(b.self_device_id()).unwrap().unwrap();
+        for dev in [&mut info_a, &mut info_b] {
+            dev.is_self = false;
+            dev.trust_level = TrustLevel::Unverified;
+        }
+        a.add_manual_peer(info_b, addr_b).unwrap();
+        b.add_manual_peer(info_a, addr_a).unwrap();
+    }
+
+    fn start_test_pair() -> (
+        Arc<BlinkClient>,
+        Arc<BlinkClient>,
+        Arc<MemoryAdapters>,
+        Arc<MemoryAdapters>,
+    ) {
+        let (client_a, adapt_a) = start_test_node("Alice-Desktop");
+        let (client_b, adapt_b) = start_test_node("Bob-Phone");
+        connect_pair(&client_a, &client_b);
+        (client_a, client_b, adapt_a, adapt_b)
+    }
+
+    #[test]
+    fn group_epoch_survives_restart_and_is_removed_with_the_group() {
+        let path = std::env::temp_dir().join(format!("blink-group-{}", uuid::Uuid::now_v7()));
+        let config = BlinkConfig {
+            data_dir: path.to_string_lossy().into_owned(),
+            enable_lan_discovery: false,
+            ..BlinkConfig::default()
+        };
+        let adapters = Arc::new(MemoryAdapters::default());
+        let client = BlinkClient::start(config.clone(), adapters.clone()).unwrap();
+        let group = client.create_group("restart".into(), vec![]).unwrap();
+        let before = client.group_keys.current_epoch(group.conv_id).unwrap();
+        client.shutdown();
+        drop(client);
+
+        let restored = BlinkClient::start(config, adapters).unwrap();
+        assert_eq!(
+            restored.group_keys.current_epoch(group.conv_id),
+            Some(before)
+        );
+        restored.delete_conversation(group.conv_id).unwrap();
+        assert!(restored.store.load_group_keys().unwrap().is_empty());
+        restored.shutdown();
+        drop(restored);
+        std::fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn one_way_discovery_restores_the_return_route_for_known_peers() {
+        let (desktop, _) = start_test_node("Desktop");
+        let (phone, _) = start_test_node("Phone");
+        let mut info = desktop
+            .store
+            .get_device(desktop.self_device_id())
+            .unwrap()
+            .unwrap();
+        info.is_self = false;
+        info.trust_level = TrustLevel::Verified;
+        phone.store.upsert_device(&info).unwrap();
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, desktop.local_addr().port()));
+        phone.net.register_peer_addr(info.device_id, addr);
+        info.trust_level = TrustLevel::Unverified;
+        info.port = addr.port();
+        info.last_ip = Some(addr.ip().to_string());
+        info.ed25519_pub = [0; 32];
+        info.x25519_pub = [0; 32];
+        let mut events = desktop.subscribe_channel();
+        desktop.runtime.block_on(async {
+            phone
+                .handle_net_inbound(NetInbound::PeerDiscovered(info))
+                .await;
+            tokio::time::timeout(Duration::from_secs(3), async {
+                while !matches!(
+                    events.recv().await.unwrap(),
+                    BlinkEvent::DeviceDiscovered(_)
+                ) {}
+            })
+            .await
+            .expect("the known peer did not announce its return route");
+        });
+        assert_eq!(
+            desktop.net.peer_addr(phone.self_device_id()),
+            Some(SocketAddr::from((
+                Ipv4Addr::LOCALHOST,
+                phone.local_addr().port()
+            )))
+        );
+        phone.shutdown();
+        desktop.shutdown();
+    }
+
+    #[test]
+    fn manual_connect_replies_even_if_the_caller_was_already_discovered() {
+        let (desktop, _) = start_test_node("Desktop");
+        let (phone, _) = start_test_node("Phone");
+        let info = phone
+            .store
+            .get_device(phone.self_device_id())
+            .unwrap()
+            .unwrap();
+        desktop
+            .runtime
+            .block_on(desktop.handle_net_inbound(NetInbound::PeerDiscovered(info)));
+
+        let mut events = phone.subscribe_channel();
+        phone
+            .connect_manual_address(&format!("127.0.0.1:{}", desktop.local_addr().port()))
+            .unwrap();
+        phone.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let BlinkEvent::DeviceDiscovered(peer) = events.recv().await.unwrap() {
+                        assert_eq!(peer.device_id, desktop.self_device_id());
+                        break;
+                    }
+                }
+            })
+            .await
+            .expect("no signed heartbeat reply");
+        });
+        phone.shutdown();
+        desktop.shutdown();
+    }
+
+    #[test]
+    fn two_clients_e2ee_chat_search_and_clipboard_sync() {
+        let (client_a, client_b, adapt_a, adapt_b) = start_test_pair();
+        adapt_a.set_clipboard("cargo test --workspace");
+        adapt_b.set_clipboard("keep local clipboard");
+
+        let bob_id = client_b.self_device_id();
+        let mut rx_b = client_b.subscribe_channel();
+        let chat = client_a.open_direct_chat(bob_id).unwrap();
+        let sent = client_a
+            .send_text(chat.conv_id, "Hello over QUIC E2EE!".into(), None, vec![])
+            .unwrap();
+
+        let received = client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
+                        if m.msg_id == sent.msg_id {
+                            return m;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("did not receive encrypted message")
+        });
+        assert_eq!(received.body.plain_text(), "Hello over QUIC E2EE!");
+        assert_eq!(client_b.search_messages("QUIC", 10).unwrap().len(), 1);
+
+        client_a.push_clipboard(chat.conv_id).unwrap();
+        client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
+                        if matches!(m.body, MessageBody::Clipboard { .. }) {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("did not receive clipboard sync");
+        });
+        assert_eq!(
+            adapt_b.read_clipboard_text().unwrap(),
+            "keep local clipboard"
+        );
+
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+
+    fn wait_for(client: &BlinkClient, mut ready: impl FnMut() -> bool) {
+        client.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while !ready() {
+                    tokio::time::sleep(Duration::from_millis(15)).await;
+                }
+            })
+            .await
+            .expect("condition timed out");
+        });
+    }
+
+    #[test]
+    fn wrong_pin_and_cancel_do_not_elevate_either_peer() {
+        let (a, b, _, _) = start_test_pair();
+        let (aid, bid) = (a.self_device_id(), b.self_device_id());
+        let pin = a.start_pairing(bid).unwrap();
+        a.confirm_pairing(bid, &pin, true).unwrap();
+        wait_for(&b, || b.pending_pairings.lock().contains_key(&aid));
+        let wrong = if pin == "000000" { "000001" } else { "000000" };
+        b.confirm_pairing(aid, wrong, true).unwrap();
+        wait_for(&b, || !b.pending_pairings.lock().contains_key(&aid));
+        assert!(a.pending_pairings.lock().is_empty());
+        assert_eq!(
+            a.store.get_device(bid).unwrap().unwrap().trust_level,
+            TrustLevel::Unverified
+        );
+        assert_eq!(
+            b.store.get_device(aid).unwrap().unwrap().trust_level,
+            TrustLevel::Unverified
+        );
+        let pin = a.start_pairing(bid).unwrap();
+        wait_for(&b, || b.pending_pairings.lock().contains_key(&aid));
+        b.cancel_pairing(aid);
+        assert!(b.confirm_pairing(aid, &pin, false).is_err());
+        a.cancel_pairing(bid);
+        assert!(a.confirm_pairing(bid, &pin, true).is_err());
+        a.shutdown();
+        b.shutdown();
+    }
+
+    #[test]
+    fn self_cluster_and_automatic_clipboard_require_consent() {
+        let (a, b, aa, bb) = start_test_pair();
+        let (aid, bid) = (a.self_device_id(), b.self_device_id());
+        for (mutual, trust) in [
+            (false, TrustLevel::Verified),
+            (true, TrustLevel::SelfCluster),
+        ] {
+            let pin = a.start_pairing(bid).unwrap();
+            if mutual {
+                a.confirm_pairing(bid, &pin, true).unwrap();
+            }
+            wait_for(&b, || b.pending_pairings.lock().contains_key(&aid));
+            b.confirm_pairing(aid, &pin, true).unwrap();
+            wait_for(&a, || {
+                a.store.get_device(bid).unwrap().unwrap().trust_level == trust
+                    && b.store.get_device(aid).unwrap().unwrap().trust_level == trust
+            });
+        }
+        aa.set_clipboard("controlled sync");
+        b.set_auto_clipboard_sync(true);
+        a.push_clipboard(a.self_conversation_id()).unwrap();
+        wait_for(&b, || {
+            bb.read_clipboard_text().unwrap() == "controlled sync"
+        });
+        a.shutdown();
+        b.shutdown();
+    }
+
+    #[test]
+    fn group_queue_survives_restart_and_tracks_each_recipient() {
+        let path = std::env::temp_dir().join(format!("blink-outbox-{}", uuid::Uuid::now_v7()));
+        let config = BlinkConfig {
+            data_dir: path.to_string_lossy().into_owned(),
+            enable_lan_discovery: false,
+            ..BlinkConfig::default()
+        };
+        let adapters = Arc::new(MemoryAdapters::default());
+        let a = BlinkClient::start(config.clone(), adapters.clone()).unwrap();
+        let (b, _) = start_test_node("B");
+        let (c, _) = start_test_node("C");
+        connect_pair(&a, &b);
+        connect_pair(&a, &c);
+        let (bid, cid) = (b.self_device_id(), c.self_device_id());
+        let group = a
+            .create_group("offline".into(), vec![bid, cid])
+            .unwrap()
+            .conv_id;
+        wait_for(&a, || {
+            b.group_keys.current_epoch(group).is_some()
+                && c.group_keys.current_epoch(group).is_some()
+        });
+        a.shutdown();
+        drop(a);
+        let a = BlinkClient::start(config.clone(), adapters.clone()).unwrap();
+        let removed = a.send_text(group, "recalled".into(), None, vec![]).unwrap();
+        a.recall_message(removed.msg_id).unwrap();
+        adapters.set_clipboard("never replay");
+        a.push_clipboard(group).unwrap();
+        for i in 0..70 {
+            a.send_text(group, format!("batch {i}"), None, vec![])
+                .unwrap();
+        }
+        a.shutdown();
+        drop(a);
+        let a = BlinkClient::start(config, adapters).unwrap();
+        assert_eq!(a.store.pending_for(bid, 0, 100).unwrap().len(), 70);
+        connect_pair(&a, &b);
+        wait_for(&a, || a.store.pending_for(bid, 0, 1).unwrap().is_empty());
+        assert_eq!(a.store.pending_for(cid, 0, 100).unwrap().len(), 70);
+        assert_eq!(
+            a.list_messages(group, None, 1).unwrap()[0].state,
+            DeliveryState::Sent
+        );
+        connect_pair(&a, &c);
+        wait_for(&a, || a.store.pending_for(cid, 0, 1).unwrap().is_empty());
+        assert_eq!(
+            a.list_messages(group, None, 1).unwrap()[0].state,
+            DeliveryState::Delivered
+        );
+        assert_eq!(b.list_messages(group, None, 100).unwrap().len(), 70);
+        assert_eq!(c.list_messages(group, None, 100).unwrap().len(), 70);
+        a.shutdown();
+        b.shutdown();
+        c.shutdown();
+        drop(a);
+        std::fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn rediscovery_at_unchanged_address_retries_and_duplicate_is_idempotent() {
+        let (a, _) = start_test_node("Sender");
+        let (b, _) = start_test_node("Receiver");
+        let id = b.self_device_id();
+        let chat = a.open_direct_chat(id).unwrap().conv_id;
+        let msg = a
+            .send_text(chat, "lost receipt".into(), None, vec![])
+            .unwrap();
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, b.local_addr().port()));
+        let mut info = b.store.get_device(id).unwrap().unwrap();
+        info.is_self = false;
+        info.trust_level = TrustLevel::Unverified;
+        info.last_ip = Some(addr.ip().to_string());
+        info.port = addr.port();
+        a.discovered.write().insert(id, info.clone());
+        a.net.register_peer_addr(id, addr);
+        a.runtime
+            .block_on(a.handle_net_inbound(NetInbound::PeerDiscovered(info.clone())));
+        wait_for(&a, || !a.store.has_pending_for(id).unwrap());
+        let duplicate = a.encrypt_envelope_for_peer(&msg, &info.x25519_pub).unwrap();
+        let mut events = b.subscribe_channel();
+        b.runtime
+            .block_on(b.ingest_encrypted_envelope(duplicate, None));
+        assert!(events.try_recv().is_err());
+        assert_eq!(b.list_messages(chat, None, 10).unwrap().len(), 1);
+        let summary = b
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == chat)
+            .unwrap();
+        assert_eq!(summary.unread_count, 1);
+        a.shutdown();
+        b.shutdown();
+    }
+
+    #[test]
+    fn regression_no_trust_without_an_active_pairing() {
+        let (alice, bob, _, _) = start_test_pair();
+        let id = bob.self_device_id();
+        assert!(alice.confirm_pairing(id, "123456", true).is_err());
+        assert_eq!(
+            alice.store.get_device(id).unwrap().unwrap().trust_level,
+            TrustLevel::Unverified
+        );
+    }
+
+    #[test]
+    fn regression_reconnect_delivers_older_messages_once() {
+        let (alice, _) = start_test_node("Alice");
+        let (bob, _) = start_test_node("Bob");
+        let chat = alice.open_direct_chat(bob.self_device_id()).unwrap();
+        let first = alice
+            .send_text(chat.conv_id, "offline".into(), None, vec![])
+            .unwrap();
+        bob.open_direct_chat(alice.self_device_id()).unwrap();
+        bob.send_text(chat.conv_id, "newer".into(), None, vec![])
+            .unwrap();
+        connect_pair(&alice, &bob);
+        alice.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(4), async {
+                loop {
+                    let msgs = alice.list_messages(chat.conv_id, None, 10).unwrap();
+                    if msgs.len() == 2
+                        && msgs.iter().any(|m| {
+                            m.msg_id == first.msg_id && m.state == DeliveryState::Delivered
+                        })
+                    {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .expect("reconnect did not deliver and acknowledge both directions");
+        });
+        assert_eq!(bob.list_messages(chat.conv_id, None, 10).unwrap().len(), 2);
+        assert_eq!(bob.search_messages("offline", 10).unwrap().len(), 1);
+        assert_eq!(
+            bob.list_conversations()
+                .unwrap()
+                .iter()
+                .find(|c| c.conv_id == chat.conv_id)
+                .unwrap()
+                .unread_count,
+            1
+        );
+        alice.shutdown();
+        bob.shutdown();
+    }
+
+    #[test]
+    fn spake2_two_way_handshake_verifies_both_peers() {
+        let (client_a, client_b, _, _) = start_test_pair();
+        let alice_id = client_a.self_device_id();
+        let bob_id = client_b.self_device_id();
+        let mut rx_a = client_a.subscribe_channel();
+        let mut rx_b = client_b.subscribe_channel();
+
+        // Alice initiates pairing -> sends PairingInit to Bob
+        let pin = client_a.start_pairing(bob_id).unwrap();
+
+        // Bob receives PairingRequested
+        client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let Ok(BlinkEvent::PairingRequested { device_id }) = rx_b.recv().await {
+                        if device_id == alice_id {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("Bob did not receive PairingInit");
+        });
+
+        // Bob confirms with the 6-digit PIN -> sends PairingResponse with confirm_mac
+        client_b.confirm_pairing(alice_id, &pin, false).unwrap();
+
+        // Alice verifies confirm_mac and automatically upgrades Bob to Verified
+        client_a.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let Ok(BlinkEvent::DeviceVerified {
+                        device_id,
+                        trust_level,
+                    }) = rx_a.recv().await
+                    {
+                        if device_id == bob_id && trust_level == TrustLevel::Verified {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("Alice did not verify Bob via SPAKE2 PairingResponse");
+        });
+
+        client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                while !matches!(rx_b.recv().await.unwrap(), BlinkEvent::DeviceVerified { device_id, .. } if device_id == alice_id) {}
+            }).await.expect("responder never got the initiator proof");
+        });
+
+        assert_eq!(
+            client_a
+                .store
+                .get_device(bob_id)
+                .unwrap()
+                .unwrap()
+                .trust_level,
+            TrustLevel::Verified
+        );
+        assert_eq!(
+            client_b
+                .store
+                .get_device(alice_id)
+                .unwrap()
+                .unwrap()
+                .trust_level,
+            TrustLevel::Verified
+        );
+
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+
+    #[test]
+    fn direct_chat_delivers_only_to_conversation_members() {
+        let (alice, _) = start_test_node("Alice");
+        let (bob, _) = start_test_node("Bob");
+        let (charlie, _) = start_test_node("Charlie");
+        connect_pair(&alice, &bob);
+        connect_pair(&alice, &charlie);
+
+        let mut rx_b = bob.subscribe_channel();
+        let mut rx_c = charlie.subscribe_channel();
+
+        let chat = alice.open_direct_chat(bob.self_device_id()).unwrap();
+        let sent = alice
+            .send_text(chat.conv_id, "Private for Bob only".into(), None, vec![])
+            .unwrap();
+
+        // Bob receives the message
+        bob.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
+                        if m.msg_id == sent.msg_id {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("Bob should receive the 1v1 message");
+        });
+
+        // Charlie must NOT receive it
+        let charlie_got_msg = charlie.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_millis(350), async {
+                loop {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_c.recv().await {
+                        if m.msg_id == sent.msg_id {
+                            return true;
+                        }
+                    }
+                }
+            })
+            .await
+            .unwrap_or(false)
+        });
+        assert!(
+            !charlie_got_msg,
+            "Unrelated peer Charlie received 1v1 message!"
+        );
+
+        // Bob cannot recall Alice's message
+        assert!(bob.recall_message(sent.msg_id).is_err());
+
+        alice.shutdown();
+        bob.shutdown();
+        charlie.shutdown();
+    }
+
+    #[test]
+    fn group_epoch_distribution_and_gossip_sync() {
+        let (client_a, client_b, _, _) = start_test_pair();
+        let bob_id = client_b.self_device_id();
+        let alice_id = client_a.self_device_id();
+        let mut rx_b = client_b.subscribe_channel();
+
+        // Alice creates an encrypted Group and distributes Epoch 1 key to Bob
+        let group = client_a
+            .create_group("LAN Core Team".into(), vec![bob_id])
+            .unwrap();
+
+        // Wait until Bob receives GroupKeyDist
+        client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let Ok(BlinkEvent::ConversationUpdated(c)) = rx_b.recv().await {
+                        if c.conv_id == group.conv_id {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("Bob did not receive GroupKeyDist");
+        });
+
+        // Insert a message locally on Alice (simulating offline send while Bob was away)
+        let offline_msg = MessageView {
+            msg_id: MessageId::new(),
+            conv_id: group.conv_id,
+            sender_id: alice_id,
+            hlc_ts: client_a.clock.now(),
+            epoch: 1,
+            msg_type: blink_core::MsgType::Text,
+            reply_to_id: None,
+            body: MessageBody::Text {
+                text: "Offline group catchup via Gossip".into(),
+                mentions: vec![],
+            },
+            state: DeliveryState::Sent,
+            edited_at: None,
+            deleted_at: None,
+            reactions: BTreeMap::new(),
+        };
+        client_a.store.insert_message(&offline_msg, false).unwrap();
+
+        // Bob reconnects and triggers SyncHello -> MissingEvents
+        client_b.request_sync(alice_id, group.conv_id).unwrap();
+        let synced = client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
+                        if m.msg_id == offline_msg.msg_id {
+                            return m;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("Gossip catchup failed")
+        });
+        assert_eq!(synced.body.plain_text(), "Offline group catchup via Gossip");
+
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+
+    #[test]
+    fn chunked_blake3_file_transfer_over_quic() {
+        let (client_a, client_b, _, _) = start_test_pair();
+        let alice_id = client_a.self_device_id();
+        let bob_id = client_b.self_device_id();
+
+        let tmp_dir = std::env::temp_dir().join(format!("blinkim-test-{}", current_wall_ms()));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let src_file = tmp_dir.join("sample.bin");
+        let payload: Vec<u8> = (0..600_000).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&src_file, &payload).unwrap();
+
+        let chat = client_a.open_direct_chat(bob_id).unwrap();
+        let file_msg = client_a
+            .send_file(chat.conv_id, src_file.to_str().unwrap())
+            .unwrap();
+        let MessageBody::File {
+            file_name,
+            size_bytes,
+            blake3_hash,
+            total_chunks,
+            file_key,
+            ..
+        } = file_msg.body
+        else {
+            panic!("expected file message");
+        };
+        assert_eq!(total_chunks, 2);
+
+        let mut rx_b = client_b.subscribe_channel();
+        let dl_dir = tmp_dir.join("downloads");
+        let dest = client_b
+            .request_file_download(
+                alice_id,
+                blake3_hash,
+                file_name,
+                size_bytes,
+                total_chunks,
+                file_key,
+                dl_dir,
+            )
+            .unwrap();
+
+        client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    if let Ok(BlinkEvent::TransferProgress {
+                        received_chunks,
+                        total_chunks: tc,
+                        ..
+                    }) = rx_b.recv().await
+                    {
+                        if received_chunks >= tc {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("chunked file transfer timed out");
+        });
+
+        let downloaded = std::fs::read(&dest).unwrap();
+        assert_eq!(downloaded.len(), payload.len());
+        assert_eq!(*blake3::hash(&downloaded).as_bytes(), blake3_hash);
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+
+    #[test]
+    fn e2e_clipboard_image_push_and_blob_transfer() {
+        let (client_a, client_b, adapt_a, adapt_b) = start_test_pair();
+        let bob_id = client_b.self_device_id();
+
+        let fake_png: Vec<u8> = b"\x89PNG\r\n\x1a\nFAKE_IMAGE_PAYLOAD_FOR_TEST".to_vec();
+        let expected_hash = *blake3::hash(&fake_png).as_bytes();
+        adapt_a.set_clipboard_image(fake_png.clone());
+
+        let mut rx_b = client_b.subscribe_channel();
+        let chat = client_a.open_direct_chat(bob_id).unwrap();
+        let sent = client_a.push_clipboard(chat.conv_id).unwrap();
+        assert!(matches!(
+            sent.body,
+            MessageBody::Clipboard {
+                content_type: ClipboardContentType::Image,
+                blob_hash: Some(h),
+                ..
+            } if h == expected_hash
+        ));
+
+        client_b.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    if let Ok(BlinkEvent::TransferProgress {
+                        blake3_hash,
+                        received_chunks,
+                        total_chunks,
+                    }) = rx_b.recv().await
+                    {
+                        if blake3_hash == expected_hash && received_chunks >= total_chunks {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("clipboard image blob transfer timed out");
+        });
+
+        let blob = client_b.find_blob(&expected_hash).unwrap().expect("blob should exist on B");
+        assert_eq!(blob.mime_type, "image/png");
+        let local_path = blob.local_path.expect("local_path should be set");
+        assert_eq!(std::fs::read(&local_path).unwrap(), fake_png);
+        assert!(adapt_b.get_clipboard_image().is_none());
+
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+}

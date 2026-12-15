@@ -1,0 +1,18 @@
+[package]
+name = "blink-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+blink-core.workspace = true
+blink-sdk.workspace = true
+thiserror.workspace = true
+uniffi = { version = "0.28", features = ["tokio", "cli"] }
