@@ -1,0 +1,609 @@
+package dev.blinkim.android.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.AddLink
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LaptopMac
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.blinkim.android.BlinkUiState
+import dev.blinkim.android.IncomingPairingPrompt
+import dev.blinkim.android.OutgoingPairingState
+import dev.blinkim.android.toHexPrefix
+import dev.blinkim.android.ui.components.GlassCard
+import dev.blinkim.android.ui.components.GlassHeader
+import dev.blinkim.android.ui.components.GlassSearchBar
+import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.i18n.LocalBlinkStrings
+import dev.blinkim.android.ui.theme.LocalBlinkPalette
+import uniffi.blink_ffi.FfiDeviceInfo
+
+@Composable
+fun DevicesScreen(
+    state: BlinkUiState,
+    onRefresh: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onConnectManual: (String) -> Unit,
+    onOpenDirectChat: (ByteArray) -> Unit,
+    onStartPairing: (FfiDeviceInfo) -> Unit,
+    onRemoveDevice: (ByteArray) -> Unit,
+    onConfirmPairing: (ByteArray, String, Boolean) -> Unit,
+    onDismissPairing: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    var removalTarget by remember { mutableStateOf<FfiDeviceInfo?>(null) }
+    var showManualDialog by remember { mutableStateOf(false) }
+
+    val filteredDevices = remember(state.devices, state.deviceSearchQuery) {
+        val q = state.deviceSearchQuery.trim().lowercase()
+        if (q.isEmpty()) state.devices
+        else state.devices.filter { dev ->
+            dev.nickname.lowercase().contains(q) ||
+                dev.shortFingerprint.lowercase().contains(q) ||
+                (dev.lastIp?.lowercase()?.contains(q) == true) ||
+                dev.osName.lowercase().contains(q)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        GlassHeader(
+            title = strings.devicesTitle,
+            badgeText = "${state.onlinePeerCount} ${strings.lanOnlineSuffix}",
+            actionIcon = Icons.Rounded.AddLink,
+            actionContentDescription = strings.manualConnectTitle,
+            onActionClick = { showManualDialog = true },
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "device_search") {
+                GlassSearchBar(
+                    query = state.deviceSearchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    placeholder = strings.devicesSearchPlaceholder,
+                )
+            }
+
+            // Inline Active SPAKE2 Outgoing Pairing Glass Card (matching reference _3)
+            state.outgoingPairing?.let { outgoing ->
+                item(key = "outgoing_spake2") {
+                    OutgoingPairingGlassCard(
+                        outgoing = outgoing,
+                        onJoinSelf = { onConfirmPairing(outgoing.deviceId, outgoing.pin, true) },
+                        onDismiss = onDismissPairing,
+                    )
+                }
+            }
+
+            // Inline Active SPAKE2 Incoming Pairing Glass Card (matching reference _3)
+            state.incomingPairing?.let { incoming ->
+                item(key = "incoming_spake2") {
+                    IncomingPairingGlassCard(
+                        incoming = incoming,
+                        onConfirm = { pin, markAsSelf ->
+                            onConfirmPairing(incoming.deviceId, pin, markAsSelf)
+                        },
+                        onDismiss = onDismissPairing,
+                    )
+                }
+            }
+
+            // mDNS Section Header
+            item(key = "mdns_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(palette.success),
+                        )
+                        Text(
+                            text = "${strings.lanDiscovered} (${filteredDevices.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            if (filteredDevices.isEmpty()) {
+                item(key = "empty_devices") {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = 22.dp,
+                    ) {
+                        Text(
+                            text = strings.devicesEmptyTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.onSurface,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = strings.devicesEmptyDesc,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                items(filteredDevices, key = { it.deviceId.toHexPrefix(it.deviceId.size) }) { dev ->
+                    DeviceGlassCard(
+                        device = dev,
+                        onOpenDirectChat = { onOpenDirectChat(dev.deviceId) },
+                        onStartPairing = { onStartPairing(dev) },
+                        onRemove = { removalTarget = dev },
+                    )
+                }
+            }
+        }
+    }
+
+    removalTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { removalTarget = null },
+            containerColor = palette.surfaceHigh,
+            title = { Text(strings.actionRemoveDevice, color = palette.onSurface) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = target.nickname.ifBlank { target.shortFingerprint },
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(target.shortFingerprint, fontFamily = FontFamily.Monospace, color = palette.primary)
+                    Text(strings.removeDeviceInfo, color = palette.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        removalTarget = null
+                        onRemoveDevice(target.deviceId)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.error),
+                ) { Text(strings.actionRemoveDevice) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removalTarget = null }) {
+                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                }
+            },
+        )
+    }
+
+    if (showManualDialog) {
+        var manualIp by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showManualDialog = false },
+            containerColor = palette.surfaceHigh,
+            title = {
+                Text(
+                    text = strings.manualConnectTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.onSurface,
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = manualIp,
+                    onValueChange = { manualIp = it },
+                    placeholder = { Text("192.168.1.20:45800") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onConnectManual(manualIp)
+                        showManualDialog = false
+                    },
+                    enabled = manualIp.isNotBlank(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.onPrimary,
+                    ),
+                ) {
+                    Text(strings.actionQuicConnect)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualDialog = false }) {
+                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun OutgoingPairingGlassCard(
+    outgoing: OutgoingPairingState,
+    onJoinSelf: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    val formattedPin = if (outgoing.pin.length == 6) {
+        "${outgoing.pin.substring(0, 3)} ${outgoing.pin.substring(3, 6)}"
+    } else {
+        outgoing.pin
+    }
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        contentPadding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StatusBadgePill(
+                text = strings.spakeWaiting,
+                containerColor = palette.warning.copy(alpha = 0.16f),
+                contentColor = palette.warning,
+                icon = Icons.Rounded.Shield,
+            )
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = palette.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "${outgoing.nickname} · ${strings.spakePinLabel}",
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.onSurface,
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.primaryContainer.copy(alpha = 0.85f))
+                .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = formattedPin,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 4.sp,
+                color = palette.primary,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onJoinSelf, modifier = Modifier.fillMaxWidth()) {
+            Text(strings.actionJoinSelf, color = palette.purple)
+        }
+    }
+}
+
+@Composable
+private fun IncomingPairingGlassCard(
+    incoming: IncomingPairingPrompt,
+    onConfirm: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    var pinInput by remember { mutableStateOf("") }
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        contentPadding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StatusBadgePill(
+                text = strings.spakeWaiting,
+                containerColor = palette.warning.copy(alpha = 0.16f),
+                contentColor = palette.warning,
+                icon = Icons.Rounded.Shield,
+            )
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = palette.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "${incoming.nickname} (${incoming.shortFingerprint})",
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = pinInput,
+            onValueChange = { if (it.length <= 6) pinInput = it.filter(Char::isDigit) },
+            placeholder = { Text(strings.spakePinPlaceholder) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = { onConfirm(pinInput, false) },
+                enabled = pinInput.length == 6,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                ),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(strings.actionTrustPeer, maxLines = 1, fontSize = 12.5.sp)
+            }
+            OutlinedButton(
+                onClick = { onConfirm(pinInput, true) },
+                enabled = pinInput.length == 6,
+                shape = CircleShape,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(strings.actionJoinSelf, maxLines = 1, fontSize = 12.5.sp, color = palette.purple)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceGlassCard(
+    device: FfiDeviceInfo,
+    onOpenDirectChat: () -> Unit,
+    onStartPairing: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+
+    val (trustLabel, trustBg, trustFg) = when (device.trustLevel.toInt()) {
+        2 -> Triple(strings.trustSelf, palette.purple.copy(alpha = 0.16f), palette.purple)
+        1 -> Triple(strings.trustVerified, palette.success.copy(alpha = 0.15f), palette.success)
+        else -> Triple(strings.trustUnverified, palette.warning.copy(alpha = 0.15f), palette.warning)
+    }
+
+    val osIcon: ImageVector = remember(device.osName) {
+        val os = device.osName.lowercase()
+        when {
+            os.contains("mac") || os.contains("darwin") -> Icons.Rounded.LaptopMac
+            os.contains("android") || os.contains("ios") -> Icons.Rounded.Smartphone
+            os.contains("win") || os.contains("linux") -> Icons.Rounded.Computer
+            else -> Icons.Rounded.Devices
+        }
+    }
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        contentPadding = 14.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(modifier = Modifier.size(44.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(palette.primaryContainer.copy(alpha = 0.85f))
+                        .border(0.5.dp, palette.glassBorder, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = osIcon,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 1.dp, y = 1.dp)
+                        .size(11.dp)
+                        .clip(CircleShape)
+                        .background(palette.glassTop)
+                        .padding(1.5.dp)
+                        .clip(CircleShape)
+                        .background(if (device.online) palette.success else palette.onSurfaceVariant.copy(alpha = 0.4f)),
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = device.nickname.ifBlank { device.shortFingerprint },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (device.trustLevel >= 1u) {
+                        Icon(
+                            imageVector = Icons.Rounded.VerifiedUser,
+                            contentDescription = null,
+                            tint = palette.success,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = "${device.shortFingerprint} · ${device.lastIp ?: "mDNS"}:${device.port}",
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = palette.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            StatusBadgePill(
+                text = trustLabel,
+                containerColor = trustBg,
+                contentColor = trustFg,
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onOpenDirectChat,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Chat,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.size(6.dp))
+                Text(strings.actionOpenChat, fontSize = 12.5.sp)
+            }
+            OutlinedButton(
+                onClick = onStartPairing,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Key,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.size(6.dp))
+                Text(strings.actionStartPair, fontSize = 12.5.sp, color = palette.primary)
+            }
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "${strings.actionRemoveDevice} · ${device.shortFingerprint}",
+                    tint = palette.error,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+        }
+    }
+}

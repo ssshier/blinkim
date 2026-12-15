@@ -1,0 +1,83 @@
+package dev.blinkim.android.ui.screens
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import dev.blinkim.android.BlinkUiState
+import dev.blinkim.android.ConversationType
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import uniffi.blink_ffi.FfiConversationSummary
+
+class ConversationActionsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun conversation(id: Byte, type: UByte, name: String) = FfiConversationSummary(
+        ByteArray(32).apply { this[31] = id }, type, name, 0uL, false, 0u, 0uL, null,
+    )
+
+    private val direct = conversation(1, ConversationType.CHAT, "First")
+    private val group = conversation(2, ConversationType.GROUP, "Second")
+    private val self = conversation(3, ConversationType.SELF_CLUSTER, "Personal")
+    private val chats = listOf(direct, group, self)
+
+    @Test fun swipeRevealsOneActionAndRequiresConfirmation() {
+        val deleted = mutableListOf<FfiConversationSummary>()
+        compose.setContent {
+            var target by remember { mutableStateOf<FfiConversationSummary?>(null) }
+            ChatListScreen(
+                state = BlinkUiState(conversations = chats), onOpenConversation = { error("Unexpected open of chat ${it.last()}") },
+                onDeleteConversation = { target = it }, onSearchQueryChange = {}, onFilterChange = {},
+                onCreateGroup = { _, _ -> }, onConnectManual = {},
+            )
+            target?.let {
+                DeleteConversationDialog(it, onCancel = { target = null }, onConfirm = {
+                    deleted.add(it)
+                    target = null
+                })
+            }
+        }
+        val delete = compose.onNodeWithText("删除")
+        compose.onNodeWithText(self.title).performTouchInput { swipeLeft() }
+        delete.assertDoesNotExist()
+        val first = compose.onNodeWithText(direct.title)
+        first.performTouchInput { swipeLeft() }
+        delete.assertIsDisplayed()
+        first.performTouchInput { swipeRight() }
+        delete.assertDoesNotExist()
+        first.performTouchInput { swipeLeft() }
+        compose.onNodeWithText(group.title).performTouchInput { swipeLeft() }
+        delete.performClick()
+        compose.onNodeWithText("取消").performClick()
+        compose.runOnIdle { assertTrue(deleted.isEmpty()) }
+        delete.assertDoesNotExist()
+        first.performTouchInput { swipeLeft() }
+        delete.performClick()
+        compose.onNodeWithText("删除会话").assertIsDisplayed()
+        delete.performClick()
+        compose.runOnIdle { assertSame(direct, deleted.single()) }
+    }
+
+    @Test fun detailMenuProtectsBuiltInConversation() {
+        val active = mutableStateOf(self)
+        val selected = mutableListOf<FfiConversationSummary>()
+        compose.setContent {
+            ChatDetailScreen(
+                state = BlinkUiState(conversations = chats, activeConvId = active.value.convId),
+                onBack = {}, onDeleteConversation = { selected.add(it) }, onSendText = {},
+                onSendFile = {}, onPushClipboard = {}, onCopyText = {}, onReply = {},
+                onReact = { _, _ -> }, onRecall = {},
+            )
+        }
+        val menu = compose.onNodeWithContentDescription("会话操作")
+        menu.performClick()
+        compose.onNodeWithText("端到端加密与会话文件").assertIsDisplayed()
+        compose.onNodeWithText("删除会话").assertDoesNotExist()
+        compose.runOnIdle { active.value = group }
+        menu.performClick()
+        compose.onNodeWithText("删除会话").performClick()
+        compose.runOnIdle { assertSame(group, selected.single()) }
+    }
+}

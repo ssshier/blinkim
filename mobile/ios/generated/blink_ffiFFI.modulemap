@@ -1,0 +1,4 @@
+module blink_ffiFFI {
+    header "blink_ffiFFI.h"
+    export *
+}

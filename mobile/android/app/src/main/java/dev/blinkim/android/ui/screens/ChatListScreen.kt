@@ -1,0 +1,560 @@
+package dev.blinkim.android.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.blinkim.android.BlinkUiState
+import dev.blinkim.android.ConversationType
+import dev.blinkim.android.ChatFilter
+import dev.blinkim.android.formatHlcTime
+import dev.blinkim.android.toHexPrefix
+import dev.blinkim.android.ui.components.GlassCard
+import dev.blinkim.android.ui.components.GlassFilterChip
+import dev.blinkim.android.ui.components.GlassHeader
+import dev.blinkim.android.ui.components.GlassSearchBar
+import dev.blinkim.android.ui.i18n.LocalBlinkStrings
+import dev.blinkim.android.ui.theme.LocalBlinkPalette
+import uniffi.blink_ffi.FfiConversationSummary
+
+@Composable
+fun ChatListScreen(
+    state: BlinkUiState,
+    onOpenConversation: (ByteArray) -> Unit,
+    onDeleteConversation: (FfiConversationSummary) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onFilterChange: (ChatFilter) -> Unit,
+    onCreateGroup: (String, List<ByteArray>) -> Unit,
+    onConnectManual: (String) -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    var showNewDialog by remember { mutableStateOf(false) }
+
+    val listState = rememberLazyListState()
+    var revealedId by remember(state.searchQuery, state.chatFilter) { mutableStateOf<ByteArray?>(null) }
+    BackHandler(enabled = revealedId != null) { revealedId = null }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) revealedId = null
+    }
+
+    val unreadConvCount = remember(state.conversations) {
+        state.conversations.count { it.unreadCount > 0u }
+    }
+
+    val filteredConversations = remember(state.conversations, state.chatFilter, state.searchQuery) {
+        val q = state.searchQuery.trim().lowercase()
+        state.conversations.filter { conv ->
+            val matchesFilter = when (state.chatFilter) {
+                ChatFilter.ALL -> true
+                ChatFilter.UNREAD -> conv.unreadCount > 0u
+                ChatFilter.GROUPS -> conv.convType == ConversationType.GROUP
+                ChatFilter.SELF_DEVICES -> conv.convType == ConversationType.SELF_CLUSTER
+            }
+            val matchesQuery = q.isEmpty() ||
+                conv.title.lowercase().contains(q) ||
+                (conv.lastPreview?.lowercase()?.contains(q) == true)
+            matchesFilter && matchesQuery
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        GlassHeader(
+            title = strings.navMessages,
+            badgeText = state.selfFingerprint,
+            actionIcon = Icons.Rounded.EditNote,
+            actionContentDescription = strings.dialogNewTitle,
+            onActionClick = { showNewDialog = true },
+        )
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "search_bar") {
+                GlassSearchBar(
+                    query = state.searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    placeholder = strings.searchChatsPlaceholder,
+                )
+            }
+
+            item(key = "filter_chips") {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    item {
+                        GlassFilterChip(
+                            label = strings.filterAll,
+                            selected = state.chatFilter == ChatFilter.ALL,
+                            onClick = { onFilterChange(ChatFilter.ALL) },
+                        )
+                    }
+                    item {
+                        GlassFilterChip(
+                            label = strings.filterUnread,
+                            selected = state.chatFilter == ChatFilter.UNREAD,
+                            onClick = { onFilterChange(ChatFilter.UNREAD) },
+                            badgeCount = unreadConvCount,
+                        )
+                    }
+                    item {
+                        GlassFilterChip(
+                            label = strings.filterGroups,
+                            selected = state.chatFilter == ChatFilter.GROUPS,
+                            onClick = { onFilterChange(ChatFilter.GROUPS) },
+                        )
+                    }
+                    item {
+                        GlassFilterChip(
+                            label = strings.filterSelfDevices,
+                            selected = state.chatFilter == ChatFilter.SELF_DEVICES,
+                            onClick = { onFilterChange(ChatFilter.SELF_DEVICES) },
+                        )
+                    }
+                }
+            }
+
+            if (state.searchQuery.isNotBlank() && state.searchHits.isNotEmpty()) {
+                item(key = "fts_header") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "${strings.searchHitsTitle} (${state.searchHits.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.primary,
+                        )
+                    }
+                }
+                items(state.searchHits, key = { "hit_${it.msgId.toHexPrefix()}" }) { hit ->
+                    GlassCard(
+                        cornerRadius = 14.dp,
+                        contentPadding = 12.dp,
+                        onClick = { onOpenConversation(hit.convId) },
+                    ) {
+                        Text(
+                            text = hit.snippet,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val timeText = formatHlcTime(hit.hlcTs)
+                        if (timeText.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = timeText,
+                                fontSize = 10.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = palette.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (filteredConversations.isEmpty()) {
+                item(key = "empty_chats") {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        contentPadding = 22.dp,
+                    ) {
+                        Text(
+                            text = strings.emptyChatsTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.onSurface,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = strings.emptyChatsDesc,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                items(filteredConversations, key = { it.convId.toHexPrefix(it.convId.size) }) { conv ->
+                    SwipeConversationRow(
+                        canDelete = conv.convType != ConversationType.SELF_CLUSTER,
+                        revealed = revealedId?.contentEquals(conv.convId) == true,
+                        onReveal = { revealedId = if (it) conv.convId else null },
+                        onDelete = {
+                            revealedId = null
+                            onDeleteConversation(conv)
+                        },
+                    ) {
+                        ConversationGlassCard(
+                            conv = conv,
+                            hasOnlinePeer = state.onlinePeerCount > 0 && conv.convType == ConversationType.CHAT,
+                            onClick = {
+                                if (revealedId != null) revealedId = null
+                                else onOpenConversation(conv.convId)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showNewDialog) {
+        NewChatOrConnectDialog(
+            state = state,
+            onDismiss = { showNewDialog = false },
+            onCreateGroup = { title, members ->
+                onCreateGroup(title, members)
+                showNewDialog = false
+            },
+            onConnectManual = { addr ->
+                onConnectManual(addr)
+                showNewDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun ConversationGlassCard(
+    conv: FfiConversationSummary,
+    hasOnlinePeer: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    val isSelfCluster = conv.convType == ConversationType.SELF_CLUSTER
+    val isGroup = conv.convType == ConversationType.GROUP
+    val timeLabel = formatHlcTime(conv.lastMsgHlc)
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        contentPadding = 12.dp,
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // 44dp circular avatar
+            Box(modifier = Modifier.size(44.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                isSelfCluster -> palette.primaryContainer
+                                isGroup -> palette.purple.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
+                                else -> palette.primaryContainer.copy(alpha = 0.85f)
+                            }
+                        )
+                        .border(0.5.dp, palette.glassBorder, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        isSelfCluster -> Icon(
+                            imageVector = Icons.Rounded.Bookmark,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        isGroup -> Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = null,
+                            tint = palette.purple,
+                            modifier = Modifier.size(21.dp),
+                        )
+                        else -> Text(
+                            text = conv.title.take(1).uppercase().ifBlank { "B" },
+                            color = palette.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                        )
+                    }
+                }
+                if (hasOnlinePeer || isSelfCluster) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 1.dp, y = 1.dp)
+                            .size(11.dp)
+                            .clip(CircleShape)
+                            .background(palette.glassTop)
+                            .padding(1.5.dp)
+                            .clip(CircleShape)
+                            .background(palette.success),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = conv.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (isSelfCluster || isGroup) {
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = null,
+                                tint = palette.success,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                    if (timeLabel.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = timeLabel,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = conv.lastPreview?.takeIf { it.isNotBlank() } ?: strings.e2eeSession,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (conv.pinned) {
+                            Icon(
+                                imageVector = Icons.Rounded.PushPin,
+                                contentDescription = null,
+                                tint = palette.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        if (conv.unreadCount > 0u) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(palette.primary)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (conv.unreadCount > 99u) "99+" else conv.unreadCount.toString(),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.onPrimary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewChatOrConnectDialog(
+    state: BlinkUiState,
+    onDismiss: () -> Unit,
+    onCreateGroup: (String, List<ByteArray>) -> Unit,
+    onConnectManual: (String) -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    var groupTitle by remember { mutableStateOf("") }
+    var manualAddr by remember { mutableStateOf("") }
+    val selectedPeers = remember { mutableStateListOf<ByteArray>() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surfaceHigh,
+        title = {
+            Text(
+                text = strings.dialogNewTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.onSurface,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = strings.dialogGroupLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.primary,
+                )
+                OutlinedTextField(
+                    value = groupTitle,
+                    onValueChange = { groupTitle = it },
+                    placeholder = { Text(strings.dialogGroupPlaceholder) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (state.devices.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        state.devices.take(5).forEach { dev ->
+                            val checked = selectedPeers.any { it.contentEquals(dev.deviceId) }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { isChecked ->
+                                        if (isChecked) {
+                                            selectedPeers.add(dev.deviceId)
+                                        } else {
+                                            selectedPeers.removeAll { it.contentEquals(dev.deviceId) }
+                                        }
+                                    },
+                                )
+                                Text(
+                                    text = "${dev.nickname.ifBlank { dev.shortFingerprint }} (${dev.shortFingerprint})",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = { onCreateGroup(groupTitle, selectedPeers.toList()) },
+                    enabled = groupTitle.isNotBlank(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.onPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(strings.actionCreateGroup)
+                }
+
+                Spacer(Modifier.height(2.dp))
+
+                Text(
+                    text = strings.dialogManualLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.primary,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = manualAddr,
+                        onValueChange = { manualAddr = it },
+                        placeholder = { Text("192.168.1.20:45800") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedButton(
+                        onClick = { onConnectManual(manualAddr) },
+                        enabled = manualAddr.isNotBlank(),
+                        shape = CircleShape,
+                    ) {
+                        Text(strings.actionConnect)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.actionClose, color = palette.primary)
+            }
+        },
+    )
+}

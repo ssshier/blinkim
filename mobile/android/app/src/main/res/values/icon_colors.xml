@@ -1,0 +1,6 @@
+<resources>
+    <color name="launcher_background">#FFFFFF</color>
+    <color name="launcher_trail">#97B1F0</color>
+    <color name="launcher_mist">#4B67B4</color>
+    <color name="launcher_tip">#384F99</color>
+</resources>
