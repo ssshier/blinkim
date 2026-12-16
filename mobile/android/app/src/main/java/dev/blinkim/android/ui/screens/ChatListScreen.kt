@@ -59,6 +59,7 @@ import dev.blinkim.android.ConversationType
 import dev.blinkim.android.ChatFilter
 import dev.blinkim.android.formatHlcTime
 import dev.blinkim.android.toHexPrefix
+import dev.blinkim.android.ui.components.CountBadge
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassFilterChip
 import dev.blinkim.android.ui.components.GlassHeader
@@ -420,20 +421,13 @@ private fun ConversationGlassCard(
                             )
                         }
                         if (conv.unreadCount > 0u) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(palette.primary)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = if (conv.unreadCount > 99u) "99+" else conv.unreadCount.toString(),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.onPrimary,
-                                )
-                            }
+                            CountBadge(
+                                count = conv.unreadCount.toInt(),
+                                containerColor = palette.primary,
+                                contentColor = palette.onPrimary,
+                                size = 20.dp,
+                                fontSize = 11.sp,
+                            )
                         }
                     }
                 }

@@ -493,7 +493,7 @@ impl BlinkClient {
             )
         })?;
 
-        let (events_tx, _) = broadcast::channel(512);
+        let (events_tx, _) = broadcast::channel(1024);
         let clock = Arc::new(HlcClock::new());
         let group_keys = Arc::new(GroupKeyManager::new());
         for (conv_id, epoch, key) in store.load_group_keys()? {
@@ -1886,8 +1886,12 @@ impl BlinkClient {
     pub fn subscribe_events(&self, listener: Box<dyn BlinkEventListener>) {
         let mut rx = self.events_tx.subscribe();
         self.runtime.spawn(async move {
-            while let Ok(ev) = rx.recv().await {
-                listener.on_event(ev);
+            loop {
+                match rx.recv().await {
+                    Ok(ev) => listener.on_event(ev),
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
             }
         });
     }
@@ -2408,9 +2412,15 @@ impl BlinkClient {
                     up_to_hlc,
                 } => {
                     let local_conv_id = self.map_inbound_conv_id(conv_id, reader_id);
-                    let _ = self
-                        .store
-                        .mark_conversation_read(local_conv_id, reader_id, up_to_hlc);
+                    if reader_id == self.self_device_id() {
+                        let _ = self
+                            .store
+                            .mark_conversation_read(local_conv_id, reader_id, up_to_hlc);
+                    } else {
+                        let _ = self
+                            .store
+                            .record_peer_read(local_conv_id, reader_id, up_to_hlc);
+                    }
                 }
                 ControlFrame::SyncHello {
                     from_device,
@@ -3638,5 +3648,111 @@ mod tests {
 
         client_a.shutdown();
         client_b.shutdown();
+    }
+
+    #[test]
+    fn subscribe_events_survives_broadcast_lag() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        let (client, _) = start_test_node("LagNode");
+        let gate = Arc::new(AtomicBool::new(true));
+        let received = Arc::new(AtomicUsize::new(0));
+        struct SlowListener {
+            gate: Arc<AtomicBool>,
+            received: Arc<AtomicUsize>,
+        }
+        impl BlinkEventListener for SlowListener {
+            fn on_event(&self, _event: BlinkEvent) {
+                while self.gate.load(Ordering::Acquire) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                self.received.fetch_add(1, Ordering::AcqRel);
+            }
+        }
+        client.subscribe_events(Box::new(SlowListener {
+            gate: gate.clone(),
+            received: received.clone(),
+        }));
+        std::thread::sleep(Duration::from_millis(20));
+        // Overflow the 1024-slot broadcast channel while the first event blocks the listener.
+        let dummy = DeviceId([9u8; 32]);
+        for _ in 0..1300 {
+            let _ = client.events_tx.send(BlinkEvent::DeviceOffline(dummy));
+        }
+        gate.store(false, Ordering::Release);
+        std::thread::sleep(Duration::from_millis(50));
+        let before = received.load(Ordering::Acquire);
+        let _ = client.events_tx.send(BlinkEvent::DeviceOffline(dummy));
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while received.load(Ordering::Acquire) <= before && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            received.load(Ordering::Acquire) > before,
+            "subscribe_events must keep delivering events after broadcast lag"
+        );
+        client.shutdown();
+    }
+
+    #[test]
+    fn remote_read_receipt_keeps_local_unread_count() {
+        let (client, _) = start_test_node("ReaderNode");
+        let peer_id = DeviceId([7u8; 32]);
+        let conv_id = ConversationId([4u8; 32]);
+        let hlc = HlcTimestamp(1_750_000_000_000u64 << 16);
+        client
+            .store
+            .upsert_conversation(&ConversationSummary {
+                conv_id,
+                conv_type: ConversationType::Chat,
+                title: "Peer".into(),
+                current_epoch: 0,
+                pinned: false,
+                muted: false,
+                unread_count: 0,
+                last_msg_hlc: hlc,
+                last_preview: None,
+                updated_at: 1,
+            })
+            .unwrap();
+        client
+            .store
+            .add_conversation_member(conv_id, peer_id, MemberRole::Member, 0)
+            .unwrap();
+        let incoming = MessageView {
+            msg_id: MessageId([5u8; 16]),
+            conv_id,
+            sender_id: peer_id,
+            hlc_ts: hlc,
+            epoch: 0,
+            msg_type: blink_core::MsgType::Text,
+            reply_to_id: None,
+            body: MessageBody::Text {
+                text: "hi".into(),
+                mentions: vec![],
+            },
+            state: DeliveryState::Delivered,
+            edited_at: None,
+            deleted_at: None,
+            reactions: std::collections::BTreeMap::new(),
+        };
+        client.store.insert_message(&incoming, true).unwrap();
+        client.store.record_peer_read(conv_id, peer_id, hlc).unwrap();
+        let summary = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == conv_id)
+            .unwrap();
+        assert_eq!(summary.unread_count, 1);
+        client.mark_read(conv_id, hlc).unwrap();
+        let cleared = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == conv_id)
+            .unwrap();
+        assert_eq!(cleared.unread_count, 0);
+        client.shutdown();
     }
 }

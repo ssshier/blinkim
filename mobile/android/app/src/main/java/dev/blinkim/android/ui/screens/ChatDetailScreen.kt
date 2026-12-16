@@ -165,7 +165,13 @@ fun ChatDetailScreen(
         (state.devices.map { it.nickname } + listOf(state.deviceName, conv?.title.orEmpty()))
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }
-    val listState = rememberLazyListState()
+    val convKey = state.activeConvId?.toHexPrefix(state.activeConvId.size).orEmpty()
+    val listState = key(convKey) {
+        rememberLazyListState(
+            initialFirstVisibleItemIndex = state.messages.size,
+            initialFirstVisibleItemScrollOffset = 0,
+        )
+    }
     var inputText by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var showActions by remember(state.activeConvId) { mutableStateOf(false) }
@@ -182,10 +188,12 @@ fun ChatDetailScreen(
 
     // A decoded thumbnail can be taller than the initial file card. Keep the newest
     // message visible until the user starts scrolling back through the conversation.
-    LaunchedEffect(state.messages.size) {
+    LaunchedEffect(convKey, state.messages.size) {
         val last = state.messages.size // the sync header occupies index 0
         if (last == 0) return@LaunchedEffect
-        listState.scrollToItem(last)
+        if (listState.firstVisibleItemIndex < last || listState.canScrollForward) {
+            listState.scrollToItem(last)
+        }
         var follow = true
         snapshotFlow { listState.canScrollForward to listState.isScrollInProgress }
             .collect { (moreBelow, scrolling) ->
@@ -409,7 +417,7 @@ fun ChatDetailScreen(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "hlc_pill") {
-                if (state.messages.isEmpty() || firstDayKey == null || firstDayKey == todayKey) {
+                if (!state.isLoadingMessages && (state.messages.isEmpty() || firstDayKey == null || firstDayKey == todayKey)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -435,7 +443,7 @@ fun ChatDetailScreen(
                 }
             }
 
-            if (state.messages.isEmpty()) {
+            if (state.messages.isEmpty() && !state.isLoadingMessages) {
                 item(key = "empty_chat") {
                     GlassCard(
                         modifier = Modifier

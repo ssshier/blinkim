@@ -1,6 +1,11 @@
 package dev.blinkim.android
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
@@ -10,20 +15,40 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,14 +62,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.blinkim.android.ui.components.CountBadge
 import dev.blinkim.android.ui.components.FloatingGlassNavBar
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.MistGlassBackdrop
@@ -59,6 +94,7 @@ import dev.blinkim.android.ui.screens.DevicesScreen
 import dev.blinkim.android.ui.screens.SettingsScreen
 import dev.blinkim.android.ui.theme.BlinkTheme
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import uniffi.blink_ffi.FfiAppLifecycleState
 import uniffi.blink_ffi.FfiConversationSummary
@@ -70,12 +106,19 @@ private enum class BlinkTab {
     SETTINGS,
 }
 
+private const val PREFS_UI = "blink_ui_prefs"
+private const val KEY_NOTIF_PERMISSION_REQUESTED = "notif_permission_requested"
+
 class MainActivity : ComponentActivity() {
     private val viewModel: BlinkViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        handleLaunchIntent(intent)
         setContent {
             val state by viewModel.uiState.collectAsState()
             val strings = remember(state.locale) { blinkStringsFor(state.locale) }
@@ -85,6 +128,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    private fun handleLaunchIntent(intent: Intent?) {
+        val convHex = intent?.getStringExtra(BlinkNotifications.EXTRA_CONVERSATION_ID) ?: return
+        intent.removeExtra(BlinkNotifications.EXTRA_CONVERSATION_ID)
+        viewModel.openConversationFromNotification(convHex)
     }
 }
 
@@ -97,8 +152,60 @@ private fun BlinkRootApp(
     val strings = LocalBlinkStrings.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
+    val view = LocalView.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val saveableStateHolder = rememberSaveableStateHolder()
     var currentTab by rememberSaveable { mutableStateOf(BlinkTab.CHATS) }
+    var renderedDetailState by remember { mutableStateOf<BlinkUiState?>(null) }
+    var renderedAlert by remember { mutableStateOf<InAppMessageAlert?>(null) }
+
+    if (state.activeConvId != null) {
+        renderedDetailState = state
+    }
+    if (state.inAppAlert != null) {
+        renderedAlert = state.inAppAlert
+    }
+
+    // Keep system status/navigation bar icon polarity synced with the active theme only on changes.
+    DisposableEffect(view, palette.isDark) {
+        val window = (view.context as? Activity)?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !palette.isDark
+            controller.isAppearanceLightNavigationBars = !palette.isDark
+        }
+        onDispose {}
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {}
+
+    LaunchedEffect(state.isReady) {
+        if (!state.isReady || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return@LaunchedEffect
+        val prefs = context.getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_NOTIF_PERMISSION_REQUESTED, false)) {
+            prefs.edit().putBoolean(KEY_NOTIF_PERMISSION_REQUESTED, true).apply()
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(state.locale) {
+        BlinkNotifications.ensureChannel(context, strings)
+    }
+
+    LaunchedEffect(state.inAppAlert?.timestampMs) {
+        val alert = state.inAppAlert ?: return@LaunchedEffect
+        delay(3600L)
+        if (state.inAppAlert.timestampMs == alert.timestampMs) {
+            vm.dismissInAppAlert()
+        }
+    }
 
     // Keep the result tied to the queued download even if the user changes chats.
     val ready = state.readyFiles.firstOrNull()
@@ -152,15 +259,17 @@ private fun BlinkRootApp(
         vm.consumeToast()
     }
 
+    LaunchedEffect(state.activeConvId) {
+        if (state.activeConvId != null && currentTab != BlinkTab.CHATS) {
+            currentTab = BlinkTab.CHATS
+        }
+    }
+
     // Automatically bring user to Devices tab if an incoming SPAKE2 request arrives while not in a chat
     LaunchedEffect(state.incomingPairing) {
         if (state.incomingPairing != null && state.activeConvId == null) {
             currentTab = BlinkTab.DEVICES
         }
-    }
-
-    if (state.activeConvId != null) {
-        BackHandler { vm.closeConversation() }
     }
 
     val navItems = remember(strings, state.totalUnreadCount, state.onlinePeerCount) {
@@ -188,6 +297,11 @@ private fun BlinkRootApp(
                 icon = Icons.Rounded.Settings,
             ),
         )
+    }
+    val onSelectTab = remember {
+        { id: String ->
+            currentTab = BlinkTab.valueOf(id)
+        }
     }
 
     MistGlassBackdrop {
@@ -227,96 +341,229 @@ private fun BlinkRootApp(
                         )
                     }
                 }
-                state.activeConvId != null -> {
-                    ChatDetailScreen(
-                        state = state,
-                        onBack = { vm.closeConversation() },
-                        onDeleteConversation = { deletionTarget = it },
-                        onSendText = { vm.sendText(it) },
-                        onSendFile = { vm.sendPickedFile(it) },
-                        onDownloadFile = vm::downloadFile,
-                        onOpenLocation = { folder ->
-                            val view = Intent(Intent.ACTION_VIEW)
-                                .setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            runCatching { context.startActivity(view) }.onFailure {
-                                // Some document providers do not offer a directory viewer.
-                                val browse = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                    .addCategory(Intent.CATEGORY_OPENABLE)
-                                    .setType("*/*")
-                                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder)
-                                runCatching { context.startActivity(browse) }
-                                    .onFailure { vm.locationUnavailable() }
-                            }
-                        },
-                        onPushClipboard = { vm.pushClipboardToActiveChat() },
-                        onCopyText = { vm.copyToSystemClipboard(it) },
-                        onReply = { vm.setReplyTarget(it) },
-                        onReact = { msgId, emoji -> vm.addReaction(msgId, emoji) },
-                        onRecall = { vm.recallMessage(it) },
-                    )
-                }
                 else -> {
-                    when (currentTab) {
-                        BlinkTab.CHATS -> ChatListScreen(
-                            state = state,
-                            onOpenConversation = { vm.openConversation(it) },
-                            onDeleteConversation = { deletionTarget = it },
-                            onSearchQueryChange = { vm.updateSearchQuery(it) },
-                            onFilterChange = { vm.setChatFilter(it) },
-                            onCreateGroup = { title, members -> vm.createGroup(title, members) },
-                            onConnectManual = { vm.connectManualAddress(it) },
+                    // Keep the tab layer mounted underneath ChatDetailScreen to preserve scroll state
+                    // and avoid unmounting/flickering FloatingGlassNavBar on transitions.
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Crossfade(
+                            targetState = currentTab,
+                            animationSpec = tween(durationMillis = 140),
+                            label = "tab_crossfade",
+                        ) { tab ->
+                            saveableStateHolder.SaveableStateProvider(tab.name) {
+                                when (tab) {
+                                    BlinkTab.CHATS -> ChatListScreen(
+                                        state = state,
+                                        onOpenConversation = { vm.openConversation(it) },
+                                        onDeleteConversation = { deletionTarget = it },
+                                        onSearchQueryChange = { vm.updateSearchQuery(it) },
+                                        onFilterChange = { vm.setChatFilter(it) },
+                                        onCreateGroup = { title, members -> vm.createGroup(title, members) },
+                                        onConnectManual = { vm.connectManualAddress(it) },
+                                    )
+                                    BlinkTab.DEVICES -> DevicesScreen(
+                                        state = state,
+                                        onRefresh = { vm.refreshAll() },
+                                        onSearchQueryChange = { vm.updateDeviceSearchQuery(it) },
+                                        onConnectManual = { vm.connectManualAddress(it) },
+                                        onOpenDirectChat = {
+                                            vm.openDirectChat(it)
+                                            currentTab = BlinkTab.CHATS
+                                        },
+                                        onStartPairing = { vm.startPairing(it) },
+                                        onRemoveDevice = vm::removeDevice,
+                                        onConfirmPairing = { devId, pin, markAsSelf ->
+                                            vm.confirmPairing(devId, pin, markAsSelf)
+                                        },
+                                        onDismissPairing = { vm.dismissPairingDialogs() },
+                                    )
+                                    BlinkTab.CLIPBOARD -> ClipboardScreen(
+                                        state = state,
+                                        onSearchQueryChange = { vm.updateClipSearchQuery(it) },
+                                        onFilterChange = { vm.setClipFilter(it) },
+                                        onToggleAutoSync = { vm.setAutoClipboardSync(it) },
+                                        onPushClipboard = { vm.pushClipboardToActiveChat() },
+                                        onCopyText = { vm.copyToSystemClipboard(it) },
+                                        onForwardToChat = { vm.forwardClipboardToChat(it) },
+                                    )
+                                    BlinkTab.SETTINGS -> SettingsScreen(
+                                        state = state,
+                                        onSetDeviceName = vm::setDeviceName,
+                                        onSelectThemeMode = { vm.setThemeMode(it) },
+                                        onSelectAccent = { vm.setAccent(it) },
+                                        onSelectLocale = { vm.setLocale(it) },
+                                        onToggleAutoClipboard = { vm.setAutoClipboardSync(it) },
+                                        onCopyFingerprint = {
+                                            vm.copyToSystemClipboard(state.selfFingerprint, isFingerprint = true)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        FloatingGlassNavBar(
+                            items = navItems,
+                            selectedId = currentTab.name,
+                            onSelect = onSelectTab,
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
-                        BlinkTab.DEVICES -> DevicesScreen(
-                            state = state,
-                            onRefresh = { vm.refreshAll() },
-                            onSearchQueryChange = { vm.updateDeviceSearchQuery(it) },
-                            onConnectManual = { vm.connectManualAddress(it) },
-                            onOpenDirectChat = {
-                                vm.openDirectChat(it)
-                                currentTab = BlinkTab.CHATS
-                            },
-                            onStartPairing = { vm.startPairing(it) },
-                            onRemoveDevice = vm::removeDevice,
-                            onConfirmPairing = { devId, pin, markAsSelf ->
-                                vm.confirmPairing(devId, pin, markAsSelf)
-                            },
-                            onDismissPairing = { vm.dismissPairingDialogs() },
-                        )
-                        BlinkTab.CLIPBOARD -> ClipboardScreen(
-                            state = state,
-                            onSearchQueryChange = { vm.updateClipSearchQuery(it) },
-                            onFilterChange = { vm.setClipFilter(it) },
-                            onToggleAutoSync = { vm.setAutoClipboardSync(it) },
-                            onPushClipboard = { vm.pushClipboardToActiveChat() },
-                            onCopyText = { vm.copyToSystemClipboard(it) },
-                            onForwardToChat = { vm.forwardClipboardToChat(it) },
-                        )
-                        BlinkTab.SETTINGS -> SettingsScreen(
-                            state = state,
-                            onSetDeviceName = vm::setDeviceName,
-                            onSelectThemeMode = { vm.setThemeMode(it) },
-                            onSelectAccent = { vm.setAccent(it) },
-                            onSelectLocale = { vm.setLocale(it) },
-                            onToggleAutoClipboard = { vm.setAutoClipboardSync(it) },
-                            onCopyFingerprint = {
-                                vm.copyToSystemClipboard(state.selfFingerprint, isFingerprint = true)
-                            },
-                        )
+                    }
+
+                    // Registered after the tab host so it always intercepts Back before ChatListScreen.
+                    BackHandler(enabled = state.activeConvId != null) {
+                        vm.closeConversation()
+                    }
+
+                    AnimatedVisibility(
+                        visible = state.activeConvId != null,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                            initialOffsetX = { fullWidth -> fullWidth / 3 },
+                        ) + fadeIn(animationSpec = tween(durationMillis = 160)),
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            targetOffsetX = { fullWidth -> fullWidth / 3 },
+                        ) + fadeOut(animationSpec = tween(durationMillis = 150)),
+                    ) {
+                        val detailState = if (state.activeConvId != null) state else renderedDetailState
+                        if (detailState != null) {
+                            MistGlassBackdrop(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                awaitPointerEvent().changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    },
+                            ) {
+                                ChatDetailScreen(
+                                    state = detailState,
+                                    onBack = { vm.closeConversation() },
+                                    onDeleteConversation = { deletionTarget = it },
+                                    onSendText = { vm.sendText(it) },
+                                    onSendFile = { vm.sendPickedFile(it) },
+                                    onDownloadFile = vm::downloadFile,
+                                    onOpenLocation = { folder ->
+                                        val viewIntent = Intent(Intent.ACTION_VIEW)
+                                            .setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
+                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        runCatching { context.startActivity(viewIntent) }.onFailure {
+                                            // Some document providers do not offer a directory viewer.
+                                            val browse = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                                .setType("*/*")
+                                                .putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder)
+                                            runCatching { context.startActivity(browse) }
+                                                .onFailure { vm.locationUnavailable() }
+                                        }
+                                    },
+                                    onPushClipboard = { vm.pushClipboardToActiveChat() },
+                                    onCopyText = { vm.copyToSystemClipboard(it) },
+                                    onReply = { vm.setReplyTarget(it) },
+                                    onReact = { msgId, emoji -> vm.addReaction(msgId, emoji) },
+                                    onRecall = { vm.recallMessage(it) },
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // Floating Frosted Glass Pill Bottom Navigation Bar (matching reference _5)
-            if (state.isReady && state.activeConvId == null) {
-                FloatingGlassNavBar(
-                    items = navItems,
-                    selectedId = currentTab.name,
-                    onSelect = { id ->
-                        currentTab = BlinkTab.valueOf(id)
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+            // Foreground in-app incoming message banner when viewing another tab or conversation.
+            AnimatedVisibility(
+                visible = state.inAppAlert != null,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                enter = slideInVertically(
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    initialOffsetY = { -it },
+                ) + fadeIn(animationSpec = tween(durationMillis = 150)),
+                exit = slideOutVertically(
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                    targetOffsetY = { -it },
+                ) + fadeOut(animationSpec = tween(durationMillis = 140)),
+            ) {
+                val alert = state.inAppAlert ?: renderedAlert
+                if (alert != null) {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 18.dp,
+                        contentPadding = 12.dp,
+                        onClick = {
+                            vm.dismissInAppAlert()
+                            currentTab = BlinkTab.CHATS
+                            vm.openConversation(alert.convId)
+                        },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = alert.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (alert.unreadCount > 1) {
+                                        CountBadge(
+                                            count = alert.unreadCount,
+                                            containerColor = palette.primary,
+                                            contentColor = palette.onPrimary,
+                                            size = 18.dp,
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = alert.preview,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            IconButton(
+                                onClick = { vm.dismissInAppAlert() },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = strings.actionCancel,
+                                    tint = palette.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Snackbar overlay above floating nav bar

@@ -1,16 +1,24 @@
 package dev.blinkim.android.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,24 +39,36 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.blinkim.android.formatBadgeCount
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
+import dev.blinkim.android.ui.theme.DshPalette
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 
 /**
@@ -60,32 +80,32 @@ fun MistGlassBackdrop(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
-    val glowPrimary = palette.primaryContainer.copy(alpha = if (palette.isDark) 0.24f else 0.50f)
-    val glowSecondary = palette.primary.copy(alpha = if (palette.isDark) 0.10f else 0.08f)
+    val glowPrimary = remember(palette) { palette.primaryContainer.copy(alpha = if (palette.isDark) 0.24f else 0.50f) }
+    val glowSecondary = remember(palette) { palette.primary.copy(alpha = if (palette.isDark) 0.10f else 0.08f) }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.backdropBrush())
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowPrimary, Color.Transparent),
-                        center = Offset(size.width * 0.12f, size.height * 0.08f),
-                        radius = size.width * 0.85f,
-                    ),
-                    radius = size.width * 0.85f,
-                    center = Offset(size.width * 0.12f, size.height * 0.08f),
+            .drawWithCache {
+                val primaryCenter = Offset(size.width * 0.12f, size.height * 0.08f)
+                val primaryRadius = (size.width * 0.85f).coerceAtLeast(1f)
+                val secondaryCenter = Offset(size.width * 0.88f, size.height * 0.78f)
+                val secondaryRadius = (size.width * 0.75f).coerceAtLeast(1f)
+                val primaryBrush = Brush.radialGradient(
+                    colors = listOf(glowPrimary, Color.Transparent),
+                    center = primaryCenter,
+                    radius = primaryRadius,
                 )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowSecondary, Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.78f),
-                        radius = size.width * 0.75f,
-                    ),
-                    radius = size.width * 0.75f,
-                    center = Offset(size.width * 0.88f, size.height * 0.78f),
+                val secondaryBrush = Brush.radialGradient(
+                    colors = listOf(glowSecondary, Color.Transparent),
+                    center = secondaryCenter,
+                    radius = secondaryRadius,
                 )
+                onDrawBehind {
+                    drawCircle(brush = primaryBrush, radius = primaryRadius, center = primaryCenter)
+                    drawCircle(brush = secondaryBrush, radius = secondaryRadius, center = secondaryCenter)
+                }
             },
         content = content,
     )
@@ -352,23 +372,64 @@ fun GlassFilterChip(
             maxLines = 1,
         )
         if (badgeCount > 0) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (selected) palette.onPrimary.copy(alpha = 0.22f) else palette.primaryContainer)
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
-            ) {
-                Text(
-                    text = badgeCount.toString(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) palette.onPrimary else palette.onPrimaryContainer,
-                )
-            }
+            CountBadge(
+                count = badgeCount,
+                containerColor = if (selected) palette.onPrimary.copy(alpha = 0.22f) else palette.primaryContainer,
+                contentColor = if (selected) palette.onPrimary else palette.onPrimaryContainer,
+                size = 17.dp,
+                fontSize = 10.sp,
+            )
         }
     }
 }
 
+/**
+ * Circular numeric badge for single digits (`1`..`9`) expanding into a balanced pill for `10`..`99+`.
+ */
+@Suppress("DEPRECATION")
+@Composable
+fun CountBadge(
+    count: Int,
+    containerColor: Color,
+    contentColor: Color,
+    size: Dp = 18.dp,
+    fontSize: TextUnit = 10.sp,
+    modifier: Modifier = Modifier,
+) {
+    if (count <= 0) return
+    val label = formatBadgeCount(count)
+    val horizontalPadding = if (label.length <= 1) 0.dp else 4.dp
+    Box(
+        modifier = modifier
+            .height(size)
+            .defaultMinSize(minWidth = size, minHeight = size)
+            .clip(CircleShape)
+            .background(containerColor)
+            .padding(horizontal = horizontalPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center,
+            style = TextStyle(
+                fontSize = fontSize,
+                lineHeight = fontSize,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum",
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
+            ),
+        )
+    }
+}
+
+@Immutable
 data class NavBarItemSpec(
     val id: String,
     val label: String,
@@ -377,7 +438,7 @@ data class NavBarItemSpec(
 )
 
 /**
- * Floating frosted glass pill bottom navigation bar (from reference `_5`).
+ * Floating frosted glass pill bottom navigation bar with a draw-phase sliding active indicator.
  */
 @Composable
 fun FloatingGlassNavBar(
@@ -386,7 +447,19 @@ fun FloatingGlassNavBar(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (items.isEmpty()) return
     val palette = LocalBlinkPalette.current
+    val pillColor = remember(palette) { palette.primaryContainer.copy(alpha = 0.96f) }
+    val selectedIndex = items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    val animatedIndex = animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "nav_pill_index",
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -394,9 +467,10 @@ fun FloatingGlassNavBar(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {}
                 .shadow(
                     elevation = if (palette.isDark) 14.dp else 10.dp,
                     shape = CircleShape,
@@ -404,67 +478,104 @@ fun FloatingGlassNavBar(
                     spotColor = palette.glassShadow,
                 )
                 .clip(CircleShape)
-                .background(palette.glassBarBrush())
+                .background(palette.floatingNavBarBrush())
                 .border(1.dp, palette.glassBorder, CircleShape)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 6.dp, vertical = 5.dp)
+                .height(48.dp),
         ) {
-            items.forEach { item ->
-                val isSelected = item.id == selectedId
-                val pillBg by animateColorAsState(
-                    targetValue = if (isSelected) palette.primaryContainer.copy(alpha = 0.92f) else Color.Transparent,
-                    label = "nav_pill_bg",
-                )
-                val tint by animateColorAsState(
-                    targetValue = if (isSelected) palette.primary else palette.onSurfaceVariant,
-                    label = "nav_tint",
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .background(pillBg)
-                        .clickable { onSelect(item.id) }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Box {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = tint,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        if (item.badgeCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 6.dp, y = (-4).dp)
-                                    .clip(CircleShape)
-                                    .background(palette.primary)
-                                    .padding(horizontal = 4.dp, vertical = 0.5.dp),
-                            ) {
-                                Text(
-                                    text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.onPrimary,
-                                )
-                            }
-                        }
+            val slotWidth = maxWidth / items.size
+            Box(
+                modifier = Modifier
+                    .width(slotWidth)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = animatedIndex.value * size.width
                     }
-                    Text(
-                        text = item.label,
-                        fontSize = 10.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = tint,
-                        maxLines = 1,
-                    )
+                    .background(pillColor, CircleShape),
+            )
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { item ->
+                    key(item.id) {
+                        FloatingNavBarItem(
+                            item = item,
+                            isSelected = item.id == selectedId,
+                            palette = palette,
+                            onSelect = onSelect,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+private fun FloatingNavBarItem(
+    item: NavBarItemSpec,
+    isSelected: Boolean,
+    palette: DshPalette,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val tint by animateColorAsState(
+        targetValue = if (isSelected) palette.primary else palette.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 160),
+        label = "nav_tint",
+    )
+    Column(
+        modifier = modifier
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = { if (!isSelected) onSelect(item.id) },
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Box {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.label,
+                tint = tint,
+                modifier = Modifier.size(20.dp),
+            )
+            if (item.badgeCount > 0) {
+                CountBadge(
+                    count = item.badgeCount,
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                    size = 16.dp,
+                    fontSize = 9.5.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 8.dp, y = (-5).dp),
+                )
+            }
+        }
+        Text(
+            text = item.label,
+            color = tint,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Medium,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
+            ),
+        )
     }
 }
 

@@ -7,6 +7,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -46,6 +48,7 @@ enum class DshAccent(
  * Exact port of PC `DshPalette` (`crates/blink-app/src/theme.rs`), preserving all
  * light/dark glass surfaces, borders, shadows, 6-accent bubble gradients, and semantic colors.
  */
+@Immutable
 data class DshPalette(
     val isDark: Boolean,
     val accent: DshAccent,
@@ -77,43 +80,72 @@ data class DshPalette(
     val purple: Color,
     val error: Color,
 ) {
-    /** PC 160° ambient mist backdrop gradient (`bg_top -> bg_bottom`). */
-    fun backdropBrush(): Brush = Brush.linearGradient(
+    private val cachedBackdropBrush: Brush = Brush.linearGradient(
         colors = listOf(bgTop, bgBottom),
         start = Offset(0f, 0f),
         end = Offset(450f, 1600f),
     )
 
-    /** PC vertical frosted glass panel gradient (`glass_top -> glass_bottom`). */
-    fun glassBrush(alpha: Float = if (isDark) 0.86f else 0.88f): Brush = Brush.verticalGradient(
+    private val cachedGlassBrush: Brush = Brush.verticalGradient(
         colors = listOf(
-            glassTop.copy(alpha = alpha),
-            glassBottom.copy(alpha = (alpha - 0.04f).coerceAtLeast(0.55f)),
+            glassTop.copy(alpha = if (isDark) 0.86f else 0.88f),
+            glassBottom.copy(alpha = if (isDark) 0.82f else 0.84f),
         ),
     )
 
-    /** Header / floating pill frosted glass fill (higher translucency for glass depth). */
-    fun glassBarBrush(): Brush = Brush.verticalGradient(
+    private val cachedGlassBarBrush: Brush = Brush.verticalGradient(
         colors = listOf(
-            glassTop.copy(alpha = if (isDark) 0.84f else 0.82f),
-            glassBottom.copy(alpha = if (isDark) 0.78f else 0.74f),
+            glassTop.copy(alpha = if (isDark) 0.88f else 0.86f),
+            glassBottom.copy(alpha = if (isDark) 0.82f else 0.78f),
         ),
     )
 
-    /** PC 155° outgoing user bubble gradient (`user_bubble_bg -> user_bubble_bot`). */
-    fun userBubbleBrush(): Brush = Brush.linearGradient(
+    private val cachedFloatingNavBarBrush: Brush = Brush.verticalGradient(
+        colors = listOf(
+            glassTop.copy(alpha = if (isDark) 0.94f else 0.95f),
+            glassBottom.copy(alpha = if (isDark) 0.90f else 0.91f),
+        ),
+    )
+
+    private val cachedUserBubbleBrush: Brush = Brush.linearGradient(
         colors = listOf(userBubbleBg, userBubbleBot),
         start = Offset(0f, 0f),
         end = Offset(380f, 520f),
     )
 
-    /** PC incoming peer bubble frosted glass gradient. */
-    fun peerBubbleBrush(): Brush = Brush.verticalGradient(
+    private val cachedPeerBubbleBrush: Brush = Brush.verticalGradient(
         colors = listOf(
             glassTop.copy(alpha = if (isDark) 0.92f else 0.94f),
             glassBottom.copy(alpha = if (isDark) 0.88f else 0.90f),
         ),
     )
+
+    /** PC 160° ambient mist backdrop gradient (`bg_top -> bg_bottom`). */
+    fun backdropBrush(): Brush = cachedBackdropBrush
+
+    /** PC vertical frosted glass panel gradient (`glass_top -> glass_bottom`). */
+    fun glassBrush(alpha: Float = if (isDark) 0.86f else 0.88f): Brush {
+        val defaultAlpha = if (isDark) 0.86f else 0.88f
+        if (alpha == defaultAlpha) return cachedGlassBrush
+        return Brush.verticalGradient(
+            colors = listOf(
+                glassTop.copy(alpha = alpha),
+                glassBottom.copy(alpha = (alpha - 0.04f).coerceAtLeast(0.55f)),
+            ),
+        )
+    }
+
+    /** Header frosted glass fill. */
+    fun glassBarBrush(): Brush = cachedGlassBarBrush
+
+    /** Floating bottom navigation pill fill with higher opacity to avoid bleed flicker on tab switch. */
+    fun floatingNavBarBrush(): Brush = cachedFloatingNavBarBrush
+
+    /** PC 155° outgoing user bubble gradient (`user_bubble_bg -> user_bubble_bot`). */
+    fun userBubbleBrush(): Brush = cachedUserBubbleBrush
+
+    /** PC incoming peer bubble frosted glass gradient. */
+    fun peerBubbleBrush(): Brush = cachedPeerBubbleBrush
 }
 
 fun dshPalette(dark: Boolean, accent: DshAccent): DshPalette {
@@ -298,37 +330,39 @@ fun BlinkTheme(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val palette = dshPalette(isDark, accent)
-    val colorScheme = if (isDark) {
-        darkColorScheme(
-            primary = palette.primary,
-            onPrimary = palette.onPrimary,
-            primaryContainer = palette.primaryContainer,
-            onPrimaryContainer = palette.onPrimaryContainer,
-            background = palette.background,
-            onBackground = palette.onSurface,
-            surface = palette.surface,
-            onSurface = palette.onSurface,
-            surfaceVariant = palette.surfaceContainer,
-            onSurfaceVariant = palette.onSurfaceVariant,
-            outlineVariant = palette.outlineVariant,
-            error = palette.error,
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.primary,
-            onPrimary = palette.onPrimary,
-            primaryContainer = palette.primaryContainer,
-            onPrimaryContainer = palette.onPrimaryContainer,
-            background = palette.background,
-            onBackground = palette.onSurface,
-            surface = palette.surface,
-            onSurface = palette.onSurface,
-            surfaceVariant = palette.surfaceContainer,
-            onSurfaceVariant = palette.onSurfaceVariant,
-            outlineVariant = palette.outlineVariant,
-            error = palette.error,
-        )
+    val palette = remember(isDark, accent) { dshPalette(isDark, accent) }
+    val colorScheme = remember(palette) {
+        if (palette.isDark) {
+            darkColorScheme(
+                primary = palette.primary,
+                onPrimary = palette.onPrimary,
+                primaryContainer = palette.primaryContainer,
+                onPrimaryContainer = palette.onPrimaryContainer,
+                background = palette.background,
+                onBackground = palette.onSurface,
+                surface = palette.surface,
+                onSurface = palette.onSurface,
+                surfaceVariant = palette.surfaceContainer,
+                onSurfaceVariant = palette.onSurfaceVariant,
+                outlineVariant = palette.outlineVariant,
+                error = palette.error,
+            )
+        } else {
+            lightColorScheme(
+                primary = palette.primary,
+                onPrimary = palette.onPrimary,
+                primaryContainer = palette.primaryContainer,
+                onPrimaryContainer = palette.onPrimaryContainer,
+                background = palette.background,
+                onBackground = palette.onSurface,
+                surface = palette.surface,
+                onSurface = palette.onSurface,
+                surfaceVariant = palette.surfaceContainer,
+                onSurfaceVariant = palette.onSurfaceVariant,
+                outlineVariant = palette.outlineVariant,
+                error = palette.error,
+            )
+        }
     }
 
     CompositionLocalProvider(LocalBlinkPalette provides palette) {

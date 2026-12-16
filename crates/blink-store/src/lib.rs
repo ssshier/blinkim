@@ -763,6 +763,38 @@ impl BlinkStore {
         Ok(())
     }
 
+    /// Records a remote participant's read cursor without clearing this device's unread count.
+    pub fn record_peer_read(
+        &self,
+        conv_id: ConversationId,
+        reader_id: DeviceId,
+        up_to_hlc: HlcTimestamp,
+    ) -> BlinkResult<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "UPDATE conversation_members SET last_read_hlc = MAX(last_read_hlc, ?1)
+             WHERE conv_id = ?2 AND device_id = ?3",
+            params![
+                up_to_hlc.as_u64() as i64,
+                conv_id.as_bytes().as_slice(),
+                reader_id.as_bytes().as_slice(),
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        conn.execute(
+            "UPDATE messages SET state = ?1 WHERE conv_id = ?2 AND hlc_ts <= ?3
+             AND state < ?1 AND sender_id <> ?4",
+            params![
+                DeliveryState::Read as i64,
+                conv_id.as_bytes().as_slice(),
+                up_to_hlc.as_u64() as i64,
+                reader_id.as_bytes().as_slice(),
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
     pub fn mark_conversation_read(
         &self,
         conv_id: ConversationId,

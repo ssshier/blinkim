@@ -174,6 +174,13 @@ data class BlinkStrings(
     val toastPairVerified: String,
     val toastPairFailed: String,
     val toastPairSubmitted: String,
+
+    val notifChannelMessages: String,
+    val notifChannelMessagesDesc: String,
+    val notifPreviewImage: String,
+    val notifPreviewFile: String,
+    val notifPreviewClipboard: String,
+    val notifPreviewFallback: String,
 ) {
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
@@ -335,6 +342,13 @@ fun blinkStringsFor(locale: BlinkLocale): BlinkStrings = when (locale) {
         toastPairVerified = "SPAKE2 配对验证完成",
         toastPairFailed = "配对失败或已过期，请重新配对",
         toastPairSubmitted = "已提交配对确认",
+
+        notifChannelMessages = "新消息通知",
+        notifChannelMessagesDesc = "收到来自其他设备的局域网加密消息提醒",
+        notifPreviewImage = "[图片]",
+        notifPreviewFile = "[文件]",
+        notifPreviewClipboard = "[剪贴板]",
+        notifPreviewFallback = "发来一条新消息",
     )
 
     BlinkLocale.EN_US -> BlinkStrings(
@@ -486,6 +500,13 @@ fun blinkStringsFor(locale: BlinkLocale): BlinkStrings = when (locale) {
         toastPairVerified = "SPAKE2 device verification complete",
         toastPairFailed = "Pairing failed or expired. Start again.",
         toastPairSubmitted = "Pairing confirmation submitted",
+
+        notifChannelMessages = "Messages",
+        notifChannelMessagesDesc = "Alerts for incoming encrypted messages from other devices",
+        notifPreviewImage = "[Image]",
+        notifPreviewFile = "[File]",
+        notifPreviewClipboard = "[Clipboard]",
+        notifPreviewFallback = "Sent a new message",
     )
 
     BlinkLocale.JA_JP -> BlinkStrings(
@@ -637,6 +658,13 @@ fun blinkStringsFor(locale: BlinkLocale): BlinkStrings = when (locale) {
         toastPairVerified = "SPAKE2 ペアリング検証完了",
         toastPairFailed = "ペアリングに失敗したか期限が切れました。もう一度お試しください。",
         toastPairSubmitted = "ペアリング確認を送信しました",
+
+        notifChannelMessages = "新着メッセージ",
+        notifChannelMessagesDesc = "他のデバイスからの暗号化メッセージ通知",
+        notifPreviewImage = "[画像]",
+        notifPreviewFile = "[ファイル]",
+        notifPreviewClipboard = "[クリップボード]",
+        notifPreviewFallback = "新しいメッセージが届きました",
     )
 
     BlinkLocale.KO_KR -> BlinkStrings(
@@ -788,6 +816,13 @@ fun blinkStringsFor(locale: BlinkLocale): BlinkStrings = when (locale) {
         toastPairVerified = "SPAKE2 기기 검증 완료",
         toastPairFailed = "페어링에 실패했거나 만료되었습니다. 다시 시도하세요.",
         toastPairSubmitted = "페어링 확인이 제출되었습니다",
+
+        notifChannelMessages = "새 메시지",
+        notifChannelMessagesDesc = "다른 기기에서 수신한 암호화 메시지 알림",
+        notifPreviewImage = "[이미지]",
+        notifPreviewFile = "[파일]",
+        notifPreviewClipboard = "[클립보드]",
+        notifPreviewFallback = "새 메시지를 보냈습니다",
     )
 }
 
