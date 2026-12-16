@@ -530,7 +530,8 @@ impl BlinkApp {
 
     pub(crate) fn copy_preview_image(&mut self, hash: &[u8; 32]) -> BlinkResult<()> {
         // The clipboard adapter accepts PNG, even for JPEG and TIFF attachments.
-        let image = self.get_or_load_bitmap(hash)
+        let image = self
+            .get_or_load_bitmap(hash)
             .as_ref()
             .and_then(cpui::ClipboardImage::from_bitmap)
             .ok_or_else(|| blink_core::BlinkError::Clipboard("image unavailable".into()))?;
@@ -590,11 +591,134 @@ pub(crate) fn format_bytes(bytes: u64) -> String {
     }
 }
 
+/// Consecutive messages from the same sender within 5 minutes share one avatar/header group.
+pub(crate) const MESSAGE_GROUP_WINDOW_MS: u64 = 5 * 60 * 1000;
+
 pub(crate) fn format_hlc_time(wall_ms: u64) -> String {
+    if wall_ms == 0 {
+        return String::new();
+    }
     let secs = (wall_ms / 1000) % 86400;
     let h = (secs / 3600) % 24;
     let m = (secs / 60) % 60;
     format!("{h:02}:{m:02}")
+}
+
+pub(crate) fn hlc_day_key(wall_ms: u64) -> Option<i64> {
+    (wall_ms > 0).then_some((wall_ms / 86_400_000) as i64)
+}
+
+pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (y + i64::from(m <= 2), m, d)
+}
+
+pub(crate) fn current_utc_day_and_year() -> (i64, i64) {
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let day = (ms / 86_400_000) as i64;
+    let (year, _, _) = civil_from_days(day);
+    (day, year)
+}
+
+pub(crate) fn format_hlc_date(wall_ms: u64, locale: Locale, current_year: i64) -> Option<String> {
+    let day = hlc_day_key(wall_ms)?;
+    let (year, month, dom) = civil_from_days(day);
+    let text = match locale {
+        Locale::ZhCn | Locale::JaJp => {
+            if year == current_year {
+                format!("{month}月{dom}日")
+            } else {
+                format!("{year}年{month}月{dom}日")
+            }
+        }
+        Locale::KoKr => {
+            if year == current_year {
+                format!("{month}월 {dom}일")
+            } else {
+                format!("{year}년 {month}월 {dom}일")
+            }
+        }
+        Locale::EnUs => {
+            const MONTHS: [&str; 12] = [
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            ];
+            let m_str = MONTHS
+                .get((month.saturating_sub(1)) as usize)
+                .copied()
+                .unwrap_or("");
+            if year == current_year {
+                format!("{m_str} {dom}")
+            } else {
+                format!("{m_str} {dom}, {year}")
+            }
+        }
+    };
+    Some(text)
+}
+
+pub(crate) fn should_group_messages(
+    prev_sender: DeviceId,
+    prev_wall_ms: u64,
+    prev_is_system: bool,
+    curr_sender: DeviceId,
+    curr_wall_ms: u64,
+    curr_is_system: bool,
+) -> bool {
+    if prev_is_system || curr_is_system || prev_sender != curr_sender {
+        return false;
+    }
+    if hlc_day_key(prev_wall_ms) != hlc_day_key(curr_wall_ms) {
+        return false;
+    }
+    curr_wall_ms.abs_diff(prev_wall_ms) <= MESSAGE_GROUP_WINDOW_MS
+}
+
+/// Returns `(primary_label, optional_code_label)` without repeating the fingerprint when no distinct name exists.
+pub(crate) fn format_sender_parts<'a>(
+    name: &'a str,
+    fingerprint: &'a str,
+) -> (&'a str, Option<&'a str>) {
+    let trimmed = name.trim();
+    let fp = fingerprint.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(fp) {
+        (fp, None)
+    } else if fp.is_empty() {
+        (trimmed, None)
+    } else {
+        (trimmed, Some(fp))
+    }
+}
+
+pub(crate) fn file_type_icon(file_name: &str) -> IconName {
+    let path = std::path::Path::new(file_name);
+    if is_image_extension(path) {
+        return IconName::Image;
+    }
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "zip" | "tar" | "gz" | "tgz" | "7z" | "rar" | "bz2" | "xz" | "dmg" => IconName::FileArchive,
+        "rs" | "kt" | "java" | "swift" | "ts" | "tsx" | "js" | "jsx" | "py" | "go" | "c"
+        | "cpp" | "h" | "json" | "toml" | "yaml" | "yml" | "xml" | "html" | "css" | "sh" => {
+            IconName::FileCode
+        }
+        "pdf" | "txt" | "md" | "doc" | "docx" | "rtf" | "csv" | "log" => IconName::FileText,
+        _ => IconName::File,
+    }
 }
 
 pub(crate) fn os_icon(os: PlatformOs) -> IconName {
@@ -607,9 +731,10 @@ pub(crate) fn os_icon(os: PlatformOs) -> IconName {
 
 pub(crate) fn short_initial(title: &str) -> String {
     title
+        .trim()
         .chars()
         .next()
-        .map(|c| c.to_string())
+        .map(|c| c.to_uppercase().collect())
         .unwrap_or_else(|| "B".into())
 }
 
@@ -729,7 +854,6 @@ pub(crate) fn open_in_file_manager(path: &std::path::Path) {
     let _ = std::process::Command::new("xdg-open").arg(target).spawn();
 }
 
-
 #[cfg(test)]
 mod preview_tests {
     use super::*;
@@ -775,5 +899,96 @@ mod preview_tests {
         assert_eq!(copied.size(), bitmap.size());
         assert_eq!(copied.rgba(), bitmap.rgba());
         app.client.shutdown();
+    }
+
+    #[test]
+    fn message_grouping_respects_sender_window_day_and_system() {
+        let a = DeviceId::from_slice(&[1; 32]).unwrap();
+        let b = DeviceId::from_slice(&[2; 32]).unwrap();
+        let base = 1_765_400_000_000u64;
+        assert!(should_group_messages(
+            a,
+            base,
+            false,
+            a,
+            base + 60_000,
+            false
+        ));
+        assert!(should_group_messages(
+            a,
+            base,
+            false,
+            a,
+            base + MESSAGE_GROUP_WINDOW_MS,
+            false
+        ));
+        assert!(!should_group_messages(
+            a,
+            base,
+            false,
+            a,
+            base + MESSAGE_GROUP_WINDOW_MS + 1,
+            false
+        ));
+        assert!(!should_group_messages(
+            a,
+            base,
+            false,
+            b,
+            base + 1_000,
+            false
+        ));
+        assert!(!should_group_messages(
+            a,
+            base,
+            true,
+            a,
+            base + 1_000,
+            false
+        ));
+        assert!(!should_group_messages(
+            a,
+            base,
+            false,
+            a,
+            base + 1_000,
+            true
+        ));
+        // Crossing UTC midnight breaks grouping even within 5 minutes.
+        let before_midnight = (base / 86_400_000 + 1) * 86_400_000 - 1_000;
+        assert!(!should_group_messages(
+            a,
+            before_midnight,
+            false,
+            a,
+            before_midnight + 2_000,
+            false
+        ));
+    }
+
+    #[test]
+    fn sender_parts_and_date_formatting() {
+        assert_eq!(
+            format_sender_parts("MacBook Pro", "A1B2-C3D4"),
+            ("MacBook Pro", Some("A1B2-C3D4"))
+        );
+        assert_eq!(format_sender_parts("  ", "A1B2-C3D4"), ("A1B2-C3D4", None));
+        assert_eq!(
+            format_sender_parts("a1b2-c3d4", "A1B2-C3D4"),
+            ("A1B2-C3D4", None)
+        );
+        assert_eq!(short_initial("macbook"), "M");
+        assert_eq!(short_initial("  张三"), "张");
+        assert_eq!(civil_from_days(20_432), (2025, 12, 10));
+        assert_eq!(format_hlc_date(0, Locale::ZhCn, 2026), None);
+        assert_eq!(
+            format_hlc_date(20_432 * 86_400_000, Locale::ZhCn, 2025),
+            Some("12月10日".into())
+        );
+        assert_eq!(format_hlc_time(0), "");
+        assert_eq!(file_type_icon("archive.zip"), IconName::FileArchive);
+        assert_eq!(file_type_icon("main.rs"), IconName::FileCode);
+        assert_eq!(file_type_icon("report.pdf"), IconName::FileText);
+        assert_eq!(file_type_icon("photo.png"), IconName::Image);
     }
 }

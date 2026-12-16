@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,16 +46,22 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
@@ -86,10 +92,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
@@ -100,7 +108,12 @@ import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.StatusBadgePill
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
+import dev.blinkim.android.ui.theme.DshPalette
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.launch
 import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiMessageView
@@ -339,37 +352,58 @@ fun ChatDetailScreen(
             )
         }
 
-        // Message Stream
+        val todayKey = remember(state.messages.lastOrNull()?.hlcTs) {
+            localDayKey(System.currentTimeMillis())
+        }
+        val firstDayKey = state.messages.firstOrNull()?.let { localDayKey(hlcMillis(it.hlcTs)) }
+        val dateDividers = remember(state.messages, todayKey) {
+            val labels = arrayOfNulls<String>(state.messages.size)
+            var lastDay: Int? = null
+            state.messages.forEachIndexed { idx, item ->
+                val ms = hlcMillis(item.hlcTs)
+                val day = localDayKey(ms)
+                if (day != null) {
+                    val show = if (lastDay == null) day != todayKey else day != lastDay
+                    if (show) labels[idx] = formatHlcDateLabel(ms)
+                    lastDay = day
+                }
+            }
+            labels.toList()
+        }
+
+        // Message Stream (keep index 0 as hlc_pill so scrollToItem(state.messages.size) stays exact)
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            // Centered HLC Causal Sync Pill
             item(key = "hlc_pill") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+                if (state.messages.isEmpty() || firstDayKey == null || firstDayKey == todayKey) {
                     Box(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.glassBrush(alpha = 0.78f))
-                            .border(0.5.dp, palette.glassBorder, CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, bottom = 6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = strings.hlcDivider,
-                            fontSize = 10.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = palette.onSurfaceVariant,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(palette.surface.copy(alpha = 0.78f))
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = strings.hlcDivider,
+                                fontSize = 10.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = palette.onSurfaceVariant,
+                            )
+                        }
                     }
+                } else {
+                    Spacer(Modifier.height(0.dp))
                 }
             }
 
@@ -389,31 +423,113 @@ fun ChatDetailScreen(
                     }
                 }
             } else {
-                items(state.messages, key = { it.msgId.toHexPrefix(16) }) { msg ->
+                itemsIndexed(state.messages, key = { _, it -> it.msgId.toHexPrefix(16) }) { index, msg ->
+                    val prev = state.messages.getOrNull(index - 1)
+                    val next = state.messages.getOrNull(index + 1)
+                    val groupedWithPrev = prev != null && shouldGroupMessages(prev, msg)
+                    val groupedWithNext = next != null && shouldGroupMessages(msg, next)
+                    val dateDivider = dateDividers.getOrNull(index)
                     val isSelf = msg.senderId.contentEquals(state.selfDeviceId)
-                    val replySnippet = remember(msg.replyToId, state.messages) {
+                    val senderName = resolveSenderName(state, msg.senderId, isSelf)
+                    val replyMsg = remember(msg.replyToId, state.messages) {
                         msg.replyToId?.let { targetId ->
-                            state.messages.firstOrNull { it.msgId.contentEquals(targetId) }?.plainText
+                            state.messages.firstOrNull { it.msgId.contentEquals(targetId) }
                         }
                     }
+                    val replySender = replyMsg?.let { target ->
+                        val targetIsSelf = target.senderId.contentEquals(state.selfDeviceId)
+                        splitSenderLabel(
+                            resolveSenderName(state, target.senderId, targetIsSelf),
+                            target.senderFingerprint,
+                        ).first
+                    }
                     val fileKey = msg.file?.blake3Hash?.toHexPrefix(32)
-                    MessageBubbleRow(
-                        msg = msg,
-                        isSelf = isSelf,
-                        downloading = fileKey != null && fileKey in state.downloading,
-                        progress = fileKey?.let { state.transferProgress[it] },
-                        replySnippet = replySnippet,
-                        onCopyText = onCopyText,
-                        onPreview = { previewId = msg.msgId },
-                        onTapMessage = { actionSheetMessage = msg },
-                        onLongPressMessage = { selectCopyMessage = msg },
-                    )
+                    val isSaved = msg.msgId.toHexPrefix(16) in state.fileLocations
+                    val timeText = formatHlcTime(msg.hlcTs)
+                    val prevTimeText = prev?.let { formatHlcTime(it.hlcTs) }.orEmpty()
+                    val showContinuationTime =
+                        groupedWithPrev && timeText.isNotEmpty() && timeText != prevTimeText
+                    val topSpacing = when {
+                        dateDivider != null || index == 0 -> 4.dp
+                        groupedWithPrev -> 3.dp
+                        else -> 14.dp
+                    }
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (!dateDivider.isNullOrEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = if (index == 0) 2.dp else 14.dp, bottom = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(palette.onSurfaceVariant.copy(alpha = 0.14f))
+                                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = dateDivider,
+                                        fontSize = 11.sp,
+                                        color = palette.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (msg.msgType == MSG_TYPE_SYSTEM && !msg.isRecalled) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = if (index == 0 || dateDivider != null) 4.dp else 10.dp, bottom = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(palette.surfaceContainer.copy(alpha = 0.72f))
+                                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = msg.plainText,
+                                        fontSize = 11.sp,
+                                        color = palette.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        } else {
+                            Box(modifier = Modifier.fillMaxWidth().padding(top = topSpacing)) {
+                                MessageBubbleRow(
+                                    msg = msg,
+                                    isSelf = isSelf,
+                                    replySnippet = replyMsg?.plainText,
+                                    onCopyText = onCopyText,
+                                    onPreview = { previewId = msg.msgId },
+                                    onTapMessage = { actionSheetMessage = msg },
+                                    onLongPressMessage = { selectCopyMessage = msg },
+                                    downloading = fileKey != null && fileKey in state.downloading,
+                                    progress = fileKey?.let { state.transferProgress[it] },
+                                    senderName = senderName,
+                                    replySender = replySender,
+                                    showHeader = !groupedWithPrev,
+                                    isGroupEnd = !groupedWithNext,
+                                    isSaved = isSaved,
+                                    showContinuationTime = showContinuationTime,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
         // Reply Banner (if active)
         state.replyTarget?.let { target ->
+            val targetLabel = formatSenderInline(
+                resolveSenderName(state, target.senderId, target.senderId.contentEquals(state.selfDeviceId)),
+                target.senderFingerprint,
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -434,7 +550,7 @@ fun ChatDetailScreen(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${strings.replyPrefix}${target.senderFingerprint}",
+                        text = "${strings.replyPrefix}$targetLabel",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.primary,
@@ -618,14 +734,20 @@ fun ChatDetailScreen(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = msg.senderFingerprint,
+                            text = formatSenderInline(
+                                resolveSenderName(state, msg.senderId, isSelf),
+                                msg.senderFingerprint,
+                            ),
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                         Text(
                             text = formatHlcTime(msg.hlcTs),
@@ -983,6 +1105,141 @@ private fun BottomSheetActionRow(
     }
 }
 
+private const val MESSAGE_GROUP_WINDOW_MS = 5L * 60L * 1000L
+private const val MSG_TYPE_SYSTEM: UByte = 4u
+
+private fun hlcMillis(hlcTs: ULong): Long {
+    if (hlcTs == 0uL) return 0L
+    return (hlcTs shr 16).toLong().coerceAtLeast(0L)
+}
+
+private fun localDayKey(millis: Long): Int? {
+    if (millis <= 0L) return null
+    val cal = Calendar.getInstance().apply { timeInMillis = millis }
+    return cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+}
+
+private fun formatHlcDateLabel(millis: Long): String {
+    if (millis <= 0L) return ""
+    val now = Calendar.getInstance()
+    val target = Calendar.getInstance().apply { timeInMillis = millis }
+    val locale = Locale.getDefault()
+    val sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR)
+    val pattern = when (locale.language) {
+        "zh", "ja" -> if (sameYear) "M月d日" else "yyyy年M月d日"
+        "ko" -> if (sameYear) "M월 d일" else "yyyy년 M월 d일"
+        else -> if (sameYear) "MMM d" else "MMM d, yyyy"
+    }
+    return SimpleDateFormat(pattern, locale).format(Date(millis))
+}
+
+internal fun shouldGroupMessages(prev: FfiMessageView, curr: FfiMessageView): Boolean {
+    if (prev.msgType == MSG_TYPE_SYSTEM || curr.msgType == MSG_TYPE_SYSTEM) return false
+    if (!prev.senderId.contentEquals(curr.senderId)) return false
+    val prevMs = hlcMillis(prev.hlcTs)
+    val currMs = hlcMillis(curr.hlcTs)
+    if (localDayKey(prevMs) != localDayKey(currMs)) return false
+    return kotlin.math.abs(currMs - prevMs) <= MESSAGE_GROUP_WINDOW_MS
+}
+
+private fun resolveSenderName(state: BlinkUiState, senderId: ByteArray, isSelf: Boolean): String {
+    if (isSelf) return state.deviceName.trim()
+    val fromDevice = state.devices
+        .firstOrNull { it.deviceId.contentEquals(senderId) }
+        ?.nickname
+        ?.trim()
+        .orEmpty()
+    if (fromDevice.isNotEmpty()) return fromDevice
+    val conv = state.activeConversation
+    if (conv?.convType == ConversationType.CHAT) return conv.title.trim()
+    return ""
+}
+
+internal fun splitSenderLabel(name: String, fingerprint: String): Pair<String, String?> {
+    val cleanName = name.trim()
+    val fp = fingerprint.trim()
+    return when {
+        cleanName.isEmpty() || cleanName.equals(fp, ignoreCase = true) -> fp to null
+        fp.isEmpty() -> cleanName to null
+        else -> cleanName to fp
+    }
+}
+
+private fun formatSenderInline(name: String, fingerprint: String): String {
+    val (primary, code) = splitSenderLabel(name, fingerprint)
+    return if (code != null) "$primary | $code" else primary
+}
+
+private fun avatarColors(isSelf: Boolean, senderId: ByteArray, palette: DshPalette): Pair<Color, Color> {
+    if (isSelf) return palette.primary to palette.onPrimary
+    val bucket = ((senderId.firstOrNull()?.toInt() ?: 0) and 0xFF) % 5
+    return when (bucket) {
+        0 -> palette.surfaceHighest to palette.onSurface
+        1 -> palette.purple.copy(alpha = 0.18f) to palette.purple
+        2 -> palette.success.copy(alpha = 0.18f) to palette.success
+        3 -> palette.warning.copy(alpha = 0.20f) to palette.warning
+        else -> palette.primary.copy(alpha = 0.16f) to palette.primary
+    }
+}
+
+private fun fileTypeIcon(fileName: String, isImage: Boolean): ImageVector {
+    if (isImage) return Icons.Rounded.Image
+    val ext = fileName.substringAfterLast('.', "").lowercase(Locale.US)
+    return when (ext) {
+        "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif", "avif", "svg", "tiff" -> Icons.Rounded.Image
+        "zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz", "dmg" -> Icons.Rounded.FolderZip
+        "rs", "kt", "java", "swift", "ts", "tsx", "js", "jsx", "py", "go", "c", "cpp", "h",
+        "json", "toml", "yaml", "yml", "xml", "html", "css", "sh" -> Icons.Rounded.Code
+        else -> Icons.Rounded.Description
+    }
+}
+
+@Composable
+private fun ReplyQuoteStrip(
+    senderLabel: String?,
+    snippet: String,
+    maxWidth: Dp,
+    palette: DshPalette,
+) {
+    val sender = senderLabel?.trim()?.takeIf { it.isNotEmpty() }
+    Row(
+        modifier = Modifier
+            .widthIn(max = maxWidth)
+            .clip(RoundedCornerShape(6.dp))
+            .background(palette.surface.copy(alpha = if (palette.isDark) 0.50f else 0.84f))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .height(if (sender != null) 30.dp else 16.dp)
+                .clip(CircleShape)
+                .background(palette.primary),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            if (sender != null) {
+                Text(
+                    text = sender,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = snippet,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MessageBubbleRow(
@@ -995,6 +1252,12 @@ internal fun MessageBubbleRow(
     onLongPressMessage: () -> Unit,
     downloading: Boolean = false,
     progress: Pair<Int, Int>? = null,
+    senderName: String = "",
+    replySender: String? = null,
+    showHeader: Boolean = true,
+    isGroupEnd: Boolean = true,
+    isSaved: Boolean = false,
+    showContinuationTime: Boolean = false,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -1004,278 +1267,384 @@ internal fun MessageBubbleRow(
     val thumbnail = photo?.localPath?.let { rememberChatImage(it, thumbnail = true) }
     val isFile = msg.msgType.toInt() in 1..2 || photo != null
     val isClipboard = msg.msgType == 3.toUByte()
-    val bubbleShape = if (isSelf) {
-        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)
-    } else {
-        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp)
+    val (primaryLabel, codeLabel) = splitSenderLabel(senderName, msg.senderFingerprint)
+    val timeText = formatHlcTime(msg.hlcTs)
+    val bubbleShape = RoundedCornerShape(10.dp)
+    val bubbleBg = when {
+        isSelf -> palette.primaryContainer
+        palette.isDark -> palette.surfaceContainer
+        else -> palette.surfaceHigh
     }
+    val bubbleBorder = if (isSelf) palette.primary.copy(alpha = 0.16f) else palette.outlineVariant
+    val bubbleFg = if (isSelf) palette.onPrimaryContainer else palette.onSurface
+    val metaFg = if (isSelf) palette.userBubbleMeta else palette.onSurfaceVariant
+    val stateCode = msg.state.toInt()
+    val showStatusIcon = isSelf && !isRecalled && (isGroupEnd || stateCode == 0 || stateCode == 4)
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val maxBubbleWidth = minOf(286.dp, maxWidth * 0.8f)
-        if (!isSelf) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(palette.primaryContainer)
-                    .border(0.5.dp, palette.glassBorder, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = msg.senderFingerprint.take(1).uppercase().ifBlank { "P" },
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.onPrimaryContainer,
-                )
-            }
-        }
+        val avatarSize = 32.dp
+        val avatarGap = 8.dp
+        val statusReserve = 18.dp
+        val maxBubbleWidth = minOf(
+            286.dp,
+            maxWidth * 0.8f,
+            (maxWidth - avatarSize - avatarGap - statusReserve).coerceAtLeast(120.dp),
+        )
 
-        Column(
-            modifier = Modifier
-                .align(if (isSelf) Alignment.BottomEnd else Alignment.BottomStart)
-                .padding(start = if (isSelf) 0.dp else 36.dp)
-                .widthIn(max = maxBubbleWidth)
-                .shadow(
-                    elevation = if (palette.isDark) 6.dp else 3.dp,
-                    shape = bubbleShape,
-                    ambientColor = palette.glassShadow,
-                    spotColor = palette.glassShadow,
-                )
-                .clip(bubbleShape)
-                .background(if (isSelf) palette.userBubbleBrush() else palette.peerBubbleBrush())
-                .border(
-                    width = 1.dp,
-                    color = if (isSelf) palette.outlineVariant else palette.glassBorder,
-                    shape = bubbleShape,
-                )
-                .combinedClickable(
-                    enabled = !isRecalled,
-                    onClick = if (thumbnail != null) onPreview else onTapMessage,
-                    onLongClick = if (thumbnail != null) onTapMessage else onLongPressMessage,
-                )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(avatarGap),
         ) {
-            if (!isSelf) {
-                Text(
-                    text = msg.senderFingerprint,
-                    fontSize = 10.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.primary,
-                )
-            }
-
-            // Reply quote bar
-            if (!replySnippet.isNullOrBlank()) {
-                Row(
+            if (showHeader) {
+                val (avBg, avFg) = avatarColors(isSelf, msg.senderId, palette)
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(palette.surfaceHigh.copy(alpha = if (palette.isDark) 0.45f else 0.65f))
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .size(avatarSize)
+                        .clip(CircleShape)
+                        .background(avBg),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(2.5.dp)
-                            .height(16.dp)
-                            .clip(CircleShape)
-                            .background(palette.primary),
-                    )
                     Text(
-                        text = replySnippet,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = primaryLabel.take(1).uppercase(Locale.getDefault()).ifBlank { "B" },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = avFg,
                     )
                 }
+            } else {
+                Spacer(Modifier.width(avatarSize))
             }
 
-            // Main Content: Recalled / Rich File Card / Rich Clipboard Card / Plain Text
-            when {
-                isRecalled -> {
-                    Text(
-                        text = strings.msgRecalled,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontStyle = FontStyle.Italic,
-                        color = if (isSelf) palette.userBubbleMeta else palette.onSurfaceVariant,
-                    )
-                }
-                thumbnail != null -> {
-                    val ratio = thumbnail.width.toFloat() / thumbnail.height
-                    val width = minOf(maxBubbleWidth - 24.dp, 220.dp * ratio).coerceAtLeast(1.dp)
-                    Image(
-                        bitmap = thumbnail,
-                        contentDescription = "${strings.previewImage} · ${photo.fileName}",
-                        modifier = Modifier
-                            .size(width, (width / ratio).coerceIn(1.dp, 220.dp))
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
-                }
-                isFile -> {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showHeader) {
                     Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.surfaceHigh.copy(alpha = if (palette.isDark) 0.72f else 0.90f))
-                            .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(12.dp))
-                            .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(palette.primaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Description,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(20.dp),
+                        Text(
+                            text = primaryLabel,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (codeLabel != null) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(10.dp)
+                                    .background(palette.onSurfaceVariant.copy(alpha = 0.28f)),
+                            )
+                            Text(
+                                text = codeLabel,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = palette.onSurfaceVariant.copy(alpha = 0.70f),
+                                maxLines = 1,
                             )
                         }
-                        Column {
+                        if (timeText.isNotEmpty()) {
                             Text(
-                                text = msg.file?.fileName ?: msg.plainText,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = msg.file?.let { fileStatus(it.sizeBytes, downloading, progress) } ?: strings.fileDedupTag,
+                                text = timeText,
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
-                                color = palette.success,
+                                color = palette.onSurfaceVariant.copy(alpha = 0.56f),
+                                maxLines = 1,
                             )
                         }
                     }
                 }
-                isClipboard -> {
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.surfaceHigh.copy(alpha = if (palette.isDark) 0.72f else 0.90f))
-                            .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(12.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentPaste,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = strings.clipSnapshot,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.primary,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(palette.surfaceContainer)
-                                .padding(8.dp),
-                        ) {
-                            Text(
-                                text = msg.plainText,
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = palette.onSurface,
-                                maxLines = 6,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(palette.primaryContainer)
-                                .clickable { onCopyText(msg.plainText) }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = null,
-                                tint = palette.onPrimaryContainer,
-                                modifier = Modifier.size(12.dp),
-                            )
-                            Text(
-                                text = strings.actionWriteClip,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = palette.onPrimaryContainer,
-                            )
-                        }
-                    }
-                }
-                else -> {
-                    Text(
-                        text = msg.plainText,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (isSelf) palette.userBubbleFg else palette.onSurface,
+
+                if (!isRecalled && !replySnippet.isNullOrBlank() && thumbnail != null) {
+                    ReplyQuoteStrip(
+                        senderLabel = replySender,
+                        snippet = replySnippet,
+                        maxWidth = maxBubbleWidth,
+                        palette = palette,
                     )
                 }
-            }
 
-            if (msg.reactionsSummary.isNotEmpty()) {
-                FlowRow(
+                Row(
+                    verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    msg.reactionsSummary.forEach { reaction ->
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(palette.surfaceHigh.copy(alpha = 0.78f))
-                                .border(0.5.dp, palette.outlineVariant, CircleShape)
-                                .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                        ) {
+                    when {
+                        isRecalled -> {
                             Text(
-                                text = reaction,
-                                fontSize = 11.sp,
-                                color = palette.onSurface,
+                                text = strings.msgRecalled,
+                                fontSize = 12.5.sp,
+                                fontStyle = FontStyle.Italic,
+                                color = palette.onSurfaceVariant.copy(alpha = 0.68f),
+                                modifier = Modifier.padding(vertical = 2.dp),
                             )
                         }
+                        thumbnail != null -> {
+                            val ratio = thumbnail.width.toFloat() / thumbnail.height
+                            val maxImgW = minOf(maxBubbleWidth, 260.dp)
+                            val width = minOf(maxImgW, 240.dp * ratio).coerceAtLeast(1.dp)
+                            val height = (width / ratio).coerceIn(1.dp, 240.dp)
+                            Image(
+                                bitmap = thumbnail,
+                                contentDescription = "${strings.previewImage} · ${photo.fileName}",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(width, height)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .combinedClickable(
+                                        enabled = true,
+                                        onClick = onPreview,
+                                        onLongClick = onTapMessage,
+                                    ),
+                            )
+                        }
+                        isFile -> {
+                            val file = msg.file
+                            val displayName = file?.fileName ?: photo?.fileName ?: msg.plainText
+                            val statusLine = when {
+                                file != null -> {
+                                    val base = fileStatus(file.sizeBytes, downloading, progress)
+                                    if (isSaved && !downloading && progress == null) {
+                                        "$base · ${strings.fileSaved}"
+                                    } else {
+                                        base
+                                    }
+                                }
+                                photo != null -> strings.previewImage
+                                else -> ""
+                            }
+                            // Keep download/open actions inside the message bottom sheet (no inline "下载" text).
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(min = minOf(200.dp, maxBubbleWidth), max = maxBubbleWidth)
+                                    .clip(bubbleShape)
+                                    .background(bubbleBg)
+                                    .border(0.5.dp, bubbleBorder, bubbleShape)
+                                    .combinedClickable(
+                                        enabled = true,
+                                        onClick = onTapMessage,
+                                        onLongClick = onTapMessage,
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (!replySnippet.isNullOrBlank()) {
+                                    ReplyQuoteStrip(
+                                        senderLabel = replySender,
+                                        snippet = replySnippet,
+                                        maxWidth = maxBubbleWidth - 20.dp,
+                                        palette = palette,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(
+                                                if (isSelf) palette.primary.copy(alpha = 0.14f) else palette.surfaceContainer
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = fileTypeIcon(displayName, photo != null),
+                                            contentDescription = null,
+                                            tint = palette.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                                    ) {
+                                        Text(
+                                            text = displayName,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = bubbleFg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (statusLine.isNotEmpty()) {
+                                            Text(
+                                                text = statusLine,
+                                                fontSize = 11.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = metaFg,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    if (file != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isSaved) palette.surfaceContainer else palette.primary.copy(alpha = 0.14f)
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isSaved) Icons.Rounded.FolderOpen else Icons.Rounded.ArrowDownward,
+                                                contentDescription = null,
+                                                tint = if (isSaved) palette.onSurfaceVariant else palette.primary,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        isClipboard -> {
+                            val raw = msg.plainText
+                            val trimmed = raw.trim()
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = maxBubbleWidth)
+                                    .clip(bubbleShape)
+                                    .background(bubbleBg)
+                                    .border(0.5.dp, bubbleBorder, bubbleShape)
+                                    .combinedClickable(
+                                        enabled = true,
+                                        onClick = onTapMessage,
+                                        onLongClick = onLongPressMessage,
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (!replySnippet.isNullOrBlank()) {
+                                    ReplyQuoteStrip(
+                                        senderLabel = replySender,
+                                        snippet = replySnippet,
+                                        maxWidth = maxBubbleWidth - 20.dp,
+                                        palette = palette,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ContentPaste,
+                                        contentDescription = null,
+                                        tint = palette.primary,
+                                        modifier = Modifier.padding(top = 2.dp).size(14.dp),
+                                    )
+                                    Text(
+                                        text = trimmed.ifEmpty { "—" },
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 18.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = if (trimmed.isEmpty()) metaFg else bubbleFg,
+                                        maxLines = 6,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onCopyText(raw) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = strings.actionWriteClipShort,
+                                            tint = palette.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = maxBubbleWidth)
+                                    .clip(bubbleShape)
+                                    .background(bubbleBg)
+                                    .border(0.5.dp, bubbleBorder, bubbleShape)
+                                    .combinedClickable(
+                                        enabled = true,
+                                        onClick = onTapMessage,
+                                        onLongClick = onLongPressMessage,
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (!replySnippet.isNullOrBlank()) {
+                                    ReplyQuoteStrip(
+                                        senderLabel = replySender,
+                                        snippet = replySnippet,
+                                        maxWidth = maxBubbleWidth - 24.dp,
+                                        palette = palette,
+                                    )
+                                }
+                                Text(
+                                    text = msg.plainText,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = bubbleFg,
+                                )
+                            }
+                        }
+                    }
+
+                    if (showStatusIcon) {
+                        val (icon, tint) = when (stateCode) {
+                            0 -> Icons.Rounded.Schedule to palette.onSurfaceVariant.copy(alpha = 0.65f)
+                            1 -> Icons.Rounded.Done to palette.onSurfaceVariant.copy(alpha = 0.65f)
+                            2, 3 -> Icons.Rounded.DoneAll to palette.primary.copy(alpha = 0.85f)
+                            else -> Icons.Rounded.ErrorOutline to palette.error
+                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.padding(bottom = 2.dp).size(12.dp),
+                        )
                     }
                 }
-            }
 
-            // Metadata follows the content width without forcing short bubbles to expand.
-            Row(
-                modifier = Modifier.align(Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                val timeText = formatHlcTime(msg.hlcTs)
-                if (timeText.isNotEmpty()) {
+                if (showContinuationTime && !isRecalled) {
                     Text(
                         text = timeText,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = if (isSelf) palette.userBubbleMeta else palette.onSurfaceVariant,
+                        color = palette.onSurfaceVariant.copy(alpha = 0.55f),
                     )
                 }
-                if (isSelf && !isRecalled && msg.state.toInt() in 2..3) {
-                    Icon(
-                        imageVector = Icons.Rounded.DoneAll,
-                        contentDescription = null,
-                        tint = palette.primary,
-                        modifier = Modifier.size(13.dp),
-                    )
+
+                if (!isRecalled && msg.reactionsSummary.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        msg.reactionsSummary.forEach { reaction ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(palette.surfaceContainer)
+                                    .border(0.5.dp, palette.outlineVariant, CircleShape)
+                                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                            ) {
+                                Text(
+                                    text = reaction,
+                                    fontSize = 11.sp,
+                                    color = palette.onSurface,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
