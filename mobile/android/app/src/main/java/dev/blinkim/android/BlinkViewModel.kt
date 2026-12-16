@@ -76,6 +76,13 @@ data class InAppMessageAlert(
     val timestampMs: Long,
 )
 
+data class PendingShare(
+    val text: String? = null,
+    val uris: List<Uri> = emptyList(),
+) {
+    val isEmpty: Boolean get() = text.isNullOrBlank() && uris.isEmpty()
+}
+
 data class BlinkUiState(
     val isReady: Boolean = false,
     val initError: String? = null,
@@ -107,6 +114,10 @@ data class BlinkUiState(
     val transferProgress: Map<String, Pair<Int, Int>> = emptyMap(),
     val transferSpeed: Map<String, Long> = emptyMap(),
     val autoClipboardSync: Boolean = false,
+    val keepAliveEnabled: Boolean = false,
+    val pendingShare: PendingShare? = null,
+    val forwardMessageId: ByteArray? = null,
+    val typingConvKeys: Set<String> = emptySet(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: DshAccent = DshAccent.MIST,
     val locale: BlinkLocale = BlinkLocale.ZH_CN,
@@ -119,6 +130,9 @@ data class BlinkUiState(
 
     fun isPeerOnline(convId: ByteArray): Boolean =
         devices.any { it.online && it.directChatId.contentEquals(convId) }
+
+    fun isConversationTyping(convId: ByteArray?): Boolean =
+        convId != null && convId.toHexPrefix(convId.size) in typingConvKeys
 
     val totalUnreadCount: Int
         get() = conversations.sumOf { it.unreadCount.toInt() }
@@ -141,10 +155,17 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     }
     @Volatile private var isForeground: Boolean = true
     @Volatile private var pendingNotificationConvId: ByteArray? = null
+    private val typingLock = Any()
+    private val typingExpiryJobs = mutableMapOf<String, Job>()
+    private var lastTypingConvKey: String? = null
+    private var lastTypingConvId: ByteArray? = null
+    private var lastTypingSentAtMs: Long = 0L
 
     private val _uiState = MutableStateFlow(
         BlinkUiState(
             drafts = loadStoredDrafts(),
+            autoClipboardSync = uiPrefs.getBoolean(KEY_AUTO_CLIPBOARD_SYNC, false),
+            keepAliveEnabled = uiPrefs.getBoolean(KEY_KEEP_ALIVE, false),
             themeMode = parseStoredEnum(uiPrefs.getString(KEY_THEME_MODE, null), enumValues(), ThemeMode.SYSTEM),
             accent = parseStoredEnum(uiPrefs.getString(KEY_ACCENT, null), enumValues(), DshAccent.MIST),
             locale = parseStoredEnum(uiPrefs.getString(KEY_LOCALE, null), enumValues(), BlinkLocale.ZH_CN),
@@ -215,6 +236,9 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     autoDownloadLimit = 25u * 1024u * 1024u,
                 )
                 val engine = FfiBlinkClient.start(cfg, adapters)
+                if (uiPrefs.getBoolean(KEY_AUTO_CLIPBOARD_SYNC, false)) {
+                    runCatching { engine.setAutoClipboardSync(true) }
+                }
                 client = engine
 
                 engine.subscribeEvents(object : FfiBlinkEventListener {
@@ -290,7 +314,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         is FfiBlinkEvent.PairingRequested,
         is FfiBlinkEvent.PairingFailed,
         is FfiBlinkEvent.DeviceVerified,
-        is FfiBlinkEvent.TransferProgress -> false
+        is FfiBlinkEvent.TransferProgress,
+        is FfiBlinkEvent.TypingIndicator -> false
     }
 
     private fun accumulateRefreshEvent(event: FfiBlinkEvent, batch: EventRefreshBatch<FfiMessageView>) {
@@ -299,6 +324,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             is FfiBlinkEvent.MessageReceived -> {
                 val msg = event.message
                 val key = cacheKey(msg.convId)
+                clearTypingPeer(key, cacheKey(msg.senderId))
                 batch.markConversationTouched(key, msg.convId)
                 batch.markConversationsDirty()
                 val isSelf = msg.senderId.contentEquals(_uiState.value.selfDeviceId)
@@ -453,8 +479,57 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+            is FfiBlinkEvent.TypingIndicator -> {
+                if (!event.senderId.contentEquals(_uiState.value.selfDeviceId)) {
+                    updateTypingPeer(
+                        convKey = cacheKey(event.convId),
+                        senderKey = cacheKey(event.senderId),
+                        isTyping = event.isTyping,
+                    )
+                }
+            }
             else -> Unit
         }
+    }
+
+    private fun updateTypingPeer(convKey: String, senderKey: String, isTyping: Boolean) {
+        val entryKey = "$convKey:$senderKey"
+        val activeKeys: Set<String>
+        synchronized(typingLock) {
+            typingExpiryJobs.remove(entryKey)?.cancel()
+            if (isTyping) {
+                typingExpiryJobs[entryKey] = viewModelScope.launch {
+                    delay(TYPING_EXPIRY_MS)
+                    clearTypingPeer(convKey, senderKey)
+                }
+            }
+            activeKeys = typingExpiryJobs.keys.mapTo(mutableSetOf()) { it.substringBefore(':') }
+        }
+        _uiState.update { if (it.typingConvKeys == activeKeys) it else it.copy(typingConvKeys = activeKeys) }
+    }
+
+    private fun clearTypingPeer(convKey: String, senderKey: String) {
+        updateTypingPeer(convKey, senderKey, isTyping = false)
+    }
+
+    private fun clearTypingConversation(convKey: String) {
+        val prefix = "$convKey:"
+        val activeKeys: Set<String>
+        synchronized(typingLock) {
+            val iter = typingExpiryJobs.entries.iterator()
+            var changed = false
+            while (iter.hasNext()) {
+                val e = iter.next()
+                if (e.key.startsWith(prefix)) {
+                    e.value.cancel()
+                    iter.remove()
+                    changed = true
+                }
+            }
+            if (!changed) return
+            activeKeys = typingExpiryJobs.keys.mapTo(mutableSetOf()) { it.substringBefore(':') }
+        }
+        _uiState.update { it.copy(typingConvKeys = activeKeys) }
     }
 
     private fun dispatchMessageAlert(
@@ -586,6 +661,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openConversation(convId: ByteArray) {
+        stopTypingIfNeeded()
         val seq = openRequestSeq.incrementAndGet()
         BlinkNotifications.cancelConversation(getApplication(), convId)
         val cached = getCachedMessages(convId)
@@ -647,10 +723,23 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun closeConversation() {
+        stopTypingIfNeeded()
         openRequestSeq.incrementAndGet()
         _uiState.update { it.copy(activeConvId = null, isLoadingMessages = false, replyTarget = null) }
         viewModelScope.launch(Dispatchers.IO) {
             refreshConversations()
+        }
+    }
+
+    fun setConversationPinned(convId: ByteArray, pinned: Boolean) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.setConversationPinned(convId, pinned) }
+                .onSuccess {
+                    refreshConversations()
+                    showToast(if (pinned) strings().toastConversationPinned else strings().toastConversationUnpinned)
+                }
+                .onFailure { err -> showToast(err.message ?: "Pin failed") }
         }
     }
 
@@ -737,6 +826,152 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun removeGroupMember(convId: ByteArray, targetId: ByteArray) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.removeGroupMember(convId, targetId) }
+                .onSuccess {
+                    refreshConversations()
+                    showToast(strings().toastMemberRemoved)
+                }
+                .onFailure { err -> showToast(err.message ?: "Remove failed") }
+        }
+    }
+
+    fun rotateGroupKey(convId: ByteArray) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.rotateGroupKey(convId) }
+                .onSuccess {
+                    refreshConversations()
+                    showToast(strings().toastKeyRotated)
+                }
+                .onFailure { err -> showToast(err.message ?: "Rotate key failed") }
+        }
+    }
+
+    fun leaveGroup(convId: ByteArray) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.leaveGroup(convId) }
+                .onSuccess {
+                    val key = cacheKey(convId)
+                    invalidateMessageCache(convId)
+                    clearTypingConversation(key)
+                    updateDraft(convId, "")
+                    BlinkNotifications.cancelConversation(getApplication(), convId)
+                    _uiState.update { state ->
+                        val active = state.activeConvId?.contentEquals(convId) == true
+                        state.copy(
+                            conversations = state.conversations.filterNot { it.convId.contentEquals(convId) },
+                            searchHits = state.searchHits.filterNot { it.convId.contentEquals(convId) },
+                            activeConvId = if (active) null else state.activeConvId,
+                            messages = if (active) emptyList() else state.messages,
+                            replyTarget = if (active) null else state.replyTarget,
+                            toastMessage = strings().toastGroupLeft,
+                        )
+                    }
+                    refreshConversations()
+                }
+                .onFailure { err -> showToast(err.message ?: "Leave group failed") }
+        }
+    }
+
+    fun startForwardMessage(msgId: ByteArray) {
+        _uiState.update { it.copy(forwardMessageId = msgId) }
+    }
+
+    fun dismissForwardMessage() {
+        _uiState.update { it.copy(forwardMessageId = null) }
+    }
+
+    fun confirmForwardMessage(targetConvId: ByteArray) {
+        val engine = client ?: return
+        val msgId = _uiState.value.forwardMessageId ?: return
+        _uiState.update { it.copy(forwardMessageId = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.forwardMessage(msgId, targetConvId) }
+                .onSuccess {
+                    refreshConversations()
+                    openConversation(targetConvId)
+                    showToast(strings().toastMessageForwarded)
+                }
+                .onFailure { err -> showToast(err.message ?: "Forward failed") }
+        }
+    }
+
+    fun submitIncomingShare(payload: PendingShare) {
+        if (payload.isEmpty) return
+        _uiState.update { it.copy(pendingShare = payload) }
+    }
+
+    fun dismissIncomingShare() {
+        _uiState.update { it.copy(pendingShare = null) }
+    }
+
+    fun confirmIncomingShare(targetConvId: ByteArray) {
+        val engine = client ?: return
+        val share = _uiState.value.pendingShare ?: return
+        _uiState.update { it.copy(pendingShare = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val text = share.text?.trim().orEmpty()
+                if (text.isNotEmpty()) {
+                    engine.sendText(targetConvId, text, null, emptyList())
+                }
+                for (uri in share.uris) {
+                    sendUriToConversation(engine, targetConvId, uri)
+                }
+            }.onSuccess {
+                refreshMessages(targetConvId)
+                refreshConversations()
+                openConversation(targetConvId)
+                showToast(strings().toastSharedSent)
+            }.onFailure { err -> showToast(err.message ?: "Share failed") }
+        }
+    }
+
+    fun notifyTyping(convId: ByteArray, hasText: Boolean) {
+        val engine = client ?: return
+        val conv = _uiState.value.conversations.firstOrNull { it.convId.contentEquals(convId) }
+        if (conv?.convType == ConversationType.SELF_CLUSTER) return
+        if (!hasText) {
+            stopTypingIfNeeded(convId)
+            return
+        }
+        val key = cacheKey(convId)
+        val now = SystemClock.elapsedRealtime()
+        val shouldSend = synchronized(typingLock) {
+            val ok = lastTypingConvKey != key || now - lastTypingSentAtMs >= TYPING_THROTTLE_MS
+            if (ok) {
+                lastTypingConvKey = key
+                lastTypingConvId = convId.copyOf()
+                lastTypingSentAtMs = now
+            }
+            ok
+        }
+        if (shouldSend) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { engine.sendTyping(convId, true) }
+            }
+        }
+    }
+
+    private fun stopTypingIfNeeded(onlyConvId: ByteArray? = null) {
+        val target: ByteArray = synchronized(typingLock) {
+            val cur = lastTypingConvId ?: return
+            if (onlyConvId != null && !cur.contentEquals(onlyConvId)) return
+            lastTypingConvKey = null
+            lastTypingConvId = null
+            lastTypingSentAtMs = 0L
+            cur
+        }
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.sendTyping(target, false) }
+        }
+    }
+
     fun connectManualAddress(ipPort: String) {
         val engine = client ?: return
         val target = ipPort.trim()
@@ -756,6 +991,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val convId = _uiState.value.activeConvId ?: return
         val clean = text.trim()
         if (clean.isEmpty()) return
+        stopTypingIfNeeded(convId)
         val replyTo = _uiState.value.replyTarget?.msgId
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { engine.sendText(convId, clean, replyTo, emptyList()) }
@@ -873,24 +1109,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val convId = _uiState.value.activeConvId ?: return
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val app = getApplication<Application>()
-                val name = File(resolveDisplayName(app, uri)).name
-                require(name.isNotBlank() && name != "." && name != "..")
-                val mime = app.contentResolver.getType(uri)
-                val suffix = if (File(name).extension.isEmpty() && mime?.startsWith("image/") == true) {
-                    android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-                } else null
-                // The SDK can hard-link the source into its blob cache. Never overwrite it.
-                val outDir = File(app.cacheDir, "outgoing/${java.util.UUID.randomUUID()}").apply { mkdirs() }
-                val outFile = File(outDir, if (suffix == null) name else "$name.$suffix")
-                app.contentResolver.openInputStream(uri)?.use { input ->
-                    outFile.outputStream().use { output -> input.copyTo(output) }
-                } ?: error("Cannot read selected file")
-                val sent = engine.sendFile(convId, outFile.absolutePath)
-                sent.image?.localPath?.takeIf { it != outFile.absolutePath }?.let {
-                    outFile.delete()
-                    outDir.delete()
-                }
+                sendUriToConversation(engine, convId, uri)
             }.onSuccess {
                 refreshMessages(convId)
                 refreshConversations()
@@ -898,6 +1117,27 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             }.onFailure { err ->
                 showToast(err.message ?: "File send failed")
             }
+        }
+    }
+
+    private fun sendUriToConversation(engine: FfiBlinkClient, convId: ByteArray, uri: Uri) {
+        val app = getApplication<Application>()
+        val name = File(resolveDisplayName(app, uri)).name
+        require(name.isNotBlank() && name != "." && name != "..")
+        val mime = app.contentResolver.getType(uri)
+        val suffix = if (File(name).extension.isEmpty() && mime?.startsWith("image/") == true) {
+            android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+        } else null
+        // The SDK can hard-link the source into its blob cache. Never overwrite it.
+        val outDir = File(app.cacheDir, "outgoing/${java.util.UUID.randomUUID()}").apply { mkdirs() }
+        val outFile = File(outDir, if (suffix == null) name else "$name.$suffix")
+        app.contentResolver.openInputStream(uri)?.use { input ->
+            outFile.outputStream().use { output -> input.copyTo(output) }
+        } ?: error("Cannot read selected file")
+        val sent = engine.sendFile(convId, outFile.absolutePath)
+        sent.image?.localPath?.takeIf { it != outFile.absolutePath }?.let {
+            outFile.delete()
+            outDir.delete()
         }
     }
 
@@ -1094,10 +1334,21 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAutoClipboardSync(enabled: Boolean) {
+        uiPrefs.edit().putBoolean(KEY_AUTO_CLIPBOARD_SYNC, enabled).apply()
+        _uiState.update { it.copy(autoClipboardSync = enabled) }
         val engine = client ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            engine.setAutoClipboardSync(enabled)
-            _uiState.update { it.copy(autoClipboardSync = enabled) }
+            runCatching { engine.setAutoClipboardSync(enabled) }
+        }
+    }
+
+    fun setKeepAliveEnabled(enabled: Boolean) {
+        uiPrefs.edit().putBoolean(KEY_KEEP_ALIVE, enabled).apply()
+        _uiState.update { it.copy(keepAliveEnabled = enabled) }
+        if (enabled) {
+            adapters.acquireMulticastLock()
+        } else if (!isForeground) {
+            adapters.releaseMulticastLock()
         }
     }
 
@@ -1129,10 +1380,18 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val nowForeground = state == FfiAppLifecycleState.FOREGROUND
         val wasForeground = isForeground
         isForeground = nowForeground
+        if (!nowForeground) {
+            stopTypingIfNeeded()
+        } else {
+            val storedKeepAlive = uiPrefs.getBoolean(KEY_KEEP_ALIVE, false)
+            _uiState.update {
+                if (it.keepAliveEnabled == storedKeepAlive) it else it.copy(keepAliveEnabled = storedKeepAlive)
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             if (nowForeground) {
                 adapters.acquireMulticastLock()
-            } else if (state == FfiAppLifecycleState.SUSPENDED) {
+            } else if (state == FfiAppLifecycleState.SUSPENDED && !_uiState.value.keepAliveEnabled) {
                 adapters.releaseMulticastLock()
             }
             runCatching { client?.onAppLifecycle(state) }
@@ -1213,15 +1472,66 @@ internal const val PREFS_DRAFTS = "chat_drafts"
 internal const val KEY_THEME_MODE = "theme_mode"
 internal const val KEY_ACCENT = "accent"
 internal const val KEY_LOCALE = "locale"
+internal const val KEY_KEEP_ALIVE = "keep_alive_enabled"
+internal const val KEY_AUTO_CLIPBOARD_SYNC = "auto_clipboard_sync"
 internal const val REFRESH_COALESCE_WINDOW_MS = 80L
 private const val MAX_EVENT_BATCH_SIZE = 128
 internal const val SEARCH_DEBOUNCE_MS = 220L
+private const val TYPING_THROTTLE_MS = 2_000L
+private const val TYPING_EXPIRY_MS = 4_000L
 
 internal fun <T : Enum<T>> parseStoredEnum(raw: String?, values: Array<T>, default: T): T =
     if (raw.isNullOrBlank()) default else values.firstOrNull { it.name == raw } ?: default
 
 internal fun normalizeDraftText(text: String): String? =
     if (text.isBlank()) null else text
+
+internal fun normalizeShareText(text: String?, subject: String? = null): String? {
+    val body = text?.trim().orEmpty()
+    val subj = subject?.trim().orEmpty()
+    return when {
+        body.isEmpty() && subj.isEmpty() -> null
+        body.isEmpty() -> subj
+        subj.isEmpty() || body.startsWith(subj) -> body
+        else -> "$subj\n$body"
+    }
+}
+
+internal fun findMatchingMessageIndices(texts: List<String>, query: String): List<Int> {
+    val needle = query.trim().lowercase()
+    if (needle.isEmpty()) return emptyList()
+    return texts.indices.filter { texts[it].lowercase().contains(needle) }
+}
+
+internal fun extractSharePayload(intent: Intent?): PendingShare? {
+    if (intent == null) return null
+    val action = intent.action ?: return null
+    if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return null
+    val text = normalizeShareText(
+        intent.getStringExtra(Intent.EXTRA_TEXT),
+        intent.getStringExtra(Intent.EXTRA_SUBJECT),
+    )
+    val uris = buildList {
+        if (action == Intent.ACTION_SEND) {
+            val single = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (single != null) add(single)
+        } else {
+            val multi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            }
+            if (multi != null) addAll(multi)
+        }
+    }
+    return PendingShare(text = text, uris = uris).takeUnless { it.isEmpty }
+}
 
 internal fun computeCoalesceDelayMs(
     nowMs: Long,

@@ -83,8 +83,10 @@ import dev.blinkim.android.ui.i18n.blinkStringsFor
 import dev.blinkim.android.ui.screens.ChatDetailScreen
 import dev.blinkim.android.ui.screens.ChatListScreen
 import dev.blinkim.android.ui.screens.ClipboardScreen
+import dev.blinkim.android.ui.screens.ConversationPickerDialog
 import dev.blinkim.android.ui.screens.DeleteConversationDialog
 import dev.blinkim.android.ui.screens.GroupInviteDialog
+import dev.blinkim.android.ui.screens.GroupMembersDialog
 import dev.blinkim.android.ui.screens.DevicesScreen
 import dev.blinkim.android.ui.screens.SettingsScreen
 import dev.blinkim.android.ui.theme.BlinkTheme
@@ -132,9 +134,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleLaunchIntent(intent: Intent?) {
-        val convHex = intent?.getStringExtra(BlinkNotifications.EXTRA_CONVERSATION_ID) ?: return
-        intent.removeExtra(BlinkNotifications.EXTRA_CONVERSATION_ID)
-        viewModel.openConversationFromNotification(convHex)
+        if (intent == null) return
+        val convHex = intent.getStringExtra(BlinkNotifications.EXTRA_CONVERSATION_ID)
+        if (convHex != null) {
+            intent.removeExtra(BlinkNotifications.EXTRA_CONVERSATION_ID)
+            viewModel.openConversationFromNotification(convHex)
+            return
+        }
+        val share = extractSharePayload(intent)
+        if (share != null) {
+            intent.action = Intent.ACTION_MAIN
+            intent.removeExtra(Intent.EXTRA_TEXT)
+            intent.removeExtra(Intent.EXTRA_SUBJECT)
+            intent.removeExtra(Intent.EXTRA_STREAM)
+            viewModel.submitIncomingShare(share)
+        }
     }
 }
 
@@ -224,6 +238,7 @@ private fun BlinkRootApp(
     }
 
     var showGroupInvite by remember(state.activeConvId) { mutableStateOf(false) }
+    var showGroupMembers by remember(state.activeConvId) { mutableStateOf(false) }
     val group = state.activeConversation
     if (showGroupInvite && group != null && group.convType == ConversationType.GROUP) {
         GroupInviteDialog(
@@ -236,6 +251,36 @@ private fun BlinkRootApp(
                 showGroupInvite = false
                 vm.inviteToGroup(group.convId, selected)
             },
+        )
+    }
+    if (showGroupMembers && group != null && group.convType == ConversationType.GROUP) {
+        GroupMembersDialog(
+            group = group,
+            devices = state.devices,
+            selfId = state.selfDeviceId,
+            selfName = state.deviceName,
+            loadMembers = vm::loadGroupMembers,
+            onDismiss = { showGroupMembers = false },
+            onInvite = { showGroupInvite = true },
+            onRemoveMember = { memberId -> vm.removeGroupMember(group.convId, memberId) },
+            onRotateKey = { vm.rotateGroupKey(group.convId) },
+            onLeaveGroup = { vm.leaveGroup(group.convId) },
+        )
+    }
+    if (state.forwardMessageId != null) {
+        ConversationPickerDialog(
+            title = strings.dialogForwardTitle,
+            conversations = state.conversations,
+            onDismiss = { vm.dismissForwardMessage() },
+            onSelect = { targetId -> vm.confirmForwardMessage(targetId) },
+        )
+    }
+    if (state.pendingShare != null && state.isReady) {
+        ConversationPickerDialog(
+            title = strings.dialogShareTitle,
+            conversations = state.conversations,
+            onDismiss = { vm.dismissIncomingShare() },
+            onSelect = { targetId -> vm.confirmIncomingShare(targetId) },
         )
     }
 
@@ -251,10 +296,23 @@ private fun BlinkRootApp(
         )
     }
 
+    LaunchedEffect(state.keepAliveEnabled) {
+        if (state.keepAliveEnabled) {
+            BlinkKeepAliveService.start(context)
+        } else {
+            BlinkKeepAliveService.stop(context)
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> vm.onAppLifecycle(FfiAppLifecycleState.FOREGROUND)
+                Lifecycle.Event.ON_RESUME -> {
+                    vm.onAppLifecycle(FfiAppLifecycleState.FOREGROUND)
+                    if (vm.uiState.value.keepAliveEnabled) {
+                        BlinkKeepAliveService.start(context)
+                    }
+                }
                 Lifecycle.Event.ON_PAUSE -> vm.onAppLifecycle(FfiAppLifecycleState.BACKGROUND)
                 Lifecycle.Event.ON_STOP -> vm.onAppLifecycle(FfiAppLifecycleState.SUSPENDED)
                 else -> Unit
@@ -371,6 +429,7 @@ private fun BlinkRootApp(
                                         onFilterChange = { vm.setChatFilter(it) },
                                         onCreateGroup = { title, members -> vm.createGroup(title, members) },
                                         onConnectManual = { vm.connectManualAddress(it) },
+                                        onTogglePinConversation = { conv, pinned -> vm.setConversationPinned(conv.convId, pinned) },
                                     )
                                     BlinkTab.DEVICES -> DevicesScreen(
                                         state = state,
@@ -407,6 +466,7 @@ private fun BlinkRootApp(
                                         onCopyFingerprint = {
                                             vm.copyToSystemClipboard(state.selfFingerprint, isFingerprint = true)
                                         },
+                                        onToggleKeepAlive = { vm.setKeepAliveEnabled(it) },
                                     )
                                 }
                             }
@@ -478,6 +538,12 @@ private fun BlinkRootApp(
                                     onRecall = { vm.recallMessage(it) },
                                     onDraftChange = { text ->
                                         detailState.activeConvId?.let { id -> vm.updateDraft(id, text) }
+                                    },
+                                    onForward = { vm.startForwardMessage(it) },
+                                    onTogglePin = { conv, pinned -> vm.setConversationPinned(conv.convId, pinned) },
+                                    onOpenGroupMembers = { showGroupMembers = true },
+                                    onTypingChange = { hasText ->
+                                        detailState.activeConvId?.let { id -> vm.notifyTyping(id, hasText) }
                                     },
                                 )
                             }

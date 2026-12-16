@@ -259,6 +259,12 @@ impl GroupKeyManager {
             .map_err(|_| BlinkError::Crypto("invalid unwrapped group key length".into()))?;
         Ok(GroupEpochKey { conv_id, epoch, key })
     }
+
+    /// Remove all cached epoch keys for a conversation (e.g. after leaving or being removed).
+    pub fn remove_conversation(&self, conv_id: ConversationId) {
+        self.latest_epoch.write().remove(&conv_id);
+        self.keys.write().retain(|(cid, _), _| *cid != conv_id);
+    }
 }
 
 impl GroupKeyProvider for GroupKeyManager {

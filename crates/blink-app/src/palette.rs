@@ -485,8 +485,9 @@ mod tests {
         theme.motion = 0.0;
         let mut ctx = Context::new(theme);
         let mut target = Offscreen::new(940.0, 650.0, 1.0).unwrap();
+        let initial = app.conversations[0].conv_id;
         let expected = app.conversations[1].conv_id;
-        app.active_conv = Some(app.conversations[0].conv_id);
+        app.active_conv = Some(initial);
         ctx.input.shortcuts.push(Shortcut::command('k'));
         for _ in 0..4 {
             ctx.frame(&mut target, &mut app);
@@ -516,6 +517,15 @@ mod tests {
         ctx.input.keys.push(Key::Escape);
         ctx.frame(&mut target, &mut app);
         assert_eq!(app.active_conv, Some(expected));
+        assert!(app.composer_text.is_empty());
+        assert_eq!(app.drafts.get(&initial).map(String::as_str), Some("Unsent draft"));
+        assert!(app
+            .client
+            .list_messages(initial, None, 10)
+            .unwrap()
+            .iter()
+            .all(|m| !matches!(&m.body, blink_core::MessageBody::Text { text, .. } if text == "Unsent draft")));
+        app.select_conversation(initial);
         assert_eq!(app.composer_text, "Unsent draft");
         app.client.shutdown();
     }

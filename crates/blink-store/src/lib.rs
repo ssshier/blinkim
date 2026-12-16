@@ -199,6 +199,17 @@ impl BlinkStore {
         Ok(())
     }
 
+    pub fn delete_group_key(&self, id: ConversationId) -> BlinkResult<()> {
+        self.conn
+            .lock()
+            .execute(
+                "DELETE FROM group_keys WHERE conv_id = ?1",
+                params![id.as_bytes().as_slice()],
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
     pub fn load_group_keys(&self) -> BlinkResult<Vec<(ConversationId, u64, [u8; 32])>> {
         let conn = self.conn.lock();
         let mut stmt = conn
@@ -497,8 +508,8 @@ impl BlinkStore {
              ON CONFLICT(conv_id) DO UPDATE SET
                 title = excluded.title,
                 current_epoch = MAX(conversations.current_epoch, excluded.current_epoch),
-                pinned = excluded.pinned,
-                muted = excluded.muted,
+                pinned = CASE WHEN conversations.conv_type = 2 THEN 1 ELSE conversations.pinned END,
+                muted = conversations.muted,
                 updated_at = excluded.updated_at",
             params![
                 conv.conv_id.as_bytes().as_slice(),
@@ -553,6 +564,48 @@ impl BlinkStore {
         )
         .map_err(|e| BlinkError::Storage(e.to_string()))?;
         Ok(())
+    }
+
+    pub fn get_member_role(
+        &self,
+        conv_id: ConversationId,
+        device_id: DeviceId,
+    ) -> BlinkResult<Option<i64>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare("SELECT role FROM conversation_members WHERE conv_id = ?1 AND device_id = ?2")
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut rows = stmt
+            .query(params![
+                conv_id.as_bytes().as_slice(),
+                device_id.as_bytes().as_slice()
+            ])
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        if let Some(row) = rows
+            .next()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?
+        {
+            Ok(Some(
+                row.get(0).map_err(|e| BlinkError::Storage(e.to_string()))?,
+            ))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn set_conversation_pinned(
+        &self,
+        conv_id: ConversationId,
+        pinned: bool,
+    ) -> BlinkResult<bool> {
+        let conn = self.conn.lock();
+        let changed = conn
+            .execute(
+                "UPDATE conversations SET pinned = ?1 WHERE conv_id = ?2",
+                params![i64::from(pinned), conv_id.as_bytes().as_slice()],
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(changed > 0)
     }
 
     pub fn delete_conversation(&self, conv_id: ConversationId) -> BlinkResult<()> {

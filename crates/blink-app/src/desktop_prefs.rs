@@ -1,0 +1,175 @@
+//! Persistent desktop UI preferences and per-conversation drafts stored under `<data_dir>/desktop_prefs.json`.
+
+use crate::theme::DshAccent;
+use blink_core::ConversationId;
+use blink_i18n::Locale;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+const PREFS_FILE_NAME: &str = "desktop_prefs.json";
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub(crate) struct DesktopPrefs {
+    pub dark_mode: bool,
+    pub accent: String,
+    pub locale: String,
+    pub auto_sync_clip: bool,
+    pub notifications_enabled: bool,
+    pub close_to_background: bool,
+    pub launch_at_login: bool,
+    pub drafts: HashMap<String, String>,
+}
+
+impl Default for DesktopPrefs {
+    fn default() -> Self {
+        Self {
+            dark_mode: false,
+            accent: DshAccent::Mist.id().to_string(),
+            locale: Locale::ZhCn.tag().to_string(),
+            auto_sync_clip: false,
+            notifications_enabled: true,
+            close_to_background: cfg!(target_os = "macos"),
+            launch_at_login: false,
+            drafts: HashMap::new(),
+        }
+    }
+}
+
+pub(crate) fn prefs_path(data_dir: &str) -> Option<PathBuf> {
+    if data_dir.is_empty() || data_dir == ":memory:" {
+        return None;
+    }
+    Some(Path::new(data_dir).join(PREFS_FILE_NAME))
+}
+
+impl DesktopPrefs {
+    pub(crate) fn load(path: Option<&Path>) -> Self {
+        let Some(path) = path else {
+            return Self::default();
+        };
+        let Ok(raw) = std::fs::read_to_string(path) else {
+            return Self::default();
+        };
+        let mut parsed: Self = serde_json::from_str(&raw).unwrap_or_default();
+        parsed.drafts.retain(|_, v| !v.trim().is_empty());
+        parsed
+    }
+
+    pub(crate) fn save(&self, path: Option<&Path>) {
+        let Some(path) = path else {
+            return;
+        };
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let Ok(bytes) = serde_json::to_vec_pretty(self) else {
+            return;
+        };
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, bytes).is_ok() {
+            let _ = std::fs::rename(&tmp, path).or_else(|_| {
+                let _ = std::fs::remove_file(path);
+                std::fs::rename(&tmp, path)
+            });
+        }
+    }
+
+    pub(crate) fn parsed_accent(&self) -> DshAccent {
+        DshAccent::from_id(&self.accent).unwrap_or(DshAccent::Mist)
+    }
+
+    pub(crate) fn parsed_locale(&self) -> Locale {
+        Locale::from_tag(&self.locale).unwrap_or(Locale::ZhCn)
+    }
+
+    pub(crate) fn parsed_drafts(&self) -> HashMap<ConversationId, String> {
+        self.drafts
+            .iter()
+            .filter_map(|(hex_id, text)| {
+                let normalized = normalize_draft(text)?;
+                let raw = decode_hex(hex_id)?;
+                let cid = ConversationId::from_slice(&raw).ok()?;
+                Some((cid, normalized))
+            })
+            .collect()
+    }
+
+    pub(crate) fn encode_drafts(drafts: &HashMap<ConversationId, String>) -> HashMap<String, String> {
+        drafts
+            .iter()
+            .filter_map(|(cid, text)| Some((cid.to_hex(), normalize_draft(text)?)))
+            .collect()
+    }
+}
+
+pub(crate) fn normalize_draft(text: &str) -> Option<String> {
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text.to_string())
+    }
+}
+
+fn decode_hex(s: &str) -> Option<Vec<u8>> {
+    let bytes = s.as_bytes();
+    if bytes.len() % 2 != 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks_exact(2) {
+        let hi = (pair[0] as char).to_digit(16)?;
+        let lo = (pair[1] as char).to_digit(16)?;
+        out.push(((hi << 4) | lo) as u8);
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trips_prefs_and_drafts() {
+        let dir = std::env::temp_dir().join(format!(
+            "blinkim-prefs-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let path = dir.join(PREFS_FILE_NAME);
+        let cid = ConversationId::new_group();
+        let mut drafts = HashMap::new();
+        drafts.insert(cid, "unsent hello".to_string());
+        drafts.insert(ConversationId::new_group(), "   ".to_string());
+
+        let prefs = DesktopPrefs {
+            dark_mode: true,
+            accent: DshAccent::Turquoise.id().to_string(),
+            locale: Locale::EnUs.tag().to_string(),
+            auto_sync_clip: true,
+            notifications_enabled: false,
+            close_to_background: true,
+            launch_at_login: true,
+            drafts: DesktopPrefs::encode_drafts(&drafts),
+        };
+        prefs.save(Some(&path));
+        let loaded = DesktopPrefs::load(Some(&path));
+        assert_eq!(loaded, prefs);
+        assert_eq!(loaded.parsed_accent(), DshAccent::Turquoise);
+        assert_eq!(loaded.parsed_locale(), Locale::EnUs);
+        let parsed = loaded.parsed_drafts();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed.get(&cid).map(String::as_str), Some("unsent hello"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn memory_dir_skips_prefs_path() {
+        assert!(prefs_path(":memory:").is_none());
+        assert!(prefs_path("").is_none());
+        assert!(prefs_path("/tmp/blink").is_some());
+    }
+}

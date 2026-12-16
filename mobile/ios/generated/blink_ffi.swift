@@ -563,10 +563,14 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func deleteConversation(convId: Data) throws 
     
     func deviceName()  -> String
-
+    
     func findBlob(hash: Data) throws  -> FfiBlobRecord?
-
+    
+    func forwardMessage(msgId: Data, targetConvId: Data) throws  -> FfiMessageView
+    
     func inviteToGroup(convId: Data, memberIds: [Data]) throws  -> [Data]
+    
+    func leaveGroup(convId: Data) throws 
     
     func listBlobs(limit: UInt32) throws  -> [FfiBlobRecord]
     
@@ -596,11 +600,15 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func removeDevice(deviceId: Data) throws 
     
+    func removeGroupMember(convId: Data, targetId: Data) throws  -> [Data]
+    
     func requestFileDownload(peerId: Data, blake3Hash: Data, fileName: String, sizeBytes: UInt64, totalChunks: UInt32, fileKey: Data, destDir: String) throws  -> String
     
-    func requestMessageDownload(msgId: Data) throws
-
+    func requestMessageDownload(msgId: Data) throws 
+    
     func requestSync(peerId: Data, convId: Data) throws 
+    
+    func rotateGroupKey(convId: Data) throws  -> UInt64
     
     func searchMessages(query: String, limit: UInt32) throws  -> [FfiSearchHit]
     
@@ -612,10 +620,14 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func sendText(convId: Data, text: String, replyTo: Data?, mentions: [Data]) throws  -> FfiMessageView
     
+    func sendTyping(convId: Data, isTyping: Bool) throws 
+    
     func setAutoClipboardSync(enabled: Bool) 
     
+    func setConversationPinned(convId: Data, pinned: Bool) throws  -> FfiConversationSummary
+    
     func setDeviceName(name: String?) throws  -> String
-
+    
     func shutdown() 
     
     func startPairing(deviceId: Data) throws  -> String
@@ -745,7 +757,7 @@ open func deviceName() -> String {
     )
 })
 }
-
+    
 open func findBlob(hash: Data)throws  -> FfiBlobRecord? {
     return try  FfiConverterOptionTypeFfiBlobRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(self.uniffiClonePointer(),
@@ -753,7 +765,16 @@ open func findBlob(hash: Data)throws  -> FfiBlobRecord? {
     )
 })
 }
-
+    
+open func forwardMessage(msgId: Data, targetConvId: Data)throws  -> FfiMessageView {
+    return try  FfiConverterTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(self.uniffiClonePointer(),
+        FfiConverterData.lower(msgId),
+        FfiConverterData.lower(targetConvId),$0
+    )
+})
+}
+    
 open func inviteToGroup(convId: Data, memberIds: [Data])throws  -> [Data] {
     return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(self.uniffiClonePointer(),
@@ -761,6 +782,13 @@ open func inviteToGroup(convId: Data, memberIds: [Data])throws  -> [Data] {
         FfiConverterSequenceData.lower(memberIds),$0
     )
 })
+}
+    
+open func leaveGroup(convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_leave_group(self.uniffiClonePointer(),
+        FfiConverterData.lower(convId),$0
+    )
+}
 }
     
 open func listBlobs(limit: UInt32)throws  -> [FfiBlobRecord] {
@@ -869,6 +897,15 @@ open func removeDevice(deviceId: Data)throws  {try rustCallWithError(FfiConverte
 }
 }
     
+open func removeGroupMember(convId: Data, targetId: Data)throws  -> [Data] {
+    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_remove_group_member(self.uniffiClonePointer(),
+        FfiConverterData.lower(convId),
+        FfiConverterData.lower(targetId),$0
+    )
+})
+}
+    
 open func requestFileDownload(peerId: Data, blake3Hash: Data, fileName: String, sizeBytes: UInt64, totalChunks: UInt32, fileKey: Data, destDir: String)throws  -> String {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_file_download(self.uniffiClonePointer(),
@@ -889,13 +926,21 @@ open func requestMessageDownload(msgId: Data)throws  {try rustCallWithError(FfiC
     )
 }
 }
-
+    
 open func requestSync(peerId: Data, convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(self.uniffiClonePointer(),
         FfiConverterData.lower(peerId),
         FfiConverterData.lower(convId),$0
     )
 }
+}
+    
+open func rotateGroupKey(convId: Data)throws  -> UInt64 {
+    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_rotate_group_key(self.uniffiClonePointer(),
+        FfiConverterData.lower(convId),$0
+    )
+})
 }
     
 open func searchMessages(query: String, limit: UInt32)throws  -> [FfiSearchHit] {
@@ -941,11 +986,28 @@ open func sendText(convId: Data, text: String, replyTo: Data?, mentions: [Data])
 })
 }
     
+open func sendTyping(convId: Data, isTyping: Bool)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_send_typing(self.uniffiClonePointer(),
+        FfiConverterData.lower(convId),
+        FfiConverterBool.lower(isTyping),$0
+    )
+}
+}
+    
 open func setAutoClipboardSync(enabled: Bool) {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_auto_clipboard_sync(self.uniffiClonePointer(),
         FfiConverterBool.lower(enabled),$0
     )
 }
+}
+    
+open func setConversationPinned(convId: Data, pinned: Bool)throws  -> FfiConversationSummary {
+    return try  FfiConverterTypeFfiConversationSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_set_conversation_pinned(self.uniffiClonePointer(),
+        FfiConverterData.lower(convId),
+        FfiConverterBool.lower(pinned),$0
+    )
+})
 }
     
 open func setDeviceName(name: String?)throws  -> String {
@@ -955,7 +1017,7 @@ open func setDeviceName(name: String?)throws  -> String {
     )
 })
 }
-
+    
 open func shutdown() {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(self.uniffiClonePointer(),$0
     )
@@ -1529,7 +1591,7 @@ public struct FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer {
         return
             try FfiDeviceInfo(
                 deviceId: FfiConverterData.read(from: &buf), 
-                directChatId: FfiConverterData.read(from: &buf),
+                directChatId: FfiConverterData.read(from: &buf), 
                 shortFingerprint: FfiConverterString.read(from: &buf), 
                 nickname: FfiConverterString.read(from: &buf), 
                 trustLevel: FfiConverterUInt8.read(from: &buf), 
@@ -1765,7 +1827,7 @@ public struct FfiConverterTypeFfiMessageView: FfiConverterRustBuffer {
                 state: FfiConverterUInt8.read(from: &buf), 
                 isRecalled: FfiConverterBool.read(from: &buf), 
                 reactionsSummary: FfiConverterSequenceString.read(from: &buf), 
-                image: FfiConverterOptionTypeFfiImageAttachment.read(from: &buf),
+                image: FfiConverterOptionTypeFfiImageAttachment.read(from: &buf), 
                 file: FfiConverterOptionTypeFfiBlobRecord.read(from: &buf)
         )
     }
@@ -2039,6 +2101,8 @@ public enum FfiBlinkEvent {
     )
     case transferProgress(blake3Hash: Data, receivedChunks: UInt32, totalChunks: UInt32
     )
+    case typingIndicator(convId: Data, senderId: Data, isTyping: Bool
+    )
 }
 
 
@@ -2084,8 +2148,11 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         
         case 11: return .clipboardSynced(item: try FfiConverterTypeFfiClipboardItemRecord.read(from: &buf)
         )
-
+        
         case 12: return .transferProgress(blake3Hash: try FfiConverterData.read(from: &buf), receivedChunks: try FfiConverterUInt32.read(from: &buf), totalChunks: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 13: return .typingIndicator(convId: try FfiConverterData.read(from: &buf), senderId: try FfiConverterData.read(from: &buf), isTyping: try FfiConverterBool.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -2099,8 +2166,8 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         case let .deviceOffline(deviceId):
             writeInt(&buf, Int32(1))
             FfiConverterData.write(deviceId, into: &buf)
-
-
+            
+        
         case let .deviceDiscovered(device):
             writeInt(&buf, Int32(2))
             FfiConverterTypeFfiDeviceInfo.write(device, into: &buf)
@@ -2164,6 +2231,13 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
             FfiConverterData.write(blake3Hash, into: &buf)
             FfiConverterUInt32.write(receivedChunks, into: &buf)
             FfiConverterUInt32.write(totalChunks, into: &buf)
+            
+        
+        case let .typingIndicator(convId,senderId,isTyping):
+            writeInt(&buf, Int32(13))
+            FfiConverterData.write(convId, into: &buf)
+            FfiConverterData.write(senderId, into: &buf)
+            FfiConverterBool.write(isTyping, into: &buf)
             
         }
     }
@@ -2833,7 +2907,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob() != 14221) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message() != 55438) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_leave_group() != 7491) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_list_blobs() != 31432) {
@@ -2878,6 +2958,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device() != 46424) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_group_member() != 3766) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_file_download() != 6652) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2885,6 +2968,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync() != 44089) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key() != 11847) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_search_messages() != 32756) {
@@ -2902,7 +2988,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text() != 21073) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_send_typing() != 57786) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_auto_clipboard_sync() != 31143) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_conversation_pinned() != 38964) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name() != 48803) {

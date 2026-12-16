@@ -61,6 +61,7 @@ fun SettingsScreen(
     onSelectLocale: (BlinkLocale) -> Unit,
     onToggleAutoClipboard: (Boolean) -> Unit,
     onCopyFingerprint: () -> Unit,
+    onToggleKeepAlive: (Boolean) -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -408,6 +409,39 @@ fun SettingsScreen(
                         Switch(
                             checked = state.autoClipboardSync,
                             onCheckedChange = onToggleAutoClipboard,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = palette.onPrimary,
+                                checkedTrackColor = palette.primary,
+                            ),
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        color = palette.outlineVariant,
+                    )
+
+                    // Background Keep-Alive Foreground Service Switch (opt-in)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.settingsKeepAlive,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.onSurface,
+                            )
+                            Text(
+                                text = strings.settingsKeepAliveDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = state.keepAliveEnabled,
+                            onCheckedChange = onToggleKeepAlive,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = palette.onPrimary,
                                 checkedTrackColor = palette.primary,

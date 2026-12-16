@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.blinkim.android.ConversationType
 import dev.blinkim.android.groupInviteCandidates
 import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.icons.BlinkIcons
@@ -276,6 +277,204 @@ internal fun DeleteConversationDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel) { Text(strings.actionCancel, color = palette.onSurfaceVariant) }
+        },
+    )
+}
+
+@Composable
+internal fun ConversationPickerDialog(
+    title: String,
+    conversations: List<FfiConversationSummary>,
+    onDismiss: () -> Unit,
+    onSelect: (ByteArray) -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surfaceHigh,
+        title = { Text(title, style = MaterialTheme.typography.titleMedium, color = palette.onSurface) },
+        text = {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(conversations, key = { it.convId.toHexPrefix(it.convId.size) }) { conv ->
+                    val icon = when (conv.convType) {
+                        ConversationType.SELF_CLUSTER -> BlinkIcons.Bookmark
+                        ConversationType.GROUP -> BlinkIcons.Users
+                        else -> BlinkIcons.User
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelect(conv.convId) }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(icon, null, tint = palette.primary, modifier = Modifier.size(20.dp))
+                        Text(
+                            text = conv.title,
+                            modifier = Modifier.weight(1f),
+                            color = palette.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (conv.pinned) {
+                            Icon(BlinkIcons.Pin, null, tint = palette.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.actionCancel, color = palette.onSurfaceVariant) }
+        },
+    )
+}
+
+@Composable
+internal fun GroupMembersDialog(
+    group: FfiConversationSummary,
+    devices: List<FfiDeviceInfo>,
+    selfId: ByteArray,
+    selfName: String,
+    loadMembers: suspend (ByteArray) -> List<ByteArray>?,
+    onDismiss: () -> Unit,
+    onInvite: () -> Unit,
+    onRemoveMember: (ByteArray) -> Unit,
+    onRotateKey: () -> Unit,
+    onLeaveGroup: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    val groupKey = group.convId.toHexPrefix(group.convId.size)
+    var members by remember(groupKey, group.currentEpoch) { mutableStateOf<List<ByteArray>?>(null) }
+    var confirmLeave by remember { mutableStateOf(false) }
+
+    LaunchedEffect(groupKey, group.currentEpoch) {
+        members = loadMembers(group.convId)
+    }
+
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            containerColor = palette.surfaceHigh,
+            title = { Text(strings.actionLeaveGroup, color = palette.onSurface) },
+            text = { Text(strings.confirmLeaveGroupInfo, color = palette.onSurfaceVariant) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmLeave = false
+                        onDismiss()
+                        onLeaveGroup()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text(strings.actionLeaveGroup) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLeave = false }) {
+                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                }
+            },
+        )
+        return
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surfaceHigh,
+        title = { Text(strings.dialogGroupMembersTitle, style = MaterialTheme.typography.titleMedium, color = palette.onSurface) },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "${group.title} · Epoch ${group.currentEpoch}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val list = members
+                if (list == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                        items(list, key = { it.toHexPrefix(it.size) }) { memberId ->
+                            val isSelf = memberId.contentEquals(selfId)
+                            val device = devices.firstOrNull { it.deviceId.contentEquals(memberId) }
+                            val label = if (isSelf) {
+                                selfName.ifBlank { strings.badgeSelf }
+                            } else {
+                                device?.nickname?.ifBlank { device.shortFingerprint } ?: memberId.toHexPrefix(6).uppercase()
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(BlinkIcons.User, null, tint = palette.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(label, color = palette.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        device?.shortFingerprint ?: memberId.toHexPrefix(6).uppercase(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.onSurfaceVariant,
+                                    )
+                                }
+                                if (isSelf) {
+                                    Text(strings.badgeSelf, style = MaterialTheme.typography.labelSmall, color = palette.primary)
+                                } else {
+                                    TextButton(onClick = {
+                                        members = list.filterNot { it.contentEquals(memberId) }
+                                        onRemoveMember(memberId)
+                                    }) {
+                                        Text(strings.actionRemoveMember, color = palette.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = palette.outlineVariant)
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onInvite()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(BlinkIcons.UserPlus, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.inviteDevices)
+                }
+                OutlinedButton(
+                    onClick = onRotateKey,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(BlinkIcons.RefreshCw, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.actionRotateKey)
+                }
+                OutlinedButton(
+                    onClick = { confirmLeave = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
+                ) {
+                    Icon(BlinkIcons.ArrowLeft, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.actionLeaveGroup)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.actionCancel, color = palette.onSurfaceVariant) }
         },
     )
 }

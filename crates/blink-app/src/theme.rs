@@ -34,6 +34,29 @@ impl DshAccent {
         }
     }
 
+    pub fn id(self) -> &'static str {
+        match self {
+            DshAccent::Mist => "mist",
+            DshAccent::Daiqing => "daiqing",
+            DshAccent::Dusk => "dusk",
+            DshAccent::Turquoise => "turquoise",
+            DshAccent::Amber => "amber",
+            DshAccent::Graphite => "graphite",
+        }
+    }
+
+    pub fn from_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "mist" => Some(DshAccent::Mist),
+            "daiqing" => Some(DshAccent::Daiqing),
+            "dusk" => Some(DshAccent::Dusk),
+            "turquoise" => Some(DshAccent::Turquoise),
+            "amber" => Some(DshAccent::Amber),
+            "graphite" => Some(DshAccent::Graphite),
+            _ => None,
+        }
+    }
+
     pub fn swatch_color(self, dark: bool) -> Color {
         let hex = match (self, dark) {
             (DshAccent::Mist, false) => 0x4B67B4,

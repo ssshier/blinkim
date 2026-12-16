@@ -685,6 +685,19 @@ pub enum ControlFrame {
         new_hlc: HlcTimestamp,
         signature: Vec<u8>,
     },
+    GroupMemberLeft {
+        conv_id: ConversationId,
+        sender_id: DeviceId,
+        #[serde(default)]
+        signature: Vec<u8>,
+    },
+    GroupMemberRemoved {
+        conv_id: ConversationId,
+        sender_id: DeviceId,
+        target_id: DeviceId,
+        #[serde(default)]
+        signature: Vec<u8>,
+    },
 }
 
 /// Signed & encrypted message envelope transmitted over Message/Clipboard stream.
@@ -767,6 +780,11 @@ pub enum BlinkEvent {
         blake3_hash: [u8; 32],
         received_chunks: u32,
         total_chunks: u32,
+    },
+    TypingIndicator {
+        conv_id: ConversationId,
+        sender_id: DeviceId,
+        is_typing: bool,
     },
 }
 

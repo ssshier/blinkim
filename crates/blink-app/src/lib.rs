@@ -2,6 +2,8 @@
 //! **BlinkIM — Floating Mist Glass** design system
 //! on top of `cpui 0.3` + unified Lucide icons + `blink-sdk` + `blink-i18n`.
 
+mod desktop_os;
+mod desktop_prefs;
 mod dialogs;
 mod icons;
 mod palette;
@@ -15,17 +17,48 @@ pub use theme::DshAccent;
 use blink_core::{BlinkError, BlinkResult};
 use blink_i18n::{I18n, Locale};
 use blink_sdk::BlinkConfig;
-use cpui::{App, Options, Shortcut, Ui};
+use cpui::{App, AppControl, Attention, Options, Shortcut, Ui, Window};
 use icons::BlinkIcon;
 use state::{open_in_file_manager, read_system_clipboard_files, UiActions};
 use theme::{dsh_theme, DshPalette};
 
 impl App for BlinkApp {
+    fn update(&mut self, app: &mut AppControl<'_>) {
+        self.ensure_event_waker(app.waker());
+        if app.windows().is_empty() {
+            self.window_focused = false;
+            self.drain_events();
+            if app.reopened() {
+                app.open_window(Window::named("main"), self.window_options());
+            } else if !(cfg!(target_os = "macos") && self.close_to_background) {
+                app.quit();
+            }
+        } else if app.reopened() {
+            if let Some(&w) = app.windows().first() {
+                app.show_window(w);
+                app.focus_window(w);
+            }
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui<'_>) {
+        let focused = ui.window_focused();
+        if focused && !self.window_focused {
+            self.window_focused = true;
+            self.pending_attention = false;
+            ui.cancel_attention();
+            self.mark_active_conversation_read();
+        } else {
+            self.window_focused = focused;
+        }
         // Ensure background BlinkEvents immediately wake cpui to repaint without user interaction
-        self.ensure_event_waker(ui);
+        self.ensure_event_waker(ui.waker());
         // Real-time event-driven refresh from BlinkClient broadcast channel
         self.drain_events();
+
+        if let Some(remaining) = self.prune_expired_typing(std::time::Instant::now()) {
+            ui.request_repaint_after(remaining);
+        }
 
         let open_palette = ui.shortcut_pressed(Shortcut::command('k'));
 
@@ -327,14 +360,57 @@ impl App for BlinkApp {
 
         // Apply deferred UI actions
         self.apply_actions(ui, act);
+
+        // Keep Dock/taskbar unread badge and attention request in sync.
+        let unread = self.total_unread_count();
+        if self.last_badge_count != Some(unread) {
+            self.last_badge_count = Some(unread);
+            if unread > 0 {
+                ui.set_badge(unread);
+            } else {
+                ui.clear_badge();
+            }
+        }
+        if self.pending_attention && !self.window_focused {
+            self.pending_attention = false;
+            ui.request_attention(Attention::Informational);
+        }
     }
 }
 
 impl BlinkApp {
+    fn window_options(&self) -> Options {
+        let opts = Options::new("BlinkIM")
+            .size(1240, 780)
+            .min_size(860, 580)
+            .locale(to_cpui_locale(self.i18n.locale()))
+            .theme(dsh_theme(self.dark_mode, self.accent));
+        #[cfg(target_os = "windows")]
+        let opts = opts.icon(application_icon().clone());
+        #[cfg(target_os = "macos")]
+        let opts = opts.integrated_title_bar(true);
+        #[cfg(not(target_os = "macos"))]
+        let opts = opts.decorations(false);
+        opts
+    }
+
     fn apply_actions(&mut self, ui: &mut Ui<'_>, act: UiActions) {
         if let Some(cid) = act.select_conv {
-            self.active_conv = Some(cid);
+            self.select_conversation(cid);
             self.refresh();
+        }
+        if let Some((cid, pinned)) = act.toggle_pin_conv {
+            match self.client.set_conversation_pinned(cid, pinned) {
+                Ok(_) => {
+                    self.toast_msg = Some(self.i18n.t(if pinned {
+                        "toast-conv-pinned"
+                    } else {
+                        "toast-conv-unpinned"
+                    }));
+                    self.refresh();
+                }
+                Err(e) => self.toast_msg = Some(format!("Pin failed: {e}")),
+            }
         }
         if let Some(cid) = act.delete_conv {
             let is_group = self
@@ -347,11 +423,16 @@ impl BlinkApp {
                 Ok(_) => {
                     self.conv_scroll.remove(&cid);
                     self.pending_attachments.remove(&cid);
+                    self.typing_peers.remove(&cid);
+                    if self.drafts.remove(&cid).is_some() {
+                        self.save_prefs();
+                    }
                     if self.scroll_to_bottom_conv == Some(cid) {
                         self.scroll_to_bottom_conv = None;
                     }
                     if self.active_conv == Some(cid) {
                         self.active_conv = None;
+                        self.composer_text.clear();
                     }
                     self.toast_msg = Some(if is_group {
                         self.i18n.t("toast-group-deleted")
@@ -365,9 +446,58 @@ impl BlinkApp {
                 }
             }
         }
+        if let Some(cid) = act.leave_group {
+            match self.client.leave_group(cid) {
+                Ok(_) => {
+                    self.conv_scroll.remove(&cid);
+                    self.pending_attachments.remove(&cid);
+                    self.typing_peers.remove(&cid);
+                    if self.drafts.remove(&cid).is_some() {
+                        self.save_prefs();
+                    }
+                    if self.active_conv == Some(cid) {
+                        self.active_conv = None;
+                        self.composer_text.clear();
+                    }
+                    self.toast_msg = Some(self.i18n.t("toast-group-left"));
+                    self.refresh();
+                }
+                Err(e) => self.toast_msg = Some(format!("Leave group failed: {e}")),
+            }
+        }
+        if let Some(cid) = act.rotate_group_key {
+            match self.client.rotate_group_key(cid) {
+                Ok(_) => {
+                    self.toast_msg = Some(self.i18n.t("toast-key-rotated"));
+                    self.refresh();
+                }
+                Err(e) => self.toast_msg = Some(format!("Rotate key failed: {e}")),
+            }
+        }
+        if let Some((cid, target_id)) = act.remove_group_member {
+            match self.client.remove_group_member(cid, target_id) {
+                Ok(_) => {
+                    self.toast_msg = Some(self.i18n.t("toast-member-removed"));
+                    self.refresh();
+                }
+                Err(e) => self.toast_msg = Some(format!("Remove member failed: {e}")),
+            }
+        }
+        if let Some((mid, target_conv)) = act.forward_msg_to {
+            match self.client.forward_message(mid, target_conv) {
+                Ok(_) => {
+                    self.select_conversation(target_conv);
+                    self.request_scroll_to_bottom(target_conv);
+                    self.nav = NavView::Chat;
+                    self.toast_msg = Some(self.i18n.t("toast-forwarded"));
+                    self.refresh();
+                }
+                Err(e) => self.toast_msg = Some(format!("Forward failed: {e}")),
+            }
+        }
         if let Some(pid) = act.open_peer_chat {
             if let Ok(c) = self.client.open_direct_chat(pid) {
-                self.active_conv = Some(c.conv_id);
+                self.select_conversation(c.conv_id);
                 self.nav = NavView::Chat;
                 self.refresh();
             }
@@ -459,11 +589,13 @@ impl BlinkApp {
             if !pasted_files.is_empty() {
                 // Undo any bare filename text inserted by OS pasteboard alongside file URLs
                 self.composer_text = prev_composer;
+                self.sync_active_draft();
                 for path in pasted_files {
                     self.stage_file(path);
                 }
             } else if let Some(png_bytes) = clip_image_png.filter(|b| !b.is_empty()) {
                 self.composer_text = prev_composer;
+                self.sync_active_draft();
                 self.stage_pasted_image(&png_bytes);
             }
         }
@@ -553,17 +685,49 @@ impl BlinkApp {
             if self.dark_mode != dark {
                 self.dark_mode = dark;
                 ui.set_theme(dsh_theme(dark, self.accent));
+                self.save_prefs();
             }
         }
         if let Some(acc) = act.set_accent {
             if self.accent != acc {
                 self.accent = acc;
                 ui.set_theme(dsh_theme(self.dark_mode, acc));
+                self.save_prefs();
             }
         }
         if let Some(loc) = act.set_locale {
             self.i18n = I18n::new(loc);
             ui.set_locale(to_cpui_locale(loc));
+            self.save_prefs();
+        }
+        if let Some(enabled) = act.set_auto_sync_clip {
+            self.auto_sync_clip = enabled;
+            self.client.set_auto_clipboard_sync(enabled);
+            self.save_prefs();
+        }
+        if let Some(enabled) = act.set_notifications {
+            self.notifications_enabled = enabled;
+            self.save_prefs();
+        }
+        if let Some(enabled) = act.set_close_to_bg {
+            self.close_to_background = enabled;
+            self.save_prefs();
+        }
+        if let Some(enabled) = act.set_launch_at_login {
+            let res = if self.prefs_file.is_some() {
+                desktop_os::set_launch_at_login(enabled)
+            } else {
+                Ok(())
+            };
+            match res {
+                Ok(()) => {
+                    self.launch_at_login = enabled;
+                    self.save_prefs();
+                }
+                Err(e) => {
+                    self.toast_msg = Some(format!("{}: {e}", self.i18n.t("toast-launch-login-failed")));
+                }
+            }
         }
         if let Some(p) = act.open_path {
             open_in_file_manager(&p);
@@ -617,17 +781,7 @@ fn application_icon() -> &'static cpui::Bitmap {
 
 pub fn run_desktop_app(config: BlinkConfig) -> BlinkResult<()> {
     let app = BlinkApp::initialize(config)?;
-    let opts = Options::new("BlinkIM")
-        .size(1240, 780)
-        .min_size(860, 580)
-        .locale(to_cpui_locale(app.i18n.locale()))
-        .theme(dsh_theme(false, DshAccent::Mist));
-    #[cfg(target_os = "windows")]
-    let opts = opts.icon(application_icon().clone());
-    #[cfg(target_os = "macos")]
-    let opts = opts.integrated_title_bar(true);
-    #[cfg(not(target_os = "macos"))]
-    let opts = opts.decorations(false);
+    let opts = app.window_options();
     cpui::run(opts, app).map_err(|e| BlinkError::Internal(format!("cpui run failed: {e}")))
 }
 

@@ -1,8 +1,10 @@
 package dev.blinkim.android.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +78,7 @@ fun ChatListScreen(
     onFilterChange: (ChatFilter) -> Unit,
     onCreateGroup: (String, List<ByteArray>) -> Unit,
     onConnectManual: (String) -> Unit,
+    onTogglePinConversation: (FfiConversationSummary, Boolean) -> Unit = { _, _ -> },
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -253,15 +258,35 @@ fun ChatListScreen(
                         } else {
                             state.drafts[convKey]
                         }
-                        ConversationRow(
-                            conv = conv,
-                            hasOnlinePeer = state.isPeerOnline(conv.convId),
-                            draft = draft,
-                            onClick = {
-                                if (revealedId != null) revealedId = null
-                                else onOpenConversation(conv.convId)
-                            },
-                        )
+                        var showMenu by remember(convKey) { mutableStateOf(false) }
+                        Box {
+                            ConversationRow(
+                                conv = conv,
+                                hasOnlinePeer = state.isPeerOnline(conv.convId),
+                                draft = draft,
+                                onClick = {
+                                    if (revealedId != null) revealedId = null
+                                    else onOpenConversation(conv.convId)
+                                },
+                                onLongClick = if (conv.convType != ConversationType.SELF_CLUSTER) {
+                                    { showMenu = true }
+                                } else null,
+                            )
+                            DropdownMenu(
+                                expanded = showMenu,
+                                onDismissRequest = { showMenu = false },
+                                containerColor = palette.surfaceHigh,
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (conv.pinned) strings.actionUnpinConversation else strings.actionPinConversation) },
+                                    leadingIcon = { Icon(BlinkIcons.Pin, null, tint = palette.primary) },
+                                    onClick = {
+                                        showMenu = false
+                                        onTogglePinConversation(conv, !conv.pinned)
+                                    },
+                                )
+                            }
+                        }
                     }
                     if (index < filteredConversations.lastIndex) {
                         HorizontalDivider(
@@ -294,12 +319,14 @@ fun ChatListScreen(
 private val AvatarSize = 44.dp
 private val AvatarGap = 12.dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConversationRow(
     conv: FfiConversationSummary,
     hasOnlinePeer: Boolean,
     draft: String? = null,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -309,7 +336,7 @@ private fun ConversationRow(
 
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AvatarGap),

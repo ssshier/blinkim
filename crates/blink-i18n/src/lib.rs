@@ -28,6 +28,16 @@ impl Locale {
         }
     }
 
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        match tag.trim() {
+            "zh-CN" | "zh_CN" | "zh" => Some(Locale::ZhCn),
+            "en-US" | "en_US" | "en" => Some(Locale::EnUs),
+            "ja-JP" | "ja_JP" | "ja" => Some(Locale::JaJp),
+            "ko-KR" | "ko_KR" | "ko" => Some(Locale::KoKr),
+            _ => None,
+        }
+    }
+
     pub fn native_name(self) -> &'static str {
         match self {
             Locale::ZhCn => "简体中文",

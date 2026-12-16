@@ -122,7 +122,13 @@ pub(crate) fn update_transfer_stat(
 #[derive(Default)]
 pub(crate) struct UiActions {
     pub select_conv: Option<ConversationId>,
+    pub toggle_pin_conv: Option<(ConversationId, bool)>,
     pub delete_conv: Option<ConversationId>,
+    pub leave_group: Option<ConversationId>,
+    pub rotate_group_key: Option<ConversationId>,
+    pub remove_group_member: Option<(ConversationId, DeviceId)>,
+    pub open_forward_msg: Option<MessageId>,
+    pub forward_msg_to: Option<(MessageId, ConversationId)>,
     pub open_peer_chat: Option<DeviceId>,
     pub remove_device: Option<DeviceId>,
     pub start_pair_peer: Option<DeviceId>,
@@ -145,6 +151,10 @@ pub(crate) struct UiActions {
     pub set_dark_mode: Option<bool>,
     pub set_accent: Option<DshAccent>,
     pub set_locale: Option<Locale>,
+    pub set_auto_sync_clip: Option<bool>,
+    pub set_notifications: Option<bool>,
+    pub set_close_to_bg: Option<bool>,
+    pub set_launch_at_login: Option<bool>,
     pub connect_manual: bool,
     pub clear_toast: bool,
     pub open_path: Option<std::path::PathBuf>,
@@ -195,6 +205,19 @@ pub struct BlinkApp {
     pub transfer_stats: std::collections::HashMap<[u8; 32], TransferStat>,
     pub active_downloads: std::collections::HashSet<[u8; 32]>,
     pub preview_image: Option<ImagePreviewState>,
+    pub preview_zoom: f32,
+    pub forward_msg_id: Option<MessageId>,
+    pub(crate) prefs_file: Option<std::path::PathBuf>,
+    pub notifications_enabled: bool,
+    pub close_to_background: bool,
+    pub launch_at_login: bool,
+    pub drafts: std::collections::HashMap<ConversationId, String>,
+    pub(crate) typing_peers:
+        std::collections::HashMap<ConversationId, std::collections::HashMap<DeviceId, Instant>>,
+    pub(crate) last_typing_sent: Option<(ConversationId, Instant)>,
+    pub(crate) window_focused: bool,
+    pub(crate) last_badge_count: Option<u32>,
+    pub(crate) pending_attention: bool,
     pub(crate) waker_started: bool,
     pub(crate) conv_scroll: std::collections::HashMap<ConversationId, SavedScroll>,
     pub(crate) scroll_to_bottom_conv: Option<ConversationId>,
@@ -217,29 +240,38 @@ impl BlinkApp {
 
     pub fn initialize(config: BlinkConfig) -> BlinkResult<Self> {
         let is_memory = config.data_dir == ":memory:";
+        let prefs_file = crate::desktop_prefs::prefs_path(&config.data_dir);
+        let prefs = crate::desktop_prefs::DesktopPrefs::load(prefs_file.as_deref());
         let adapters: Arc<dyn PlatformAdapters> = if is_memory {
             Arc::new(MemoryAdapters::default())
         } else {
             Arc::new(DesktopAdapters::new(&config.data_dir))
         };
         let client = BlinkClient::start(config, adapters)?;
+        if prefs.auto_sync_clip {
+            client.set_auto_clipboard_sync(true);
+        }
 
         let event_rx = client.subscribe_channel();
         let conversations = client.list_conversations()?;
         let active_conv = conversations.first().map(|c| c.conv_id);
+        let drafts = prefs.parsed_drafts();
+        let composer_text = active_conv
+            .and_then(|cid| drafts.get(&cid).cloned())
+            .unwrap_or_default();
         let mut app = Self {
             device_name_input: client.device_name(),
             client,
             event_rx,
-            i18n: I18n::new(Locale::ZhCn),
+            i18n: I18n::new(prefs.parsed_locale()),
             nav: NavView::Chat,
             drawer_open: true,
             drawer_tab: DrawerTab::Files,
             clip_filter: ClipFilter::All,
             settings_tab: SettingsTab::Appearance,
-            dark_mode: false,
-            accent: DshAccent::Mist,
-            auto_sync_clip: false,
+            dark_mode: prefs.dark_mode,
+            accent: prefs.parsed_accent(),
+            auto_sync_clip: prefs.auto_sync_clip,
             pending_clip: None,
             active_conv,
             conversations,
@@ -248,7 +280,7 @@ impl BlinkApp {
             blobs: Vec::new(),
             clipboard_items: Vec::new(),
             active_members: Vec::new(),
-            composer_text: String::new(),
+            composer_text,
             pending_attachments: std::collections::HashMap::new(),
             search_query: String::new(),
             clip_search_query: String::new(),
@@ -267,6 +299,18 @@ impl BlinkApp {
             transfer_stats: std::collections::HashMap::new(),
             active_downloads: std::collections::HashSet::new(),
             preview_image: None,
+            preview_zoom: 1.0,
+            forward_msg_id: None,
+            prefs_file,
+            notifications_enabled: prefs.notifications_enabled,
+            close_to_background: cfg!(target_os = "macos") && prefs.close_to_background,
+            launch_at_login: prefs.launch_at_login,
+            drafts,
+            typing_peers: std::collections::HashMap::new(),
+            last_typing_sent: None,
+            window_focused: true,
+            last_badge_count: None,
+            pending_attention: false,
             waker_started: false,
             conv_scroll: std::collections::HashMap::new(),
             scroll_to_bottom_conv: None,
@@ -285,6 +329,8 @@ impl BlinkApp {
         let mut need_devices = false;
         let mut need_blobs = false;
         let mut need_clipboard = false;
+        let mut pending_notifs: Vec<(ConversationId, DeviceId, String)> = Vec::new();
+        let self_id = self.client.self_device_id();
         loop {
             match self.event_rx.try_recv() {
                 Ok(ev) => {
@@ -292,10 +338,7 @@ impl BlinkApp {
                     match ev {
                         BlinkEvent::DeviceDiscovered(dev) => {
                             need_devices = true;
-                            let chat = ConversationId::direct_chat(
-                                self.client.self_device_id(),
-                                dev.device_id,
-                            );
+                            let chat = ConversationId::direct_chat(self_id, dev.device_id);
                             need_convs |= self
                                 .conversations
                                 .iter()
@@ -338,15 +381,13 @@ impl BlinkApp {
                                 self.pairing_target = None;
                                 self.pairing_pin_display.clear();
                                 self.pairing_pin_input.clear();
-                                self.active_conv = Some(match trust_level {
+                                let target = match trust_level {
                                     blink_core::TrustLevel::SelfCluster => {
                                         self.client.self_conversation_id()
                                     }
-                                    _ => ConversationId::direct_chat(
-                                        self.client.self_device_id(),
-                                        device_id,
-                                    ),
-                                });
+                                    _ => ConversationId::direct_chat(self_id, device_id),
+                                };
+                                self.select_conversation(target);
                                 self.nav = NavView::Chat;
                                 self.toast_msg = Some(match trust_level {
                                     blink_core::TrustLevel::SelfCluster => {
@@ -362,13 +403,28 @@ impl BlinkApp {
                         }
                         BlinkEvent::ConversationDeleted(cid) => {
                             self.conv_scroll.remove(&cid);
+                            self.pending_attachments.remove(&cid);
+                            self.typing_peers.remove(&cid);
+                            if self.drafts.remove(&cid).is_some() {
+                                self.save_prefs();
+                            }
                             if self.scroll_to_bottom_conv == Some(cid) {
                                 self.scroll_to_bottom_conv = None;
+                            }
+                            if self.active_conv == Some(cid) {
+                                self.active_conv = None;
+                                self.composer_text.clear();
                             }
                             need_convs = true;
                             need_msgs = true;
                         }
                         BlinkEvent::MessageReceived(msg) => {
+                            if let Some(peers) = self.typing_peers.get_mut(&msg.conv_id) {
+                                peers.remove(&msg.sender_id);
+                                if peers.is_empty() {
+                                    self.typing_peers.remove(&msg.conv_id);
+                                }
+                            }
                             need_convs = true;
                             if self.active_conv == Some(msg.conv_id) {
                                 need_msgs = true;
@@ -380,6 +436,47 @@ impl BlinkApp {
                                     | MessageBody::Clipboard { .. }
                             ) {
                                 need_blobs = true;
+                            }
+                            if msg.sender_id != self_id
+                                && !matches!(
+                                    msg.body,
+                                    MessageBody::System { .. } | MessageBody::Recalled
+                                )
+                            {
+                                let viewing = self.window_focused
+                                    && self.nav == NavView::Chat
+                                    && self.active_conv == Some(msg.conv_id);
+                                if !viewing {
+                                    if !self.window_focused {
+                                        self.pending_attention = true;
+                                    }
+                                    if self.notifications_enabled && self.prefs_file.is_some() {
+                                        pending_notifs.push((
+                                            msg.conv_id,
+                                            msg.sender_id,
+                                            notification_preview(&msg.body),
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                        BlinkEvent::TypingIndicator {
+                            conv_id,
+                            sender_id,
+                            is_typing,
+                        } => {
+                            if sender_id != self_id {
+                                if is_typing {
+                                    self.typing_peers
+                                        .entry(conv_id)
+                                        .or_default()
+                                        .insert(sender_id, Instant::now() + Duration::from_secs(4));
+                                } else if let Some(peers) = self.typing_peers.get_mut(&conv_id) {
+                                    peers.remove(&sender_id);
+                                    if peers.is_empty() {
+                                        self.typing_peers.remove(&conv_id);
+                                    }
+                                }
                             }
                         }
                         BlinkEvent::MessageStateChanged { conv_id, .. }
@@ -438,6 +535,18 @@ impl BlinkApp {
                 need_clipboard,
             );
         }
+        for (conv_id, sender_id, body) in pending_notifs {
+            let muted = self
+                .conversations
+                .iter()
+                .find(|c| c.conv_id == conv_id)
+                .map(|c| c.muted)
+                .unwrap_or(false);
+            if !muted {
+                let title = self.notification_title_for(conv_id, sender_id);
+                crate::desktop_os::send_os_notification(&title, &body);
+            }
+        }
         dirty
     }
 
@@ -463,6 +572,10 @@ impl BlinkApp {
                 .unwrap_or(false)
             {
                 self.active_conv = self.conversations.first().map(|c| c.conv_id);
+                self.composer_text = self
+                    .active_conv
+                    .and_then(|id| self.drafts.get(&id).cloned())
+                    .unwrap_or_default();
                 msgs = true;
             }
         }
@@ -498,9 +611,141 @@ impl BlinkApp {
         }
     }
 
+    pub(crate) fn save_prefs(&self) {
+        let prefs = crate::desktop_prefs::DesktopPrefs {
+            dark_mode: self.dark_mode,
+            accent: self.accent.id().to_string(),
+            locale: self.i18n.locale().tag().to_string(),
+            auto_sync_clip: self.auto_sync_clip,
+            notifications_enabled: self.notifications_enabled,
+            close_to_background: self.close_to_background,
+            launch_at_login: self.launch_at_login,
+            drafts: crate::desktop_prefs::DesktopPrefs::encode_drafts(&self.drafts),
+        };
+        prefs.save(self.prefs_file.as_deref());
+    }
+
+    pub(crate) fn select_conversation(&mut self, conv_id: ConversationId) {
+        if self.active_conv == Some(conv_id) {
+            return;
+        }
+        self.sync_active_draft();
+        self.stop_typing_if_needed();
+        self.active_conv = Some(conv_id);
+        self.composer_text = self.drafts.get(&conv_id).cloned().unwrap_or_default();
+        self.reply_to = None;
+        self.pending_clip = None;
+    }
+
+    pub(crate) fn sync_active_draft(&mut self) {
+        let Some(cid) = self.active_conv else {
+            return;
+        };
+        let changed = match crate::desktop_prefs::normalize_draft(&self.composer_text) {
+            Some(val) => {
+                let diff = self.drafts.get(&cid).map(|s| s != &val).unwrap_or(true);
+                if diff {
+                    self.drafts.insert(cid, val);
+                }
+                diff
+            }
+            None => self.drafts.remove(&cid).is_some(),
+        };
+        if changed {
+            self.save_prefs();
+        }
+    }
+
+    pub(crate) fn notify_typing_activity(&mut self) {
+        let Some(cid) = self.active_conv else {
+            return;
+        };
+        if self
+            .conversations
+            .iter()
+            .any(|c| c.conv_id == cid && c.conv_type == blink_core::ConversationType::SelfCluster)
+        {
+            return;
+        }
+        if self.composer_text.trim().is_empty() {
+            self.stop_typing_if_needed();
+            return;
+        }
+        let now = Instant::now();
+        let should_send = match self.last_typing_sent {
+            Some((prev, at)) if prev == cid => {
+                now.saturating_duration_since(at) >= Duration::from_secs(2)
+            }
+            _ => true,
+        };
+        if should_send {
+            self.last_typing_sent = Some((cid, now));
+            let _ = self.client.send_typing(cid, true);
+        }
+    }
+
+    pub(crate) fn stop_typing_if_needed(&mut self) {
+        if let Some((cid, _)) = self.last_typing_sent.take() {
+            let _ = self.client.send_typing(cid, false);
+        }
+    }
+
+    pub(crate) fn prune_expired_typing(&mut self, now: Instant) -> Option<Duration> {
+        let mut earliest: Option<Duration> = None;
+        self.typing_peers.retain(|_, peers| {
+            peers.retain(|_, deadline| {
+                if *deadline <= now {
+                    return false;
+                }
+                let rem = deadline.saturating_duration_since(now);
+                earliest = Some(match earliest {
+                    Some(cur) => cur.min(rem),
+                    None => rem,
+                });
+                true
+            });
+            !peers.is_empty()
+        });
+        earliest
+    }
+
+    pub(crate) fn is_conv_typing(&self, conv_id: ConversationId) -> bool {
+        self.typing_peers
+            .get(&conv_id)
+            .is_some_and(|peers| !peers.is_empty())
+    }
+
+    pub(crate) fn total_unread_count(&self) -> u32 {
+        self.conversations
+            .iter()
+            .filter(|c| !c.muted)
+            .map(|c| c.unread_count)
+            .sum()
+    }
+
+    pub(crate) fn notification_title_for(
+        &self,
+        conv_id: ConversationId,
+        sender_id: DeviceId,
+    ) -> String {
+        let sender_name = self
+            .discovered_devices
+            .iter()
+            .find(|d| d.device_id == sender_id)
+            .map(|d| d.nickname.clone())
+            .unwrap_or_else(|| sender_id.short_fingerprint());
+        match self.conversations.iter().find(|c| c.conv_id == conv_id) {
+            Some(conv) if conv.conv_type == blink_core::ConversationType::Group => {
+                format!("{} · {}", conv.title, sender_name)
+            }
+            Some(conv) if !conv.title.is_empty() => conv.title.clone(),
+            _ => sender_name,
+        }
+    }
+
     /// Automatically clears unread badge when the user is viewing the active conversation.
     pub(crate) fn mark_active_conversation_read(&mut self) {
-        if self.nav != NavView::Chat {
+        if !self.window_focused || self.nav != NavView::Chat {
             return;
         }
         let Some(cid) = self.active_conv else {
@@ -523,12 +768,11 @@ impl BlinkApp {
     }
 
     /// Spawns a single background listener that wakes `cpui` immediately whenever a `BlinkEvent` arrives.
-    pub(crate) fn ensure_event_waker(&mut self, ui: &cpui::Ui<'_>) {
+    pub(crate) fn ensure_event_waker(&mut self, waker: cpui::Waker) {
         if self.waker_started {
             return;
         }
         self.waker_started = true;
-        let waker = ui.waker();
         let mut rx = self.client.subscribe_channel();
         std::thread::Builder::new()
             .name("blink-ui-waker".into())
@@ -589,6 +833,8 @@ impl BlinkApp {
             }
             self.composer_text.clear();
             self.reply_to = None;
+            self.sync_active_draft();
+            self.stop_typing_if_needed();
             if sent {
                 self.request_scroll_to_bottom(cid);
             }
@@ -697,10 +943,27 @@ fn decode_bitmap_from_bytes(bytes: &[u8]) -> Option<cpui::Bitmap> {
     if let Ok(bmp) = cpui::Bitmap::from_jpeg(bytes) {
         return Some(bmp);
     }
+    if bytes.starts_with(b"GIF8") {
+        if let Some(bmp) = decode_gif_first_frame(bytes) {
+            return Some(bmp);
+        }
+    }
     let dyn_img = image::load_from_memory(bytes).ok()?;
     let rgba = dyn_img.to_rgba8();
     let (w, h) = rgba.dimensions();
     cpui::Bitmap::from_rgba(w, h, rgba.into_raw())
+}
+
+fn decode_gif_first_frame(bytes: &[u8]) -> Option<cpui::Bitmap> {
+    let mut opts = gif::DecodeOptions::new();
+    opts.set_color_output(gif::ColorOutput::RGBA);
+    let mut decoder = opts.read_info(std::io::Cursor::new(bytes)).ok()?;
+    let frame = decoder.read_next_frame().ok()??;
+    let (w, h) = (frame.width as u32, frame.height as u32);
+    if w == 0 || h == 0 {
+        return None;
+    }
+    cpui::Bitmap::from_rgba(w, h, frame.buffer.to_vec())
 }
 
 pub(crate) fn fit_image_size(src_w: u32, src_h: u32, max_w: f32, max_h: f32) -> (f32, f32) {
@@ -712,6 +975,23 @@ pub(crate) fn fit_image_size(src_w: u32, src_h: u32, max_w: f32, max_h: f32) -> 
         (src_w as f32 * scale).round().max(1.0),
         (src_h as f32 * scale).round().max(1.0),
     )
+}
+
+fn notification_preview(body: &MessageBody) -> String {
+    match body {
+        MessageBody::Text { text, .. } => text.clone(),
+        MessageBody::Image { file_name, .. } => format!("[Image] {file_name}"),
+        MessageBody::File { file_name, .. } => format!("[File] {file_name}"),
+        MessageBody::Clipboard { preview_text, .. } => {
+            if preview_text.trim().is_empty() {
+                "[Clipboard]".to_string()
+            } else {
+                preview_text.clone()
+            }
+        }
+        MessageBody::System { detail, .. } => detail.clone(),
+        MessageBody::Recalled => String::new(),
+    }
 }
 
 pub(crate) fn format_bytes(bytes: u64) -> String {
@@ -1368,5 +1648,26 @@ mod preview_tests {
         assert!(s0.bytes_per_sec.is_none());
         let s1 = update_transfer_stat(Some(&s0), 4, 10, t0 + std::time::Duration::from_secs(1));
         assert!((s1.bytes_per_sec.unwrap() - (2 * TRANSFER_CHUNK_BYTES) as f64).abs() < 1.0);
+    }
+
+    #[test]
+    fn decodes_webp_and_gif_bitmaps() {
+        let img = image::RgbaImage::from_pixel(4, 3, image::Rgba([24, 128, 220, 255]));
+        let dyn_img = image::DynamicImage::ImageRgba8(img);
+
+        let mut webp_buf = std::io::Cursor::new(Vec::new());
+        dyn_img.write_to(&mut webp_buf, image::ImageFormat::WebP).unwrap();
+        let webp_bmp = decode_bitmap_from_bytes(&webp_buf.into_inner()).expect("decode webp");
+        assert_eq!(webp_bmp.size(), (4, 3));
+
+        let mut gif_buf = Vec::new();
+        {
+            let palette = [24u8, 128, 220, 0, 0, 0];
+            let mut encoder = gif::Encoder::new(&mut gif_buf, 4, 3, &palette).unwrap();
+            let frame = gif::Frame::from_indexed_pixels(4, 3, &[0u8; 12], None);
+            encoder.write_frame(&frame).unwrap();
+        }
+        let gif_bmp = decode_bitmap_from_bytes(&gif_buf).expect("decode gif");
+        assert_eq!(gif_bmp.size(), (4, 3));
     }
 }

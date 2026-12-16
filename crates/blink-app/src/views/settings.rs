@@ -367,6 +367,15 @@ impl BlinkApp {
                     let transport_title = self.i18n.t("settings-transport-title");
                     let auto_sync_title = self.i18n.t("settings-auto-sync");
                     let auto_sync_desc = self.i18n.t("settings-auto-sync-desc");
+                    let desktop_title = self.i18n.t("settings-desktop-title");
+                    let notif_title = self.i18n.t("settings-notifications");
+                    let notif_desc = self.i18n.t("settings-notifications-desc");
+                    #[cfg(target_os = "macos")]
+                    let close_bg_title = self.i18n.t("settings-close-bg");
+                    #[cfg(target_os = "macos")]
+                    let close_bg_desc = self.i18n.t("settings-close-bg-desc");
+                    let launch_title = self.i18n.t("settings-launch-login");
+                    let launch_desc = self.i18n.t("settings-launch-login-desc");
                     let state_on = self.i18n.t("state-on");
                     let state_off = self.i18n.t("state-off");
                     let auto_dl = self.i18n.t("settings-auto-dl");
@@ -384,6 +393,97 @@ impl BlinkApp {
                             .text_size(13)
                             .text_color(pal.on_surface_variant);
                     });
+
+                    ui.column()
+                        .w_fill()
+                        .p(18)
+                        .gap(10)
+                        .rounded(18)
+                        .bg_gradient(pal.glass_gradient())
+                        .border(1, pal.glass_border)
+                        .shadow(18, 4, pal.glass_shadow)
+                        .children(|ui| {
+                            ui.text(&desktop_title).text_size(14).font_semibold();
+
+                            ui.row()
+                                .w_fill()
+                                .px(14)
+                                .py(12)
+                                .items_center()
+                                .rounded(14)
+                                .bg(pal.surface_low)
+                                .border(1, pal.outline_variant)
+                                .children(|ui| {
+                                    ui.column().gap(2).children(|ui| {
+                                        ui.text(&notif_title).text_size(13).font_semibold();
+                                        ui.text(&notif_desc)
+                                            .text_size(11)
+                                            .text_color(pal.on_surface_variant);
+                                    });
+                                    ui.spacer();
+                                    let btn = if self.notifications_enabled {
+                                        ui.button(&state_on).small().primary()
+                                    } else {
+                                        ui.button(&state_off).small().outline()
+                                    };
+                                    if btn.clicked() {
+                                        act.set_notifications = Some(!self.notifications_enabled);
+                                    }
+                                });
+
+                            #[cfg(target_os = "macos")]
+                            ui.row()
+                                .w_fill()
+                                .px(14)
+                                .py(12)
+                                .items_center()
+                                .rounded(14)
+                                .bg(pal.surface_low)
+                                .border(1, pal.outline_variant)
+                                .children(|ui| {
+                                    ui.column().gap(2).children(|ui| {
+                                        ui.text(&close_bg_title).text_size(13).font_semibold();
+                                        ui.text(&close_bg_desc)
+                                            .text_size(11)
+                                            .text_color(pal.on_surface_variant);
+                                    });
+                                    ui.spacer();
+                                    let btn = if self.close_to_background {
+                                        ui.button(&state_on).small().primary()
+                                    } else {
+                                        ui.button(&state_off).small().outline()
+                                    };
+                                    if btn.clicked() {
+                                        act.set_close_to_bg = Some(!self.close_to_background);
+                                    }
+                                });
+
+                            ui.row()
+                                .w_fill()
+                                .px(14)
+                                .py(12)
+                                .items_center()
+                                .rounded(14)
+                                .bg(pal.surface_low)
+                                .border(1, pal.outline_variant)
+                                .children(|ui| {
+                                    ui.column().gap(2).children(|ui| {
+                                        ui.text(&launch_title).text_size(13).font_semibold();
+                                        ui.text(&launch_desc)
+                                            .text_size(11)
+                                            .text_color(pal.on_surface_variant);
+                                    });
+                                    ui.spacer();
+                                    let btn = if self.launch_at_login {
+                                        ui.button(&state_on).small().primary()
+                                    } else {
+                                        ui.button(&state_off).small().outline()
+                                    };
+                                    if btn.clicked() {
+                                        act.set_launch_at_login = Some(!self.launch_at_login);
+                                    }
+                                });
+                        });
 
                     ui.column()
                         .w_fill()
@@ -416,8 +516,7 @@ impl BlinkApp {
                                         ui.button(&state_off).small().outline()
                                     };
                                     if toggle_btn.clicked() {
-                                        self.auto_sync_clip = !self.auto_sync_clip;
-                                        self.client.set_auto_clipboard_sync(self.auto_sync_clip);
+                                        act.set_auto_sync_clip = Some(!self.auto_sync_clip);
                                     }
                                 });
 

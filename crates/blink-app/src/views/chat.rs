@@ -58,6 +58,9 @@ impl BlinkApp {
         let action_delete_conv = self.i18n.t("action-delete-conv");
         let action_delete_group = self.i18n.t("action-delete-group");
         let action_invite_members = self.i18n.t("action-invite-members");
+        let action_pin_conv = self.i18n.t("action-pin-conv");
+        let action_unpin_conv = self.i18n.t("action-unpin-conv");
+        let draft_prefix = self.i18n.t("draft-prefix");
 
         // ================================================================
         // ZONE 2: 284px Floating Glass Conversation & LAN Discovery Sidebar
@@ -171,12 +174,25 @@ impl BlinkApp {
                                     });
 
                                     ui.row().w_fill().items_center().gap(4).children(|ui| {
-                                        let preview =
-                                            c.last_preview.as_deref().unwrap_or(&e2ee_session);
-                                        ui.text(preview)
-                                            .truncate()
-                                            .text_size(12)
-                                            .text_color(pal.on_surface_variant);
+                                        let draft_opt = if !selected {
+                                            self.drafts.get(&c.conv_id).map(|s| s.trim())
+                                        } else {
+                                            None
+                                        };
+                                        if let Some(draft) = draft_opt.filter(|s| !s.is_empty()) {
+                                            let one_line = draft.replace(['\n', '\r'], " ");
+                                            ui.text(format!("{draft_prefix} {one_line}"))
+                                                .truncate()
+                                                .text_size(12)
+                                                .text_color(pal.error);
+                                        } else {
+                                            let preview =
+                                                c.last_preview.as_deref().unwrap_or(&e2ee_session);
+                                            ui.text(preview)
+                                                .truncate()
+                                                .text_size(12)
+                                                .text_color(pal.on_surface_variant);
+                                        }
                                         ui.spacer();
                                         if c.pinned {
                                             icons::show(ui, BlinkIcon::Pin, pal.on_surface_variant);
@@ -200,7 +216,19 @@ impl BlinkApp {
                             } else {
                                 &action_delete_conv
                             };
+                            let pin_label = if c.pinned {
+                                &action_unpin_conv
+                            } else {
+                                &action_pin_conv
+                            };
                             ui.context_menu(&row_resp).children(|ui| {
+                                if ui
+                                    .menu_item(pin_label)
+                                    .icon(&icons::bmp(BlinkIcon::Pin, pal.on_surface))
+                                    .clicked()
+                                {
+                                    act.toggle_pin_conv = Some((c.conv_id, !c.pinned));
+                                }
                                 if c.conv_type == ConversationType::Group
                                     && ui
                                         .menu_item(&action_invite_members)
@@ -334,8 +362,10 @@ impl BlinkApp {
         let action_copy_msg = self.i18n.t("action-copy-msg");
         let action_reply = self.i18n.t("action-reply");
         let action_react = self.i18n.t("action-react");
+        let action_forward = self.i18n.t("action-forward");
         let action_search_msg = self.i18n.t("action-search-msg");
         let action_recall = self.i18n.t("action-recall");
+        let status_typing = self.i18n.t("status-typing");
         let action_cancel = self.i18n.t("action-cancel");
         let reply_prefix = self.i18n.t("reply-prefix");
         let attach_tip = self.i18n.t("attach-tip");
@@ -365,7 +395,14 @@ impl BlinkApp {
                 Some(ConversationType::Chat) if peer_verified => trust_verified_txt.clone(),
                 _ => trust_unverified_txt.clone(),
             };
-            let header_sub = format!("{self_fp} · QUIC :{} (0-RTT LAN)", local_addr.port());
+            let is_typing_now = active_summary
+                .as_ref()
+                .is_some_and(|c| self.is_conv_typing(c.conv_id));
+            let header_sub = if is_typing_now {
+                status_typing.clone()
+            } else {
+                format!("{self_fp} · QUIC :{} (0-RTT LAN)", local_addr.port())
+            };
 
             ui.row()
                 .w_fill()
@@ -1614,6 +1651,7 @@ impl BlinkApp {
                                         &ctx_extras,
                                         &action_reply,
                                         &action_react,
+                                        &action_forward,
                                         &action_copy_image,
                                         &action_open_file,
                                         &action_download_file,
@@ -1795,9 +1833,14 @@ impl BlinkApp {
                         .placeholder(&composer_placeholder)
                         .w_fill()
                         .response();
+                    let composer_changed = self.composer_text != prev_composer;
                     if input_resp.pasted() {
                         let clip_image_png = ui.clipboard_image().map(|img| img.png().to_vec());
                         act.handle_composer_paste = Some((prev_composer, clip_image_png));
+                    }
+                    if composer_changed {
+                        self.sync_active_draft();
+                        self.notify_typing_activity();
                     }
                     if ui.key_pressed_on(&input_resp, Key::Enter) {
                         act.trigger_send = true;
@@ -2021,11 +2064,17 @@ impl BlinkApp {
                                 }
                             }
                             DrawerTab::Security => {
+                                let action_remove_member = self.i18n.t("action-remove-member");
+                                let action_rotate_key = self.i18n.t("action-rotate-key");
+                                let action_leave_group = self.i18n.t("action-leave-group");
                                 let active_conv_info = self
                                     .conversations
                                     .iter()
                                     .find(|c| Some(c.conv_id) == self.active_conv)
                                     .cloned();
+                                let is_group_conv = active_conv_info
+                                    .as_ref()
+                                    .is_some_and(|c| c.conv_type == ConversationType::Group);
                                 ui.text(format!(
                                     "{conv_members} ({})",
                                     self.active_members.len().max(1)
@@ -2033,14 +2082,15 @@ impl BlinkApp {
                                 .text_size(13)
                                 .font_semibold();
                                 for m in &self.active_members {
-                                    let member_name = if *m == self_id {
+                                    let member_id = *m;
+                                    let member_name = if member_id == self_id {
                                         self.client.device_name()
                                     } else {
                                         self.discovered_devices
                                             .iter()
-                                            .find(|d| d.device_id == *m)
+                                            .find(|d| d.device_id == member_id)
                                             .map(|d| d.nickname.clone())
-                                            .unwrap_or_else(|| m.short_fingerprint())
+                                            .unwrap_or_else(|| member_id.short_fingerprint())
                                     };
                                     ui.row()
                                         .w_fill()
@@ -2057,13 +2107,28 @@ impl BlinkApp {
                                                     .truncate()
                                                     .text_size(12)
                                                     .font_semibold();
-                                                ui.text(m.short_fingerprint())
+                                                ui.text(member_id.short_fingerprint())
                                                     .mono()
                                                     .text_size(10)
                                                     .text_color(pal.on_surface_variant);
                                             });
-                                            if *m == self_id {
+                                            if member_id == self_id {
                                                 ui.badge(&badge_self_label);
+                                            } else if is_group_conv {
+                                                if let Some(ref conv) = active_conv_info {
+                                                    if ui
+                                                        .button("")
+                                                        .icon(&icons::bmp(BlinkIcon::X, pal.error))
+                                                        .icon_only()
+                                                        .small()
+                                                        .ghost()
+                                                        .tooltip(&action_remove_member)
+                                                        .clicked()
+                                                    {
+                                                        act.remove_group_member =
+                                                            Some((conv.conv_id, member_id));
+                                                    }
+                                                }
                                             }
                                         });
                                 }
@@ -2077,6 +2142,24 @@ impl BlinkApp {
                                             .clicked()
                                         {
                                             act.open_invite_dialog = true;
+                                        }
+                                        if ui
+                                            .button(&action_rotate_key)
+                                            .icon(&icons::bmp(BlinkIcon::RefreshCw, pal.on_surface))
+                                            .w_fill()
+                                            .outline()
+                                            .clicked()
+                                        {
+                                            act.rotate_group_key = Some(conv.conv_id);
+                                        }
+                                        if ui
+                                            .button(&action_leave_group)
+                                            .icon(&icons::bmp(BlinkIcon::ArrowLeft, pal.error))
+                                            .w_fill()
+                                            .outline()
+                                            .clicked()
+                                        {
+                                            act.leave_group = Some(conv.conv_id);
                                         }
                                     }
                                 }
@@ -2680,6 +2763,7 @@ fn render_msg_context_menu(
     extras: &MsgContextExtras,
     action_reply: &str,
     action_react: &str,
+    action_forward: &str,
     action_copy_image: &str,
     action_open_file: &str,
     action_download_file: &str,
@@ -2697,6 +2781,13 @@ fn render_msg_context_menu(
             .clicked()
         {
             act.set_reply = Some((msg_id, reply_snippet.to_string()));
+        }
+        if ui
+            .menu_item(action_forward)
+            .icon(&icons::bmp(BlinkIcon::Forward, fg))
+            .clicked()
+        {
+            act.open_forward_msg = Some(msg_id);
         }
         ui.submenu(action_react)
             .icon(&icons::bmp(BlinkIcon::Heart, fg))

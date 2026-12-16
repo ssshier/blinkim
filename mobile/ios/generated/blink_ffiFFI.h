@@ -365,9 +365,19 @@ RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(void*_Nonnull p
 RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(void*_Nonnull ptr, RustBuffer hash, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_FORWARD_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_FORWARD_MESSAGE
+RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(void*_Nonnull ptr, RustBuffer msg_id, RustBuffer target_conv_id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_INVITE_TO_GROUP
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_INVITE_TO_GROUP
 RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(void*_Nonnull ptr, RustBuffer conv_id, RustBuffer member_ids, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_LEAVE_GROUP
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_LEAVE_GROUP
+void uniffi_blink_ffi_fn_method_ffiblinkclient_leave_group(void*_Nonnull ptr, RustBuffer conv_id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_LIST_BLOBS
@@ -440,6 +450,11 @@ void uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(void*_Nonnull ptr,
 void uniffi_blink_ffi_fn_method_ffiblinkclient_remove_device(void*_Nonnull ptr, RustBuffer device_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_REMOVE_GROUP_MEMBER
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_REMOVE_GROUP_MEMBER
+RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_remove_group_member(void*_Nonnull ptr, RustBuffer conv_id, RustBuffer target_id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_REQUEST_FILE_DOWNLOAD
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_REQUEST_FILE_DOWNLOAD
 RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_request_file_download(void*_Nonnull ptr, RustBuffer peer_id, RustBuffer blake3_hash, RustBuffer file_name, uint64_t size_bytes, uint32_t total_chunks, RustBuffer file_key, RustBuffer dest_dir, RustCallStatus *_Nonnull out_status
@@ -453,6 +468,11 @@ void uniffi_blink_ffi_fn_method_ffiblinkclient_request_message_download(void*_No
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_REQUEST_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_REQUEST_SYNC
 void uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(void*_Nonnull ptr, RustBuffer peer_id, RustBuffer conv_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_ROTATE_GROUP_KEY
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_ROTATE_GROUP_KEY
+uint64_t uniffi_blink_ffi_fn_method_ffiblinkclient_rotate_group_key(void*_Nonnull ptr, RustBuffer conv_id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SEARCH_MESSAGES
@@ -480,9 +500,19 @@ RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_send_file(void*_Nonnull ptr
 RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_send_text(void*_Nonnull ptr, RustBuffer conv_id, RustBuffer text, RustBuffer reply_to, RustBuffer mentions, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SEND_TYPING
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SEND_TYPING
+void uniffi_blink_ffi_fn_method_ffiblinkclient_send_typing(void*_Nonnull ptr, RustBuffer conv_id, int8_t is_typing, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_AUTO_CLIPBOARD_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_AUTO_CLIPBOARD_SYNC
 void uniffi_blink_ffi_fn_method_ffiblinkclient_set_auto_clipboard_sync(void*_Nonnull ptr, int8_t enabled, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_CONVERSATION_PINNED
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_CONVERSATION_PINNED
+RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_set_conversation_pinned(void*_Nonnull ptr, RustBuffer conv_id, int8_t pinned, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_DEVICE_NAME
@@ -845,18 +875,30 @@ uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation(voi
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_DEVICE_NAME
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_DEVICE_NAME
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name(void
-
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_FIND_BLOB
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_FIND_BLOB
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob(void
-
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_FORWARD_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_FORWARD_MESSAGE
+uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message(void
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_INVITE_TO_GROUP
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_INVITE_TO_GROUP
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_LEAVE_GROUP
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_LEAVE_GROUP
+uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_leave_group(void
     
 );
 #endif
@@ -944,6 +986,12 @@ uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REMOVE_GROUP_MEMBER
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REMOVE_GROUP_MEMBER
+uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_group_member(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REQUEST_FILE_DOWNLOAD
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REQUEST_FILE_DOWNLOAD
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_request_file_download(void
@@ -953,12 +1001,18 @@ uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_request_file_download(v
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REQUEST_MESSAGE_DOWNLOAD
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REQUEST_MESSAGE_DOWNLOAD
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_request_message_download(void
-
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REQUEST_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_REQUEST_SYNC
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_ROTATE_GROUP_KEY
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_ROTATE_GROUP_KEY
+uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key(void
     
 );
 #endif
@@ -992,16 +1046,28 @@ uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SEND_TYPING
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SEND_TYPING
+uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_send_typing(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SET_AUTO_CLIPBOARD_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SET_AUTO_CLIPBOARD_SYNC
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_set_auto_clipboard_sync(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SET_CONVERSATION_PINNED
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SET_CONVERSATION_PINNED
+uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_set_conversation_pinned(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SET_DEVICE_NAME
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SET_DEVICE_NAME
 uint16_t uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name(void
-
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_METHOD_FFIBLINKCLIENT_SHUTDOWN

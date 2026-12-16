@@ -167,6 +167,11 @@ pub enum FfiBlinkEvent {
         received_chunks: u32,
         total_chunks: u32,
     },
+    TypingIndicator {
+        conv_id: Vec<u8>,
+        sender_id: Vec<u8>,
+        is_typing: bool,
+    },
 }
 
 #[uniffi::export(callback_interface)]
@@ -447,6 +452,15 @@ impl BlinkEventListener for ListenerBridge {
             BlinkEvent::DeviceOffline(id) => FfiBlinkEvent::DeviceOffline {
                 device_id: id.as_bytes().to_vec(),
             },
+            BlinkEvent::TypingIndicator {
+                conv_id,
+                sender_id,
+                is_typing,
+            } => FfiBlinkEvent::TypingIndicator {
+                conv_id: conv_id.as_bytes().to_vec(),
+                sender_id: sender_id.as_bytes().to_vec(),
+                is_typing,
+            },
             BlinkEvent::DeviceRemoved(_)
             | BlinkEvent::ConversationDeleted(_) => return,
         };
@@ -598,6 +612,41 @@ impl FfiBlinkClient {
     pub fn delete_conversation(&self, conv_id: Vec<u8>) -> Result<(), FfiBlinkError> {
         self.inner
             .delete_conversation(ConversationId::from_slice(&conv_id)?)?;
+        Ok(())
+    }
+
+    pub fn set_conversation_pinned(
+        &self,
+        conv_id: Vec<u8>,
+        pinned: bool,
+    ) -> Result<FfiConversationSummary, FfiBlinkError> {
+        let c = self
+            .inner
+            .set_conversation_pinned(ConversationId::from_slice(&conv_id)?, pinned)?;
+        Ok(map_conv(&c))
+    }
+
+    pub fn rotate_group_key(&self, conv_id: Vec<u8>) -> Result<u64, FfiBlinkError> {
+        Ok(self
+            .inner
+            .rotate_group_key(ConversationId::from_slice(&conv_id)?)?)
+    }
+
+    pub fn remove_group_member(
+        &self,
+        conv_id: Vec<u8>,
+        target_id: Vec<u8>,
+    ) -> Result<Vec<Vec<u8>>, FfiBlinkError> {
+        let rem = self.inner.remove_group_member(
+            ConversationId::from_slice(&conv_id)?,
+            DeviceId::from_slice(&target_id)?,
+        )?;
+        Ok(rem.into_iter().map(|d| d.as_bytes().to_vec()).collect())
+    }
+
+    pub fn leave_group(&self, conv_id: Vec<u8>) -> Result<(), FfiBlinkError> {
+        self.inner
+            .leave_group(ConversationId::from_slice(&conv_id)?)?;
         Ok(())
     }
 
@@ -788,6 +837,24 @@ impl FfiBlinkClient {
 
     pub fn recall_message(&self, msg_id: Vec<u8>) -> Result<(), FfiBlinkError> {
         self.inner.recall_message(MessageId::from_slice(&msg_id)?)?;
+        Ok(())
+    }
+
+    pub fn forward_message(
+        &self,
+        msg_id: Vec<u8>,
+        target_conv_id: Vec<u8>,
+    ) -> Result<FfiMessageView, FfiBlinkError> {
+        let msg = self.inner.forward_message(
+            MessageId::from_slice(&msg_id)?,
+            ConversationId::from_slice(&target_conv_id)?,
+        )?;
+        Ok(map_msg(&msg, &self.inner))
+    }
+
+    pub fn send_typing(&self, conv_id: Vec<u8>, is_typing: bool) -> Result<(), FfiBlinkError> {
+        self.inner
+            .send_typing(ConversationId::from_slice(&conv_id)?, is_typing)?;
         Ok(())
     }
 

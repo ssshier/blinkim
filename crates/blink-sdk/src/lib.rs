@@ -392,6 +392,27 @@ fn group_key_signing_bytes(
     out
 }
 
+fn group_member_left_signing_bytes(conv_id: &ConversationId, sender_id: &DeviceId) -> Vec<u8> {
+    let mut out = Vec::with_capacity(80);
+    out.extend_from_slice(b"blinkim.gleft.v1");
+    out.extend_from_slice(conv_id.as_bytes());
+    out.extend_from_slice(sender_id.as_bytes());
+    out
+}
+
+fn group_member_removed_signing_bytes(
+    conv_id: &ConversationId,
+    sender_id: &DeviceId,
+    target_id: &DeviceId,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(114);
+    out.extend_from_slice(b"blinkim.gremove.v1");
+    out.extend_from_slice(conv_id.as_bytes());
+    out.extend_from_slice(sender_id.as_bytes());
+    out.extend_from_slice(target_id.as_bytes());
+    out
+}
+
 /// Unified Headless IM Client managing Tokio runtime, SQLite WAL store, E2EE, and QUIC transport.
 pub struct BlinkClient {
     config: BlinkConfig,
@@ -849,11 +870,39 @@ impl BlinkClient {
                 "cannot delete built-in self cluster conversation".into(),
             ));
         }
+        self.group_keys.remove_conversation(conv_id);
+        let _ = self.store.delete_group_key(conv_id);
         self.store.delete_conversation(conv_id)?;
         let _ = self
             .events_tx
             .send(BlinkEvent::ConversationDeleted(conv_id));
         Ok(())
+    }
+
+    /// Pin or unpin a 1v1 or group conversation (the built-in SelfCluster chat stays pinned).
+    pub fn set_conversation_pinned(
+        &self,
+        conv_id: ConversationId,
+        pinned: bool,
+    ) -> BlinkResult<ConversationSummary> {
+        if conv_id == self.self_conversation_id() && !pinned {
+            return Err(BlinkError::PermissionDenied(
+                "cannot unpin built-in self cluster conversation".into(),
+            ));
+        }
+        if !self.store.set_conversation_pinned(conv_id, pinned)? {
+            return Err(BlinkError::NotFound("conversation not found".into()));
+        }
+        let summary = self
+            .store
+            .list_conversations()?
+            .into_iter()
+            .find(|c| c.conv_id == conv_id)
+            .ok_or_else(|| BlinkError::NotFound("conversation not found".into()))?;
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationUpdated(summary.clone()));
+        Ok(summary)
     }
 
     pub fn data_dir(&self) -> PathBuf {
@@ -1311,6 +1360,179 @@ impl BlinkClient {
             .events_tx
             .send(BlinkEvent::ConversationUpdated(updated_summary));
         Ok(all_members)
+    }
+
+    fn distribute_group_key(
+        &self,
+        conv_id: ConversationId,
+        title: &str,
+        epoch_key: &blink_crypto::GroupEpochKey,
+        all_members: &[DeviceId],
+    ) {
+        let self_id = self.identity.device_id();
+        for m in all_members {
+            if *m == self_id {
+                continue;
+            }
+            let Some(peer) = self.store.get_device(*m).ok().flatten() else {
+                continue;
+            };
+            let Some(addr) = self.net.peer_addr(*m) else {
+                continue;
+            };
+            if let Ok((nonce, wrapped_key)) =
+                GroupKeyManager::wrap_for_member(&self.identity, &peer.x25519_pub, epoch_key)
+            {
+                let sig_payload = group_key_signing_bytes(
+                    &self_id,
+                    &conv_id,
+                    epoch_key.epoch,
+                    &nonce,
+                    &wrapped_key,
+                );
+                let signature = self.identity.sign(&sig_payload).to_vec();
+                let dist = ControlFrame::GroupKeyDist {
+                    sender_id: self_id,
+                    conv_id,
+                    title: title.to_string(),
+                    epoch: epoch_key.epoch,
+                    members: all_members.to_vec(),
+                    nonce,
+                    wrapped_key,
+                    signature,
+                };
+                let net = self.net.clone();
+                self.runtime.spawn(async move {
+                    let _ = net.send_control(addr, &dist).await;
+                });
+            }
+        }
+    }
+
+    /// Rotate the Epoch key for a Group conversation and distribute it to online members.
+    pub fn rotate_group_key(&self, conv_id: ConversationId) -> BlinkResult<u64> {
+        let existing = self
+            .store
+            .list_conversations()?
+            .into_iter()
+            .find(|c| c.conv_id == conv_id)
+            .ok_or_else(|| BlinkError::NotFound("group conversation not found".into()))?;
+        if existing.conv_type != ConversationType::Group {
+            return Err(BlinkError::InvalidArgument(
+                "only group conversations support key rotation".into(),
+            ));
+        }
+        let members = self.store.list_conversation_members(conv_id)?;
+        let epoch_key = self.group_keys.rotate_epoch(conv_id);
+        let updated = ConversationSummary {
+            current_epoch: epoch_key.epoch,
+            updated_at: current_wall_ms(),
+            ..existing
+        };
+        self.store.upsert_conversation(&updated)?;
+        self.store
+            .save_group_key(conv_id, epoch_key.epoch, &epoch_key.key)?;
+        self.distribute_group_key(conv_id, &updated.title, &epoch_key, &members);
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationUpdated(updated));
+        Ok(epoch_key.epoch)
+    }
+
+    /// Remove a member from a Group conversation, rotate the Epoch key, and notify remaining members and the removed peer.
+    pub fn remove_group_member(
+        &self,
+        conv_id: ConversationId,
+        target_id: DeviceId,
+    ) -> BlinkResult<Vec<DeviceId>> {
+        let self_id = self.identity.device_id();
+        if target_id == self_id {
+            return Err(BlinkError::InvalidArgument(
+                "use leave_group to remove yourself from a group".into(),
+            ));
+        }
+        let existing = self
+            .store
+            .list_conversations()?
+            .into_iter()
+            .find(|c| c.conv_id == conv_id)
+            .ok_or_else(|| BlinkError::NotFound("group conversation not found".into()))?;
+        if existing.conv_type != ConversationType::Group {
+            return Err(BlinkError::InvalidArgument(
+                "only group conversations support removing members".into(),
+            ));
+        }
+        let mut members = self.store.list_conversation_members(conv_id)?;
+        if !members.contains(&target_id) {
+            return Err(BlinkError::NotFound("member not found in group".into()));
+        }
+        self.store.remove_conversation_member(conv_id, target_id)?;
+        members.retain(|m| *m != target_id);
+        if !members.contains(&self_id) {
+            members.push(self_id);
+        }
+
+        let epoch_key = self.group_keys.rotate_epoch(conv_id);
+        let updated = ConversationSummary {
+            current_epoch: epoch_key.epoch,
+            updated_at: current_wall_ms(),
+            ..existing
+        };
+        self.store.upsert_conversation(&updated)?;
+        self.store
+            .save_group_key(conv_id, epoch_key.epoch, &epoch_key.key)?;
+        self.distribute_group_key(conv_id, &updated.title, &epoch_key, &members);
+
+        if let Some(addr) = self.net.peer_addr(target_id) {
+            let sig_payload = group_member_removed_signing_bytes(&conv_id, &self_id, &target_id);
+            let signature = self.identity.sign(&sig_payload).to_vec();
+            let frame = ControlFrame::GroupMemberRemoved {
+                conv_id,
+                sender_id: self_id,
+                target_id,
+                signature,
+            };
+            let net = self.net.clone();
+            self.runtime.spawn(async move {
+                let _ = net.send_control(addr, &frame).await;
+            });
+        }
+
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationUpdated(updated));
+        Ok(members)
+    }
+
+    /// Leave a Group conversation, notify online peers, and delete the local group state.
+    pub fn leave_group(&self, conv_id: ConversationId) -> BlinkResult<()> {
+        let existing = self
+            .store
+            .list_conversations()?
+            .into_iter()
+            .find(|c| c.conv_id == conv_id)
+            .ok_or_else(|| BlinkError::NotFound("group conversation not found".into()))?;
+        if existing.conv_type != ConversationType::Group {
+            return Err(BlinkError::InvalidArgument(
+                "only group conversations can be left".into(),
+            ));
+        }
+        let self_id = self.identity.device_id();
+        let sig_payload = group_member_left_signing_bytes(&conv_id, &self_id);
+        let signature = self.identity.sign(&sig_payload).to_vec();
+        let frame = ControlFrame::GroupMemberLeft {
+            conv_id,
+            sender_id: self_id,
+            signature,
+        };
+        self.send_control_to_conversation(conv_id, frame);
+        self.group_keys.remove_conversation(conv_id);
+        let _ = self.store.delete_group_key(conv_id);
+        self.store.delete_conversation(conv_id)?;
+        let _ = self
+            .events_tx
+            .send(BlinkEvent::ConversationDeleted(conv_id));
+        Ok(())
     }
 
     /// Initiate Gossip State Vector Sync (`SyncHello`) with a peer to catch up missed messages.
@@ -1868,6 +2090,75 @@ impl BlinkClient {
             };
             self.send_control_to_conversation(conv_id, frame);
         }
+        Ok(())
+    }
+
+    /// Forward an existing message (text, downloaded file/image, or clipboard item) to another conversation.
+    pub fn forward_message(
+        &self,
+        msg_id: MessageId,
+        target_conv_id: ConversationId,
+    ) -> BlinkResult<MessageView> {
+        let msg = self
+            .store
+            .get_message(msg_id)?
+            .ok_or_else(|| BlinkError::NotFound("message not found".into()))?;
+        match msg.body {
+            MessageBody::Text { text, .. } => self.send_text(target_conv_id, text, None, vec![]),
+            MessageBody::Image { blake3_hash, .. } | MessageBody::File { blake3_hash, .. } => {
+                let path = self
+                    .store
+                    .find_blob(&blake3_hash)?
+                    .and_then(|b| b.local_path)
+                    .filter(|p| std::path::Path::new(p).is_file())
+                    .ok_or_else(|| {
+                        BlinkError::NotFound(
+                            "file must be downloaded locally before forwarding".into(),
+                        )
+                    })?;
+                self.send_file(target_conv_id, &path)
+            }
+            MessageBody::Clipboard {
+                content_type,
+                preview_text,
+                blake3_hash,
+                blob_hash,
+            } => {
+                if content_type == ClipboardContentType::Image {
+                    let hash = blob_hash.unwrap_or(blake3_hash);
+                    if let Some(path) = self
+                        .store
+                        .find_blob(&hash)?
+                        .and_then(|b| b.local_path)
+                        .filter(|p| std::path::Path::new(p).is_file())
+                    {
+                        return self.send_file(target_conv_id, &path);
+                    }
+                }
+                if preview_text.is_empty() {
+                    return Err(BlinkError::InvalidArgument(
+                        "cannot forward empty clipboard item".into(),
+                    ));
+                }
+                self.send_text(target_conv_id, preview_text, None, vec![])
+            }
+            MessageBody::Recalled | MessageBody::System { .. } => Err(BlinkError::InvalidArgument(
+                "recalled or system messages cannot be forwarded".into(),
+            )),
+        }
+    }
+
+    /// Broadcast a transient typing indicator to online members of a conversation.
+    pub fn send_typing(&self, conv_id: ConversationId, is_typing: bool) -> BlinkResult<()> {
+        if conv_id == self.self_conversation_id() {
+            return Ok(());
+        }
+        let frame = ControlFrame::Typing {
+            conv_id,
+            sender_id: self.identity.device_id(),
+            is_typing,
+        };
+        self.send_control_to_conversation(conv_id, frame);
         Ok(())
     }
 
@@ -2508,27 +2799,57 @@ impl BlinkClient {
                     ) else {
                         return;
                     };
-                    let summary = ConversationSummary {
+                    let existing = self
+                        .store
+                        .list_conversations()
+                        .ok()
+                        .and_then(|list| list.into_iter().find(|c| c.conv_id == conv_id));
+                    if let Some(ref cur) = existing {
+                        if epoch < cur.current_epoch {
+                            return;
+                        }
+                    }
+                    let self_id = self.identity.device_id();
+                    let mut summary = ConversationSummary {
                         conv_id,
                         conv_type: ConversationType::Group,
                         title,
                         current_epoch: epoch,
-                        pinned: false,
-                        muted: false,
-                        unread_count: 0,
-                        last_msg_hlc: HlcTimestamp::default(),
-                        last_preview: None,
+                        pinned: existing.as_ref().map(|c| c.pinned).unwrap_or(false),
+                        muted: existing.as_ref().map(|c| c.muted).unwrap_or(false),
+                        unread_count: existing.as_ref().map(|c| c.unread_count).unwrap_or(0),
+                        last_msg_hlc: existing
+                            .as_ref()
+                            .map(|c| c.last_msg_hlc)
+                            .unwrap_or_default(),
+                        last_preview: existing.and_then(|c| c.last_preview),
                         updated_at: current_wall_ms(),
                     };
-                    if self.store.upsert_conversation(&summary).is_err()
-                        || self
+                    if self.store.upsert_conversation(&summary).is_err() {
+                        return;
+                    }
+                    if !members.contains(&self_id) {
+                        self.group_keys.remove_conversation(conv_id);
+                        let _ = self.store.delete_group_key(conv_id);
+                    } else {
+                        if self
                             .store
                             .save_group_key(conv_id, epoch, &record.key)
                             .is_err()
-                    {
-                        return;
+                        {
+                            return;
+                        }
+                        self.group_keys.install_epoch_key(record);
                     }
-                    self.group_keys.install_epoch_key(record);
+                    let prev_members = self
+                        .store
+                        .list_conversation_members(conv_id)
+                        .unwrap_or_default();
+                    for old in prev_members {
+                        if !members.contains(&old) {
+                            let _ = self.store.remove_conversation_member(conv_id, old);
+                        }
+                    }
                     for m in members {
                         let role = if m == sender_id {
                             MemberRole::Owner
@@ -2537,6 +2858,7 @@ impl BlinkClient {
                         };
                         let _ = self.store.add_conversation_member(conv_id, m, role, epoch);
                     }
+                    summary.current_epoch = epoch;
                     let _ = self
                         .events_tx
                         .send(BlinkEvent::ConversationUpdated(summary));
@@ -2595,7 +2917,100 @@ impl BlinkClient {
                         sender_id,
                     });
                 }
-                ControlFrame::Typing { .. } => {}
+                ControlFrame::Typing {
+                    conv_id,
+                    sender_id,
+                    is_typing,
+                } => {
+                    if sender_id == self.identity.device_id() {
+                        return;
+                    }
+                    if self.store.get_device(sender_id).ok().flatten().is_none() {
+                        return;
+                    }
+                    let local_conv_id = self.map_inbound_conv_id(conv_id, sender_id);
+                    let _ = self.events_tx.send(BlinkEvent::TypingIndicator {
+                        conv_id: local_conv_id,
+                        sender_id,
+                        is_typing,
+                    });
+                }
+                ControlFrame::GroupMemberLeft {
+                    conv_id,
+                    sender_id,
+                    signature,
+                } => {
+                    let Some(sender) = self.store.get_device(sender_id).ok().flatten() else {
+                        return;
+                    };
+                    let sig_payload = group_member_left_signing_bytes(&conv_id, &sender_id);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_payload, &signature)
+                        .is_err()
+                    {
+                        return;
+                    }
+                    let members = self
+                        .store
+                        .list_conversation_members(conv_id)
+                        .unwrap_or_default();
+                    if !members.contains(&sender_id) {
+                        return;
+                    }
+                    let _ = self.store.remove_conversation_member(conv_id, sender_id);
+                    let is_owner = self
+                        .store
+                        .get_member_role(conv_id, self.identity.device_id())
+                        .ok()
+                        .flatten()
+                        == Some(MemberRole::Owner as i64);
+                    if is_owner {
+                        let _ = self.rotate_group_key(conv_id);
+                    } else if let Some(summary) = self
+                        .store
+                        .list_conversations()
+                        .ok()
+                        .and_then(|list| list.into_iter().find(|c| c.conv_id == conv_id))
+                    {
+                        let _ = self.events_tx.send(BlinkEvent::ConversationUpdated(summary));
+                    }
+                }
+                ControlFrame::GroupMemberRemoved {
+                    conv_id,
+                    sender_id,
+                    target_id,
+                    signature,
+                } => {
+                    let Some(sender) = self.store.get_device(sender_id).ok().flatten() else {
+                        return;
+                    };
+                    let sig_payload =
+                        group_member_removed_signing_bytes(&conv_id, &sender_id, &target_id);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_payload, &signature)
+                        .is_err()
+                    {
+                        return;
+                    }
+                    let members = self
+                        .store
+                        .list_conversation_members(conv_id)
+                        .unwrap_or_default();
+                    if !members.contains(&sender_id) {
+                        return;
+                    }
+                    let _ = self.store.remove_conversation_member(conv_id, target_id);
+                    if target_id == self.identity.device_id() {
+                        self.group_keys.remove_conversation(conv_id);
+                        let _ = self.store.delete_group_key(conv_id);
+                    }
+                    if let Some(summary) = self
+                        .store
+                        .list_conversations()
+                        .ok()
+                        .and_then(|list| list.into_iter().find(|c| c.conv_id == conv_id))
+                    {
+                        let _ = self.events_tx.send(BlinkEvent::ConversationUpdated(summary));
+                    }
+                }
             },
             NetInbound::Message {
                 peer_addr,
@@ -3753,6 +4168,108 @@ mod tests {
             .find(|c| c.conv_id == conv_id)
             .unwrap();
         assert_eq!(cleared.unread_count, 0);
+        client.shutdown();
+    }
+
+    #[test]
+    fn pin_unpin_and_upsert_preserve_state() {
+        let (client, _) = start_test_node("PinNode");
+        let self_conv = client.self_conversation_id();
+        // SelfCluster stays pinned even if unpin is requested.
+        let _ = client.set_conversation_pinned(self_conv, false);
+        let self_sum = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == self_conv)
+            .unwrap();
+        assert!(self_sum.pinned);
+
+        let g = client.create_group("Team".into(), vec![]).unwrap();
+        assert!(!g.pinned);
+        client.set_conversation_pinned(g.conv_id, true).unwrap();
+        let pinned = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == g.conv_id)
+            .unwrap();
+        assert!(pinned.pinned);
+
+        // Upserting with pinned=false preserves persisted pin state.
+        let mut updated = pinned.clone();
+        updated.pinned = false;
+        updated.title = "Team Renamed".into();
+        client.store.upsert_conversation(&updated).unwrap();
+        let preserved = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == g.conv_id)
+            .unwrap();
+        assert!(preserved.pinned);
+        assert_eq!(preserved.title, "Team Renamed");
+
+        client.set_conversation_pinned(g.conv_id, false).unwrap();
+        let unpinned = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == g.conv_id)
+            .unwrap();
+        assert!(!unpinned.pinned);
+        client.shutdown();
+    }
+
+    #[test]
+    fn group_member_removal_rotate_and_forward_text() {
+        let (client, _) = start_test_node("GroupNode");
+        let peer_id = DeviceId([9u8; 32]);
+        let g = client.create_group("Ops".into(), vec![]).unwrap();
+        client
+            .store
+            .add_conversation_member(g.conv_id, peer_id, MemberRole::Member, 1)
+            .unwrap();
+        assert!(client
+            .list_conversation_members(g.conv_id)
+            .unwrap()
+            .contains(&peer_id));
+
+        let remaining = client.remove_group_member(g.conv_id, peer_id).unwrap();
+        assert!(!remaining.contains(&peer_id));
+        let epoch_after_remove = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == g.conv_id)
+            .unwrap()
+            .current_epoch;
+        assert!(epoch_after_remove > g.current_epoch);
+        assert!(!client
+            .list_conversation_members(g.conv_id)
+            .unwrap()
+            .contains(&peer_id));
+
+        let epoch_after_rotate = client.rotate_group_key(g.conv_id).unwrap();
+        assert!(epoch_after_rotate > epoch_after_remove);
+
+        let sent = client
+            .send_text(g.conv_id, "deploy ok".into(), None, vec![])
+            .unwrap();
+        let target = client.self_conversation_id();
+        client.forward_message(sent.msg_id, target).unwrap();
+        let target_msgs = client.list_messages(target, None, 20).unwrap();
+        assert!(target_msgs.iter().any(|m| match &m.body {
+            MessageBody::Text { text, .. } => text == "deploy ok",
+            _ => false,
+        }));
+
+        client.leave_group(g.conv_id).unwrap();
+        assert!(!client
+            .list_conversations()
+            .unwrap()
+            .iter()
+            .any(|c| c.conv_id == g.conv_id));
         client.shutdown();
     }
 }

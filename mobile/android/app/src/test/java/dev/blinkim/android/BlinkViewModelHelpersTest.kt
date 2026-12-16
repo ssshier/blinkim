@@ -88,4 +88,29 @@ class BlinkViewModelHelpersTest {
             alerts,
         )
     }
+
+    @Test
+    fun normalizeShareTextCombinesSubjectAndBodyWithoutDuplicates() {
+        assertNull(normalizeShareText(null, null))
+        assertNull(normalizeShareText("   ", "  "))
+        assertEquals("Only subject", normalizeShareText(null, " Only subject "))
+        assertEquals("Only body", normalizeShareText(" Only body ", null))
+        assertEquals("Title\nBody text", normalizeShareText("Body text", "Title"))
+        assertEquals("Title already here", normalizeShareText("Title already here", "Title"))
+    }
+
+    @Test
+    fun findMatchingMessageIndicesMatchesCaseInsensitively() {
+        val messages = listOf("Hello World", "", "blinkim LAN chat", "HELLO again")
+        assertEquals(emptyList<Int>(), findMatchingMessageIndices(messages, "   "))
+        assertEquals(listOf(0, 3), findMatchingMessageIndices(messages, " hello "))
+        assertEquals(listOf(2), findMatchingMessageIndices(messages, "lan"))
+        assertEquals(emptyList<Int>(), findMatchingMessageIndices(messages, "missing"))
+    }
+
+    @Test
+    fun preferenceKeysStayStable() {
+        assertEquals("keep_alive_enabled", KEY_KEEP_ALIVE)
+        assertEquals("auto_clipboard_sync", KEY_AUTO_CLIPBOARD_SYNC)
+    }
 }

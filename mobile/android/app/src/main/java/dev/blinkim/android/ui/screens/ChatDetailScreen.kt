@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,6 +101,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.ConversationType
+import dev.blinkim.android.findMatchingMessageIndices
 import dev.blinkim.android.formatBytes
 import dev.blinkim.android.formatHlcTime
 import dev.blinkim.android.formatSpeed
@@ -137,6 +139,10 @@ fun ChatDetailScreen(
     onReact: (ByteArray, String) -> Unit,
     onRecall: (ByteArray) -> Unit,
     onDraftChange: (String) -> Unit = {},
+    onForward: (ByteArray) -> Unit = {},
+    onTogglePin: (FfiConversationSummary, Boolean) -> Unit = { _, _ -> },
+    onOpenGroupMembers: () -> Unit = {},
+    onTypingChange: (Boolean) -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -159,6 +165,27 @@ fun ChatDetailScreen(
     var previewId by remember(state.activeConvId) { mutableStateOf<ByteArray?>(null) }
     var actionSheetMessage by remember { mutableStateOf<FfiMessageView?>(null) }
     var selectCopyMessage by remember { mutableStateOf<FfiMessageView?>(null) }
+    var searchOpen by remember(convKey) { mutableStateOf(false) }
+    var searchQuery by remember(convKey) { mutableStateOf("") }
+    var matchCursor by remember(convKey) { mutableIntStateOf(0) }
+    val matchIndices = remember(state.messages, searchQuery, searchOpen) {
+        if (!searchOpen) emptyList()
+        else findMatchingMessageIndices(
+            state.messages.map { if (it.isRecalled) "" else it.plainText },
+            searchQuery,
+        )
+    }
+    val matchSet = remember(matchIndices) { matchIndices.toHashSet() }
+
+    LaunchedEffect(matchIndices) {
+        matchCursor = if (matchIndices.isEmpty()) 0 else matchIndices.lastIndex
+    }
+    LaunchedEffect(searchOpen, matchIndices, matchCursor) {
+        if (searchOpen && matchIndices.isNotEmpty()) {
+            val idx = matchCursor.coerceIn(0, matchIndices.lastIndex)
+            listState.animateScrollToItem(matchIndices[idx] + 1)
+        }
+    }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -170,16 +197,20 @@ fun ChatDetailScreen(
     // message visible until the user starts scrolling back through the conversation.
     LaunchedEffect(convKey, state.messages.size) {
         val last = state.messages.size // the sync header occupies index 0
-        if (last == 0) return@LaunchedEffect
+        if (last == 0 || searchOpen) return@LaunchedEffect
         if (listState.firstVisibleItemIndex < last || listState.canScrollForward) {
             listState.scrollToItem(last)
         }
         var follow = true
-        snapshotFlow { listState.canScrollForward to listState.isScrollInProgress }
-            .collect { (moreBelow, scrolling) ->
-                if (scrolling || !moreBelow) follow = !moreBelow
-                if (follow && moreBelow && !scrolling) {
-                    listState.scrollToItem(last)
+        snapshotFlow { Triple(listState.canScrollForward, listState.isScrollInProgress, searchOpen) }
+            .collect { (moreBelow, scrolling, searching) ->
+                if (searching) {
+                    follow = false
+                } else {
+                    if (scrolling || !moreBelow) follow = !moreBelow
+                    if (follow && moreBelow && !scrolling) {
+                        listState.scrollToItem(last)
+                    }
                 }
             }
     }
@@ -197,6 +228,7 @@ fun ChatDetailScreen(
     val isSelfCluster = conv?.convType == ConversationType.SELF_CLUSTER
     val isGroup = conv?.convType == ConversationType.GROUP
     val subtitleMeta = when {
+        state.isConversationTyping(conv?.convId) -> strings.statusTyping
         isSelfCluster -> "${state.selfFingerprint} · ${strings.badgeSelfCluster}"
         isGroup -> "Epoch ${conv?.currentEpoch ?: 1u} · ${strings.badgeGroupEpoch}"
         else -> strings.e2eeSession
@@ -303,6 +335,26 @@ fun ChatDetailScreen(
                     )
                 }
 
+                IconButton(
+                    onClick = {
+                        searchOpen = !searchOpen
+                        if (!searchOpen) searchQuery = ""
+                    },
+                    modifier = Modifier.size(36.dp)
+                        .background(
+                            if (searchOpen) palette.primaryContainer else palette.surfaceContainer.copy(alpha = 0.85f),
+                            CircleShape,
+                        )
+                        .border(0.5.dp, palette.glassBorder, CircleShape),
+                ) {
+                    Icon(
+                        BlinkIcons.Search,
+                        strings.searchInChatPlaceholder,
+                        tint = palette.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
                 Box {
                     IconButton(
                         onClick = { showActions = true },
@@ -325,6 +377,26 @@ fun ChatDetailScreen(
                                 onClick = {
                                     showActions = false
                                     onInviteDevices()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(strings.dialogGroupMembersTitle) },
+                                leadingIcon = { Icon(BlinkIcons.Users, null, tint = palette.primary) },
+                                onClick = {
+                                    showActions = false
+                                    onOpenGroupMembers()
+                                },
+                            )
+                        }
+                        if (conv != null && !isSelfCluster) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(if (conv.pinned) strings.actionUnpinConversation else strings.actionPinConversation)
+                                },
+                                leadingIcon = { Icon(BlinkIcons.Pin, null, tint = palette.primary) },
+                                onClick = {
+                                    showActions = false
+                                    onTogglePin(conv, !conv.pinned)
                                 },
                             )
                         }
@@ -357,6 +429,105 @@ fun ChatDetailScreen(
                                 },
                             )
                         }
+                    }
+                }
+            }
+            if (searchOpen) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 10.dp, bottom = 10.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(palette.surfaceContainer.copy(alpha = 0.9f))
+                        .border(0.5.dp, palette.glassBorder, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        BlinkIcons.Search,
+                        contentDescription = null,
+                        tint = palette.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = strings.searchInChatPlaceholder,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.onSurfaceVariant.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.onSurface),
+                            cursorBrush = SolidColor(palette.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (searchQuery.isNotBlank()) {
+                        val counterText = if (matchIndices.isEmpty()) {
+                            strings.searchNoMatches
+                        } else {
+                            "${matchCursor.coerceIn(0, matchIndices.lastIndex) + 1}/${matchIndices.size}"
+                        }
+                        Text(
+                            text = counterText,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
+                    val hasMatches = matchIndices.isNotEmpty()
+                    IconButton(
+                        onClick = {
+                            if (hasMatches) {
+                                matchCursor = if (matchCursor > 0) matchCursor - 1 else matchIndices.lastIndex
+                            }
+                        },
+                        enabled = hasMatches,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            BlinkIcons.ArrowUp,
+                            contentDescription = null,
+                            tint = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (hasMatches) {
+                                matchCursor = if (matchCursor < matchIndices.lastIndex) matchCursor + 1 else 0
+                            }
+                        },
+                        enabled = hasMatches,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            BlinkIcons.ArrowDown,
+                            contentDescription = null,
+                            tint = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            searchOpen = false
+                            searchQuery = ""
+                        },
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            BlinkIcons.X,
+                            contentDescription = null,
+                            tint = palette.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
                 }
             }
@@ -512,7 +683,21 @@ fun ChatDetailScreen(
                                 }
                             }
                         } else {
-                            Box(modifier = Modifier.fillMaxWidth().padding(top = topSpacing)) {
+                            val isMatch = index in matchSet
+                            val isCurrentMatch = isMatch && matchIndices.getOrNull(matchCursor) == index
+                            val highlightModifier = if (isMatch) {
+                                Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.primary.copy(alpha = if (isCurrentMatch) 0.22f else 0.10f))
+                            } else {
+                                Modifier
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = topSpacing)
+                                    .then(highlightModifier),
+                            ) {
                                 MessageBubbleRow(
                                     msg = msg,
                                     isSelf = isSelf,
@@ -664,6 +849,7 @@ fun ChatDetailScreen(
                         onValueChange = {
                             inputText = it
                             onDraftChange(it)
+                            onTypingChange(it.isNotBlank())
                         },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.onSurface),
                         cursorBrush = SolidColor(palette.primary),
@@ -684,6 +870,7 @@ fun ChatDetailScreen(
                             onSendText(inputText)
                             inputText = ""
                             onDraftChange("")
+                            onTypingChange(false)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -855,6 +1042,16 @@ fun ChatDetailScreen(
                         tint = palette.onSurface,
                         onClick = {
                             onReply(msg)
+                            actionSheetMessage = null
+                        },
+                    )
+                    HorizontalDivider(color = palette.outlineVariant)
+                    BottomSheetActionRow(
+                        icon = BlinkIcons.Forward,
+                        label = strings.actionForward,
+                        tint = palette.onSurface,
+                        onClick = {
+                            onForward(msg.msgId)
                             actionSheetMessage = null
                         },
                     )

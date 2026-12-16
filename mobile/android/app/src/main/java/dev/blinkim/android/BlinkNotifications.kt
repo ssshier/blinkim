@@ -80,6 +80,8 @@ internal fun notificationIdFor(convId: ByteArray): Int =
 
 internal object BlinkNotifications {
     const val CHANNEL_MESSAGES = "blinkim_messages"
+    const val CHANNEL_KEEP_ALIVE = "blinkim_keep_alive"
+    const val NOTIFICATION_ID_KEEP_ALIVE = 2001
     const val ACTION_OPEN_CONVERSATION = "dev.blinkim.android.action.OPEN_CONVERSATION"
     const val EXTRA_CONVERSATION_ID = "dev.blinkim.android.extra.CONVERSATION_ID"
 
@@ -96,6 +98,55 @@ internal object BlinkNotifications {
             lockscreenVisibility = Notification.VISIBILITY_PRIVATE
         }
         manager.createNotificationChannel(channel)
+    }
+
+    fun ensureKeepAliveChannel(context: Context, strings: BlinkStrings) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            CHANNEL_KEEP_ALIVE,
+            strings.notifChannelKeepAlive,
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = strings.notifChannelKeepAliveDesc
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    fun buildKeepAliveNotification(context: Context, strings: BlinkStrings): Notification {
+        ensureKeepAliveChannel(context, strings)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPending = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_KEEP_ALIVE,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stopIntent = Intent(context, BlinkKeepAliveService::class.java).apply {
+            action = BlinkKeepAliveService.ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            context,
+            NOTIFICATION_ID_KEEP_ALIVE + 1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(context, CHANNEL_KEEP_ALIVE)
+            .setSmallIcon(R.drawable.ic_stat_blink)
+            .setContentTitle(strings.keepAliveNotifTitle)
+            .setContentText(strings.keepAliveNotifBody)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(openPending)
+            .addAction(0, strings.actionStopKeepAlive, stopPending)
+            .build()
     }
 
     fun hasPostPermission(context: Context): Boolean {
