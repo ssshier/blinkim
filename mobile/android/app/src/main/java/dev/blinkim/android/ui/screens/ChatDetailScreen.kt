@@ -2075,8 +2075,7 @@ internal fun MessageBubbleRow(
                                 )
                             }
                             Box(
-                                modifier = Modifier.size(width, height).clip(RoundedCornerShape(8.dp))
-                                    .combinedClickable(onClick = onPreview, onLongClick = onTapMessage),
+                                modifier = Modifier.size(width, height).clip(RoundedCornerShape(8.dp)),
                             ) {
                                 Image(
                                     bitmap = thumbnail,

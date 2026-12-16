@@ -498,16 +498,13 @@ private fun BlinkRootApp(
                     ) {
                         val detailState = if (state.activeConvId != null) state else renderedDetailState
                         if (detailState != null) {
+                            // Block pointer hit-testing from reaching the underlying tab layer
+                            // without consuming events in Main pass, which otherwise cancels
+                            // LazyColumn touch-slop detection and taps in Final pass.
                             MistGlassBackdrop(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                awaitPointerEvent().changes.forEach { it.consume() }
-                                            }
-                                        }
-                                    },
+                                    .pointerInput(Unit) {},
                             ) {
                                 ChatDetailScreen(
                                     state = detailState,
