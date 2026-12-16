@@ -538,6 +538,7 @@ impl BlinkApp {
                 self.client.downloads_dir(),
             ) {
                 Ok(dest) => {
+                    self.active_downloads.insert(hash);
                     self.toast_msg = Some(format!("{} → {}", fname, dest.display()));
                     self.refresh();
                 }
@@ -604,5 +605,4 @@ mod tests {
             "Hello Floating Mist Glass BlinkIM"
         );
         app.client.shutdown();
-    }
-}
+    }}

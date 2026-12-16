@@ -1,16 +1,19 @@
 //! VIEW 1: 主对话工作台 (Floating Mist Glass 4-Zone Layout)
 
 use crate::state::{
-    current_utc_day_and_year, file_type_icon, fit_image_size, format_bytes, format_hlc_date,
-    format_hlc_time, format_sender_parts, hlc_day_key, is_image_extension, os_icon, short_initial,
-    should_group_messages, BlinkApp, DrawerTab, ImagePreviewState, NavView, UiActions,
+    current_utc_day_and_year, file_extension_badge, fit_image_size, format_bytes, format_hlc_date,
+    format_hlc_time, format_sender_parts, format_speed, hlc_day_key, is_image_extension, os_icon,
+    short_initial, should_group_messages, BlinkApp, DrawerTab, ImagePreviewState, NavView,
+    UiActions,
 };
 use crate::theme::DshPalette;
 use blink_core::{
     ClipboardContentType, ConversationType, DeliveryState, DeviceId, MessageBody, MessageId,
     TrustLevel,
 };
-use cpui::{Color, CursorIcon, IconName, Key, Response, Shortcut, Ui};
+use cpui::{
+    Color, CursorIcon, FillRule, IconName, Key, LineCap, Path, Response, Shortcut, StrokeStyle, Ui,
+};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -541,6 +544,16 @@ impl BlinkApp {
                     }
                 };
 
+                let mut mention_names: Vec<String> = peer_names.values().cloned().collect();
+                mention_names.push(self_name.clone());
+                if let Some(title) = &direct_peer_title {
+                    mention_names.push(title.clone());
+                }
+                mention_names.extend(["所有人", "全体成员", "everyone", "all"].map(str::to_owned));
+                mention_names.retain(|name| !name.trim().is_empty());
+                mention_names.sort_by_key(|name| std::cmp::Reverse(name.len()));
+                mention_names.dedup();
+
                 let mut last_seen_day: Option<i64> = None;
                 for (idx, m) in messages.iter().enumerate() {
                     let is_self = m.sender_id == self_id;
@@ -635,27 +648,51 @@ impl BlinkApp {
 
                     let fp = m.sender_id.short_fingerprint();
                     let raw_name = resolve_name(m.sender_id);
-                    let (primary_label, code_label) = format_sender_parts(raw_name, &fp);
+                    let (primary_label, _) = format_sender_parts(raw_name, &fp);
                     let time_str = format_hlc_time(wall_ms);
-                    let prev_time_str = prev
-                        .map(|p| format_hlc_time(p.hlc_ts.wall_ms()))
-                        .unwrap_or_default();
-                    let show_cont_time =
-                        grouped_with_prev && !time_str.is_empty() && time_str != prev_time_str;
+                    let show_inner_header = !is_self && is_group_start;
+                    let sender_color = sender_name_color(m.sender_id, dark_mode);
+                    let (r_tl, r_tr, r_br, r_bl) =
+                        bubble_corner_radii(is_self, is_group_start, is_group_end);
 
-                    let reply_info: Option<(String, String)> = m.reply_to_id.and_then(|rid| {
+                    let reply_info: Option<ReplyInfo> = m.reply_to_id.and_then(|rid| {
                         messages.iter().find(|cand| cand.msg_id == rid).map(|cand| {
                             let r_fp = cand.sender_id.short_fingerprint();
                             let (r_name, _) =
                                 format_sender_parts(resolve_name(cand.sender_id), &r_fp);
-                            (r_name.to_string(), cand.body.plain_text())
+                            let thumb_hash = match &cand.body {
+                                MessageBody::Image { blake3_hash, .. } => Some(*blake3_hash),
+                                MessageBody::File {
+                                    file_name,
+                                    blake3_hash,
+                                    ..
+                                } if is_image_extension(std::path::Path::new(file_name)) => {
+                                    Some(*blake3_hash)
+                                }
+                                MessageBody::Clipboard {
+                                    content_type,
+                                    blake3_hash,
+                                    blob_hash,
+                                    ..
+                                } if *content_type == ClipboardContentType::Image => {
+                                    Some(blob_hash.unwrap_or(*blake3_hash))
+                                }
+                                _ => None,
+                            };
+                            let thumb = thumb_hash.and_then(|h| self.get_or_load_bitmap(&h));
+                            ReplyInfo {
+                                sender_id: cand.sender_id,
+                                sender_label: r_name.to_string(),
+                                snippet: cand.body.plain_text(),
+                                thumb,
+                            }
                         })
                     });
 
                     let peer_bubble_bg = if dark_mode {
                         pal.surface_container
                     } else {
-                        pal.surface_high
+                        Color::hex(0xE9E9EA)
                     };
                     let bubble_bg = if is_self {
                         pal.primary_container
@@ -665,7 +702,7 @@ impl BlinkApp {
                     let bubble_border = if is_self {
                         pal.primary.alpha(0.16)
                     } else {
-                        pal.outline_variant
+                        Color::hex(0xE9E9EA).alpha(0.0)
                     };
                     let bubble_fg = if is_self {
                         pal.user_bubble_fg
@@ -677,24 +714,40 @@ impl BlinkApp {
                     } else {
                         pal.on_surface_variant
                     };
-
-                    let tick = match m.state {
-                        DeliveryState::Sending => "…",
-                        DeliveryState::Sent => "✓",
-                        DeliveryState::Delivered | DeliveryState::Read => "✓✓",
-                        DeliveryState::Failed => "!",
+                    let time_color = if is_self {
+                        pal.accent_blue.alpha(0.84)
+                    } else {
+                        pal.on_surface_variant.alpha(0.68)
                     };
-                    let show_tick = is_self
-                        && !is_recalled
-                        && (is_group_end
-                            || matches!(m.state, DeliveryState::Sending | DeliveryState::Failed));
-                    let tick_color = match m.state {
+                    let status_color = match m.state {
                         DeliveryState::Failed => pal.error,
-                        DeliveryState::Delivered | DeliveryState::Read => {
-                            pal.accent_blue.alpha(0.85)
-                        }
-                        _ => pal.on_surface_variant.alpha(0.65),
+                        _ => time_color,
                     };
+
+                    let reaction_pills: Vec<ReactionPill> = if is_recalled {
+                        Vec::new()
+                    } else {
+                        m.reactions
+                            .iter()
+                            .map(|(emoji, users)| {
+                                let single_reactor = if users.len() == 1 {
+                                    let uid = users[0];
+                                    let ufp = uid.short_fingerprint();
+                                    let (uname, _) = format_sender_parts(resolve_name(uid), &ufp);
+                                    Some((uid, short_initial(uname)))
+                                } else {
+                                    None
+                                };
+                                ReactionPill {
+                                    emoji: emoji.clone(),
+                                    count: users.len(),
+                                    reacted_by_me: users.contains(&self_id),
+                                    single_reactor,
+                                }
+                            })
+                            .collect()
+                    };
+                    let has_reactions = !reaction_pills.is_empty();
 
                     // Pre-resolve media/blob state before entering layout closures.
                     enum PreparedBody {
@@ -704,7 +757,10 @@ impl BlinkApp {
                         },
                         FileCard {
                             file_name: String,
-                            meta: String,
+                            size_label: String,
+                            is_transferring: bool,
+                            progress_pct: Option<u64>,
+                            speed_label: Option<String>,
                             local_ready: Option<PathBuf>,
                             download_args: (DeviceId, [u8; 32], String, u64, u32, [u8; 32]),
                         },
@@ -739,19 +795,29 @@ impl BlinkApp {
                                     None
                                 }
                             });
-                            let progress_pct = blob_info.as_ref().and_then(|b| {
-                                if b.total_chunks > 0
+                            let stat = self.transfer_stats.get(blake3_hash).copied();
+                            let is_active_dl = self.active_downloads.contains(blake3_hash);
+                            let (progress_pct, speed_label) = if local_ready.is_some() {
+                                (None, None)
+                            } else if let Some(st) = stat.filter(|s| s.total_chunks > 0) {
+                                let pct = ((st.received_chunks as u64 * 100)
+                                    / st.total_chunks as u64)
+                                    .min(99);
+                                (Some(pct), st.bytes_per_sec.map(format_speed))
+                            } else if let Some(b) = blob_info.as_ref().filter(|b| {
+                                b.total_chunks > 0
                                     && b.received_chunks > 0
                                     && b.received_chunks < b.total_chunks
-                                {
-                                    Some(
-                                        ((b.received_chunks as u64 * 100) / b.total_chunks as u64)
-                                            .min(99),
-                                    )
-                                } else {
-                                    None
-                                }
-                            });
+                            }) {
+                                let pct =
+                                    ((b.received_chunks as u64 * 100) / b.total_chunks as u64)
+                                        .min(99);
+                                (Some(pct), None)
+                            } else {
+                                (None, None)
+                            };
+                            let is_transferring =
+                                local_ready.is_none() && (progress_pct.is_some() || is_active_dl);
                             let is_img = is_image_extension(std::path::Path::new(file_name));
                             let decoded = if is_img && local_ready.is_some() {
                                 self.get_or_load_bitmap(blake3_hash)
@@ -784,13 +850,12 @@ impl BlinkApp {
                                 } else {
                                     ctx_extras.download_file = Some(download_args.clone());
                                 }
-                                let meta = match progress_pct {
-                                    Some(pct) => format!("{} · {pct}%", format_bytes(*size_bytes)),
-                                    None => format_bytes(*size_bytes),
-                                };
                                 PreparedBody::FileCard {
                                     file_name: file_name.clone(),
-                                    meta,
+                                    size_label: format_bytes(*size_bytes),
+                                    is_transferring,
+                                    progress_pct,
+                                    speed_label,
                                     local_ready,
                                     download_args,
                                 }
@@ -913,15 +978,17 @@ impl BlinkApp {
                         _ => plain_text.as_str(),
                     };
 
-                    // Lark-style all-left-aligned message row.
-                    ui.row()
-                        .w_fill()
-                        .pt(top_pad)
-                        .gap(10)
-                        .items_start()
-                        .children(|ui| {
+                    // Left/right split message row: peer on left with top avatar, self on right without avatar.
+                    let row_container = ui.row().w_fill().pt(top_pad).items_start();
+                    let row_container = if is_self {
+                        row_container.justify_end()
+                    } else {
+                        row_container.gap(8)
+                    };
+                    row_container.children(|ui| {
+                        if !is_self {
                             if is_group_start {
-                                let (av_bg, av_fg) = avatar_colors(is_self, m.sender_id, pal);
+                                let (av_bg, av_fg) = avatar_colors(m.sender_id, dark_mode);
                                 ui.column()
                                     .w(32)
                                     .h(32)
@@ -938,406 +1005,542 @@ impl BlinkApp {
                             } else {
                                 ui.column().w(32).h(1).children(|_| {});
                             }
+                        }
 
-                            ui.column()
-                                .w_fill()
-                                .min_w(0)
-                                .gap(4)
-                                .items_start()
-                                .children(|ui| {
-                                    if is_group_start {
-                                        ui.row().gap(6).items_center().children(|ui| {
-                                            ui.column().max_w(280).min_w(0).children(|ui| {
-                                                ui.text(primary_label)
-                                                    .truncate()
-                                                    .text_size(12)
-                                                    .font_medium()
-                                                    .text_color(pal.on_surface_variant);
-                                            });
-                                            if let Some(code) = code_label {
-                                                ui.column()
-                                                    .w(1)
-                                                    .h(10)
-                                                    .bg(pal.on_surface_variant.alpha(0.28))
-                                                    .children(|_| {});
-                                                ui.text(code)
-                                                    .mono()
-                                                    .text_size(11)
-                                                    .text_color(pal.on_surface_variant.alpha(0.70));
-                                            }
-                                            if !time_str.is_empty() {
-                                                ui.text(&time_str)
-                                                    .mono()
-                                                    .text_size(10)
-                                                    .tabular_nums(true)
-                                                    .text_color(pal.on_surface_variant.alpha(0.56));
-                                            }
-                                        });
-                                    }
+                        let col_container = ui.column().min_w(0).gap(4);
+                        let col_container = if is_self {
+                            col_container.items_end()
+                        } else {
+                            col_container.items_start()
+                        };
+                        col_container.children(|ui| {
+                            let mut menu_targets: Vec<Response> = Vec::new();
 
-                                    let mut menu_targets: Vec<Response> = Vec::new();
-
-                                    ui.row().gap(6).items_end().children(|ui| {
-                                        match &prepared {
-                                            PreparedBody::BareImage { bmp, preview } => {
-                                                let (sw, sh) = bmp.size();
-                                                let (w, h) = fit_image_size(sw, sh, 280.0, 240.0);
-                                                ui.column().gap(4).items_start().children(|ui| {
-                                                    if let Some((ref r_sender, ref r_snippet)) =
-                                                        reply_info
-                                                    {
-                                                        render_reply_quote(
-                                                            ui,
-                                                            pal,
-                                                            dark_mode,
-                                                            r_sender,
-                                                            r_snippet,
-                                                            w.max(220.0),
-                                                        );
-                                                    }
-                                                    let (leaf_resp, wrap_resp) = ui
-                                                        .column()
-                                                        .w(w)
-                                                        .h(h)
-                                                        .rounded(8)
-                                                        .overflow_hidden()
-                                                        .children_with_response(|ui| {
-                                                            ui.image(bmp)
-                                                                .size(w, h)
-                                                                .alt(&image_click_preview)
-                                                                .tooltip(&image_click_preview)
-                                                                .response()
-                                                        });
-                                                    if wrap_resp.hovered() || leaf_resp.hovered() {
-                                                        ui.set_cursor(CursorIcon::Pointer);
-                                                    }
-                                                    if wrap_resp.clicked() || leaf_resp.clicked() {
-                                                        act.open_image_preview =
-                                                            Some(preview.clone());
-                                                    }
-                                                    menu_targets.push(wrap_resp);
-                                                    menu_targets.push(leaf_resp);
-                                                });
-                                            }
-                                            PreparedBody::FileCard {
-                                                file_name,
-                                                meta,
-                                                local_ready,
-                                                download_args,
-                                            } => {
-                                                let (name_resp, card_resp) = ui
-                                                    .column()
-                                                    .min_w(220)
-                                                    .max_w(340)
-                                                    .px(10)
-                                                    .py(8)
-                                                    .gap(6)
-                                                    .rounded(10)
-                                                    .bg(bubble_bg)
-                                                    .border(1, bubble_border)
-                                                    .children_with_response(|ui| {
-                                                        if let Some((ref r_sender, ref r_snippet)) =
-                                                            reply_info
-                                                        {
-                                                            render_reply_quote(
-                                                                ui, pal, dark_mode, r_sender,
-                                                                r_snippet, 320.0,
-                                                            );
-                                                        }
-                                                        let mut nr: Option<Response> = None;
-                                                        ui.row()
-                                                            .w_fill()
-                                                            .gap(10)
-                                                            .items_center()
-                                                            .children(|ui| {
-                                                                ui.column()
-                                                                    .w(34)
-                                                                    .h(34)
-                                                                    .rounded(8)
-                                                                    .bg(if is_self {
-                                                                        pal.primary.alpha(0.14)
-                                                                    } else {
-                                                                        pal.surface_container
-                                                                    })
-                                                                    .items_center()
-                                                                    .justify_center()
-                                                                    .children(|ui| {
-                                                                        ui.icon(file_type_icon(
-                                                                        file_name,
-                                                                    ))
-                                                                    .text_color(pal.accent_blue);
-                                                                    });
-                                                                ui.column()
-                                                                    .w_fill()
-                                                                    .min_w(0)
-                                                                    .gap(1)
-                                                                    .children(|ui| {
-                                                                        nr = Some(
-                                                                            ui.text(file_name)
-                                                                                .truncate()
-                                                                                .selectable()
-                                                                                .text_size(13)
-                                                                                .font_medium()
-                                                                                .text_color(
-                                                                                    bubble_fg,
-                                                                                )
-                                                                                .response(),
-                                                                        );
-                                                                        ui.text(meta)
-                                                                            .truncate()
-                                                                            .mono()
-                                                                            .text_size(11)
-                                                                            .tabular_nums(true)
-                                                                            .text_color(meta_fg);
-                                                                    });
-                                                                if let Some(lp) = local_ready {
-                                                                    if ui
-                                                                        .button("")
-                                                                        .icon(IconName::FolderOpen)
-                                                                        .icon_only()
-                                                                        .small()
-                                                                        .ghost()
-                                                                        .tooltip(&action_open_file)
-                                                                        .clicked()
-                                                                    {
-                                                                        act.open_path =
-                                                                            Some(lp.clone());
-                                                                    }
-                                                                } else if ui
-                                                                    .button("")
-                                                                    .icon(IconName::Download)
-                                                                    .icon_only()
-                                                                    .small()
-                                                                    .primary()
-                                                                    .tooltip(&action_download_file)
-                                                                    .clicked()
-                                                                {
-                                                                    act.download_file =
-                                                                        Some(download_args.clone());
-                                                                }
-                                                            });
-                                                        nr
-                                                    });
-                                                menu_targets.push(card_resp);
-                                                if let Some(r) = name_resp {
-                                                    menu_targets.push(r);
-                                                }
-                                            }
-                                            PreparedBody::PendingImage {
-                                                label,
-                                                clip_download,
-                                            } => {
-                                                let (_, card_resp) = ui
-                                                    .row()
-                                                    .max_w(320)
-                                                    .px(10)
-                                                    .py(8)
-                                                    .gap(8)
-                                                    .items_center()
-                                                    .rounded(10)
-                                                    .bg(bubble_bg)
-                                                    .border(1, bubble_border)
-                                                    .children_with_response(|ui| {
-                                                        ui.icon(IconName::Image)
-                                                            .text_color(pal.on_surface_variant);
-                                                        ui.text(label)
-                                                            .truncate()
-                                                            .text_size(12)
-                                                            .text_color(meta_fg);
-                                                        if let Some((peer, hash)) = *clip_download {
-                                                            if ui
-                                                                .button("")
-                                                                .icon(IconName::Download)
-                                                                .icon_only()
-                                                                .small()
-                                                                .primary()
-                                                                .tooltip(&action_download_file)
-                                                                .clicked()
-                                                            {
-                                                                act.download_clip_image =
-                                                                    Some((peer, hash));
-                                                            }
-                                                        }
-                                                    });
-                                                menu_targets.push(card_resp);
-                                            }
-                                            PreparedBody::ClipboardText {
-                                                display,
-                                                raw,
-                                                is_empty,
-                                            } => {
-                                                let (text_resp, card_resp) = ui
-                                                    .column()
-                                                    .max_w(460)
-                                                    .px(10)
-                                                    .py(8)
-                                                    .gap(6)
-                                                    .rounded(10)
-                                                    .bg(bubble_bg)
-                                                    .border(1, bubble_border)
-                                                    .children_with_response(|ui| {
-                                                        if let Some((ref r_sender, ref r_snippet)) =
-                                                            reply_info
-                                                        {
-                                                            render_reply_quote(
-                                                                ui, pal, dark_mode, r_sender,
-                                                                r_snippet, 440.0,
-                                                            );
-                                                        }
-                                                        let mut tr: Option<Response> = None;
-                                                        ui.row()
-                                                            .max_w(440)
-                                                            .gap(8)
-                                                            .items_start()
-                                                            .children(|ui| {
-                                                                ui.column().pt(2).children(|ui| {
-                                                                    ui.icon(IconName::Clipboard)
-                                                                        .text_color(
-                                                                            pal.accent_blue,
-                                                                        );
-                                                                });
-                                                                ui.column()
-                                                                    .min_w(0)
-                                                                    .max_w(360)
-                                                                    .children(|ui| {
-                                                                        tr = Some(
-                                                                            ui.text(display)
-                                                                                .line_clamp(6)
-                                                                                .mono()
-                                                                                .selectable()
-                                                                                .text_size(12)
-                                                                                .text_color(
-                                                                                    if *is_empty {
-                                                                                        meta_fg
-                                                                                    } else {
-                                                                                        bubble_fg
-                                                                                    },
-                                                                                )
-                                                                                .response(),
-                                                                        );
-                                                                    });
-                                                                if ui
-                                                                    .button("")
-                                                                    .icon(IconName::Copy)
-                                                                    .icon_only()
-                                                                    .small()
-                                                                    .ghost()
-                                                                    .tooltip(&action_write_clip)
-                                                                    .clicked()
-                                                                {
-                                                                    act.copy_text =
-                                                                        Some(raw.clone());
-                                                                }
-                                                            });
-                                                        tr
-                                                    });
-                                                menu_targets.push(card_resp);
-                                                if let Some(r) = text_resp {
-                                                    menu_targets.push(r);
-                                                }
-                                            }
-                                            PreparedBody::Recalled => {
-                                                ui.row().py(2).children(|ui| {
-                                                    ui.text(&plain_text)
-                                                        .italic()
-                                                        .text_size(12)
-                                                        .text_color(
-                                                            pal.on_surface_variant.alpha(0.68),
-                                                        );
-                                                });
-                                            }
-                                            PreparedBody::Text => {
-                                                let (text_resp, bubble_resp) = ui
-                                                    .column()
-                                                    .max_w(480)
-                                                    .px(12)
-                                                    .py(8)
-                                                    .gap(6)
-                                                    .rounded(10)
-                                                    .bg(bubble_bg)
-                                                    .border(1, bubble_border)
-                                                    .children_with_response(|ui| {
-                                                        if let Some((ref r_sender, ref r_snippet)) =
-                                                            reply_info
-                                                        {
-                                                            render_reply_quote(
-                                                                ui, pal, dark_mode, r_sender,
-                                                                r_snippet, 456.0,
-                                                            );
-                                                        }
-                                                        ui.text(&plain_text)
-                                                            .selectable()
-                                                            .text_size(14)
-                                                            .text_color(bubble_fg)
-                                                            .response()
-                                                    });
-                                                menu_targets.push(bubble_resp);
-                                                menu_targets.push(text_resp);
-                                            }
+                            match &prepared {
+                                PreparedBody::BareImage { bmp, preview } => {
+                                    let (sw, sh) = bmp.size();
+                                    let (w, h) = fit_image_size(sw, sh, 280.0, 240.0);
+                                    let img_col = ui
+                                        .column()
+                                        .max_w(304)
+                                        .p(6)
+                                        .gap(4)
+                                        .rounded_tl(r_tl)
+                                        .rounded_tr(r_tr)
+                                        .rounded_br(r_br)
+                                        .rounded_bl(r_bl)
+                                        .bg(bubble_bg)
+                                        .border(1, bubble_border);
+                                    let img_col = if is_self {
+                                        img_col.items_end()
+                                    } else {
+                                        img_col.items_start()
+                                    };
+                                    let (_, card_resp) = img_col.children_with_response(|ui| {
+                                        if show_inner_header {
+                                            render_inner_sender_header(ui, primary_label, sender_color);
                                         }
-                                        if show_cont_time || show_tick {
-                                            ui.row().pb(2).gap(4).items_center().children(|ui| {
-                                                if show_cont_time {
-                                                    ui.text(&time_str)
-                                                        .mono()
-                                                        .text_size(10)
-                                                        .tabular_nums(true)
-                                                        .text_color(
-                                                            pal.on_surface_variant.alpha(0.55),
-                                                        );
-                                                }
-                                                if show_tick {
-                                                    ui.text(tick)
-                                                        .mono()
-                                                        .text_size(10)
-                                                        .text_color(tick_color);
-                                                }
-                                            });
-                                        }
-                                    });
-
-                                    if !is_recalled && !m.reactions.is_empty() {
-                                        ui.row().gap(4).items_center().children(|ui| {
-                                            for (emoji, users) in &m.reactions {
-                                                ui.row()
-                                                    .px(6)
-                                                    .py(1)
-                                                    .rounded_full()
-                                                    .bg(pal.surface_container)
-                                                    .border(1, pal.outline_variant)
-                                                    .children(|ui| {
-                                                        ui.text(format!("{emoji} {}", users.len()))
-                                                            .text_size(11)
-                                                            .text_color(pal.on_surface);
-                                                    });
-                                            }
-                                        });
-                                    }
-
-                                    if !is_recalled {
-                                        for target in &menu_targets {
-                                            render_msg_context_menu(
+                                        if let Some(ref info) = reply_info {
+                                            render_reply_quote(
                                                 ui,
-                                                target,
+                                                pal,
+                                                dark_mode,
+                                                is_self,
+                                                info,
+                                                w.max(220.0),
+                                                true,
+                                            );
+                                        }
+                                        let show_pill = !time_str.is_empty() || is_self;
+                                        let ((leaf_resp, pill_resp), wrap_resp) = ui
+                                            .stack()
+                                            .w(w)
+                                            .h(h)
+                                            .rounded(12)
+                                            .overflow_hidden()
+                                            .children_with_response(|ui| {
+                                                let lr = ui
+                                                    .image(bmp)
+                                                    .size(w, h)
+                                                    .alt(&image_click_preview)
+                                                    .tooltip(&image_click_preview)
+                                                    .response();
+                                                let pr = if show_pill {
+                                                    let (_, r) = ui
+                                                        .row()
+                                                        .absolute()
+                                                        .bottom(6)
+                                                        .right(6)
+                                                        .px(7)
+                                                        .py(2)
+                                                        .gap(3)
+                                                        .items_center()
+                                                        .rounded_full()
+                                                        .bg(Color::hex(0x000000).alpha(0.50))
+                                                        .children_with_response(|ui| {
+                                                            render_msg_meta(
+                                                                ui,
+                                                                &time_str,
+                                                                is_self,
+                                                                m.state,
+                                                                Color::hex(0xFFFFFF),
+                                                                Color::hex(0xFFFFFF),
+                                                                true,
+                                                            );
+                                                        });
+                                                    Some(r)
+                                                } else {
+                                                    None
+                                                };
+                                                (lr, pr)
+                                            });
+                                        let hovered = wrap_resp.hovered()
+                                            || leaf_resp.hovered()
+                                            || pill_resp.as_ref().is_some_and(Response::hovered);
+                                        let clicked = wrap_resp.clicked()
+                                            || leaf_resp.clicked()
+                                            || pill_resp.as_ref().is_some_and(Response::clicked);
+                                        if hovered {
+                                            ui.set_cursor(CursorIcon::Pointer);
+                                        }
+                                        if clicked {
+                                            act.open_image_preview = Some(preview.clone());
+                                        }
+                                        menu_targets.push(wrap_resp);
+                                        menu_targets.push(leaf_resp);
+                                        if let Some(pr) = pill_resp {
+                                            menu_targets.push(pr);
+                                        }
+                                        if has_reactions {
+                                            render_reactions_row(
+                                                ui,
+                                                &reaction_pills,
                                                 m.msg_id,
                                                 is_self,
-                                                copy_payload,
-                                                &plain_text,
-                                                &ctx_extras,
-                                                &action_reply,
-                                                &action_react,
-                                                &action_copy_image,
-                                                &action_open_file,
-                                                &action_download_file,
-                                                &action_copy_msg,
-                                                &action_search_msg,
-                                                &action_recall,
+                                                dark_mode,
+                                                pal,
+                                                self_id,
                                                 act,
                                             );
                                         }
+                                    });
+                                    menu_targets.push(card_resp);
+                                }
+                                PreparedBody::FileCard {
+                                    file_name,
+                                    size_label,
+                                    is_transferring,
+                                    progress_pct,
+                                    speed_label,
+                                    local_ready,
+                                    download_args,
+                                } => {
+                                    let badge = file_extension_badge(file_name);
+                                    let progress_frac = progress_pct.map(|p| p as f32 / 100.0);
+                                    let divider_col = if is_self {
+                                        pal.primary.alpha(0.18)
+                                    } else {
+                                        pal.outline_variant
+                                    };
+                                    let (name_resp, card_resp) = ui
+                                        .column()
+                                        .min_w(268)
+                                        .max_w(344)
+                                        .px(12)
+                                        .py(10)
+                                        .gap(6)
+                                        .rounded_tl(r_tl)
+                                        .rounded_tr(r_tr)
+                                        .rounded_br(r_br)
+                                        .rounded_bl(r_bl)
+                                        .bg(bubble_bg)
+                                        .border(1, bubble_border)
+                                        .children_with_response(|ui| {
+                                            if show_inner_header {
+                                                render_inner_sender_header(
+                                                    ui,
+                                                    primary_label,
+                                                    sender_color,
+                                                );
+                                            }
+                                            if let Some(ref info) = reply_info {
+                                                render_reply_quote(
+                                                    ui, pal, dark_mode, is_self, info, 320.0, true,
+                                                );
+                                            }
+                                            let mut nr: Option<Response> = None;
+                                            ui.row().w_fill().gap(10).items_center().children(
+                                                |ui| {
+                                                    render_file_badge(ui, &badge, dark_mode);
+                                                    ui.column()
+                                                        .w_fill()
+                                                        .min_w(0)
+                                                        .gap(3)
+                                                        .children(|ui| {
+                                                            nr = Some(
+                                                                ui.text(file_name)
+                                                                    .truncate()
+                                                                    .selectable()
+                                                                    .text_size(13.5)
+                                                                    .font_medium()
+                                                                    .text_color(bubble_fg)
+                                                                    .response(),
+                                                            );
+                                                            ui.row()
+                                                                .gap(6)
+                                                                .items_center()
+                                                                .children(|ui| {
+                                                                    if *is_transferring {
+                                                                        let status = match progress_pct {
+                                                                            Some(pct) => format!("{pct} %"),
+                                                                            None => format!("{action_download_file}…"),
+                                                                        };
+                                                                        ui.text(status)
+                                                                            .text_size(11.5)
+                                                                            .tabular_nums(true)
+                                                                            .text_color(pal.accent_blue);
+                                                                        if let Some(ref spd) = speed_label {
+                                                                            ui.text(format!("↓{spd}"))
+                                                                                .text_size(11.5)
+                                                                                .tabular_nums(true)
+                                                                                .text_color(pal.accent_blue);
+                                                                        }
+                                                                    } else {
+                                                                        ui.text(size_label)
+                                                                            .text_size(11.5)
+                                                                            .tabular_nums(true)
+                                                                            .text_color(meta_fg);
+                                                                        let link_label = if local_ready.is_some() {
+                                                                            action_open_file.as_str()
+                                                                        } else {
+                                                                            action_download_file.as_str()
+                                                                        };
+                                                                        let link_resp = ui
+                                                                            .text(link_label)
+                                                                            .text_size(11.5)
+                                                                            .font_medium()
+                                                                            .text_color(pal.accent_blue)
+                                                                            .response();
+                                                                        if link_resp.hovered() {
+                                                                            ui.set_cursor(CursorIcon::Pointer);
+                                                                        }
+                                                                        if link_resp.clicked() {
+                                                                            if let Some(lp) = local_ready {
+                                                                                act.open_path = Some(lp.clone());
+                                                                            } else {
+                                                                                act.download_file = Some(download_args.clone());
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                });
+                                                        });
+                                                    ui.column()
+                                                        .w(1)
+                                                        .h(26)
+                                                        .bg(divider_col)
+                                                        .children(|_| {});
+                                                    render_file_action_circle(
+                                                        ui,
+                                                        pal,
+                                                        *is_transferring,
+                                                        progress_frac,
+                                                        local_ready.as_ref(),
+                                                        download_args,
+                                                        &action_open_file,
+                                                        &action_download_file,
+                                                        act,
+                                                    );
+                                                },
+                                            );
+                                            render_bubble_footer(
+                                                ui,
+                                                &reaction_pills,
+                                                m.msg_id,
+                                                &time_str,
+                                                is_self,
+                                                m.state,
+                                                time_color,
+                                                status_color,
+                                                dark_mode,
+                                                pal,
+                                                self_id,
+                                                act,
+                                            );
+                                            nr
+                                        });
+                                    menu_targets.push(card_resp);
+                                    if let Some(r) = name_resp {
+                                        menu_targets.push(r);
                                     }
-                                });
+                                }
+                                PreparedBody::PendingImage {
+                                    label,
+                                    clip_download,
+                                } => {
+                                    let (_, card_resp) = ui
+                                        .column()
+                                        .max_w(320)
+                                        .px(12)
+                                        .py(8)
+                                        .gap(5)
+                                        .rounded_tl(r_tl)
+                                        .rounded_tr(r_tr)
+                                        .rounded_br(r_br)
+                                        .rounded_bl(r_bl)
+                                        .bg(bubble_bg)
+                                        .border(1, bubble_border)
+                                        .children_with_response(|ui| {
+                                            if show_inner_header {
+                                                render_inner_sender_header(
+                                                    ui,
+                                                    primary_label,
+                                                    sender_color,
+                                                );
+                                            }
+                                            if let Some(ref info) = reply_info {
+                                                render_reply_quote(
+                                                    ui, pal, dark_mode, is_self, info, 296.0, true,
+                                                );
+                                            }
+                                            ui.row().gap(8).items_center().children(|ui| {
+                                                ui.icon(IconName::Image)
+                                                    .text_color(pal.on_surface_variant);
+                                                ui.text(label)
+                                                    .truncate()
+                                                    .text_size(12)
+                                                    .text_color(meta_fg);
+                                                if let Some((peer, hash)) = *clip_download {
+                                                    if ui
+                                                        .button("")
+                                                        .icon(IconName::Download)
+                                                        .icon_only()
+                                                        .small()
+                                                        .primary()
+                                                        .tooltip(&action_download_file)
+                                                        .clicked()
+                                                    {
+                                                        act.download_clip_image =
+                                                            Some((peer, hash));
+                                                    }
+                                                }
+                                            });
+                                            render_bubble_footer(
+                                                ui,
+                                                &reaction_pills,
+                                                m.msg_id,
+                                                &time_str,
+                                                is_self,
+                                                m.state,
+                                                time_color,
+                                                status_color,
+                                                dark_mode,
+                                                pal,
+                                                self_id,
+                                                act,
+                                            );
+                                        });
+                                    menu_targets.push(card_resp);
+                                }
+                                PreparedBody::ClipboardText {
+                                    display,
+                                    raw,
+                                    is_empty,
+                                } => {
+                                    let (text_resp, card_resp) = ui
+                                        .column()
+                                        .max_w(440)
+                                        .px(12)
+                                        .py(8)
+                                        .gap(5)
+                                        .rounded_tl(r_tl)
+                                        .rounded_tr(r_tr)
+                                        .rounded_br(r_br)
+                                        .rounded_bl(r_bl)
+                                        .bg(bubble_bg)
+                                        .border(1, bubble_border)
+                                        .children_with_response(|ui| {
+                                            if show_inner_header {
+                                                render_inner_sender_header(
+                                                    ui,
+                                                    primary_label,
+                                                    sender_color,
+                                                );
+                                            }
+                                            if let Some(ref info) = reply_info {
+                                                render_reply_quote(
+                                                    ui, pal, dark_mode, is_self, info, 416.0, true,
+                                                );
+                                            }
+                                            let mut tr: Option<Response> = None;
+                                            ui.row().max_w(416).gap(8).items_start().children(
+                                                |ui| {
+                                                    ui.column().pt(2).children(|ui| {
+                                                        ui.icon(IconName::Clipboard)
+                                                            .text_color(pal.accent_blue);
+                                                    });
+                                                    ui.column().min_w(0).max_w(340).children(
+                                                        |ui| {
+                                                            tr = Some(
+                                                                ui.text(display)
+                                                                    .line_clamp(6)
+                                                                    .mono()
+                                                                    .selectable()
+                                                                    .text_size(12)
+                                                                    .text_color(if *is_empty {
+                                                                        meta_fg
+                                                                    } else {
+                                                                        bubble_fg
+                                                                    })
+                                                                    .response(),
+                                                            );
+                                                        },
+                                                    );
+                                                    if ui
+                                                        .button("")
+                                                        .icon(IconName::Copy)
+                                                        .icon_only()
+                                                        .small()
+                                                        .ghost()
+                                                        .tooltip(&action_write_clip)
+                                                        .clicked()
+                                                    {
+                                                        act.copy_text = Some(raw.clone());
+                                                    }
+                                                },
+                                            );
+                                            render_bubble_footer(
+                                                ui,
+                                                &reaction_pills,
+                                                m.msg_id,
+                                                &time_str,
+                                                is_self,
+                                                m.state,
+                                                time_color,
+                                                status_color,
+                                                dark_mode,
+                                                pal,
+                                                self_id,
+                                                act,
+                                            );
+                                            tr
+                                        });
+                                    menu_targets.push(card_resp);
+                                    if let Some(r) = text_resp {
+                                        menu_targets.push(r);
+                                    }
+                                }
+                                PreparedBody::Recalled => {
+                                    ui.row().py(2).children(|ui| {
+                                        ui.text(&plain_text)
+                                            .italic()
+                                            .text_size(12)
+                                            .text_color(pal.on_surface_variant.alpha(0.68));
+                                    });
+                                }
+                                PreparedBody::Text => {
+                                    let inline_meta = !has_reactions
+                                        && !plain_text.contains('\n')
+                                        && approx_display_units(&plain_text) <= 22.0;
+                                    let (text_resp, bubble_resp) = ui
+                                        .column()
+                                        .max_w(460)
+                                        .px(12)
+                                        .py(8)
+                                        .gap(if inline_meta && !show_inner_header && reply_info.is_none() {
+                                            0
+                                        } else {
+                                            4
+                                        })
+                                        .rounded_tl(r_tl)
+                                        .rounded_tr(r_tr)
+                                        .rounded_br(r_br)
+                                        .rounded_bl(r_bl)
+                                        .bg(bubble_bg)
+                                        .border(1, bubble_border)
+                                        .children_with_response(|ui| {
+                                            if show_inner_header {
+                                                render_inner_sender_header(
+                                                    ui,
+                                                    primary_label,
+                                                    sender_color,
+                                                );
+                                            }
+                                            if let Some(ref info) = reply_info {
+                                                render_reply_quote(
+                                                    ui, pal, dark_mode, is_self, info, 436.0, true,
+                                                );
+                                            }
+                                            if inline_meta {
+                                                let (tr, _) = ui
+                                                    .row()
+                                                    .w_fill()
+                                                    .gap(10)
+                                                    .items_end()
+                                                    .justify_between()
+                                                    .children_with_response(|ui| {
+                                                        let r = render_message_text(ui, &plain_text, &mention_names, bubble_fg, pal.primary);
+                                                        ui.row().pb(1).children(|ui| {
+                                                            render_msg_meta(
+                                                                ui,
+                                                                &time_str,
+                                                                is_self,
+                                                                m.state,
+                                                                time_color,
+                                                                status_color,
+                                                                false,
+                                                            );
+                                                        });
+                                                        r
+                                                    });
+                                                tr
+                                            } else {
+                                                let tr = render_message_text(ui, &plain_text, &mention_names, bubble_fg, pal.primary);
+                                                render_bubble_footer(
+                                                    ui,
+                                                    &reaction_pills,
+                                                    m.msg_id,
+                                                    &time_str,
+                                                    is_self,
+                                                    m.state,
+                                                    time_color,
+                                                    status_color,
+                                                    dark_mode,
+                                                    pal,
+                                                    self_id,
+                                                    act,
+                                                );
+                                                tr
+                                            }
+                                        });
+                                    menu_targets.push(bubble_resp);
+                                    menu_targets.push(text_resp);
+                                }
+                            }
+
+                            if !is_recalled {
+                                for target in &menu_targets {
+                                    render_msg_context_menu(
+                                        ui,
+                                        target,
+                                        m.msg_id,
+                                        is_self,
+                                        copy_payload,
+                                        &plain_text,
+                                        &ctx_extras,
+                                        &action_reply,
+                                        &action_react,
+                                        &action_copy_image,
+                                        &action_open_file,
+                                        &action_download_file,
+                                        &action_copy_msg,
+                                        &action_search_msg,
+                                        &action_recall,
+                                        act,
+                                    );
+                                }
+                            }
                         });
+                    });
                 }
             });
 
@@ -1794,16 +1997,409 @@ struct MsgContextExtras {
     download_clip_image: Option<(DeviceId, [u8; 32])>,
 }
 
-fn avatar_colors(is_self: bool, sender_id: DeviceId, pal: DshPalette) -> (Color, Color) {
-    if is_self {
-        return (pal.primary, pal.on_primary);
+struct ReplyInfo {
+    sender_id: DeviceId,
+    sender_label: String,
+    snippet: String,
+    thumb: Option<cpui::Bitmap>,
+}
+
+struct ReactionPill {
+    emoji: String,
+    count: usize,
+    reacted_by_me: bool,
+    single_reactor: Option<(DeviceId, String)>,
+}
+
+fn bubble_corner_radii(is_self: bool, is_group_start: bool, is_group_end: bool) -> (f32, f32, f32, f32) {
+    const R: f32 = 12.0;
+    const S: f32 = 4.0;
+    let tl = if !is_self && !is_group_start { S } else { R };
+    let bl = if !is_self && !is_group_end { S } else { R };
+    let tr = if is_self && !is_group_start { S } else { R };
+    let br = if is_self && !is_group_end { S } else { R };
+    (tl, tr, br, bl)
+}
+
+fn approx_display_units(text: &str) -> f32 {
+    text.chars()
+        .map(|c| if c.is_ascii() { 0.56 } else { 1.0 })
+        .sum()
+}
+
+fn sender_name_color(sender_id: DeviceId, dark_mode: bool) -> Color {
+    const LIGHT: [u32; 6] = [0x008FA1, 0xD96B00, 0x1E60D5, 0xCC2E7A, 0x1B8556, 0x6F42C1];
+    const DARK: [u32; 6] = [0x5ED3E3, 0xFFA64D, 0x7EB0FF, 0xFF7CB8, 0x68D3A1, 0xB89BFF];
+    let idx = (sender_id.as_bytes()[0] as usize) % LIGHT.len();
+    Color::hex(if dark_mode { DARK[idx] } else { LIGHT[idx] })
+}
+
+fn avatar_colors(sender_id: DeviceId, dark_mode: bool) -> (Color, Color) {
+    let accent = sender_name_color(sender_id, dark_mode);
+    (accent.alpha(if dark_mode { 0.24 } else { 0.16 }), accent)
+}
+
+fn render_inner_sender_header(
+    ui: &mut Ui<'_>,
+    primary_label: &str,
+    sender_color: Color,
+) {
+    ui.column().max_w(260).min_w(0).children(|ui| {
+        ui.text(primary_label)
+            .truncate()
+            .text_size(12.5)
+            .font_semibold()
+            .text_color(sender_color);
+    });
+}
+
+fn mention_word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '-'
+}
+
+fn mention_segments<'a>(text: &'a str, names: &[String]) -> Vec<(&'a str, bool)> {
+    let mut parts = Vec::new();
+    let mut scan = 0;
+    let mut emitted = 0;
+    while let Some(relative) = text[scan..].find('@') {
+        let start = scan + relative;
+        scan = start + 1;
+        if text[..start].chars().next_back().is_some_and(mention_word_char) {
+            continue;
+        }
+        let remainder = &text[scan..];
+        let named = names.iter().find(|name| {
+            remainder.starts_with(name.as_str())
+                && remainder[name.len()..].chars().next().map_or(true, |c| !mention_word_char(c))
+        });
+        let length = named.map_or_else(
+            || remainder.char_indices().take_while(|(_, c)| mention_word_char(*c))
+                .last().map_or(0, |(i, c)| i + c.len_utf8()),
+            |name| name.len(),
+        );
+        if length == 0 {
+            continue;
+        }
+        if emitted < start {
+            parts.push((&text[emitted..start], false));
+        }
+        scan += length;
+        parts.push((&text[start..scan], true));
+        emitted = scan;
     }
-    match sender_id.as_bytes()[0] % 5 {
-        0 => (pal.surface_highest, pal.on_surface),
-        1 => (pal.purple.alpha(0.18), pal.purple),
-        2 => (pal.success.alpha(0.18), pal.success),
-        3 => (pal.warning.alpha(0.20), pal.warning),
-        _ => (pal.primary.alpha(0.16), pal.accent_blue),
+    if emitted < text.len() {
+        parts.push((&text[emitted..], false));
+    }
+    parts
+}
+
+fn render_message_text(
+    ui: &mut Ui<'_>,
+    text: &str,
+    names: &[String],
+    color: Color,
+    mention_color: Color,
+) -> Response {
+    ui.rich_text::<()>(|runs| {
+        for (part, mention) in mention_segments(text, names) {
+            if mention {
+                runs.bold(part).text_color(mention_color);
+            } else {
+                runs.text(part);
+            }
+        }
+    })
+    .selectable()
+    .text_size(14)
+    .text_color(color)
+    .response()
+}
+
+fn render_msg_meta(
+    ui: &mut Ui<'_>,
+    time_str: &str,
+    is_self: bool,
+    state: DeliveryState,
+    time_color: Color,
+    status_color: Color,
+    on_image: bool,
+) {
+    if time_str.is_empty() && !is_self {
+        return;
+    }
+    ui.row().gap(3).items_center().children(|ui| {
+        if !time_str.is_empty() {
+            ui.text(time_str)
+                .text_size(10.5)
+                .tabular_nums(true)
+                .text_color(time_color);
+        }
+        if is_self {
+            match state {
+                DeliveryState::Sending => {
+                    ui.icon(IconName::Clock).size(11).text_color(status_color);
+                }
+                DeliveryState::Sent => {
+                    ui.icon(IconName::Check).size(11).text_color(status_color);
+                }
+                DeliveryState::Delivered | DeliveryState::Read => {
+                    ui.canvas(14, 11).pointer_events_none().paint(move |p| {
+                        let mut p1 = Path::new();
+                        p1.move_to(1.2, 5.8).line_to(3.9, 8.4).line_to(8.8, 2.8);
+                        p.stroke_path(
+                            &p1,
+                            StrokeStyle::new(1.3).cap(LineCap::Round),
+                            status_color,
+                        );
+                        let mut p2 = Path::new();
+                        p2.move_to(5.4, 5.8).line_to(8.1, 8.4).line_to(13.0, 2.8);
+                        p.stroke_path(
+                            &p2,
+                            StrokeStyle::new(1.3).cap(LineCap::Round),
+                            status_color,
+                        );
+                    });
+                }
+                DeliveryState::Failed => {
+                    let err_col = if on_image {
+                        Color::hex(0xFFB4AB)
+                    } else {
+                        status_color
+                    };
+                    ui.icon(IconName::Alert).size(11).text_color(err_col);
+                }
+            }
+        }
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_reactions_row(
+    ui: &mut Ui<'_>,
+    pills: &[ReactionPill],
+    msg_id: MessageId,
+    is_self: bool,
+    dark_mode: bool,
+    pal: DshPalette,
+    self_id: DeviceId,
+    act: &mut UiActions,
+) {
+    ui.flow().gap(4).children(|ui| {
+        for pill in pills {
+            let bg = if pill.reacted_by_me {
+                pal.primary.alpha(if is_self { 0.22 } else { 0.14 })
+            } else if is_self {
+                pal.primary.alpha(0.11)
+            } else {
+                pal.surface_container
+            };
+            let (_, resp) = ui
+                .row()
+                .px(7)
+                .py(2)
+                .gap(4)
+                .items_center()
+                .rounded_full()
+                .bg(bg)
+                .children_with_response(|ui| {
+                    ui.text(&pill.emoji).text_size(12.5);
+                    if let Some((uid, ref initial)) = pill.single_reactor {
+                        let (av_bg, av_fg) = if uid == self_id {
+                            (pal.primary, pal.on_primary)
+                        } else {
+                            avatar_colors(uid, dark_mode)
+                        };
+                        ui.column()
+                            .w(16)
+                            .h(16)
+                            .rounded_full()
+                            .bg(av_bg)
+                            .items_center()
+                            .justify_center()
+                            .children(|ui| {
+                                ui.text(initial)
+                                    .text_size(9)
+                                    .font_semibold()
+                                    .text_color(av_fg);
+                            });
+                    } else {
+                        ui.text(pill.count.to_string())
+                            .text_size(11)
+                            .font_medium()
+                            .tabular_nums(true)
+                            .text_color(if pill.reacted_by_me {
+                                pal.accent_blue
+                            } else {
+                                pal.on_surface_variant
+                            });
+                    }
+                });
+            if resp.hovered() {
+                ui.set_cursor(CursorIcon::Pointer);
+            }
+            if resp.clicked() {
+                act.react_msg = Some((msg_id, pill.emoji.clone()));
+            }
+        }
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_bubble_footer(
+    ui: &mut Ui<'_>,
+    pills: &[ReactionPill],
+    msg_id: MessageId,
+    time_str: &str,
+    is_self: bool,
+    state: DeliveryState,
+    time_color: Color,
+    status_color: Color,
+    dark_mode: bool,
+    pal: DshPalette,
+    self_id: DeviceId,
+    act: &mut UiActions,
+) {
+    if pills.is_empty() {
+        if !time_str.is_empty() || is_self {
+            ui.row().w_fill().justify_end().children(|ui| {
+                render_msg_meta(ui, time_str, is_self, state, time_color, status_color, false);
+            });
+        }
+    } else {
+        ui.row()
+            .w_fill()
+            .pt(2)
+            .gap(10)
+            .items_end()
+            .justify_between()
+            .children(|ui| {
+                ui.column().min_w(0).children(|ui| {
+                    render_reactions_row(ui, pills, msg_id, is_self, dark_mode, pal, self_id, act);
+                });
+                ui.row().pb(2).children(|ui| {
+                    render_msg_meta(ui, time_str, is_self, state, time_color, status_color, false);
+                });
+            });
+    }
+}
+
+fn render_file_badge(ui: &mut Ui<'_>, badge: &str, dark_mode: bool) {
+    let body_col = Color::hex(if dark_mode { 0x6F7685 } else { 0x8B919E });
+    let fold_col = Color::hex(0xFFFFFF).alpha(if dark_mode { 0.24 } else { 0.42 });
+    let label = badge.to_string();
+    let font_sz = if label.len() >= 4 { 8.0 } else { 9.0 };
+    ui.stack().w(34).h(40).children(|ui| {
+        ui.canvas(34, 40).pointer_events_none().paint(move |p| {
+            let mut body = Path::new();
+            body.move_to(4.0, 2.0)
+                .line_to(22.0, 2.0)
+                .line_to(31.0, 11.0)
+                .line_to(31.0, 35.0)
+                .line_to(28.0, 38.0)
+                .line_to(6.0, 38.0)
+                .line_to(3.0, 35.0)
+                .line_to(3.0, 5.0)
+                .close();
+            p.fill_path(&body, FillRule::NonZero, body_col);
+            let mut fold = Path::new();
+            fold.move_to(22.0, 2.0)
+                .line_to(31.0, 11.0)
+                .line_to(22.0, 11.0)
+                .close();
+            p.fill_path(&fold, FillRule::NonZero, fold_col);
+        });
+        ui.column()
+            .w(34)
+            .h(40)
+            .pt(12)
+            .items_center()
+            .justify_center()
+            .children(|ui| {
+                ui.text(label)
+                    .text_size(font_sz)
+                    .font_semibold()
+                    .text_color(Color::hex(0xFFFFFF));
+            });
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_file_action_circle(
+    ui: &mut Ui<'_>,
+    pal: DshPalette,
+    is_transferring: bool,
+    progress_frac: Option<f32>,
+    local_ready: Option<&PathBuf>,
+    download_args: &(DeviceId, [u8; 32], String, u64, u32, [u8; 32]),
+    action_open_file: &str,
+    action_download_file: &str,
+    act: &mut UiActions,
+) {
+    if is_transferring {
+        ui.stack()
+            .w(36)
+            .h(36)
+            .rounded_full()
+            .bg(pal.primary)
+            .children(|ui| {
+                let fg = pal.on_primary;
+                ui.canvas(36, 36).pointer_events_none().paint(move |p| {
+                    p.circle((18.0, 18.0), 13.5, 2.0, fg.alpha(0.28));
+                    if let Some(frac) = progress_frac {
+                        let start = -std::f32::consts::FRAC_PI_2;
+                        let sweep = frac.clamp(0.05, 1.0) * std::f32::consts::TAU;
+                        let mut arc = Path::new();
+                        arc.arc((18.0, 18.0), 13.5, start, start + sweep);
+                        p.stroke_path(&arc, StrokeStyle::new(2.2).cap(LineCap::Round), fg);
+                    }
+                });
+                ui.column()
+                    .w(36)
+                    .h(36)
+                    .items_center()
+                    .justify_center()
+                    .children(|ui| {
+                        ui.icon(if progress_frac.is_some() {
+                            IconName::Download
+                        } else {
+                            IconName::Loader
+                        })
+                        .size(14)
+                        .text_color(pal.on_primary);
+                    });
+            });
+        return;
+    }
+    let icon = if local_ready.is_some() {
+        IconName::FolderOpen
+    } else {
+        IconName::Download
+    };
+    let tip = if local_ready.is_some() {
+        action_open_file
+    } else {
+        action_download_file
+    };
+    let (_, resp) = ui
+        .column()
+        .w(36)
+        .h(36)
+        .rounded_full()
+        .bg(pal.primary)
+        .items_center()
+        .justify_center()
+        .children_with_response(|ui| {
+            ui.icon(icon).size(17).text_color(pal.on_primary).tooltip(tip);
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    if resp.clicked() {
+        if let Some(lp) = local_ready {
+            act.open_path = Some(lp.clone());
+        } else {
+            act.download_file = Some(download_args.clone());
+        }
     }
 }
 
@@ -1811,42 +2407,56 @@ fn render_reply_quote(
     ui: &mut Ui<'_>,
     pal: DshPalette,
     dark_mode: bool,
-    sender_label: &str,
-    snippet: &str,
+    is_self: bool,
+    info: &ReplyInfo,
     max_width: f32,
+    inside_bubble: bool,
 ) {
-    let quote_bg = if dark_mode {
-        pal.surface_high.alpha(0.55)
-    } else {
-        pal.surface.alpha(0.84)
+    let quote_bg = match (dark_mode, is_self, inside_bubble) {
+        (true, true, true) => pal.surface.alpha(0.55),
+        (true, _, _) => pal.surface_high.alpha(0.62),
+        (false, true, true) => Color::hex(0xFFFFFF).alpha(0.72),
+        (false, false, true) => pal.surface_container.alpha(0.88),
+        (false, _, false) => pal.surface_high.alpha(0.92),
     };
-    ui.row()
-        .max_w(max_width)
-        .px(8)
+    let accent = sender_name_color(info.sender_id, dark_mode);
+    let row = ui.row().max_w(max_width);
+    let row = if inside_bubble { row.w_fill() } else { row };
+    row.px(8)
         .py(5)
         .gap(7)
-        .items_start()
+        .items_center()
         .rounded(6)
         .bg(quote_bg)
         .children(|ui| {
             ui.column()
                 .w(2.5)
-                .h(if sender_label.is_empty() { 15.0 } else { 29.0 })
+                .h(if info.sender_label.is_empty() { 16.0 } else { 30.0 })
                 .rounded_full()
-                .bg(pal.primary)
+                .bg(accent)
                 .children(|_| {});
+            if let Some(ref bmp) = info.thumb {
+                ui.column()
+                    .w(28)
+                    .h(28)
+                    .rounded(4)
+                    .overflow_hidden()
+                    .children(|ui| {
+                        ui.image(bmp).size(28.0, 28.0);
+                    });
+            }
             ui.column().min_w(0).gap(1).children(|ui| {
-                if !sender_label.is_empty() {
-                    ui.text(sender_label)
+                if !info.sender_label.is_empty() {
+                    ui.text(&info.sender_label)
                         .truncate()
-                        .text_size(11)
-                        .font_medium()
-                        .text_color(pal.accent_blue);
+                        .text_size(11.5)
+                        .font_semibold()
+                        .text_color(accent);
                 }
-                ui.text(snippet)
+                ui.text(&info.snippet)
                     .truncate()
                     .text_size(12)
-                    .text_color(pal.on_surface_variant);
+                    .text_color(pal.on_surface.alpha(0.84));
             });
         });
 }

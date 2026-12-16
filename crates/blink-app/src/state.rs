@@ -57,6 +57,61 @@ pub struct ImagePreviewState {
     pub is_clipboard_image: bool,
 }
 
+/// Matches `blink_crypto::DEFAULT_CHUNK_SIZE` (512 KiB) for live transfer rate estimates.
+pub(crate) const TRANSFER_CHUNK_BYTES: u64 = 512 * 1024;
+
+#[derive(Clone, Copy, Debug)]
+pub struct TransferStat {
+    pub received_chunks: u32,
+    pub total_chunks: u32,
+    pub last_chunks: u32,
+    pub last_at: std::time::Instant,
+    pub bytes_per_sec: Option<f64>,
+}
+
+pub(crate) fn update_transfer_stat(
+    prev: Option<&TransferStat>,
+    received_chunks: u32,
+    total_chunks: u32,
+    now: std::time::Instant,
+) -> TransferStat {
+    match prev {
+        Some(p) => {
+            let dt = now.saturating_duration_since(p.last_at).as_secs_f64();
+            if dt >= 0.15 && received_chunks > p.last_chunks {
+                let delta_bytes = (received_chunks - p.last_chunks) as u64 * TRANSFER_CHUNK_BYTES;
+                let inst = delta_bytes as f64 / dt;
+                let smoothed = match p.bytes_per_sec {
+                    Some(old) => old * 0.6 + inst * 0.4,
+                    None => inst,
+                };
+                TransferStat {
+                    received_chunks,
+                    total_chunks,
+                    last_chunks: received_chunks,
+                    last_at: now,
+                    bytes_per_sec: Some(smoothed),
+                }
+            } else {
+                TransferStat {
+                    received_chunks,
+                    total_chunks,
+                    last_chunks: p.last_chunks,
+                    last_at: p.last_at,
+                    bytes_per_sec: p.bytes_per_sec,
+                }
+            }
+        }
+        None => TransferStat {
+            received_chunks,
+            total_chunks,
+            last_chunks: received_chunks,
+            last_at: now,
+            bytes_per_sec: None,
+        },
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct UiActions {
     pub select_conv: Option<ConversationId>,
@@ -128,6 +183,8 @@ pub struct BlinkApp {
     pub pairing_pin_input: String,
     pub toast_msg: Option<String>,
     pub image_cache: std::collections::HashMap<[u8; 32], Option<cpui::Bitmap>>,
+    pub transfer_stats: std::collections::HashMap<[u8; 32], TransferStat>,
+    pub active_downloads: std::collections::HashSet<[u8; 32]>,
     pub preview_image: Option<ImagePreviewState>,
     pub(crate) waker_started: bool,
 }
@@ -181,6 +238,8 @@ impl BlinkApp {
             pairing_pin_input: String::new(),
             toast_msg: None,
             image_cache: std::collections::HashMap::new(),
+            transfer_stats: std::collections::HashMap::new(),
+            active_downloads: std::collections::HashSet::new(),
             preview_image: None,
             waker_started: false,
         };
@@ -296,7 +355,27 @@ impl BlinkApp {
                         BlinkEvent::ClipboardSynced(_) => {
                             need_clipboard = true;
                         }
-                        BlinkEvent::TransferProgress { .. } => {
+                        BlinkEvent::TransferProgress {
+                            blake3_hash,
+                            received_chunks,
+                            total_chunks,
+                        } => {
+                            if total_chunks > 0 && received_chunks >= total_chunks {
+                                self.transfer_stats.remove(&blake3_hash);
+                                self.active_downloads.remove(&blake3_hash);
+                                if matches!(self.image_cache.get(&blake3_hash), Some(None)) {
+                                    self.image_cache.remove(&blake3_hash);
+                                }
+                                need_msgs = true;
+                            } else {
+                                let next = update_transfer_stat(
+                                    self.transfer_stats.get(&blake3_hash),
+                                    received_chunks,
+                                    total_chunks,
+                                    std::time::Instant::now(),
+                                );
+                                self.transfer_stats.insert(blake3_hash, next);
+                            }
                             need_blobs = true;
                         }
                     }
@@ -591,6 +670,29 @@ pub(crate) fn format_bytes(bytes: u64) -> String {
     }
 }
 
+pub(crate) fn format_speed(bytes_per_sec: f64) -> String {
+    if bytes_per_sec >= 1024.0 * 1024.0 {
+        format!("{:.2} MB/s", bytes_per_sec / (1024.0 * 1024.0))
+    } else if bytes_per_sec >= 1024.0 {
+        format!("{:.1} KB/s", bytes_per_sec / 1024.0)
+    } else {
+        format!("{:.0} B/s", bytes_per_sec.max(0.0))
+    }
+}
+
+pub(crate) fn file_extension_badge(file_name: &str) -> String {
+    let ext = std::path::Path::new(file_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .trim();
+    if (1..=4).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()) {
+        ext.to_ascii_uppercase()
+    } else {
+        "?".to_string()
+    }
+}
+
 /// Consecutive messages from the same sender within 5 minutes share one avatar/header group.
 pub(crate) const MESSAGE_GROUP_WINDOW_MS: u64 = 5 * 60 * 1000;
 
@@ -700,6 +802,7 @@ pub(crate) fn format_sender_parts<'a>(
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn file_type_icon(file_name: &str) -> IconName {
     let path = std::path::Path::new(file_name);
     if is_image_extension(path) {
@@ -849,7 +952,13 @@ pub(crate) fn open_in_file_manager(path: &std::path::Path) {
     #[cfg(target_os = "windows")]
     let _ = std::process::Command::new("explorer").arg(target).spawn();
     #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg(target).spawn();
+    {
+        if path.is_file() {
+            let _ = std::process::Command::new("open").args(["-R"]).arg(path).spawn();
+        } else {
+            let _ = std::process::Command::new("open").arg(target).spawn();
+        }
+    }
     #[cfg(all(unix, not(target_os = "macos")))]
     let _ = std::process::Command::new("xdg-open").arg(target).spawn();
 }
@@ -990,5 +1099,17 @@ mod preview_tests {
         assert_eq!(file_type_icon("main.rs"), IconName::FileCode);
         assert_eq!(file_type_icon("report.pdf"), IconName::FileText);
         assert_eq!(file_type_icon("photo.png"), IconName::Image);
+        assert_eq!(file_extension_badge("Winc-0.3.601.dmg"), "DMG");
+        assert_eq!(file_extension_badge("archive.zip"), "ZIP");
+        assert_eq!(file_extension_badge("README"), "?");
+        assert_eq!(file_extension_badge("file.verylong"), "?");
+        assert_eq!(format_speed(500.0), "500 B/s");
+        assert_eq!(format_speed(2048.0), "2.0 KB/s");
+        assert_eq!(format_speed(17.64 * 1024.0 * 1024.0), "17.64 MB/s");
+        let t0 = std::time::Instant::now();
+        let s0 = update_transfer_stat(None, 2, 10, t0);
+        assert!(s0.bytes_per_sec.is_none());
+        let s1 = update_transfer_stat(Some(&s0), 4, 10, t0 + std::time::Duration::from_secs(1));
+        assert!((s1.bytes_per_sec.unwrap() - (2 * TRANSFER_CHUNK_BYTES) as f64).abs() < 1.0);
     }
 }

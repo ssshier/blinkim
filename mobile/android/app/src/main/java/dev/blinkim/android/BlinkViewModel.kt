@@ -89,6 +89,7 @@ data class BlinkUiState(
     val readyFiles: List<ReadyFile> = emptyList(),
     val fileLocations: Map<String, Uri> = emptyMap(),
     val transferProgress: Map<String, Pair<Int, Int>> = emptyMap(),
+    val transferSpeed: Map<String, Long> = emptyMap(),
     val autoClipboardSync: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: DshAccent = DshAccent.MIST,
@@ -111,6 +112,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val adapters = BlinkAndroidAdapters(application)
     private val locations = application.getSharedPreferences("download_locations", Context.MODE_PRIVATE)
     private var client: FfiBlinkClient? = null
+    private val transferSamples = mutableMapOf<String, Pair<Int, Long>>()
 
     private val _uiState = MutableStateFlow(BlinkUiState())
     val uiState: StateFlow<BlinkUiState> = _uiState.asStateFlow()
@@ -265,16 +267,44 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 is FfiBlinkEvent.TransferProgress -> {
                     val key = event.blake3Hash.toHexPrefix(32)
+                    val received = event.receivedChunks.toInt()
+                    val total = event.totalChunks.toInt()
+                    val done = total > 0 && received >= total
+                    val speedBps: Long? = if (done) {
+                        synchronized(transferSamples) { transferSamples.remove(key) }
+                        null
+                    } else {
+                        val now = SystemClock.elapsedRealtime()
+                        synchronized(transferSamples) {
+                            val prev = transferSamples[key]
+                            if (prev == null) {
+                                transferSamples[key] = received to now
+                                null
+                            } else {
+                                val dtMs = now - prev.second
+                                val delta = received - prev.first
+                                if (dtMs >= 150L && delta > 0) {
+                                    transferSamples[key] = received to now
+                                    val inst = (delta.toDouble() * TRANSFER_CHUNK_BYTES * 1000.0) / dtMs
+                                    val old = _uiState.value.transferSpeed[key]
+                                    if (old != null) (old * 0.6 + inst * 0.4).toLong() else inst.toLong()
+                                } else null
+                            }
+                        }
+                    }
                     _uiState.update { state ->
                         val next = state.transferProgress.toMutableMap()
-                        if (event.receivedChunks >= event.totalChunks) {
+                        val nextSpeed = state.transferSpeed.toMutableMap()
+                        if (done) {
                             next.remove(key)
+                            nextSpeed.remove(key)
                         } else {
-                            next[key] = event.receivedChunks.toInt() to event.totalChunks.toInt()
+                            next[key] = received to total
+                            if (speedBps != null) nextSpeed[key] = speedBps
                         }
-                        state.copy(transferProgress = next)
+                        state.copy(transferProgress = next, transferSpeed = nextSpeed)
                     }
-                    if (event.receivedChunks >= event.totalChunks) {
+                    if (done) {
                         _uiState.value.activeConvId?.let { refreshMessages(it) }
                     }
                 }
@@ -470,7 +500,14 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                _uiState.update { it.copy(downloading = it.downloading - key, transferProgress = it.transferProgress - key) }
+                synchronized(transferSamples) { transferSamples.remove(key) }
+                _uiState.update {
+                    it.copy(
+                        downloading = it.downloading - key,
+                        transferProgress = it.transferProgress - key,
+                        transferSpeed = it.transferSpeed - key,
+                    )
+                }
                 showToast(strings().downloadFailed)
             }
         }
@@ -812,6 +849,8 @@ fun formatTimestamp(rawTs: ULong): String {
     return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
 }
 
+private const val TRANSFER_CHUNK_BYTES = 512L * 1024L
+
 fun formatBytes(bytes: ULong): String {
     val b = bytes.toDouble()
     return when {
@@ -819,5 +858,14 @@ fun formatBytes(bytes: ULong): String {
         b >= 1024.0 * 1024.0 -> String.format(Locale.US, "%.1f MB", b / (1024.0 * 1024.0))
         b >= 1024.0 -> String.format(Locale.US, "%.1f KB", b / 1024.0)
         else -> "${bytes} B"
+    }
+}
+
+fun formatSpeed(bytesPerSec: Long): String {
+    val b = bytesPerSec.coerceAtLeast(0L).toDouble()
+    return when {
+        b >= 1024.0 * 1024.0 -> String.format(Locale.US, "%.2f MB/s", b / (1024.0 * 1024.0))
+        b >= 1024.0 -> String.format(Locale.US, "%.1f KB/s", b / 1024.0)
+        else -> "${b.toLong()} B/s"
     }
 }
