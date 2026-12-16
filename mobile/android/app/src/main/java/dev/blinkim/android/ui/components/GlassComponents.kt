@@ -80,8 +80,8 @@ fun MistGlassBackdrop(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
-    val glowPrimary = remember(palette) { palette.primaryContainer.copy(alpha = if (palette.isDark) 0.24f else 0.50f) }
-    val glowSecondary = remember(palette) { palette.primary.copy(alpha = if (palette.isDark) 0.10f else 0.08f) }
+    val glowPrimary = remember(palette) { palette.primaryContainer.copy(alpha = if (palette.isDark) 0.24f else 0.08f) }
+    val glowSecondary = remember(palette) { palette.primary.copy(alpha = if (palette.isDark) 0.10f else 0.015f) }
 
     Box(
         modifier = modifier
@@ -112,7 +112,7 @@ fun MistGlassBackdrop(
 }
 
 /**
- * Frosted glass card matching PC `glass_gradient()` + `1.dp glass_border` + subtle shadow.
+ * Shared card with a subtle shadow and a dark-mode outline.
  */
 @Composable
 fun GlassCard(
@@ -143,9 +143,17 @@ fun GlassCard(
     )
 }
 
-/**
- * 32dp circular self-avatar with 10dp green online dot and glass border ring (from reference `_1`–`_5`).
- */
+@Composable
+internal fun BoxScope.PresenceDot(size: Dp, online: Boolean = true) {
+    val palette = LocalBlinkPalette.current
+    Box(
+        Modifier
+            .align(Alignment.BottomEnd)
+            .size(size)
+            .background(if (online) palette.success else palette.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
+    )
+}
+
 @Composable
 fun SelfAvatarBadge(
     size: Dp = 32.dp,
@@ -168,17 +176,7 @@ fun SelfAvatarBadge(
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 1.dp, y = 1.dp)
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(palette.glassTop)
-                .padding(1.5.dp)
-                .clip(CircleShape)
-                .background(palette.success),
-        )
+        PresenceDot(8.dp)
     }
 }
 
@@ -270,7 +268,7 @@ fun GlassHeader(
 }
 
 /**
- * Pill-shaped frosted glass search bar (matching `_2`, `_3`, `_5`).
+ * Search field shared by chats, devices and clipboard.
  */
 @Composable
 fun GlassSearchBar(
@@ -285,7 +283,7 @@ fun GlassSearchBar(
             .fillMaxWidth()
             .height(42.dp)
             .clip(CircleShape)
-            .background(palette.glassBrush(alpha = if (palette.isDark) 0.78f else 0.84f))
+            .background(palette.surfaceContainer)
             .border(1.dp, palette.glassBorder, CircleShape)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -345,20 +343,18 @@ fun GlassFilterChip(
 ) {
     val palette = LocalBlinkPalette.current
     val bg by animateColorAsState(
-        targetValue = if (selected) palette.primary else palette.glassTop.copy(alpha = if (palette.isDark) 0.75f else 0.85f),
+        targetValue = if (selected) palette.primary else palette.surfaceContainer,
         label = "chip_bg",
     )
     val fg by animateColorAsState(
         targetValue = if (selected) palette.onPrimary else palette.onSurfaceVariant,
         label = "chip_fg",
     )
-    val border = if (selected) palette.primary else palette.glassBorder
 
     Row(
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
-            .border(1.dp, border, CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -472,7 +468,7 @@ fun FloatingGlassNavBar(
                 .fillMaxWidth()
                 .graphicsLayer {}
                 .shadow(
-                    elevation = if (palette.isDark) 14.dp else 10.dp,
+                    elevation = if (palette.isDark) 14.dp else 5.dp,
                     shape = CircleShape,
                     ambientColor = palette.glassShadow,
                     spotColor = palette.glassShadow,

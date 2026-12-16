@@ -1,10 +1,10 @@
 //! VIEW 1: 主对话工作台 (Floating Mist Glass 4-Zone Layout)
 
 use crate::state::{
-    current_utc_day_and_year, file_extension_badge, fit_image_size, format_bytes, format_hlc_date,
-    format_hlc_time, format_sender_parts, format_speed, hlc_day_key, is_image_extension, os_icon,
-    short_initial, should_group_messages, BlinkApp, DrawerTab, ImagePreviewState, NavView,
-    SavedScroll, UiActions,
+    current_local_day_and_year, file_extension_badge, fit_image_size, format_bytes,
+    format_hlc_date, format_hlc_time, format_sender_parts, format_speed, hlc_day_key,
+    is_image_extension, os_icon, short_initial, should_group_messages, BlinkApp, DrawerTab,
+    ImagePreviewState, NavView, SavedScroll, UiActions,
 };
 use crate::theme::DshPalette;
 use blink_core::{
@@ -166,7 +166,8 @@ impl BlinkApp {
                                         if c.pinned {
                                             ui.icon(IconName::Pin)
                                                 .text_color(pal.on_surface_variant);
-                                        } else if c.unread_count > 0 {
+                                        }
+                                        if c.unread_count > 0 {
                                             ui.badge(c.unread_count);
                                         }
                                     });
@@ -488,7 +489,7 @@ impl BlinkApp {
             let active_conv = self.active_conv;
             let (_, scroll_resp) = ui.key(("chat-messages", active_conv), |ui| {
                 ui.scroll().fill().px(18).py(10).gap(0).stick_to_end().children_with_response(|ui| {
-                let (today_key, current_year) = current_utc_day_and_year();
+                let (today_key, current_year) = current_local_day_and_year();
                 let locale = self.i18n.locale();
                 let dark_mode = self.dark_mode;
                 let image_loading = self.i18n.t("image-loading");

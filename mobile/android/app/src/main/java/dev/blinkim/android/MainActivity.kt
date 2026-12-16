@@ -106,7 +106,7 @@ private enum class BlinkTab {
     SETTINGS,
 }
 
-private const val PREFS_UI = "blink_ui_prefs"
+internal const val PREFS_UI = "blink_ui_prefs"
 private const val KEY_NOTIF_PERMISSION_REQUESTED = "notif_permission_requested"
 
 class MainActivity : ComponentActivity() {
@@ -464,6 +464,9 @@ private fun BlinkRootApp(
                                     onReply = { vm.setReplyTarget(it) },
                                     onReact = { msgId, emoji -> vm.addReaction(msgId, emoji) },
                                     onRecall = { vm.recallMessage(it) },
+                                    onDraftChange = { text ->
+                                        detailState.activeConvId?.let { id -> vm.updateDraft(id, text) }
+                                    },
                                 )
                             }
                         }

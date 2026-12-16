@@ -13,6 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +82,10 @@ data class DshPalette(
     val error: Color,
 ) {
     private val cachedBackdropBrush: Brush = Brush.linearGradient(
-        colors = listOf(bgTop, bgBottom),
+        colors = if (isDark) listOf(bgTop, bgBottom) else listOf(
+            lerp(bgTop, Color.White, 0.72f),
+            lerp(bgBottom, Color.White, 0.72f),
+        ),
         start = Offset(0f, 0f),
         end = Offset(450f, 1600f),
     )
@@ -207,7 +211,7 @@ fun dshPalette(dark: Boolean, accent: DshAccent): DshPalette {
             bgBottom = Color(spec.bgBotL),
             glassTop = Color(0xFFFCFDFE),
             glassBottom = Color(0xFFF5F7FD),
-            glassBorder = Color(0xFFFFFFFF),
+            glassBorder = Color.Transparent,
             glassShadow = Color(0xFF0B152D).copy(alpha = 0.065f),
             surface = Color(0xFFF9FBFF),
             surfaceLow = Color(0xFFF4F7FC),

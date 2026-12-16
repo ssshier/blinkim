@@ -1,0 +1,91 @@
+package dev.blinkim.android
+
+import dev.blinkim.android.ui.i18n.BlinkLocale
+import dev.blinkim.android.ui.theme.DshAccent
+import dev.blinkim.android.ui.theme.ThemeMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BlinkViewModelHelpersTest {
+
+    @Test
+    fun parseStoredEnumRestoresValidAndFallsBack() {
+        assertEquals(ThemeMode.DARK, parseStoredEnum("DARK", enumValues(), ThemeMode.SYSTEM))
+        assertEquals(ThemeMode.SYSTEM, parseStoredEnum(null, enumValues(), ThemeMode.SYSTEM))
+        assertEquals(ThemeMode.SYSTEM, parseStoredEnum("", enumValues(), ThemeMode.SYSTEM))
+        assertEquals(ThemeMode.SYSTEM, parseStoredEnum("UNKNOWN", enumValues(), ThemeMode.SYSTEM))
+        assertEquals(DshAccent.MIST, parseStoredEnum("nope", enumValues(), DshAccent.MIST))
+        assertEquals(BlinkLocale.EN_US, parseStoredEnum("EN_US", enumValues(), BlinkLocale.ZH_CN))
+    }
+
+    @Test
+    fun normalizeDraftTextDropsBlankAndPreservesText() {
+        assertNull(normalizeDraftText(""))
+        assertNull(normalizeDraftText("   \n\t  "))
+        assertEquals("hello ", normalizeDraftText("hello "))
+        assertEquals("  line1\nline2", normalizeDraftText("  line1\nline2"))
+    }
+
+    @Test
+    fun computeCoalesceDelayIsZeroWhenIdleAndWaitsRemainingWindowInBurst() {
+        assertEquals(0L, computeCoalesceDelayMs(nowMs = 100L, lastFlushMs = Long.MIN_VALUE))
+        assertEquals(65L, computeCoalesceDelayMs(nowMs = 115L, lastFlushMs = 100L, windowMs = 80L))
+        assertEquals(80L, computeCoalesceDelayMs(nowMs = 100L, lastFlushMs = 100L, windowMs = 80L))
+        assertEquals(1L, computeCoalesceDelayMs(nowMs = 179L, lastFlushMs = 100L, windowMs = 80L))
+        assertEquals(0L, computeCoalesceDelayMs(nowMs = 180L, lastFlushMs = 100L, windowMs = 80L))
+        assertEquals(0L, computeCoalesceDelayMs(nowMs = 500L, lastFlushMs = 100L, windowMs = 80L))
+        // Clock jump backwards never yields a negative delay.
+        assertEquals(0L, computeCoalesceDelayMs(nowMs = 50L, lastFlushMs = 100L, windowMs = 80L))
+    }
+
+    @Test
+    fun eventRefreshBatchDeduplicatesConversationsAndKeepsLatestSystemNotifications() {
+        val batch = EventRefreshBatch<String>()
+        assertTrue(batch.isEmpty)
+
+        val a = byteArrayOf(1)
+        val b = byteArrayOf(2)
+        batch.markConversationTouched("a", a)
+        batch.markConversationTouched("a", a)
+        batch.markConversationTouched("b", b)
+        batch.markConversationsDirty()
+        batch.markClipboardDirty()
+        batch.recordIncomingMessage("a", "a1")
+        batch.recordIncomingMessage("b", "b1")
+        batch.recordIncomingMessage("a", "a2")
+
+        assertFalse(batch.isEmpty)
+        assertEquals(setOf("a", "b"), batch.touchedConversations.keys)
+        assertTrue(batch.refreshConversations)
+        assertTrue(batch.refreshClipboard)
+
+        val alerts = batch.resolveAlertsToDispatch { MessageAlertAction.SYSTEM_NOTIFICATION }
+        assertEquals(
+            listOf(
+                PendingMessageAlert("b", MessageAlertAction.SYSTEM_NOTIFICATION, "b1"),
+                PendingMessageAlert("a", MessageAlertAction.SYSTEM_NOTIFICATION, "a2"),
+            ),
+            alerts,
+        )
+    }
+
+    @Test
+    fun eventRefreshBatchCollapsesForegroundBannersToNewestAndSkipsActive() {
+        val batch = EventRefreshBatch<String>()
+        batch.recordIncomingMessage("a", "a1")
+        batch.recordIncomingMessage("b", "b1")
+        batch.recordIncomingMessage("a", "a2")
+        batch.recordIncomingMessage("active", "ignored")
+
+        val alerts = batch.resolveAlertsToDispatch { key ->
+            if (key == "active") MessageAlertAction.MARK_READ_ONLY else MessageAlertAction.IN_APP_BANNER
+        }
+        assertEquals(
+            listOf(PendingMessageAlert("a", MessageAlertAction.IN_APP_BANNER, "a2")),
+            alerts,
+        )
+    }
+}

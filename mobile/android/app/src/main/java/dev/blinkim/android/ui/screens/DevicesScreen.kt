@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -62,6 +61,7 @@ import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
+import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.components.StatusBadgePill
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -502,17 +502,7 @@ private fun DeviceGlassCard(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 1.dp, y = 1.dp)
-                        .size(11.dp)
-                        .clip(CircleShape)
-                        .background(palette.glassTop)
-                        .padding(1.5.dp)
-                        .clip(CircleShape)
-                        .background(if (device.online) palette.success else palette.onSurfaceVariant.copy(alpha = 0.4f)),
-                )
+                PresenceDot(9.dp, online = device.online)
             }
 
             Column(

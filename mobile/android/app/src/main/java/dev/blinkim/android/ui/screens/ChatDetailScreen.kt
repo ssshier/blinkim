@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -130,6 +129,7 @@ import dev.blinkim.android.formatSpeed
 import dev.blinkim.android.toHexPrefix
 import kotlin.math.ceil
 import dev.blinkim.android.ui.components.GlassCard
+import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.components.StatusBadgePill
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.DshPalette
@@ -157,6 +157,7 @@ fun ChatDetailScreen(
     onReply: (FfiMessageView?) -> Unit,
     onReact: (ByteArray, String) -> Unit,
     onRecall: (ByteArray) -> Unit,
+    onDraftChange: (String) -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -172,7 +173,7 @@ fun ChatDetailScreen(
             initialFirstVisibleItemScrollOffset = 0,
         )
     }
-    var inputText by remember { mutableStateOf("") }
+    var inputText by remember(convKey) { mutableStateOf(state.drafts[convKey].orEmpty()) }
     val scope = rememberCoroutineScope()
     var showActions by remember(state.activeConvId) { mutableStateOf(false) }
     var showSecuritySheet by remember { mutableStateOf(false) }
@@ -287,17 +288,7 @@ fun ChatDetailScreen(
                         }
                     }
                     if (conv != null && state.isPeerOnline(conv.convId)) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .offset(x = 1.dp, y = 1.dp)
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(palette.glassTop)
-                                .padding(1.5.dp)
-                                .clip(CircleShape)
-                                .background(palette.success),
-                        )
+                        PresenceDot(8.dp)
                     }
                 }
 
@@ -681,7 +672,10 @@ fun ChatDetailScreen(
                     }
                     BasicTextField(
                         value = inputText,
-                        onValueChange = { inputText = it },
+                        onValueChange = {
+                            inputText = it
+                            onDraftChange(it)
+                        },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.onSurface),
                         cursorBrush = SolidColor(palette.primary),
                         maxLines = 4,
@@ -700,6 +694,7 @@ fun ChatDetailScreen(
                         .clickable(enabled = canSend) {
                             onSendText(inputText)
                             inputText = ""
+                            onDraftChange("")
                         },
                     contentAlignment = Alignment.Center,
                 ) {

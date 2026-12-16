@@ -18,6 +18,7 @@ import dev.blinkim.android.ui.theme.DshAccent
 import dev.blinkim.android.ui.theme.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +89,7 @@ data class BlinkUiState(
     val messages: List<FfiMessageView> = emptyList(),
     val isLoadingMessages: Boolean = false,
     val replyTarget: FfiMessageView? = null,
+    val drafts: Map<String, String> = emptyMap(),
     val searchQuery: String = "",
     val searchHits: List<FfiSearchHit> = emptyList(),
     val chatFilter: ChatFilter = ChatFilter.ALL,
@@ -124,7 +126,10 @@ data class BlinkUiState(
 class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val adapters = BlinkAndroidAdapters(application)
     private val locations = application.getSharedPreferences("download_locations", Context.MODE_PRIVATE)
+    private val uiPrefs = application.getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+    private val draftPrefs = application.getSharedPreferences(PREFS_DRAFTS, Context.MODE_PRIVATE)
     private var client: FfiBlinkClient? = null
+    private var searchJob: Job? = null
     private val transferSamples = mutableMapOf<String, Pair<Int, Long>>()
     private val eventQueue = Channel<FfiBlinkEvent>(capacity = Channel.UNLIMITED)
     private val openRequestSeq = AtomicLong(0L)
@@ -136,7 +141,14 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var isForeground: Boolean = true
     @Volatile private var pendingNotificationConvId: ByteArray? = null
 
-    private val _uiState = MutableStateFlow(BlinkUiState())
+    private val _uiState = MutableStateFlow(
+        BlinkUiState(
+            drafts = loadStoredDrafts(),
+            themeMode = parseStoredEnum(uiPrefs.getString(KEY_THEME_MODE, null), enumValues(), ThemeMode.SYSTEM),
+            accent = parseStoredEnum(uiPrefs.getString(KEY_ACCENT, null), enumValues(), DshAccent.MIST),
+            locale = parseStoredEnum(uiPrefs.getString(KEY_LOCALE, null), enumValues(), BlinkLocale.ZH_CN),
+        )
+    )
     val uiState: StateFlow<BlinkUiState> = _uiState.asStateFlow()
 
     init {
@@ -145,10 +157,40 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         startEngine()
     }
 
+    private fun loadStoredDrafts(): Map<String, String> =
+        draftPrefs.all.entries.mapNotNull { (key, value) ->
+            val text = (value as? String)?.let(::normalizeDraftText) ?: return@mapNotNull null
+            key to text
+        }.toMap()
+
     private fun startEventConsumer() {
         viewModelScope.launch(Dispatchers.IO) {
-            for (event in eventQueue) {
-                runCatching { processEngineEvent(event) }
+            var lastRefreshFlushMs = Long.MIN_VALUE
+            for (first in eventQueue) {
+                if (!isCoalescedRefreshEvent(first)) {
+                    runCatching { processImmediateEvent(first, batch = null) }
+                    continue
+                }
+                val batch = EventRefreshBatch<FfiMessageView>()
+                runCatching { accumulateRefreshEvent(first, batch) }
+                val waitMs = computeCoalesceDelayMs(SystemClock.elapsedRealtime(), lastRefreshFlushMs)
+                if (waitMs > 0L) {
+                    delay(waitMs)
+                }
+                var drained = 1
+                while (drained < MAX_EVENT_BATCH_SIZE) {
+                    val next = eventQueue.tryReceive().getOrNull() ?: break
+                    drained += 1
+                    if (isCoalescedRefreshEvent(next)) {
+                        runCatching { accumulateRefreshEvent(next, batch) }
+                    } else {
+                        runCatching { processImmediateEvent(next, batch) }
+                    }
+                }
+                if (!batch.isEmpty) {
+                    runCatching { flushRefreshBatch(batch) }
+                    lastRefreshFlushMs = SystemClock.elapsedRealtime()
+                }
             }
         }
     }
@@ -235,143 +277,182 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         eventQueue.trySend(event)
     }
 
-    private fun processEngineEvent(event: FfiBlinkEvent) {
+    private fun isCoalescedRefreshEvent(event: FfiBlinkEvent): Boolean = when (event) {
+        is FfiBlinkEvent.ConversationUpdated,
+        is FfiBlinkEvent.MessageReceived,
+        is FfiBlinkEvent.MessageStateChanged,
+        is FfiBlinkEvent.MessageRecalled,
+        is FfiBlinkEvent.ReactionUpdated,
+        is FfiBlinkEvent.ClipboardSynced -> true
+        is FfiBlinkEvent.DeviceDiscovered,
+        is FfiBlinkEvent.DeviceOffline,
+        is FfiBlinkEvent.PairingRequested,
+        is FfiBlinkEvent.PairingFailed,
+        is FfiBlinkEvent.DeviceVerified,
+        is FfiBlinkEvent.TransferProgress -> false
+    }
+
+    private fun accumulateRefreshEvent(event: FfiBlinkEvent, batch: EventRefreshBatch<FfiMessageView>) {
         when (event) {
-                is FfiBlinkEvent.DeviceDiscovered -> {
-                    refreshDevices()
-                    val peer = event.device
-                    if (_uiState.value.conversations.any {
-                            it.convId.contentEquals(peer.directChatId) && it.title != peer.nickname
-                        }) refreshConversations()
+            is FfiBlinkEvent.ConversationUpdated -> batch.markConversationsDirty()
+            is FfiBlinkEvent.MessageReceived -> {
+                val msg = event.message
+                val key = cacheKey(msg.convId)
+                batch.markConversationTouched(key, msg.convId)
+                batch.markConversationsDirty()
+                val isSelf = msg.senderId.contentEquals(_uiState.value.selfDeviceId)
+                if (!isSelf && msg.msgType != MSG_TYPE_SYSTEM && !msg.isRecalled) {
+                    batch.recordIncomingMessage(key, msg)
                 }
-                is FfiBlinkEvent.DeviceOffline -> refreshDevices()
-                is FfiBlinkEvent.PairingRequested -> {
-                    val peerName = _uiState.value.devices
-                        .firstOrNull { it.deviceId.contentEquals(event.deviceId) }
-                        ?.nickname ?: event.shortFingerprint
-                    _uiState.update {
-                        it.copy(
-                            incomingPairing = IncomingPairingPrompt(
-                                deviceId = event.deviceId,
-                                shortFingerprint = event.shortFingerprint,
-                                nickname = peerName,
-                            )
+            }
+            is FfiBlinkEvent.MessageStateChanged -> {
+                batch.markConversationTouched(cacheKey(event.convId), event.convId)
+            }
+            is FfiBlinkEvent.MessageRecalled -> {
+                batch.markConversationTouched(cacheKey(event.convId), event.convId)
+                batch.markConversationsDirty()
+            }
+            is FfiBlinkEvent.ReactionUpdated -> {
+                batch.markConversationTouched(cacheKey(event.convId), event.convId)
+            }
+            is FfiBlinkEvent.ClipboardSynced -> {
+                batch.markClipboardDirty()
+                batch.markConversationsDirty()
+            }
+            else -> Unit
+        }
+    }
+
+    private fun flushRefreshBatch(batch: EventRefreshBatch<FfiMessageView>) {
+        val active = _uiState.value.activeConvId
+        val activeKey = active?.let(::cacheKey)
+        val foreground = isForeground
+        var shouldRefreshActive = batch.refreshActiveMessages
+        for ((key, convId) in batch.touchedConversations) {
+            if (key == activeKey) {
+                shouldRefreshActive = true
+            } else {
+                invalidateMessageCache(convId)
+            }
+        }
+        if (shouldRefreshActive && active != null) {
+            refreshMessages(active, markRead = foreground)
+        }
+        if (batch.refreshClipboard) {
+            refreshClipboard()
+        }
+        val conversations = if (batch.refreshConversations || batch.hasIncomingMessages) {
+            refreshConversations()
+        } else {
+            null
+        }
+        if (!batch.hasIncomingMessages) return
+        val alerts = batch.resolveAlertsToDispatch { convKey ->
+            decideMessageAlert(
+                isSelf = false,
+                isSystem = false,
+                isRecalled = false,
+                isForeground = foreground,
+                isActiveConversation = convKey == activeKey,
+            )
+        }
+        for (alert in alerts) {
+            val conv = conversations?.firstOrNull { it.convId.contentEquals(alert.message.convId) }
+            dispatchMessageAlert(alert.action, alert.message, conv)
+        }
+    }
+
+    private fun processImmediateEvent(event: FfiBlinkEvent, batch: EventRefreshBatch<FfiMessageView>?) {
+        when (event) {
+            is FfiBlinkEvent.DeviceDiscovered -> {
+                refreshDevices()
+                val peer = event.device
+                if (_uiState.value.conversations.any {
+                        it.convId.contentEquals(peer.directChatId) && it.title != peer.nickname
+                    }) refreshConversations()
+            }
+            is FfiBlinkEvent.DeviceOffline -> refreshDevices()
+            is FfiBlinkEvent.PairingRequested -> {
+                val peerName = _uiState.value.devices
+                    .firstOrNull { it.deviceId.contentEquals(event.deviceId) }
+                    ?.nickname ?: event.shortFingerprint
+                _uiState.update {
+                    it.copy(
+                        incomingPairing = IncomingPairingPrompt(
+                            deviceId = event.deviceId,
+                            shortFingerprint = event.shortFingerprint,
+                            nickname = peerName,
                         )
-                    }
-                }
-                is FfiBlinkEvent.PairingFailed -> {
-                    _uiState.update { state ->
-                        state.copy(
-                            incomingPairing = state.incomingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
-                            outgoingPairing = state.outgoingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
-                            toastMessage = strings().toastPairFailed,
-                        )
-                    }
-                }
-                is FfiBlinkEvent.DeviceVerified -> {
-                    refreshDevices()
-                    _uiState.update {
-                        it.copy(
-                            incomingPairing = null,
-                            outgoingPairing = null,
-                            toastMessage = strings().toastPairVerified,
-                        )
-                    }
-                }
-                is FfiBlinkEvent.ConversationUpdated -> refreshConversations()
-                is FfiBlinkEvent.MessageReceived -> {
-                    val msg = event.message
-                    val snapshot = _uiState.value
-                    val isSelf = msg.senderId.contentEquals(snapshot.selfDeviceId)
-                    val isActive = snapshot.activeConvId?.contentEquals(msg.convId) == true
-                    val foreground = isForeground
-                    val action = decideMessageAlert(
-                        isSelf = isSelf,
-                        isSystem = msg.msgType == MSG_TYPE_SYSTEM,
-                        isRecalled = msg.isRecalled,
-                        isForeground = foreground,
-                        isActiveConversation = isActive,
                     )
-                    if (isActive) {
-                        refreshMessages(msg.convId, markRead = foreground)
-                    } else {
-                        invalidateMessageCache(msg.convId)
-                    }
-                    val conversations = refreshConversations()
-                    val conv = conversations?.firstOrNull { it.convId.contentEquals(msg.convId) }
-                    if (action == MessageAlertAction.SYSTEM_NOTIFICATION || action == MessageAlertAction.IN_APP_BANNER) {
-                        dispatchMessageAlert(action, msg, conv)
-                    }
                 }
-                is FfiBlinkEvent.MessageStateChanged -> {
-                    invalidateMessageCache(event.convId)
-                    val active = _uiState.value.activeConvId
-                    if (active != null && active.contentEquals(event.convId)) {
-                        refreshMessages(active, markRead = isForeground)
-                    }
+            }
+            is FfiBlinkEvent.PairingFailed -> {
+                _uiState.update { state ->
+                    state.copy(
+                        incomingPairing = state.incomingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingPairing = state.outgoingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        toastMessage = strings().toastPairFailed,
+                    )
                 }
-                is FfiBlinkEvent.MessageRecalled -> {
-                    invalidateMessageCache(event.convId)
-                    refreshConversations()
-                    val active = _uiState.value.activeConvId
-                    if (active != null && active.contentEquals(event.convId)) {
-                        refreshMessages(active, markRead = isForeground)
-                    }
+            }
+            is FfiBlinkEvent.DeviceVerified -> {
+                refreshDevices()
+                _uiState.update {
+                    it.copy(
+                        incomingPairing = null,
+                        outgoingPairing = null,
+                        toastMessage = strings().toastPairVerified,
+                    )
                 }
-                is FfiBlinkEvent.ReactionUpdated -> {
-                    invalidateMessageCache(event.convId)
-                    val active = _uiState.value.activeConvId
-                    if (active != null && active.contentEquals(event.convId)) {
-                        refreshMessages(active, markRead = isForeground)
-                    }
-                }
-                is FfiBlinkEvent.ClipboardSynced -> {
-                    refreshClipboard()
-                    refreshConversations()
-                }
-                is FfiBlinkEvent.TransferProgress -> {
-                    val key = event.blake3Hash.toHexPrefix(32)
-                    val received = event.receivedChunks.toInt()
-                    val total = event.totalChunks.toInt()
-                    val done = total > 0 && received >= total
-                    val speedBps: Long? = if (done) {
-                        synchronized(transferSamples) { transferSamples.remove(key) }
-                        null
-                    } else {
-                        val now = SystemClock.elapsedRealtime()
-                        synchronized(transferSamples) {
-                            val prev = transferSamples[key]
-                            if (prev == null) {
-                                transferSamples[key] = received to now
-                                null
-                            } else {
-                                val dtMs = now - prev.second
-                                val delta = received - prev.first
-                                if (dtMs >= 150L && delta > 0) {
-                                    transferSamples[key] = received to now
-                                    val inst = (delta.toDouble() * TRANSFER_CHUNK_BYTES * 1000.0) / dtMs
-                                    val old = _uiState.value.transferSpeed[key]
-                                    if (old != null) (old * 0.6 + inst * 0.4).toLong() else inst.toLong()
-                                } else null
-                            }
-                        }
-                    }
-                    _uiState.update { state ->
-                        val next = state.transferProgress.toMutableMap()
-                        val nextSpeed = state.transferSpeed.toMutableMap()
-                        if (done) {
-                            next.remove(key)
-                            nextSpeed.remove(key)
+            }
+            is FfiBlinkEvent.TransferProgress -> {
+                val key = event.blake3Hash.toHexPrefix(32)
+                val received = event.receivedChunks.toInt()
+                val total = event.totalChunks.toInt()
+                val done = total > 0 && received >= total
+                val speedBps: Long? = if (done) {
+                    synchronized(transferSamples) { transferSamples.remove(key) }
+                    null
+                } else {
+                    val now = SystemClock.elapsedRealtime()
+                    synchronized(transferSamples) {
+                        val prev = transferSamples[key]
+                        if (prev == null) {
+                            transferSamples[key] = received to now
+                            null
                         } else {
-                            next[key] = received to total
-                            if (speedBps != null) nextSpeed[key] = speedBps
+                            val dtMs = now - prev.second
+                            val delta = received - prev.first
+                            if (dtMs >= 150L && delta > 0) {
+                                transferSamples[key] = received to now
+                                val inst = (delta.toDouble() * TRANSFER_CHUNK_BYTES * 1000.0) / dtMs
+                                val old = _uiState.value.transferSpeed[key]
+                                if (old != null) (old * 0.6 + inst * 0.4).toLong() else inst.toLong()
+                            } else null
                         }
-                        state.copy(transferProgress = next, transferSpeed = nextSpeed)
                     }
+                }
+                _uiState.update { state ->
+                    val next = state.transferProgress.toMutableMap()
+                    val nextSpeed = state.transferSpeed.toMutableMap()
                     if (done) {
+                        next.remove(key)
+                        nextSpeed.remove(key)
+                    } else {
+                        next[key] = received to total
+                        if (speedBps != null) nextSpeed[key] = speedBps
+                    }
+                    state.copy(transferProgress = next, transferSpeed = nextSpeed)
+                }
+                if (done) {
+                    if (batch != null) {
+                        batch.markActiveMessagesDirty()
+                    } else {
                         _uiState.value.activeConvId?.let { refreshMessages(it, markRead = isForeground) }
                     }
                 }
+            }
+            else -> Unit
         }
     }
 
@@ -580,6 +661,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { engine.deleteConversation(convId) }
                 .onSuccess {
                     invalidateMessageCache(convId)
+                    updateDraft(convId, "")
                     BlinkNotifications.cancelConversation(getApplication(), convId)
                     _uiState.update { state ->
                         val active = state.activeConvId?.contentEquals(convId) == true
@@ -649,6 +731,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { engine.sendText(convId, clean, replyTo, emptyList()) }
                 .onSuccess {
                     _uiState.update { it.copy(replyTarget = null) }
+                    updateDraft(convId, "")
                     refreshMessages(convId)
                     refreshConversations()
                 }
@@ -863,14 +946,31 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(replyTarget = msg) }
     }
 
+    fun updateDraft(convId: ByteArray, text: String) {
+        val key = cacheKey(convId)
+        if (key.isEmpty()) return
+        val normalized = normalizeDraftText(text)
+        if (_uiState.value.drafts[key] == normalized) return
+        _uiState.update { state ->
+            val next = if (normalized == null) state.drafts - key else state.drafts + (key to normalized)
+            state.copy(drafts = next)
+        }
+        draftPrefs.edit().apply {
+            if (normalized == null) remove(key) else putString(key, normalized)
+        }.apply()
+    }
+
     fun updateSearchQuery(query: String) {
-        _uiState.update { it.copy(searchQuery = query) }
-        val engine = client ?: return
+        searchJob?.cancel()
+        searchJob = null
         if (query.isBlank()) {
-            _uiState.update { it.copy(searchHits = emptyList()) }
+            _uiState.update { it.copy(searchQuery = query, searchHits = emptyList()) }
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        _uiState.update { it.copy(searchQuery = query) }
+        val engine = client ?: return
+        searchJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(SEARCH_DEBOUNCE_MS)
             runCatching { engine.searchMessages(query.trim(), 40u) }
                 .onSuccess { hits ->
                     _uiState.update { state ->
@@ -973,14 +1073,17 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setThemeMode(mode: ThemeMode) {
         _uiState.update { it.copy(themeMode = mode) }
+        uiPrefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
     }
 
     fun setAccent(accent: DshAccent) {
         _uiState.update { it.copy(accent = accent) }
+        uiPrefs.edit().putString(KEY_ACCENT, accent.name).apply()
     }
 
     fun setLocale(locale: BlinkLocale) {
         _uiState.update { it.copy(locale = locale) }
+        uiPrefs.edit().putString(KEY_LOCALE, locale.name).apply()
         BlinkNotifications.ensureChannel(getApplication(), blinkStringsFor(locale))
     }
 
@@ -1062,6 +1165,98 @@ fun formatTimestamp(rawTs: ULong): String {
 private const val TRANSFER_CHUNK_BYTES = 512L * 1024L
 private const val MAX_CACHED_CONVERSATIONS = 16
 private val MSG_TYPE_SYSTEM: UByte = 4u
+internal const val PREFS_DRAFTS = "chat_drafts"
+internal const val KEY_THEME_MODE = "theme_mode"
+internal const val KEY_ACCENT = "accent"
+internal const val KEY_LOCALE = "locale"
+internal const val REFRESH_COALESCE_WINDOW_MS = 80L
+private const val MAX_EVENT_BATCH_SIZE = 128
+internal const val SEARCH_DEBOUNCE_MS = 220L
+
+internal fun <T : Enum<T>> parseStoredEnum(raw: String?, values: Array<T>, default: T): T =
+    if (raw.isNullOrBlank()) default else values.firstOrNull { it.name == raw } ?: default
+
+internal fun normalizeDraftText(text: String): String? =
+    if (text.isBlank()) null else text
+
+internal fun computeCoalesceDelayMs(
+    nowMs: Long,
+    lastFlushMs: Long,
+    windowMs: Long = REFRESH_COALESCE_WINDOW_MS,
+): Long {
+    if (lastFlushMs == Long.MIN_VALUE) return 0L
+    val elapsed = nowMs - lastFlushMs
+    return if (elapsed in 0 until windowMs) windowMs - elapsed else 0L
+}
+
+internal data class PendingMessageAlert<T>(
+    val convKey: String,
+    val action: MessageAlertAction,
+    val message: T,
+)
+
+internal class EventRefreshBatch<T> {
+    private val touched = LinkedHashMap<String, ByteArray>()
+    private val incoming = LinkedHashMap<String, T>()
+    var refreshConversations: Boolean = false
+        private set
+    var refreshClipboard: Boolean = false
+        private set
+    var refreshActiveMessages: Boolean = false
+        private set
+
+    val isEmpty: Boolean
+        get() = touched.isEmpty() && !refreshConversations && !refreshClipboard && !refreshActiveMessages && incoming.isEmpty()
+
+    val hasIncomingMessages: Boolean
+        get() = incoming.isNotEmpty()
+
+    val touchedConversations: Map<String, ByteArray>
+        get() = touched
+
+    fun markConversationTouched(convKey: String, convId: ByteArray) {
+        touched.putIfAbsent(convKey, convId)
+    }
+
+    fun markConversationsDirty() {
+        refreshConversations = true
+    }
+
+    fun markClipboardDirty() {
+        refreshClipboard = true
+    }
+
+    fun markActiveMessagesDirty() {
+        refreshActiveMessages = true
+    }
+
+    fun recordIncomingMessage(convKey: String, message: T) {
+        // Re-insert so the most recently messaged conversation stays last.
+        incoming.remove(convKey)
+        incoming[convKey] = message
+    }
+
+    /**
+     * Evaluates alert routing once per affected conversation using its latest message.
+     * Keeps every SYSTEM_NOTIFICATION and collapses IN_APP_BANNER to the newest conversation.
+     */
+    fun resolveAlertsToDispatch(decide: (String) -> MessageAlertAction): List<PendingMessageAlert<T>> {
+        if (incoming.isEmpty()) return emptyList()
+        val result = mutableListOf<PendingMessageAlert<T>>()
+        var latestBanner: PendingMessageAlert<T>? = null
+        for ((convKey, message) in incoming) {
+            when (val action = decide(convKey)) {
+                MessageAlertAction.SYSTEM_NOTIFICATION -> result.add(PendingMessageAlert(convKey, action, message))
+                MessageAlertAction.IN_APP_BANNER -> latestBanner = PendingMessageAlert(convKey, action, message)
+                else -> Unit
+            }
+        }
+        if (latestBanner != null) {
+            result.add(latestBanner)
+        }
+        return result
+    }
+}
 
 fun formatBytes(bytes: ULong): String {
     val b = bytes.toDouble()

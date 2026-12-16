@@ -731,18 +731,128 @@ pub(crate) fn file_extension_badge(file_name: &str) -> String {
 /// Consecutive messages from the same sender within 5 minutes share one avatar/header group.
 pub(crate) const MESSAGE_GROUP_WINDOW_MS: u64 = 5 * 60 * 1000;
 
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = y - i64::from(m <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64;
+    let m_adj = if m > 2 { m - 3 } else { m + 9 } as u64;
+    let doy = (153 * m_adj + 2) / 5 + (d - 1) as u64;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe as i64 - 719_468
+}
+
+/// Returns the system's local UTC offset in seconds (east-positive) at `unix_secs`,
+/// accounting for DST at that instant, or `0` (UTC) if unavailable.
+pub(crate) fn local_utc_offset_secs(unix_secs: i64) -> i64 {
+    #[cfg(any(all(unix, target_pointer_width = "64"), windows))]
+    {
+        #[repr(C)]
+        struct CTm {
+            tm_sec: i32,
+            tm_min: i32,
+            tm_hour: i32,
+            tm_mday: i32,
+            tm_mon: i32,
+            tm_year: i32,
+            tm_wday: i32,
+            tm_yday: i32,
+            tm_isdst: i32,
+            // Trailing padding for platform-specific fields (e.g. tm_gmtoff, tm_zone on Unix).
+            _pad: [usize; 8],
+        }
+
+        let mut out = CTm {
+            tm_sec: 0,
+            tm_min: 0,
+            tm_hour: 0,
+            tm_mday: 0,
+            tm_mon: 0,
+            tm_year: 0,
+            tm_wday: 0,
+            tm_yday: 0,
+            tm_isdst: 0,
+            _pad: [0; 8],
+        };
+
+        #[cfg(all(unix, target_pointer_width = "64"))]
+        let ok = {
+            extern "C" {
+                fn localtime_r(timep: *const i64, result: *mut CTm) -> *mut CTm;
+            }
+            // SAFETY: Both pointers are valid and aligned; `CTm` starts with the 9 ISO C `int`
+            // fields of `struct tm` and reserves ample trailing padding for Unix extensions.
+            unsafe { !localtime_r(&unix_secs, &mut out).is_null() }
+        };
+
+        #[cfg(windows)]
+        let ok = {
+            extern "C" {
+                fn _localtime64_s(result: *mut CTm, timep: *const i64) -> i32;
+            }
+            // SAFETY: Both pointers are valid and aligned; `_localtime64_s` writes ISO C `tm`.
+            unsafe { _localtime64_s(&mut out, &unix_secs) == 0 }
+        };
+
+        if !ok {
+            return 0;
+        }
+        let year = i64::from(out.tm_year) + 1900;
+        let month = i64::from(out.tm_mon) + 1;
+        let day = i64::from(out.tm_mday);
+        if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+            return 0;
+        }
+        let local_days = days_from_civil(year, month, day);
+        let local_secs = local_days
+            .saturating_mul(86_400)
+            .saturating_add(i64::from(out.tm_hour) * 3_600)
+            .saturating_add(i64::from(out.tm_min) * 60)
+            .saturating_add(i64::from(out.tm_sec.clamp(0, 59)));
+        let offset = local_secs.saturating_sub(unix_secs);
+        if (-14 * 3_600..=14 * 3_600).contains(&offset) {
+            offset
+        } else {
+            0
+        }
+    }
+    #[cfg(not(any(all(unix, target_pointer_width = "64"), windows)))]
+    {
+        let _ = unix_secs;
+        0
+    }
+}
+
+#[inline]
+fn wall_ms_to_shifted_secs(wall_ms: u64, offset_secs: i64) -> i64 {
+    ((wall_ms / 1000) as i64).saturating_add(offset_secs)
+}
+
+pub(crate) fn format_hlc_time_with_offset(wall_ms: u64, offset_secs: i64) -> String {
+    if wall_ms == 0 {
+        return String::new();
+    }
+    let secs = wall_ms_to_shifted_secs(wall_ms, offset_secs).rem_euclid(86_400);
+    let h = secs / 3_600;
+    let m = (secs % 3_600) / 60;
+    format!("{h:02}:{m:02}")
+}
+
 pub(crate) fn format_hlc_time(wall_ms: u64) -> String {
     if wall_ms == 0 {
         return String::new();
     }
-    let secs = (wall_ms / 1000) % 86400;
-    let h = (secs / 3600) % 24;
-    let m = (secs / 60) % 60;
-    format!("{h:02}:{m:02}")
+    format_hlc_time_with_offset(wall_ms, local_utc_offset_secs((wall_ms / 1000) as i64))
+}
+
+pub(crate) fn hlc_day_key_with_offset(wall_ms: u64, offset_secs: i64) -> Option<i64> {
+    (wall_ms > 0).then(|| wall_ms_to_shifted_secs(wall_ms, offset_secs).div_euclid(86_400))
 }
 
 pub(crate) fn hlc_day_key(wall_ms: u64) -> Option<i64> {
-    (wall_ms > 0).then_some((wall_ms / 86_400_000) as i64)
+    if wall_ms == 0 {
+        return None;
+    }
+    hlc_day_key_with_offset(wall_ms, local_utc_offset_secs((wall_ms / 1000) as i64))
 }
 
 pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
@@ -758,18 +868,23 @@ pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (y + i64::from(m <= 2), m, d)
 }
 
-pub(crate) fn current_utc_day_and_year() -> (i64, i64) {
+pub(crate) fn current_local_day_and_year() -> (i64, i64) {
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
-    let day = (ms / 86_400_000) as i64;
+    let day = hlc_day_key(ms).unwrap_or(0);
     let (year, _, _) = civil_from_days(day);
     (day, year)
 }
 
-pub(crate) fn format_hlc_date(wall_ms: u64, locale: Locale, current_year: i64) -> Option<String> {
-    let day = hlc_day_key(wall_ms)?;
+pub(crate) fn format_hlc_date_with_offset(
+    wall_ms: u64,
+    offset_secs: i64,
+    locale: Locale,
+    current_year: i64,
+) -> Option<String> {
+    let day = hlc_day_key_with_offset(wall_ms, offset_secs)?;
     let (year, month, dom) = civil_from_days(day);
     let text = match locale {
         Locale::ZhCn | Locale::JaJp => {
@@ -802,6 +917,39 @@ pub(crate) fn format_hlc_date(wall_ms: u64, locale: Locale, current_year: i64) -
         }
     };
     Some(text)
+}
+
+pub(crate) fn format_hlc_date(wall_ms: u64, locale: Locale, current_year: i64) -> Option<String> {
+    if wall_ms == 0 {
+        return None;
+    }
+    format_hlc_date_with_offset(
+        wall_ms,
+        local_utc_offset_secs((wall_ms / 1000) as i64),
+        locale,
+        current_year,
+    )
+}
+
+#[cfg(test)]
+pub(crate) fn should_group_messages_with_offset(
+    prev_sender: DeviceId,
+    prev_wall_ms: u64,
+    prev_is_system: bool,
+    curr_sender: DeviceId,
+    curr_wall_ms: u64,
+    curr_is_system: bool,
+    offset_secs: i64,
+) -> bool {
+    if prev_is_system || curr_is_system || prev_sender != curr_sender {
+        return false;
+    }
+    if hlc_day_key_with_offset(prev_wall_ms, offset_secs)
+        != hlc_day_key_with_offset(curr_wall_ms, offset_secs)
+    {
+        return false;
+    }
+    curr_wall_ms.abs_diff(prev_wall_ms) <= MESSAGE_GROUP_WINDOW_MS
 }
 
 pub(crate) fn should_group_messages(
@@ -1050,63 +1198,90 @@ mod preview_tests {
         let a = DeviceId::from_slice(&[1; 32]).unwrap();
         let b = DeviceId::from_slice(&[2; 32]).unwrap();
         let base = 1_765_400_000_000u64;
-        assert!(should_group_messages(
+        assert!(should_group_messages_with_offset(
             a,
             base,
             false,
             a,
             base + 60_000,
-            false
+            false,
+            0,
         ));
-        assert!(should_group_messages(
+        assert!(should_group_messages_with_offset(
             a,
             base,
             false,
             a,
             base + MESSAGE_GROUP_WINDOW_MS,
-            false
+            false,
+            0,
         ));
-        assert!(!should_group_messages(
+        assert!(!should_group_messages_with_offset(
             a,
             base,
             false,
             a,
             base + MESSAGE_GROUP_WINDOW_MS + 1,
-            false
+            false,
+            0,
         ));
-        assert!(!should_group_messages(
+        assert!(!should_group_messages_with_offset(
             a,
             base,
             false,
             b,
             base + 1_000,
-            false
+            false,
+            0,
         ));
-        assert!(!should_group_messages(
+        assert!(!should_group_messages_with_offset(
             a,
             base,
             true,
             a,
             base + 1_000,
-            false
+            false,
+            0,
         ));
-        assert!(!should_group_messages(
+        assert!(!should_group_messages_with_offset(
             a,
             base,
             false,
             a,
             base + 1_000,
-            true
+            true,
+            0,
         ));
-        // Crossing UTC midnight breaks grouping even within 5 minutes.
-        let before_midnight = (base / 86_400_000 + 1) * 86_400_000 - 1_000;
-        assert!(!should_group_messages(
+        // Crossing midnight breaks grouping in UTC, while staying grouped at UTC+8 (08:00 local).
+        let before_utc_midnight = (base / 86_400_000 + 1) * 86_400_000 - 1_000;
+        assert!(!should_group_messages_with_offset(
             a,
-            before_midnight,
+            before_utc_midnight,
             false,
             a,
-            before_midnight + 2_000,
-            false
+            before_utc_midnight + 2_000,
+            false,
+            0,
+        ));
+        assert!(should_group_messages_with_offset(
+            a,
+            before_utc_midnight,
+            false,
+            a,
+            before_utc_midnight + 2_000,
+            false,
+            8 * 3_600,
+        ));
+        // Crossing local midnight at UTC+8 (16:00 UTC) breaks grouping.
+        let before_utc8_midnight = before_utc_midnight - 8 * 3_600 * 1_000;
+        assert!(!should_group_messages_with_offset(
+            a,
+            before_utc8_midnight,
+            false,
+            a,
+            before_utc8_midnight + 2_000,
+            false,
+            8 * 3_600,
         ));
     }
 
@@ -1124,12 +1299,38 @@ mod preview_tests {
         assert_eq!(short_initial("macbook"), "M");
         assert_eq!(short_initial("  张三"), "张");
         assert_eq!(civil_from_days(20_432), (2025, 12, 10));
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2025, 12, 10), 20_432);
         assert_eq!(format_hlc_date(0, Locale::ZhCn, 2026), None);
+        assert_eq!(format_hlc_time(0), "");
+        // 2025-12-10T00:00:00Z across UTC, UTC+8, and UTC-8.
+        let dec10_utc_ms = 20_432 * 86_400_000u64;
+        assert_eq!(format_hlc_time_with_offset(dec10_utc_ms, 0), "00:00");
+        assert_eq!(format_hlc_time_with_offset(dec10_utc_ms, 8 * 3_600), "08:00");
+        assert_eq!(format_hlc_time_with_offset(dec10_utc_ms, -8 * 3_600), "16:00");
         assert_eq!(
-            format_hlc_date(20_432 * 86_400_000, Locale::ZhCn, 2025),
+            format_hlc_date_with_offset(dec10_utc_ms, 0, Locale::ZhCn, 2025),
             Some("12月10日".into())
         );
-        assert_eq!(format_hlc_time(0), "");
+        assert_eq!(
+            format_hlc_date_with_offset(dec10_utc_ms, -8 * 3_600, Locale::ZhCn, 2025),
+            Some("12月9日".into())
+        );
+        // Year rollover: 2025-12-31T20:30:00Z -> 2026-01-01 04:30 at UTC+8.
+        let nye_utc_ms = (days_from_civil(2025, 12, 31) as u64) * 86_400_000 + (20 * 3_600 + 30 * 60) * 1_000;
+        assert_eq!(format_hlc_time_with_offset(nye_utc_ms, 8 * 3_600), "04:30");
+        assert_eq!(
+            format_hlc_date_with_offset(nye_utc_ms, 8 * 3_600, Locale::ZhCn, 2025),
+            Some("2026年1月1日".into())
+        );
+        assert_eq!(
+            format_hlc_date_with_offset(nye_utc_ms, 8 * 3_600, Locale::EnUs, 2025),
+            Some("Jan 1, 2026".into())
+        );
+        // Smoke check local UTC offset lies within valid IANA bounds.
+        let offset = local_utc_offset_secs((dec10_utc_ms / 1_000) as i64);
+        assert!((-14 * 3_600..=14 * 3_600).contains(&offset));
+        assert_eq!(offset % 900, 0);
         assert_eq!(file_type_icon("archive.zip"), IconName::FileArchive);
         assert_eq!(file_type_icon("main.rs"), IconName::FileCode);
         assert_eq!(file_type_icon("report.pdf"), IconName::FileText);

@@ -2,7 +2,7 @@ package dev.blinkim.android.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,13 +12,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,9 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
@@ -60,10 +63,10 @@ import dev.blinkim.android.ChatFilter
 import dev.blinkim.android.formatHlcTime
 import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.components.CountBadge
-import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassFilterChip
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
+import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiConversationSummary
@@ -121,11 +124,11 @@ fun ChatListScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
         ) {
             item(key = "search_bar") {
                 GlassSearchBar(
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     query = state.searchQuery,
                     onQueryChange = onSearchQueryChange,
                     placeholder = strings.searchChatsPlaceholder,
@@ -135,7 +138,8 @@ fun ChatListScreen(
             item(key = "filter_chips") {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
                 ) {
                     item {
                         GlassFilterChip(
@@ -174,7 +178,7 @@ fun ChatListScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Search,
@@ -189,11 +193,11 @@ fun ChatListScreen(
                         )
                     }
                 }
-                items(state.searchHits, key = { "hit_${it.msgId.toHexPrefix()}" }) { hit ->
-                    GlassCard(
-                        cornerRadius = 14.dp,
-                        contentPadding = 12.dp,
-                        onClick = { onOpenConversation(hit.convId) },
+                itemsIndexed(state.searchHits, key = { _, hit -> "hit_${hit.msgId.toHexPrefix()}" }) { index, hit ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { onOpenConversation(hit.convId) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         Text(
                             text = hit.snippet,
@@ -213,16 +217,17 @@ fun ChatListScreen(
                             )
                         }
                     }
+                    if (index < state.searchHits.lastIndex || filteredConversations.isNotEmpty()) {
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), 0.5.dp, palette.outlineVariant)
+                    }
                 }
             }
 
             if (filteredConversations.isEmpty()) {
                 item(key = "empty_chats") {
-                    GlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        contentPadding = 22.dp,
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             text = strings.emptyChatsTitle,
@@ -238,7 +243,7 @@ fun ChatListScreen(
                     }
                 }
             } else {
-                items(filteredConversations, key = { it.convId.toHexPrefix(it.convId.size) }) { conv ->
+                itemsIndexed(filteredConversations, key = { _, conv -> conv.convId.toHexPrefix(conv.convId.size) }) { index, conv ->
                     SwipeConversationRow(
                         canDelete = conv.convType != ConversationType.SELF_CLUSTER,
                         revealed = revealedId?.contentEquals(conv.convId) == true,
@@ -248,13 +253,27 @@ fun ChatListScreen(
                             onDeleteConversation(conv)
                         },
                     ) {
-                        ConversationGlassCard(
+                        val convKey = conv.convId.toHexPrefix(conv.convId.size)
+                        val draft = if (state.activeConvId?.contentEquals(conv.convId) == true) {
+                            null
+                        } else {
+                            state.drafts[convKey]
+                        }
+                        ConversationRow(
                             conv = conv,
                             hasOnlinePeer = state.isPeerOnline(conv.convId),
+                            draft = draft,
                             onClick = {
                                 if (revealedId != null) revealedId = null
                                 else onOpenConversation(conv.convId)
                             },
+                        )
+                    }
+                    if (index < filteredConversations.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 16.dp + AvatarSize + AvatarGap, end = 16.dp),
+                            thickness = 0.5.dp,
+                            color = palette.outlineVariant,
                         )
                     }
                 }
@@ -278,10 +297,14 @@ fun ChatListScreen(
     }
 }
 
+private val AvatarSize = 44.dp
+private val AvatarGap = 12.dp
+
 @Composable
-private fun ConversationGlassCard(
+private fun ConversationRow(
     conv: FfiConversationSummary,
     hasOnlinePeer: Boolean,
+    draft: String? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
@@ -290,115 +313,115 @@ private fun ConversationGlassCard(
     val isGroup = conv.convType == ConversationType.GROUP
     val timeLabel = formatHlcTime(conv.lastMsgHlc)
 
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
-        contentPadding = 12.dp,
-        onClick = onClick,
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AvatarGap),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Box(modifier = Modifier.size(AvatarSize)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            isSelfCluster -> palette.primaryContainer
+                            isGroup -> palette.purple.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
+                            else -> palette.primaryContainer.copy(alpha = 0.85f)
+                        }
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    isSelfCluster -> Icon(
+                        imageVector = Icons.Rounded.Bookmark,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    isGroup -> Icon(
+                        imageVector = Icons.Rounded.Groups,
+                        contentDescription = null,
+                        tint = palette.purple,
+                        modifier = Modifier.size(21.dp),
+                    )
+                    else -> Text(
+                        text = conv.title.take(1).uppercase().ifBlank { "B" },
+                        color = palette.onPrimaryContainer,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                    )
+                }
+            }
+            if (hasOnlinePeer || isSelfCluster) {
+                PresenceDot(9.dp)
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // 44dp circular avatar
-            Box(modifier = Modifier.size(44.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                isSelfCluster -> palette.primaryContainer
-                                isGroup -> palette.purple.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
-                                else -> palette.primaryContainer.copy(alpha = 0.85f)
-                            }
-                        )
-                        .border(0.5.dp, palette.glassBorder, CircleShape),
-                    contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    when {
-                        isSelfCluster -> Icon(
-                            imageVector = Icons.Rounded.Bookmark,
+                    Text(
+                        text = conv.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (isSelfCluster || isGroup) {
+                        Icon(
+                            imageVector = Icons.Rounded.VerifiedUser,
                             contentDescription = null,
-                            tint = palette.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        isGroup -> Icon(
-                            imageVector = Icons.Rounded.Groups,
-                            contentDescription = null,
-                            tint = palette.purple,
-                            modifier = Modifier.size(21.dp),
-                        )
-                        else -> Text(
-                            text = conv.title.take(1).uppercase().ifBlank { "B" },
-                            color = palette.onPrimaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
+                            tint = palette.success,
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }
-                if (hasOnlinePeer || isSelfCluster) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 1.dp, y = 1.dp)
-                            .size(11.dp)
-                            .clip(CircleShape)
-                            .background(palette.glassTop)
-                            .padding(1.5.dp)
-                            .clip(CircleShape)
-                            .background(palette.success),
+                if (timeLabel.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = timeLabel,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = palette.onSurfaceVariant,
                     )
                 }
             }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                val draftSnippet = draft?.takeIf { it.isNotBlank() }?.replace('\n', ' ')?.trim()
+                if (draftSnippet != null) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = palette.error, fontWeight = FontWeight.Medium)) {
+                                append(strings.draftPrefix)
+                            }
+                            append(draftSnippet)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            text = conv.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = palette.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (isSelfCluster || isGroup) {
-                            Icon(
-                                imageVector = Icons.Rounded.VerifiedUser,
-                                contentDescription = null,
-                                tint = palette.success,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-                    if (timeLabel.isNotEmpty()) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = timeLabel,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = palette.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
+                    )
+                } else {
                     Text(
                         text = conv.lastPreview?.takeIf { it.isNotBlank() } ?: strings.e2eeSession,
                         style = MaterialTheme.typography.bodyMedium,
@@ -407,28 +430,28 @@ private fun ConversationGlassCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (conv.pinned) {
-                            Icon(
-                                imageVector = Icons.Rounded.PushPin,
-                                contentDescription = null,
-                                tint = palette.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                        if (conv.unreadCount > 0u) {
-                            CountBadge(
-                                count = conv.unreadCount.toInt(),
-                                containerColor = palette.primary,
-                                contentColor = palette.onPrimary,
-                                size = 20.dp,
-                                fontSize = 11.sp,
-                            )
-                        }
+                }
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (conv.pinned) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            tint = palette.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    if (conv.unreadCount > 0u) {
+                        CountBadge(
+                            count = conv.unreadCount.toInt(),
+                            containerColor = palette.primary,
+                            contentColor = palette.onPrimary,
+                            size = 20.dp,
+                            fontSize = 11.sp,
+                        )
                     }
                 }
             }
