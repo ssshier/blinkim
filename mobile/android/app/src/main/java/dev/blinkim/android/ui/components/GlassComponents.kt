@@ -31,9 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +64,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.formatBadgeCount
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.DshPalette
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -289,7 +287,7 @@ fun GlassSearchBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Search,
+            imageVector = BlinkIcons.Search,
             contentDescription = null,
             tint = palette.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
@@ -320,7 +318,7 @@ fun GlassSearchBar(
                 modifier = Modifier.size(24.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = BlinkIcons.X,
                     contentDescription = null,
                     tint = palette.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),

@@ -68,4 +68,3 @@ unic-langid = "0.9"
 
 # Desktop UI
 cpui = { version = "0.3", features = ["jpeg"] }
-cpui-icons = "0.3"

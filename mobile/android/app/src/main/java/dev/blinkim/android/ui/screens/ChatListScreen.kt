@@ -21,13 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +60,7 @@ import dev.blinkim.android.ui.components.GlassFilterChip
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
 import dev.blinkim.android.ui.components.PresenceDot
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiConversationSummary
@@ -116,7 +110,7 @@ fun ChatListScreen(
         GlassHeader(
             title = strings.navMessages,
             badgeText = state.selfFingerprint,
-            actionIcon = Icons.Rounded.EditNote,
+            actionIcon = BlinkIcons.SquarePen,
             actionContentDescription = strings.dialogNewTitle,
             onActionClick = { showNewDialog = true },
         )
@@ -181,7 +175,7 @@ fun ChatListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Search,
+                            imageVector = BlinkIcons.Search,
                             contentDescription = null,
                             tint = palette.primary,
                             modifier = Modifier.size(14.dp),
@@ -336,13 +330,13 @@ private fun ConversationRow(
             ) {
                 when {
                     isSelfCluster -> Icon(
-                        imageVector = Icons.Rounded.Bookmark,
+                        imageVector = BlinkIcons.Bookmark,
                         contentDescription = null,
                         tint = palette.primary,
                         modifier = Modifier.size(20.dp),
                     )
                     isGroup -> Icon(
-                        imageVector = Icons.Rounded.Groups,
+                        imageVector = BlinkIcons.Users,
                         contentDescription = null,
                         tint = palette.purple,
                         modifier = Modifier.size(21.dp),
@@ -383,7 +377,7 @@ private fun ConversationRow(
                     )
                     if (isSelfCluster || isGroup) {
                         Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
+                            imageVector = BlinkIcons.ShieldCheck,
                             contentDescription = null,
                             tint = palette.success,
                             modifier = Modifier.size(14.dp),
@@ -438,7 +432,7 @@ private fun ConversationRow(
                 ) {
                     if (conv.pinned) {
                         Icon(
-                            imageVector = Icons.Rounded.PushPin,
+                            imageVector = BlinkIcons.Pin,
                             contentDescription = null,
                             tint = palette.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.size(14.dp),

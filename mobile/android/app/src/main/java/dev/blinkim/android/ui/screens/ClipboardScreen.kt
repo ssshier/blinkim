@@ -19,13 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Forward
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPasteGo
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -52,6 +45,7 @@ import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassFilterChip
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiClipboardItemRecord
@@ -89,7 +83,7 @@ fun ClipboardScreen(
         GlassHeader(
             title = strings.clipTitle,
             badgeText = strings.clipClusterBadge,
-            actionIcon = Icons.Rounded.ContentPasteGo,
+            actionIcon = BlinkIcons.ClipboardPaste,
             actionContentDescription = strings.actionPushClip,
             onActionClick = onPushClipboard,
         )
@@ -153,7 +147,7 @@ fun ClipboardScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Sync,
+                                imageVector = BlinkIcons.RefreshCw,
                                 contentDescription = null,
                                 tint = palette.primary,
                                 modifier = Modifier.size(20.dp),
@@ -248,7 +242,7 @@ private fun ClipboardSnapshotCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (isFileRef) Icons.Rounded.Description else Icons.Rounded.Code,
+                        imageVector = if (isFileRef) BlinkIcons.FileText else BlinkIcons.Code,
                         contentDescription = null,
                         tint = palette.primary,
                         modifier = Modifier.size(16.dp),
@@ -311,7 +305,7 @@ private fun ClipboardSnapshotCard(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
+                    imageVector = BlinkIcons.Copy,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
                 )
@@ -324,7 +318,7 @@ private fun ClipboardSnapshotCard(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Forward,
+                    imageVector = BlinkIcons.Forward,
                     contentDescription = null,
                     tint = palette.primary,
                     modifier = Modifier.size(15.dp),

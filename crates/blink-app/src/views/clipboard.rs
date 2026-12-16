@@ -1,9 +1,10 @@
 //! VIEW 3: 跨端剪贴板中心 (2-Pane Floating Mist Glass)
 
+use crate::icons::{self, BlinkIcon};
 use crate::state::{fit_image_size, format_hlc_time, BlinkApp, ClipFilter, ImagePreviewState, UiActions};
 use crate::theme::DshPalette;
 use blink_core::{ClipboardContentType, ClipboardItemRecord};
-use cpui::{CursorIcon, IconName, Ui};
+use cpui::{CursorIcon, Ui};
 
 impl BlinkApp {
     pub(crate) fn render_clipboard_hub(
@@ -68,11 +69,11 @@ impl BlinkApp {
                 let filters = [
                     (
                         ClipFilter::All,
-                        IconName::Clipboard,
+                        BlinkIcon::Clipboard,
                         format!("{clip_filter_all} ({})", self.clipboard_items.len()),
                     ),
-                    (ClipFilter::TextCode, IconName::Code, clip_filter_text.clone()),
-                    (ClipFilter::Files, IconName::File, clip_filter_files.clone()),
+                    (ClipFilter::TextCode, BlinkIcon::Code, clip_filter_text.clone()),
+                    (ClipFilter::Files, BlinkIcon::File, clip_filter_files.clone()),
                 ];
                 for (f, icon, label) in filters {
                     let active = self.clip_filter == f;
@@ -92,7 +93,7 @@ impl BlinkApp {
                         .rounded(12)
                         .bg(row_bg)
                         .children_with_response(|ui| {
-                            ui.icon(icon).text_color(fg);
+                            icons::show(ui, icon, fg);
                             ui.text(label).text_size(13).font_semibold().text_color(fg);
                         });
                     if resp.hovered() {
@@ -133,7 +134,7 @@ impl BlinkApp {
                 ui.spacer();
                 if ui
                     .button(&action_push_clip)
-                    .icon(IconName::Clipboard)
+                    .icon(&icons::bmp(BlinkIcon::Clipboard, pal.on_primary))
                     .primary()
                     .clicked()
                 {
@@ -142,7 +143,7 @@ impl BlinkApp {
             });
 
             ui.text_input(&mut self.clip_search_query)
-                .icon(IconName::Search)
+                .icon(&icons::bmp(BlinkIcon::Search, pal.on_surface_variant))
                 .placeholder(&clip_search_placeholder)
                 .w_fill()
                 .clearable();
@@ -166,8 +167,7 @@ impl BlinkApp {
                     .border(1, pal.glass_border)
                     .shadow(16, 4, pal.glass_shadow)
                     .children(|ui| {
-                        ui.icon(IconName::Clipboard)
-                            .text_color(pal.on_surface_variant);
+                        icons::show(ui, BlinkIcon::Clipboard, pal.on_surface_variant);
                         ui.text(&clip_empty_title).font_semibold();
                         ui.text(&clip_empty_desc)
                             .text_size(12)
@@ -193,8 +193,11 @@ impl BlinkApp {
                         .shadow(16, 4, pal.glass_shadow)
                         .children(|ui| {
                             ui.row().w_fill().items_center().gap(8).children(|ui| {
-                                ui.icon(if is_img { IconName::Image } else { IconName::Code })
-                                    .text_color(pal.on_surface_variant);
+                                icons::show(
+                                    ui,
+                                    if is_img { BlinkIcon::Image } else { BlinkIcon::Code },
+                                    pal.on_surface_variant,
+                                );
                                 ui.text(format!(
                                     "{clip_from_device} {}",
                                     item.source_device.short_fingerprint()

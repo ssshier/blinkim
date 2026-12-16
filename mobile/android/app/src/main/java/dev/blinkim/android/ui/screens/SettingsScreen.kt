@@ -17,15 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.SettingsBrightness
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -54,6 +45,7 @@ import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.BlinkLocale
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.DshAccent
@@ -113,7 +105,7 @@ fun SettingsScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Smartphone,
+                                imageVector = BlinkIcons.Smartphone,
                                 contentDescription = null,
                                 tint = palette.primary,
                                 modifier = Modifier.size(22.dp),
@@ -135,7 +127,7 @@ fun SettingsScreen(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
+                            imageVector = BlinkIcons.ShieldCheck,
                             contentDescription = null,
                             tint = palette.success,
                             modifier = Modifier.size(22.dp),
@@ -180,7 +172,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
+                            imageVector = BlinkIcons.Copy,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                         )
@@ -222,21 +214,21 @@ fun SettingsScreen(
                     ) {
                         ThemeModeSegment(
                             label = strings.modeLight,
-                            icon = Icons.Rounded.LightMode,
+                            icon = BlinkIcons.Sun,
                             selected = state.themeMode == ThemeMode.LIGHT,
                             onClick = { onSelectThemeMode(ThemeMode.LIGHT) },
                             modifier = Modifier.weight(1f),
                         )
                         ThemeModeSegment(
                             label = strings.modeDark,
-                            icon = Icons.Rounded.DarkMode,
+                            icon = BlinkIcons.Moon,
                             selected = state.themeMode == ThemeMode.DARK,
                             onClick = { onSelectThemeMode(ThemeMode.DARK) },
                             modifier = Modifier.weight(1f),
                         )
                         ThemeModeSegment(
                             label = strings.modeSystem,
-                            icon = Icons.Rounded.SettingsBrightness,
+                            icon = BlinkIcons.SunMoon,
                             selected = state.themeMode == ThemeMode.SYSTEM,
                             onClick = { onSelectThemeMode(ThemeMode.SYSTEM) },
                             modifier = Modifier.weight(1f),
@@ -283,7 +275,7 @@ fun SettingsScreen(
                                         ) {
                                             if (selected) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.Check,
+                                                    imageVector = BlinkIcons.Check,
                                                     contentDescription = null,
                                                     tint = palette.onPrimary,
                                                     modifier = Modifier.size(11.dp),
@@ -512,7 +504,7 @@ fun SettingsScreen(
                             text = strings.stateEncryptedOk,
                             containerColor = palette.success.copy(alpha = 0.15f),
                             contentColor = palette.success,
-                            icon = Icons.Rounded.Lock,
+                            icon = BlinkIcons.Lock,
                         )
                     }
                 }

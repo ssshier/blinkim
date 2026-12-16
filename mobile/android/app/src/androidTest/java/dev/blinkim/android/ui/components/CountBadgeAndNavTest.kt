@@ -1,9 +1,6 @@
 package dev.blinkim.android.ui.components
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import dev.blinkim.android.ui.icons.BlinkIcons
 
 class CountBadgeAndNavTest {
     @get:Rule val compose = createComposeRule()
@@ -73,8 +71,8 @@ class CountBadgeAndNavTest {
         compose.setContent {
             FloatingGlassNavBar(
                 items = listOf(
-                    NavBarItemSpec("chats", "消息", Icons.Rounded.ChatBubble, badgeCount = 3),
-                    NavBarItemSpec("devices", "设备", Icons.Rounded.Devices, badgeCount = 1),
+                    NavBarItemSpec("chats", "消息", BlinkIcons.MessageSquare, badgeCount = 3),
+                    NavBarItemSpec("devices", "设备", BlinkIcons.MonitorSmartphone, badgeCount = 1),
                 ),
                 selectedId = selected.value,
                 onSelect = {

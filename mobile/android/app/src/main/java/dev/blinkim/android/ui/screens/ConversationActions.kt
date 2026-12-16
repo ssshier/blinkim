@@ -13,8 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.blinkim.android.groupInviteCandidates
 import dev.blinkim.android.toHexPrefix
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import kotlin.math.abs
@@ -236,7 +235,7 @@ internal fun SwipeConversationRow(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.onError)
+                        Icon(BlinkIcons.Trash2, null, tint = MaterialTheme.colorScheme.onError)
                         Text(strings.actionDelete, color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelMedium)
                     }
                 }

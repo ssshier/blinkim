@@ -1,5 +1,6 @@
 //! Application state, deferred UI actions, `BlinkEvent` subscription draining, and formatting helpers.
 
+use crate::icons::BlinkIcon;
 use crate::theme::DshAccent;
 use blink_core::{
     BlinkEvent, BlinkResult, BlobRecord, ClipboardItemRecord, ConversationId, ConversationSummary,
@@ -7,8 +8,8 @@ use blink_core::{
 };
 use blink_i18n::{I18n, Locale};
 use blink_sdk::{BlinkClient, BlinkConfig, DesktopAdapters, MemoryAdapters, PlatformAdapters};
-use cpui::IconName;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast::error::TryRecvError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,7 +178,7 @@ pub struct BlinkApp {
     pub(crate) pending_attachments: std::collections::HashMap<ConversationId, Vec<PendingAttachment>>,
     pub search_query: String,
     pub clip_search_query: String,
-    pub palette_query: String,
+    pub(crate) palette: crate::palette::Palette,
     pub reply_to: Option<(MessageId, String)>,
     pub new_group_title: String,
     pub new_group_selected: std::collections::HashSet<DeviceId>,
@@ -187,7 +188,9 @@ pub struct BlinkApp {
     pub pairing_target: Option<DeviceId>,
     pub pairing_pin_display: String,
     pub pairing_pin_input: String,
+    /// Pending notice. Consume it once so even identical notices restart the timer.
     pub toast_msg: Option<String>,
+    pub(crate) active_toast: Option<(String, Instant)>,
     pub image_cache: std::collections::HashMap<[u8; 32], Option<cpui::Bitmap>>,
     pub transfer_stats: std::collections::HashMap<[u8; 32], TransferStat>,
     pub active_downloads: std::collections::HashSet<[u8; 32]>,
@@ -200,6 +203,18 @@ pub struct BlinkApp {
 }
 
 impl BlinkApp {
+    pub(crate) fn update_toast(&mut self, now: Instant) -> Option<Duration> {
+        if let Some(message) = self.toast_msg.take() {
+            self.active_toast = Some((message, now + Duration::from_secs(3)));
+        }
+        let (_, deadline) = self.active_toast.as_ref()?;
+        if *deadline <= now {
+            self.active_toast = None;
+            return None;
+        }
+        Some(*deadline - now)
+    }
+
     pub fn initialize(config: BlinkConfig) -> BlinkResult<Self> {
         let is_memory = config.data_dir == ":memory:";
         let adapters: Arc<dyn PlatformAdapters> = if is_memory {
@@ -237,7 +252,7 @@ impl BlinkApp {
             pending_attachments: std::collections::HashMap::new(),
             search_query: String::new(),
             clip_search_query: String::new(),
-            palette_query: String::new(),
+            palette: Default::default(),
             reply_to: None,
             new_group_title: String::new(),
             new_group_selected: std::collections::HashSet::new(),
@@ -247,6 +262,7 @@ impl BlinkApp {
             pairing_pin_display: String::new(),
             pairing_pin_input: String::new(),
             toast_msg: None,
+            active_toast: None,
             image_cache: std::collections::HashMap::new(),
             transfer_stats: std::collections::HashMap::new(),
             active_downloads: std::collections::HashSet::new(),
@@ -477,6 +493,7 @@ impl BlinkApp {
             }
         }
         if convs || msgs {
+            self.palette.message_hits = None;
             self.mark_active_conversation_read();
         }
     }
@@ -988,10 +1005,10 @@ pub(crate) fn format_sender_parts<'a>(
 }
 
 #[allow(dead_code)]
-pub(crate) fn file_type_icon(file_name: &str) -> IconName {
+pub(crate) fn file_type_icon(file_name: &str) -> BlinkIcon {
     let path = std::path::Path::new(file_name);
     if is_image_extension(path) {
-        return IconName::Image;
+        return BlinkIcon::Image;
     }
     let ext = path
         .extension()
@@ -999,21 +1016,23 @@ pub(crate) fn file_type_icon(file_name: &str) -> IconName {
         .unwrap_or_default()
         .to_ascii_lowercase();
     match ext.as_str() {
-        "zip" | "tar" | "gz" | "tgz" | "7z" | "rar" | "bz2" | "xz" | "dmg" => IconName::FileArchive,
+        "zip" | "tar" | "gz" | "tgz" | "7z" | "rar" | "bz2" | "xz" | "dmg" => {
+            BlinkIcon::FileArchive
+        }
         "rs" | "kt" | "java" | "swift" | "ts" | "tsx" | "js" | "jsx" | "py" | "go" | "c"
         | "cpp" | "h" | "json" | "toml" | "yaml" | "yml" | "xml" | "html" | "css" | "sh" => {
-            IconName::FileCode
+            BlinkIcon::FileCode
         }
-        "pdf" | "txt" | "md" | "doc" | "docx" | "rtf" | "csv" | "log" => IconName::FileText,
-        _ => IconName::File,
+        "pdf" | "txt" | "md" | "doc" | "docx" | "rtf" | "csv" | "log" => BlinkIcon::FileText,
+        _ => BlinkIcon::File,
     }
 }
 
-pub(crate) fn os_icon(os: PlatformOs) -> IconName {
+pub(crate) fn os_icon(os: PlatformOs) -> BlinkIcon {
     match os {
-        PlatformOs::MacOs | PlatformOs::Linux => IconName::Laptop,
-        PlatformOs::Windows | PlatformOs::Unknown => IconName::Monitor,
-        PlatformOs::Android | PlatformOs::Ios => IconName::Smartphone,
+        PlatformOs::MacOs | PlatformOs::Linux => BlinkIcon::Laptop,
+        PlatformOs::Windows | PlatformOs::Unknown => BlinkIcon::Monitor,
+        PlatformOs::Android | PlatformOs::Ios => BlinkIcon::Smartphone,
     }
 }
 
@@ -1333,10 +1352,10 @@ mod preview_tests {
         let offset = local_utc_offset_secs((dec10_utc_ms / 1_000) as i64);
         assert!((-14 * 3_600..=14 * 3_600).contains(&offset));
         assert_eq!(offset % 900, 0);
-        assert_eq!(file_type_icon("archive.zip"), IconName::FileArchive);
-        assert_eq!(file_type_icon("main.rs"), IconName::FileCode);
-        assert_eq!(file_type_icon("report.pdf"), IconName::FileText);
-        assert_eq!(file_type_icon("photo.png"), IconName::Image);
+        assert_eq!(file_type_icon("archive.zip"), BlinkIcon::FileArchive);
+        assert_eq!(file_type_icon("main.rs"), BlinkIcon::FileCode);
+        assert_eq!(file_type_icon("report.pdf"), BlinkIcon::FileText);
+        assert_eq!(file_type_icon("photo.png"), BlinkIcon::Image);
         assert_eq!(file_extension_badge("Winc-0.3.601.dmg"), "DMG");
         assert_eq!(file_extension_badge("archive.zip"), "ZIP");
         assert_eq!(file_extension_badge("README"), "?");

@@ -1,9 +1,10 @@
 //! Modal dialogs: Global Command Palette (`Ctrl/Cmd+K`) and New Group / Manual QUIC Connect.
 
-use crate::state::{fit_image_size, BlinkApp, NavView, UiActions};
+use crate::icons::{self, BlinkIcon};
+use crate::state::{fit_image_size, BlinkApp, UiActions};
 use crate::theme::DshPalette;
-use blink_core::{ClipboardItemRecord, ConversationSummary, DeviceId};
-use cpui::{IconName, Ui};
+use blink_core::DeviceId;
+use cpui::Ui;
 
 impl BlinkApp {
     pub(crate) fn render_dialogs(
@@ -12,155 +13,7 @@ impl BlinkApp {
         pal: DshPalette,
         act: &mut UiActions,
     ) {
-        // ================================================================
-        // DIALOG 1: Global Command Palette (Ctrl/Cmd+K)
-        // ================================================================
-        if act.open_cmd_palette {
-            ui.open_dialog("cmd_palette");
-        }
-        let palette_title = self.i18n.t("palette-title");
-        let palette_placeholder = self.i18n.t("palette-placeholder");
-        let palette_quick_jump = self.i18n.t("palette-quick-jump");
-        let items_suffix = self.i18n.t("items-suffix");
-        let e2ee_session = self.i18n.t("e2ee-session");
-        let palette_fts_title = self.i18n.t("palette-fts-title");
-        let palette_fts_hint = self.i18n.t("palette-fts-hint");
-        let palette_fts_empty = self.i18n.t("palette-fts-empty");
-        let palette_clip_title = self.i18n.t("palette-clip-title");
-        let palette_footer = self.i18n.t("palette-footer");
-
-        ui.dialog("cmd_palette")
-            .title(&palette_title)
-            .children(|ui| {
-                ui.column().w(520).gap(12).children(|ui| {
-                    ui.row().w_fill().gap(8).items_center().children(|ui| {
-                        ui.text_input(&mut self.palette_query)
-                            .icon(IconName::Search)
-                            .placeholder(&palette_placeholder)
-                            .w_fill()
-                            .clearable();
-                        ui.badge("ESC");
-                    });
-
-                    let q = self.palette_query.trim().to_lowercase();
-
-                    // Section 1: Quick Jump Conversations
-                    let conv_hits: Vec<ConversationSummary> = self
-                        .conversations
-                        .iter()
-                        .filter(|c| q.is_empty() || c.title.to_lowercase().contains(&q))
-                        .take(3)
-                        .cloned()
-                        .collect();
-                    ui.row().w_fill().items_center().children(|ui| {
-                        ui.text(&palette_quick_jump)
-                            .text_size(12)
-                            .text_color(pal.on_surface_variant);
-                        ui.spacer();
-                        ui.text(format!("{} {items_suffix}", conv_hits.len()))
-                            .text_size(11)
-                            .text_color(pal.on_surface_variant)
-                            .tabular_nums(true);
-                    });
-                    for c in conv_hits {
-                        if ui
-                            .button(format!(
-                                "{}  ·  {}",
-                                c.title,
-                                c.last_preview.as_deref().unwrap_or(&e2ee_session)
-                            ))
-                            .icon(IconName::MessageSquare)
-                            .w_fill()
-                            .ghost()
-                            .clicked()
-                        {
-                            act.select_conv = Some(c.conv_id);
-                            self.nav = NavView::Chat;
-                            ui.close_dialog("cmd_palette");
-                        }
-                    }
-
-                    // Section 2: SQLite FTS5 Full-Text Search
-                    ui.column()
-                        .w_fill()
-                        .p(10)
-                        .gap(6)
-                        .rounded(12)
-                        .bg(pal.surface_container)
-                        .children(|ui| {
-                            ui.row().w_fill().items_center().children(|ui| {
-                                ui.text(&palette_fts_title)
-                                    .text_size(12)
-                                    .text_color(pal.on_surface_variant);
-                                ui.spacer();
-                                ui.text("FTS5 unicode61")
-                                    .mono()
-                                    .text_size(11)
-                                    .text_color(pal.purple);
-                            });
-                            if self.palette_query.trim().is_empty() {
-                                ui.text(&palette_fts_hint)
-                                    .text_size(12)
-                                    .text_color(pal.on_surface_variant);
-                            } else {
-                                let hits = self
-                                    .client
-                                    .search_messages(&self.palette_query, 6)
-                                    .unwrap_or_default();
-                                if hits.is_empty() {
-                                    ui.text(&palette_fts_empty)
-                                        .text_size(12)
-                                        .text_color(pal.on_surface_variant);
-                                } else {
-                                    for h in hits {
-                                        if ui.button(&h.snippet).w_fill().ghost().clicked() {
-                                            act.select_conv = Some(h.conv_id);
-                                            self.nav = NavView::Chat;
-                                            ui.close_dialog("cmd_palette");
-                                        }
-                                    }
-                                }
-                            }
-                        });
-
-                    // Section 3: Clipboard History Matches
-                    let clip_hits: Vec<ClipboardItemRecord> = self
-                        .clipboard_items
-                        .iter()
-                        .filter(|c| q.is_empty() || c.preview_text.to_lowercase().contains(&q))
-                        .take(3)
-                        .cloned()
-                        .collect();
-                    if !clip_hits.is_empty() {
-                        ui.row().w_fill().items_center().children(|ui| {
-                            ui.text(&palette_clip_title)
-                                .text_size(12)
-                                .text_color(pal.on_surface_variant);
-                            ui.spacer();
-                            ui.text(format!("{} {items_suffix}", clip_hits.len()))
-                                .text_size(11)
-                                .text_color(pal.on_surface_variant)
-                                .tabular_nums(true);
-                        });
-                        for item in clip_hits {
-                            if ui
-                                .button(&item.preview_text)
-                                .icon(IconName::Clipboard)
-                                .w_fill()
-                                .ghost()
-                                .clicked()
-                            {
-                                act.copy_text = Some(item.preview_text);
-                                ui.close_dialog("cmd_palette");
-                            }
-                        }
-                    }
-
-                    ui.text(&palette_footer)
-                        .text_size(11)
-                        .text_color(pal.on_surface_variant);
-                });
-            });
+        self.render_palette(ui, pal, act);
 
         // ================================================================
         // DIALOG 2: New Encrypted Group / Manual IP:Port Peer
@@ -226,16 +79,19 @@ impl BlinkApp {
                                             .bg(row_bg)
                                             .border(1, border_col)
                                             .children_with_response(|ui| {
-                                                ui.icon(if picked {
-                                                    IconName::SquareCheck
-                                                } else {
-                                                    IconName::User
-                                                })
-                                                .text_color(if picked {
-                                                    pal.primary
-                                                } else {
-                                                    pal.on_surface_variant
-                                                });
+                                                icons::show(
+                                                    ui,
+                                                    if picked {
+                                                        BlinkIcon::SquareCheck
+                                                    } else {
+                                                        BlinkIcon::User
+                                                    },
+                                                    if picked {
+                                                        pal.primary
+                                                    } else {
+                                                        pal.on_surface_variant
+                                                    },
+                                                );
                                                 ui.text(&dev.nickname)
                                                     .truncate()
                                                     .text_size(12)
@@ -348,16 +204,19 @@ impl BlinkApp {
                                     .bg(row_bg)
                                     .border(1, border_col)
                                     .children_with_response(|ui| {
-                                        ui.icon(if picked {
-                                            IconName::SquareCheck
-                                        } else {
-                                            IconName::User
-                                        })
-                                        .text_color(if picked {
-                                            pal.primary
-                                        } else {
-                                            pal.on_surface_variant
-                                        });
+                                        icons::show(
+                                            ui,
+                                            if picked {
+                                                BlinkIcon::SquareCheck
+                                            } else {
+                                                BlinkIcon::User
+                                            },
+                                            if picked {
+                                                pal.primary
+                                            } else {
+                                                pal.on_surface_variant
+                                            },
+                                        );
                                         ui.text(&dev.nickname)
                                             .truncate()
                                             .text_size(13)
@@ -419,7 +278,7 @@ impl BlinkApp {
                     let max_h = (win_h - 212.0).clamp(48.0, 520.0);
                     ui.column().w_fill().gap(12).children(|ui| {
                         ui.row().w_fill().items_center().gap(8).children(|ui| {
-                            ui.icon(IconName::Image).text_color(pal.accent_blue);
+                            icons::show(ui, BlinkIcon::Image, pal.accent_blue);
                             ui.text(&preview.title)
                                 .truncate()
                                 .font_semibold()
@@ -449,8 +308,7 @@ impl BlinkApp {
                                     ui.image(b).size(w, h).alt(&preview.title);
                                 } else {
                                     ui.column().py(40).items_center().gap(6).children(|ui| {
-                                        ui.icon(IconName::Image)
-                                            .text_color(pal.on_surface_variant);
+                                        icons::show(ui, BlinkIcon::Image, pal.on_surface_variant);
                                         ui.text(&image_unavailable)
                                             .text_size(12)
                                             .text_color(pal.on_surface_variant);
@@ -462,7 +320,7 @@ impl BlinkApp {
                             if bmp.is_some() {
                                 if ui
                                     .button(&action_copy_image)
-                                    .icon(IconName::Copy)
+                                    .icon(&icons::bmp(BlinkIcon::Copy, pal.on_primary))
                                     .primary()
                                     .clicked()
                                 {
@@ -472,7 +330,7 @@ impl BlinkApp {
                             if let Some(lp) = preview.local_path.clone() {
                                 if ui
                                     .button(&action_open_file)
-                                    .icon(IconName::Folder)
+                                    .icon(&icons::bmp(BlinkIcon::Folder, pal.on_surface))
                                     .outline()
                                     .clicked()
                                 {

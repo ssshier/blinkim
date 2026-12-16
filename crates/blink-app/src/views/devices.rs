@@ -1,9 +1,10 @@
 //! VIEW 2: 局域网设备与配对 (2-Pane Floating Mist Glass)
 
+use crate::icons::{self, BlinkIcon};
 use crate::state::{os_icon, BlinkApp, UiActions};
 use crate::theme::DshPalette;
 use blink_core::TrustLevel;
-use cpui::{IconName, Ui};
+use cpui::Ui;
 
 impl BlinkApp {
     pub(crate) fn render_devices_view(
@@ -14,6 +15,7 @@ impl BlinkApp {
         local_addr: std::net::SocketAddr,
         act: &mut UiActions,
     ) {
+        let danger_fg = ui.theme().danger_foreground;
         let devices_title = self.i18n.t("devices-title");
         let devices_subtitle = self.i18n.t("devices-subtitle");
         let self_identity = self.i18n.t("self-identity");
@@ -132,7 +134,7 @@ impl BlinkApp {
                     .children(|ui| {
                         ui.column().fill().gap(6).children(|ui| {
                             ui.row().gap(8).items_center().children(|ui| {
-                                ui.icon(IconName::Shield).text_color(pal.warning);
+                                icons::show(ui, BlinkIcon::Shield, pal.warning);
                                 ui.text(&spake_waiting).font_semibold();
                                 ui.text(target.short_fingerprint())
                                     .mono()
@@ -185,7 +187,7 @@ impl BlinkApp {
                     .border(1, pal.glass_border)
                     .shadow(16, 4, pal.glass_shadow)
                     .children(|ui| {
-                        ui.icon(IconName::Wifi).text_color(pal.on_surface_variant);
+                        icons::show(ui, BlinkIcon::Wifi, pal.on_surface_variant);
                         ui.text(&devices_empty_title).font_semibold();
                         ui.text(&devices_empty_desc)
                             .text_size(12)
@@ -211,7 +213,7 @@ impl BlinkApp {
                                 .items_center()
                                 .justify_center()
                                 .children(|ui| {
-                                    ui.icon(os_icon(dev.os)).text_color(pal.on_surface);
+                                    icons::show(ui, os_icon(dev.os), pal.on_surface);
                                 });
                             ui.column().fill().gap(4).children(|ui| {
                                 ui.row().gap(8).items_center().children(|ui| {
@@ -267,7 +269,7 @@ impl BlinkApp {
                             }
                             if ui
                                 .button("")
-                                .icon(IconName::Trash)
+                                .icon(&icons::bmp(BlinkIcon::Trash2, danger_fg))
                                 .icon_only()
                                 .danger()
                                 .tooltip(&action_delete_device)

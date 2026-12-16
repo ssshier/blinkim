@@ -1,5 +1,6 @@
 //! VIEW 1: 主对话工作台 (Floating Mist Glass 4-Zone Layout)
 
+use crate::icons::{self, BlinkIcon};
 use crate::state::{
     current_local_day_and_year, file_extension_badge, fit_image_size, format_bytes,
     format_hlc_date, format_hlc_time, format_sender_parts, format_speed, hlc_day_key,
@@ -12,8 +13,8 @@ use blink_core::{
     TrustLevel,
 };
 use cpui::{
-    Color, CursorIcon, FileDialog, FileDialogOutcome, FillRule, IconName, Key, LineCap, LineJoin,
-    Path, Rect, Response, Shortcut, StrokeStyle, Ui,
+    Color, CursorIcon, FileDialog, FileDialogOutcome, FillRule, Key, LineCap, Path, Rect, Response,
+    Shortcut, StrokeStyle, Ui,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -77,13 +78,13 @@ impl BlinkApp {
                     .items_center()
                     .children(|ui| {
                         ui.text_input(&mut self.search_query)
-                            .icon(IconName::Search)
+                            .icon(&icons::bmp(BlinkIcon::Search, pal.on_surface_variant))
                             .placeholder(&search_placeholder)
                             .w_fill()
                             .clearable();
                         if ui
                             .button("")
-                            .icon(IconName::Plus)
+                            .icon(&icons::bmp(BlinkIcon::Plus, pal.on_surface))
                             .icon_only()
                             .ghost()
                             .tooltip(&new_chat_tip)
@@ -142,7 +143,7 @@ impl BlinkApp {
                                     .justify_center()
                                     .children(|ui| {
                                         if c.conv_type == ConversationType::SelfCluster {
-                                            ui.icon(IconName::Bookmark).text_color(av_fg);
+                                            icons::show(ui, BlinkIcon::Bookmark, av_fg);
                                         } else {
                                             ui.text(short_initial(&c.title))
                                                 .text_color(av_fg)
@@ -158,7 +159,7 @@ impl BlinkApp {
                                             .text_size(14)
                                             .text_color(title_fg);
                                         if c.conv_type == ConversationType::Chat {
-                                            ui.icon(IconName::ShieldCheck).text_color(pal.success);
+                                            icons::show(ui, BlinkIcon::ShieldCheck, pal.success);
                                         }
                                         ui.spacer();
                                         if c.last_msg_hlc.wall_ms() > 0 {
@@ -178,8 +179,7 @@ impl BlinkApp {
                                             .text_color(pal.on_surface_variant);
                                         ui.spacer();
                                         if c.pinned {
-                                            ui.icon(IconName::Pin)
-                                                .text_color(pal.on_surface_variant);
+                                            icons::show(ui, BlinkIcon::Pin, pal.on_surface_variant);
                                         }
                                         if c.unread_count > 0 {
                                             ui.badge(c.unread_count);
@@ -204,7 +204,7 @@ impl BlinkApp {
                                 if c.conv_type == ConversationType::Group
                                     && ui
                                         .menu_item(&action_invite_members)
-                                        .icon(IconName::UserPlus)
+                                        .icon(&icons::bmp(BlinkIcon::UserPlus, pal.on_surface))
                                         .clicked()
                                 {
                                     act.select_conv = Some(c.conv_id);
@@ -212,7 +212,7 @@ impl BlinkApp {
                                 }
                                 if ui
                                     .menu_item(del_label)
-                                    .icon(IconName::Trash)
+                                    .icon(&icons::bmp(BlinkIcon::Trash2, pal.error))
                                     .danger()
                                     .clicked()
                                 {
@@ -258,7 +258,7 @@ impl BlinkApp {
                                 .bg(pal.surface)
                                 .border(1, pal.outline_variant)
                                 .children(|ui| {
-                                    ui.icon(os_icon(dev.os)).text_color(pal.on_surface_variant);
+                                    icons::show(ui, os_icon(dev.os), pal.on_surface_variant);
                                     ui.column().w_fill().min_w(0).gap(1).children(|ui| {
                                         ui.text(&dev.nickname)
                                             .truncate()
@@ -293,7 +293,7 @@ impl BlinkApp {
                                 .bg(pal.surface)
                                 .border(1, pal.outline_variant)
                                 .children(|ui| {
-                                    ui.icon(IconName::Wifi).text_color(pal.on_surface_variant);
+                                    icons::show(ui, BlinkIcon::Wifi, pal.on_surface_variant);
                                     ui.text(&lan_listening)
                                         .truncate()
                                         .text_size(12)
@@ -407,7 +407,7 @@ impl BlinkApp {
                                 .bg(pal.surface_container)
                                 .border(1, pal.outline_variant)
                                 .children(|ui| {
-                                    ui.icon(IconName::Lock).text_color(pal.success);
+                                    icons::show(ui, BlinkIcon::Lock, pal.success);
                                     ui.text(&e2ee_badge)
                                         .text_size(11)
                                         .text_color(pal.on_surface);
@@ -425,7 +425,7 @@ impl BlinkApp {
                     {
                         if ui
                             .button("")
-                            .icon(IconName::UserPlus)
+                            .icon(&icons::bmp(BlinkIcon::UserPlus, pal.on_surface))
                             .icon_only()
                             .ghost()
                             .tooltip(&action_invite_members)
@@ -437,7 +437,7 @@ impl BlinkApp {
 
                     if ui
                         .button("")
-                        .icon(IconName::Search)
+                        .icon(&icons::bmp(BlinkIcon::Search, pal.on_surface))
                         .icon_only()
                         .ghost()
                         .tooltip(&search_chat_tip)
@@ -448,13 +448,13 @@ impl BlinkApp {
 
                     let drawer_btn = if self.drawer_open {
                         ui.button("")
-                            .icon(IconName::PanelRight)
+                            .icon(&icons::bmp(BlinkIcon::PanelRight, pal.on_primary))
                             .icon_only()
                             .primary()
                             .tooltip(&drawer_hide_tip)
                     } else {
                         ui.button("")
-                            .icon(IconName::PanelRight)
+                            .icon(&icons::bmp(BlinkIcon::PanelRight, pal.on_surface))
                             .icon_only()
                             .ghost()
                             .tooltip(&drawer_show_tip)
@@ -474,10 +474,10 @@ impl BlinkApp {
                     .rounded(14)
                     .bg(pal.primary)
                     .children(|ui| {
-                        ui.icon(IconName::Paperclip).text_color(pal.on_primary);
+                        icons::show(ui, BlinkIcon::Paperclip, pal.on_primary);
                         ui.text(&drop_banner).text_color(pal.on_primary);
                     });
-            } else if let Some(msg) = self.toast_msg.clone() {
+            } else if let Some((msg, _)) = &self.active_toast {
                 ui.row()
                     .w_fill()
                     .px(14)
@@ -534,7 +534,7 @@ impl BlinkApp {
                         .items_center()
                         .gap(8)
                         .children(|ui| {
-                            ui.icon(IconName::Lock).text_color(pal.on_surface_variant);
+                            icons::show(ui, BlinkIcon::Lock, pal.on_surface_variant);
                             ui.text(&empty_chat)
                                 .text_size(13)
                                 .text_color(pal.on_surface_variant);
@@ -1339,8 +1339,11 @@ impl BlinkApp {
                                                 );
                                             }
                                             ui.row().gap(8).items_center().children(|ui| {
-                                                ui.icon(IconName::Image)
-                                                    .text_color(pal.on_surface_variant);
+                                                icons::show(
+                                                    ui,
+                                                    BlinkIcon::Image,
+                                                    pal.on_surface_variant,
+                                                );
                                                 ui.text(label)
                                                     .truncate()
                                                     .text_size(12)
@@ -1348,7 +1351,10 @@ impl BlinkApp {
                                                 if let Some((peer, hash)) = *clip_download {
                                                     if ui
                                                         .button("")
-                                                        .icon(IconName::Download)
+                                                        .icon(&icons::bmp(
+                                                            BlinkIcon::Download,
+                                                            pal.on_primary,
+                                                        ))
                                                         .icon_only()
                                                         .small()
                                                         .primary()
@@ -1474,7 +1480,7 @@ impl BlinkApp {
                                                     if render_card_action_circle(
                                                         ui,
                                                         pal,
-                                                        IconName::Copy,
+                                                        BlinkIcon::Copy,
                                                         &action_write_clip,
                                                     )
                                                     .clicked()
@@ -1727,12 +1733,15 @@ impl BlinkApp {
                                 .bg(pal.surface_high)
                                 .border(1, pal.outline_variant)
                                 .children(|ui| {
-                                    ui.icon(if att.is_image {
-                                        IconName::Image
-                                    } else {
-                                        IconName::File
-                                    })
-                                    .text_color(pal.accent_blue);
+                                    icons::show(
+                                        ui,
+                                        if att.is_image {
+                                            BlinkIcon::Image
+                                        } else {
+                                            BlinkIcon::File
+                                        },
+                                        pal.accent_blue,
+                                    );
                                     ui.text(&att.name)
                                         .truncate()
                                         .tooltip(&att.name)
@@ -1763,7 +1772,7 @@ impl BlinkApp {
                 .children(|ui| {
                     if ui
                         .button("")
-                        .icon(IconName::Paperclip)
+                        .icon(&icons::bmp(BlinkIcon::Paperclip, pal.on_surface))
                         .icon_only()
                         .ghost()
                         .disabled(self.active_conv.is_none())
@@ -1796,7 +1805,7 @@ impl BlinkApp {
 
                     if ui
                         .button("")
-                        .icon(IconName::ArrowUp)
+                        .icon(&icons::bmp(BlinkIcon::ArrowUp, pal.on_primary))
                         .icon_only()
                         .primary()
                         .tooltip(&send_tip)
@@ -1876,7 +1885,7 @@ impl BlinkApp {
                                     .font_semibold()
                                     .text_color(pal.on_surface);
                                 ui.spacer();
-                                ui.icon(IconName::ShieldCheck).text_color(pal.success);
+                                icons::show(ui, BlinkIcon::ShieldCheck, pal.success);
                             });
                             ui.text(format!("Ed25519 · {self_fp}"))
                                 .mono()
@@ -1923,8 +1932,11 @@ impl BlinkApp {
                                                     .items_center()
                                                     .justify_center()
                                                     .children(|ui| {
-                                                        ui.icon(IconName::FileText)
-                                                            .text_color(pal.on_surface);
+                                                        icons::show(
+                                                            ui,
+                                                            BlinkIcon::FileText,
+                                                            pal.on_surface,
+                                                        );
                                                     });
                                                 ui.column().w_fill().min_w(0).gap(2).children(
                                                     |ui| {
@@ -1948,7 +1960,10 @@ impl BlinkApp {
                                                 if let Some(lp) = &b.local_path {
                                                     if ui
                                                         .button("")
-                                                        .icon(IconName::Folder)
+                                                        .icon(&icons::bmp(
+                                                            BlinkIcon::Folder,
+                                                            pal.on_surface,
+                                                        ))
                                                         .icon_only()
                                                         .small()
                                                         .ghost()
@@ -2036,7 +2051,7 @@ impl BlinkApp {
                                         .bg(pal.surface_low)
                                         .border(1, pal.outline_variant)
                                         .children(|ui| {
-                                            ui.icon(IconName::User).text_color(pal.on_surface);
+                                            icons::show(ui, BlinkIcon::User, pal.on_surface);
                                             ui.column().fill().min_w(0).gap(1).children(|ui| {
                                                 ui.text(&member_name)
                                                     .truncate()
@@ -2056,7 +2071,7 @@ impl BlinkApp {
                                     if conv.conv_type == ConversationType::Group {
                                         if ui
                                             .button(&action_invite_members)
-                                            .icon(IconName::UserPlus)
+                                            .icon(&icons::bmp(BlinkIcon::UserPlus, pal.on_primary))
                                             .w_fill()
                                             .primary()
                                             .clicked()
@@ -2067,7 +2082,7 @@ impl BlinkApp {
                                 }
                                 if ui
                                     .button(&action_go_devices)
-                                    .icon(IconName::Shield)
+                                    .icon(&icons::bmp(BlinkIcon::Shield, pal.on_surface))
                                     .w_fill()
                                     .outline()
                                     .clicked()
@@ -2082,9 +2097,10 @@ impl BlinkApp {
                                         } else {
                                             &action_delete_conv
                                         };
+                                        let danger_fg = ui.theme().danger_foreground;
                                         if ui
                                             .button(del_label)
-                                            .icon(IconName::Trash)
+                                            .icon(&icons::bmp(BlinkIcon::Trash2, danger_fg))
                                             .w_fill()
                                             .danger()
                                             .clicked()
@@ -2275,28 +2291,13 @@ fn render_msg_meta(
         if is_self {
             match state {
                 DeliveryState::Sending => {
-                    ui.icon(IconName::Clock).size(11).text_color(status_color);
+                    icons::draw(ui, BlinkIcon::Clock, 11.0, status_color);
                 }
                 DeliveryState::Sent => {
-                    ui.icon(IconName::Check).size(11).text_color(status_color);
+                    icons::draw(ui, BlinkIcon::Check, 11.0, status_color);
                 }
                 DeliveryState::Delivered | DeliveryState::Read => {
-                    ui.canvas(14, 11).pointer_events_none().paint(move |p| {
-                        let mut p1 = Path::new();
-                        p1.move_to(1.2, 5.8).line_to(3.9, 8.4).line_to(8.8, 2.8);
-                        p.stroke_path(
-                            &p1,
-                            StrokeStyle::new(1.3).cap(LineCap::Round),
-                            status_color,
-                        );
-                        let mut p2 = Path::new();
-                        p2.move_to(5.4, 5.8).line_to(8.1, 8.4).line_to(13.0, 2.8);
-                        p.stroke_path(
-                            &p2,
-                            StrokeStyle::new(1.3).cap(LineCap::Round),
-                            status_color,
-                        );
-                    });
+                    icons::draw(ui, BlinkIcon::CheckCheck, 13.0, status_color);
                 }
                 DeliveryState::Failed => {
                     let err_col = if on_image {
@@ -2304,7 +2305,7 @@ fn render_msg_meta(
                     } else {
                         status_color
                     };
-                    ui.icon(IconName::Alert).size(11).text_color(err_col);
+                    icons::draw(ui, BlinkIcon::CircleAlert, 11.0, err_col);
                 }
             }
         }
@@ -2472,60 +2473,13 @@ fn render_file_badge(ui: &mut Ui<'_>, badge: &str, pal: DshPalette, dark_mode: b
 }
 
 fn clipboard_send_button(ui: &mut Ui<'_>, pal: DshPalette, tip: &str, enabled: bool) -> bool {
-    let side = ui.theme().control_height;
-    let ink = pal.on_surface_variant.alpha(if enabled { 1.0 } else { 0.4 });
-    ui.stack().w(side).h(side).center().children(|ui| {
-        let clicked = ui
-            .button("")
-            .w(side)
-            .ghost()
-            .disabled(!enabled)
-            .aria_label(tip)
-            .tooltip(tip)
-            .clicked();
-        // Match Android's rounded ContentPasteGo: an open clipboard and a right arrow.
-        ui.canvas(20, 20).pointer_events_none().paint(move |p| {
-            let mut board = Path::new();
-            board
-                .move_to(8.3, 16.7)
-                .line_to(4.2, 16.7)
-                .quad_to(3.3, 16.7, 3.3, 15.8)
-                .line_to(3.3, 4.2)
-                .quad_to(3.3, 3.3, 4.2, 3.3)
-                .line_to(6.5, 3.3)
-                .move_to(13.5, 3.3)
-                .line_to(15.8, 3.3)
-                .quad_to(16.7, 3.3, 16.7, 4.2)
-                .line_to(16.7, 9.2);
-            p.stroke_path(&board, StrokeStyle::new(1.7), ink);
-            let mut clip = Path::new();
-            clip.move_to(5.8, 2.5)
-                .line_to(7.6, 2.5)
-                .cubic_to(8.4, 0.2, 11.6, 0.2, 12.4, 2.5)
-                .line_to(14.2, 2.5)
-                .line_to(14.2, 5.0)
-                .quad_to(14.2, 6.7, 12.5, 6.7)
-                .line_to(7.5, 6.7)
-                .quad_to(5.8, 6.7, 5.8, 5.0)
-                .close();
-            clip.rounded_rect(Rect::new(9.15, 2.45, 1.7, 1.7), 0.85);
-            p.fill_path(&clip, FillRule::EvenOdd, ink);
-            let mut arrow = Path::new();
-            arrow.move_to(10.8, 14.2).line_to(17.3, 14.2);
-            arrow
-                .move_to(15.0, 11.9)
-                .line_to(17.3, 14.2)
-                .line_to(15.0, 16.5);
-            p.stroke_path(
-                &arrow,
-                StrokeStyle::new(1.7)
-                    .cap(LineCap::Round)
-                    .join(LineJoin::Round),
-                ink,
-            );
-        });
-        clicked
-    })
+    ui.button("")
+        .icon(&icons::bmp(BlinkIcon::ClipboardPaste, pal.on_surface))
+        .icon_only()
+        .ghost()
+        .disabled(!enabled)
+        .tooltip(tip)
+        .clicked()
 }
 
 fn render_clipboard_badge(ui: &mut Ui<'_>, pal: DshPalette, dark_mode: bool) {
@@ -2564,7 +2518,7 @@ fn render_clipboard_badge(ui: &mut Ui<'_>, pal: DshPalette, dark_mode: bool) {
 fn render_card_action_circle(
     ui: &mut Ui<'_>,
     pal: DshPalette,
-    icon: IconName,
+    icon: BlinkIcon,
     tip: &str,
 ) -> Response {
     let (_, resp) = ui
@@ -2576,8 +2530,9 @@ fn render_card_action_circle(
         .items_center()
         .justify_center()
         .children_with_response(|ui| {
-            ui.icon(icon).size(17).text_color(pal.on_primary).tooltip(tip);
+            icons::draw(ui, icon, 17.0, pal.on_primary);
         });
+    ui.tooltip_with(&resp, tip);
     if resp.hovered() {
         ui.set_cursor(CursorIcon::Pointer);
     }
@@ -2620,21 +2575,24 @@ fn render_file_action_circle(
                     .items_center()
                     .justify_center()
                     .children(|ui| {
-                        ui.icon(if progress_frac.is_some() {
-                            IconName::Download
-                        } else {
-                            IconName::Loader
-                        })
-                        .size(14)
-                        .text_color(pal.on_primary);
+                        icons::draw(
+                            ui,
+                            if progress_frac.is_some() {
+                                BlinkIcon::Download
+                            } else {
+                                BlinkIcon::LoaderCircle
+                            },
+                            14.0,
+                            pal.on_primary,
+                        );
                     });
             });
         return;
     }
     let icon = if local_ready.is_some() {
-        IconName::FolderOpen
+        BlinkIcon::FolderOpen
     } else {
-        IconName::Download
+        BlinkIcon::Download
     };
     let tip = if local_ready.is_some() {
         action_open_file
@@ -2730,16 +2688,18 @@ fn render_msg_context_menu(
     action_recall: &str,
     act: &mut UiActions,
 ) {
+    let fg = ui.theme().foreground;
+    let danger = ui.theme().danger;
     ui.context_menu(target).children(|ui| {
         if ui
             .menu_item(action_reply)
-            .icon(IconName::ArrowDownLeft)
+            .icon(&icons::bmp(BlinkIcon::Reply, fg))
             .clicked()
         {
             act.set_reply = Some((msg_id, reply_snippet.to_string()));
         }
         ui.submenu(action_react)
-            .icon(IconName::Heart)
+            .icon(&icons::bmp(BlinkIcon::Heart, fg))
             .children(|ui| {
                 for emoji in ["👍", "❤️", "😂", "🔥", "🎉", "👏"] {
                     if ui.menu_item(emoji).clicked() {
@@ -2753,14 +2713,14 @@ fn render_msg_context_menu(
         if let Some(hash) = extras.copy_image {
             if ui
                 .menu_item(action_copy_image)
-                .icon(IconName::Image)
+                .icon(&icons::bmp(BlinkIcon::Image, fg))
                 .clicked()
             {
                 act.copy_image_blob = Some(hash);
             }
         } else if ui
             .menu_item(action_copy_msg)
-            .icon(IconName::Copy)
+            .icon(&icons::bmp(BlinkIcon::Copy, fg))
             .shortcut(Shortcut::command('c'))
             .clicked()
         {
@@ -2770,7 +2730,7 @@ fn render_msg_context_menu(
         if let Some(ref path) = extras.open_path {
             if ui
                 .menu_item(action_open_file)
-                .icon(IconName::FolderOpen)
+                .icon(&icons::bmp(BlinkIcon::FolderOpen, fg))
                 .clicked()
             {
                 act.open_path = Some(path.clone());
@@ -2778,7 +2738,7 @@ fn render_msg_context_menu(
         } else if let Some(ref dl) = extras.download_file {
             if ui
                 .menu_item(action_download_file)
-                .icon(IconName::Download)
+                .icon(&icons::bmp(BlinkIcon::Download, fg))
                 .clicked()
             {
                 act.download_file = Some(dl.clone());
@@ -2786,7 +2746,7 @@ fn render_msg_context_menu(
         } else if let Some(dl) = extras.download_clip_image {
             if ui
                 .menu_item(action_download_file)
-                .icon(IconName::Download)
+                .icon(&icons::bmp(BlinkIcon::Download, fg))
                 .clicked()
             {
                 act.download_clip_image = Some(dl);
@@ -2795,7 +2755,7 @@ fn render_msg_context_menu(
 
         if ui
             .menu_item(action_search_msg)
-            .icon(IconName::Search)
+            .icon(&icons::bmp(BlinkIcon::Search, fg))
             .shortcut(Shortcut::command('k'))
             .clicked()
         {
@@ -2806,7 +2766,7 @@ fn render_msg_context_menu(
             ui.menu_separator();
             if ui
                 .menu_item(action_recall)
-                .icon(IconName::Trash)
+                .icon(&icons::bmp(BlinkIcon::Trash2, danger))
                 .danger()
                 .clicked()
             {

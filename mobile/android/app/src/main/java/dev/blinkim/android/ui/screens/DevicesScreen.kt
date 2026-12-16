@@ -17,19 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.rounded.AddLink
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.LaptopMac
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,6 +50,7 @@ import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
 import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiDeviceInfo
@@ -99,7 +87,7 @@ fun DevicesScreen(
         GlassHeader(
             title = strings.devicesTitle,
             badgeText = "${state.onlinePeerCount} ${strings.lanOnlineSuffix}",
-            actionIcon = Icons.Rounded.AddLink,
+            actionIcon = BlinkIcons.Link,
             actionContentDescription = strings.manualConnectTitle,
             onActionClick = { showManualDialog = true },
         )
@@ -171,7 +159,7 @@ fun DevicesScreen(
                         modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            imageVector = BlinkIcons.RefreshCw,
                             contentDescription = null,
                             tint = palette.primary,
                             modifier = Modifier.size(18.dp),
@@ -322,14 +310,14 @@ private fun OutgoingPairingGlassCard(
                 text = strings.spakeWaiting,
                 containerColor = palette.warning.copy(alpha = 0.16f),
                 contentColor = palette.warning,
-                icon = Icons.Rounded.Shield,
+                icon = BlinkIcons.Shield,
             )
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.size(28.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = BlinkIcons.X,
                     contentDescription = null,
                     tint = palette.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
@@ -392,14 +380,14 @@ private fun IncomingPairingGlassCard(
                 text = strings.spakeWaiting,
                 containerColor = palette.warning.copy(alpha = 0.16f),
                 contentColor = palette.warning,
-                icon = Icons.Rounded.Shield,
+                icon = BlinkIcons.Shield,
             )
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.size(28.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = BlinkIcons.X,
                     contentDescription = null,
                     tint = palette.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
@@ -469,10 +457,10 @@ private fun DeviceGlassCard(
     val osIcon: ImageVector = remember(device.osName) {
         val os = device.osName.lowercase()
         when {
-            os.contains("mac") || os.contains("darwin") -> Icons.Rounded.LaptopMac
-            os.contains("android") || os.contains("ios") -> Icons.Rounded.Smartphone
-            os.contains("win") || os.contains("linux") -> Icons.Rounded.Computer
-            else -> Icons.Rounded.Devices
+            os.contains("mac") || os.contains("darwin") -> BlinkIcons.Laptop
+            os.contains("android") || os.contains("ios") -> BlinkIcons.Smartphone
+            os.contains("win") || os.contains("linux") -> BlinkIcons.Monitor
+            else -> BlinkIcons.MonitorSmartphone
         }
     }
 
@@ -522,7 +510,7 @@ private fun DeviceGlassCard(
                     )
                     if (device.trustLevel >= 1u) {
                         Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
+                            imageVector = BlinkIcons.ShieldCheck,
                             contentDescription = null,
                             tint = palette.success,
                             modifier = Modifier.size(14.dp),
@@ -564,7 +552,7 @@ private fun DeviceGlassCard(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Chat,
+                    imageVector = BlinkIcons.MessageSquare,
                     contentDescription = null,
                     modifier = Modifier.size(15.dp),
                 )
@@ -578,7 +566,7 @@ private fun DeviceGlassCard(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Key,
+                    imageVector = BlinkIcons.KeyRound,
                     contentDescription = null,
                     tint = palette.primary,
                     modifier = Modifier.size(15.dp),
@@ -588,7 +576,7 @@ private fun DeviceGlassCard(
             }
             IconButton(onClick = onRemove) {
                 Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
+                    imageVector = BlinkIcons.Trash2,
                     contentDescription = "${strings.actionRemoveDevice} · ${device.shortFingerprint}",
                     tint = palette.error,
                     modifier = Modifier.size(21.dp),

@@ -1,9 +1,10 @@
 //! VIEW 4: 系统设置 (2-Pane Floating Mist Glass)
 
+use crate::icons::{self, BlinkIcon};
 use crate::state::{BlinkApp, SettingsTab, UiActions};
 use crate::theme::{DshAccent, DshPalette};
 use blink_i18n::Locale;
-use cpui::{CursorIcon, IconName, Ui};
+use cpui::{CursorIcon, Ui};
 
 impl BlinkApp {
     pub(crate) fn render_settings_view(
@@ -76,18 +77,18 @@ impl BlinkApp {
                     let cats = [
                         (
                             SettingsTab::Appearance,
-                            IconName::Sun,
+                            BlinkIcon::Sun,
                             cat_appearance.as_str(),
                         ),
-                        (SettingsTab::Language, IconName::Globe, cat_language.as_str()),
+                        (SettingsTab::Language, BlinkIcon::Globe, cat_language.as_str()),
                         (
                             SettingsTab::Transport,
-                            IconName::Wifi,
+                            BlinkIcon::Wifi,
                             cat_transport.as_str(),
                         ),
                         (
                             SettingsTab::Identity,
-                            IconName::ShieldCheck,
+                            BlinkIcon::ShieldCheck,
                             cat_identity.as_str(),
                         ),
                     ];
@@ -113,7 +114,7 @@ impl BlinkApp {
                             .rounded(12)
                             .bg(row_bg)
                             .children_with_response(|ui| {
-                                ui.icon(icon).text_color(fg);
+                                icons::show(ui, icon, fg);
                                 ui.text(label)
                                     .text_size(14)
                                     .font_semibold()
@@ -183,18 +184,30 @@ impl BlinkApp {
                             ui.text(&theme_title).text_size(14).font_semibold();
                             ui.row().w_fill().gap(10).children(|ui| {
                                 let light_btn = if !self.dark_mode {
-                                    ui.button(&mode_light).icon(IconName::Sun).w_fill().primary()
+                                    ui.button(&mode_light)
+                                        .icon(&icons::bmp(BlinkIcon::Sun, pal.on_primary))
+                                        .w_fill()
+                                        .primary()
                                 } else {
-                                    ui.button(&mode_light).icon(IconName::Sun).w_fill().outline()
+                                    ui.button(&mode_light)
+                                        .icon(&icons::bmp(BlinkIcon::Sun, pal.on_surface))
+                                        .w_fill()
+                                        .outline()
                                 };
                                 if light_btn.clicked() {
                                     act.set_dark_mode = Some(false);
                                 }
 
                                 let dark_btn = if self.dark_mode {
-                                    ui.button(&mode_dark).icon(IconName::Moon).w_fill().primary()
+                                    ui.button(&mode_dark)
+                                        .icon(&icons::bmp(BlinkIcon::Moon, pal.on_primary))
+                                        .w_fill()
+                                        .primary()
                                 } else {
-                                    ui.button(&mode_dark).icon(IconName::Moon).w_fill().outline()
+                                    ui.button(&mode_dark)
+                                        .icon(&icons::bmp(BlinkIcon::Moon, pal.on_surface))
+                                        .w_fill()
+                                        .outline()
                                 };
                                 if dark_btn.clicked() {
                                     act.set_dark_mode = Some(true);
@@ -240,8 +253,7 @@ impl BlinkApp {
                                                         .text_color(pal.on_surface);
                                                     ui.spacer();
                                                     if selected {
-                                                        ui.icon(IconName::Check)
-                                                            .text_color(pal.primary);
+                                                        icons::show(ui, BlinkIcon::Check, pal.primary);
                                                     }
                                                 });
                                             if resp.hovered() {
@@ -336,8 +348,7 @@ impl BlinkApp {
                                                         .text_color(pal.on_surface_variant);
                                                 });
                                                 if active {
-                                                    ui.icon(IconName::Check)
-                                                        .text_color(pal.primary);
+                                                    icons::show(ui, BlinkIcon::Check, pal.primary);
                                                 }
                                             });
                                         if resp.hovered() {
@@ -480,7 +491,7 @@ impl BlinkApp {
                                     });
                                     if ui
                                         .button(&open_dir_label)
-                                        .icon(IconName::Folder)
+                                        .icon(&icons::bmp(BlinkIcon::Folder, pal.on_surface))
                                         .small()
                                         .outline()
                                         .clicked()
@@ -561,7 +572,7 @@ impl BlinkApp {
                                     ui.spacer();
                                     if ui
                                         .button(&action_copy_fp)
-                                        .icon(IconName::Copy)
+                                        .icon(&icons::bmp(BlinkIcon::Copy, pal.on_primary))
                                         .primary()
                                         .clicked()
                                     {

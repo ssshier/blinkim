@@ -39,13 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +77,7 @@ import dev.blinkim.android.ui.components.FloatingGlassNavBar
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.MistGlassBackdrop
 import dev.blinkim.android.ui.components.NavBarItemSpec
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.i18n.blinkStringsFor
 import dev.blinkim.android.ui.screens.ChatDetailScreen
@@ -294,24 +288,24 @@ private fun BlinkRootApp(
             NavBarItemSpec(
                 id = BlinkTab.CHATS.name,
                 label = strings.navMessages,
-                icon = Icons.Rounded.ChatBubble,
+                icon = BlinkIcons.MessageSquare,
                 badgeCount = state.totalUnreadCount,
             ),
             NavBarItemSpec(
                 id = BlinkTab.DEVICES.name,
                 label = strings.navDevices,
-                icon = Icons.Rounded.Devices,
+                icon = BlinkIcons.MonitorSmartphone,
                 badgeCount = state.onlinePeerCount,
             ),
             NavBarItemSpec(
                 id = BlinkTab.CLIPBOARD.name,
                 label = strings.navClipboard,
-                icon = Icons.Rounded.ContentPaste,
+                icon = BlinkIcons.Clipboard,
             ),
             NavBarItemSpec(
                 id = BlinkTab.SETTINGS.name,
                 label = strings.navSettings,
-                icon = Icons.Rounded.Settings,
+                icon = BlinkIcons.Settings,
             ),
         )
     }
@@ -533,7 +527,7 @@ private fun BlinkRootApp(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    imageVector = BlinkIcons.BellRing,
                                     contentDescription = null,
                                     tint = palette.primary,
                                     modifier = Modifier.size(18.dp),
@@ -576,7 +570,7 @@ private fun BlinkRootApp(
                                 modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Close,
+                                    imageVector = BlinkIcons.X,
                                     contentDescription = strings.actionCancel,
                                     tint = palette.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp),

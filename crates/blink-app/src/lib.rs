@@ -1,8 +1,10 @@
 //! `blink-app`: Native desktop IM workbench implementing the
 //! **BlinkIM — Floating Mist Glass** design system
-//! on top of `cpui 0.3` + `cpui-icons` + `blink-sdk` + `blink-i18n`.
+//! on top of `cpui 0.3` + unified Lucide icons + `blink-sdk` + `blink-i18n`.
 
 mod dialogs;
+mod icons;
+mod palette;
 mod state;
 mod theme;
 mod views;
@@ -13,7 +15,8 @@ pub use theme::DshAccent;
 use blink_core::{BlinkError, BlinkResult};
 use blink_i18n::{I18n, Locale};
 use blink_sdk::BlinkConfig;
-use cpui::{App, IconName, Options, Shortcut, Ui};
+use cpui::{App, Options, Shortcut, Ui};
+use icons::BlinkIcon;
 use state::{open_in_file_manager, read_system_clipboard_files, UiActions};
 use theme::{dsh_theme, DshPalette};
 
@@ -24,9 +27,7 @@ impl App for BlinkApp {
         // Real-time event-driven refresh from BlinkClient broadcast channel
         self.drain_events();
 
-        if ui.shortcut_pressed(Shortcut::command('k')) {
-            ui.open_dialog("cmd_palette");
-        }
+        let open_palette = ui.shortcut_pressed(Shortcut::command('k'));
 
         // Native drag-and-drop file transfer onto the workspace
         let dropped: Vec<std::path::PathBuf> = ui.dropped_files().to_vec();
@@ -48,12 +49,19 @@ impl App for BlinkApp {
             }
         }
 
+        if let Some(remaining) = self.update_toast(std::time::Instant::now()) {
+            ui.request_repaint_after(remaining);
+        }
+
         let pal = DshPalette::for_mode(self.dark_mode, self.accent);
         let self_id = self.client.self_device_id();
         let self_fp = self.client.self_fingerprint();
         let local_addr = self.client.local_addr();
         let files_hovering = ui.files_hovering();
-        let mut act = UiActions::default();
+        let mut act = UiActions {
+            open_cmd_palette: open_palette,
+            ..Default::default()
+        };
 
         let is_macos = cfg!(target_os = "macos");
         let insets = ui.title_bar_insets();
@@ -111,7 +119,7 @@ impl App for BlinkApp {
                             let lang_code = self.i18n.locale().short_code();
                             if ui
                                 .button(lang_code)
-                                .icon(IconName::Globe)
+                                .icon(&icons::bmp(BlinkIcon::Globe, pal.on_surface))
                                 .small()
                                 .ghost()
                                 .tooltip(self.i18n.t("settings-lang-title"))
@@ -121,9 +129,9 @@ impl App for BlinkApp {
                             }
 
                             let theme_icon = if self.dark_mode {
-                                IconName::Sun
+                                BlinkIcon::Sun
                             } else {
-                                IconName::Moon
+                                BlinkIcon::Moon
                             };
                             let theme_tip = if self.dark_mode {
                                 self.i18n.t("theme-to-light")
@@ -132,7 +140,7 @@ impl App for BlinkApp {
                             };
                             if ui
                                 .button("")
-                                .icon(theme_icon)
+                                .icon(&icons::bmp(theme_icon, pal.on_surface))
                                 .icon_only()
                                 .small()
                                 .ghost()
@@ -145,7 +153,7 @@ impl App for BlinkApp {
                             if !is_macos {
                                 if ui
                                     .button("")
-                                    .icon(IconName::Minus)
+                                    .icon(&icons::bmp(BlinkIcon::Minus, pal.on_surface))
                                     .icon_only()
                                     .small()
                                     .ghost()
@@ -156,9 +164,9 @@ impl App for BlinkApp {
                                 }
 
                                 let max_icon = if is_maximized {
-                                    IconName::WindowRestore
+                                    BlinkIcon::Copy
                                 } else {
-                                    IconName::WindowMaximize
+                                    BlinkIcon::Square
                                 };
                                 let max_tip = if is_maximized {
                                     self.i18n.t("win-restore")
@@ -167,7 +175,7 @@ impl App for BlinkApp {
                                 };
                                 if ui
                                     .button("")
-                                    .icon(max_icon)
+                                    .icon(&icons::bmp(max_icon, pal.on_surface))
                                     .icon_only()
                                     .small()
                                     .ghost()
@@ -180,7 +188,7 @@ impl App for BlinkApp {
 
                                 if ui
                                     .button("")
-                                    .icon(IconName::Close)
+                                    .icon(&icons::bmp(BlinkIcon::X, pal.on_surface))
                                     .icon_only()
                                     .small()
                                     .ghost()
@@ -227,17 +235,25 @@ impl App for BlinkApp {
 
                             ui.column().gap(10).items_center().children(|ui| {
                                 let nav_items = [
-                                    (NavView::Chat, IconName::MessageSquare, "nav-messages"),
-                                    (NavView::Devices, IconName::Wifi, "nav-devices"),
-                                    (NavView::Clipboard, IconName::Clipboard, "nav-clipboard"),
+                                    (NavView::Chat, BlinkIcon::MessageSquare, "nav-messages"),
+                                    (NavView::Devices, BlinkIcon::Wifi, "nav-devices"),
+                                    (NavView::Clipboard, BlinkIcon::Clipboard, "nav-clipboard"),
                                 ];
                                 for (view, icon, tip_key) in nav_items {
                                     let active = self.nav == view;
                                     let tip = self.i18n.t(tip_key);
                                     let btn = if active {
-                                        ui.button("").icon(icon).icon_only().primary().tooltip(tip)
+                                        ui.button("")
+                                            .icon(&icons::bmp(icon, pal.on_primary))
+                                            .icon_only()
+                                            .primary()
+                                            .tooltip(tip)
                                     } else {
-                                        ui.button("").icon(icon).icon_only().ghost().tooltip(tip)
+                                        ui.button("")
+                                            .icon(&icons::bmp(icon, pal.on_surface))
+                                            .icon_only()
+                                            .ghost()
+                                            .tooltip(tip)
                                     };
                                     if btn.clicked() {
                                         self.nav = view;
@@ -252,13 +268,13 @@ impl App for BlinkApp {
                             let settings_tip = self.i18n.t("nav-settings");
                             let set_btn = if settings_active {
                                 ui.button("")
-                                    .icon(IconName::Settings)
+                                    .icon(&icons::bmp(BlinkIcon::Settings, pal.on_primary))
                                     .icon_only()
                                     .primary()
                                     .tooltip(settings_tip)
                             } else {
                                 ui.button("")
-                                    .icon(IconName::Settings)
+                                    .icon(&icons::bmp(BlinkIcon::Settings, pal.on_surface))
                                     .icon_only()
                                     .ghost()
                                     .tooltip(settings_tip)
@@ -573,7 +589,11 @@ impl BlinkApp {
             }
         }
         if act.clear_toast {
-            self.toast_msg = None;
+            self.active_toast = None;
+        }
+        // Actions can post a new notice after the banner has already been drawn.
+        if act.clear_toast || self.toast_msg.is_some() {
+            ui.request_repaint();
         }
     }
 }
@@ -663,6 +683,40 @@ mod tests {
         let mut probe = PostUiAction { app, pending: Some(act) };
         let out = ctx.frame(target, &mut probe);
         (probe.app, out)
+    }
+
+    #[test]
+    fn toast_expires_from_latest_notice_and_can_be_dismissed() {
+        use std::time::{Duration, Instant};
+
+        let mut cfg = BlinkConfig::default();
+        cfg.data_dir = ":memory:".into();
+        cfg.enable_lan_discovery = false;
+        let mut app = BlinkApp::initialize(cfg).unwrap();
+        let start = Instant::now();
+        let seconds = Duration::from_secs;
+        app.toast_msg = Some("文件已发送".into());
+        assert_eq!(app.update_toast(start), Some(seconds(3)));
+        assert_eq!(app.update_toast(start + seconds(1)), Some(seconds(2)));
+        app.toast_msg = Some("文件已发送".into());
+        assert_eq!(app.update_toast(start + seconds(2)), Some(seconds(3)));
+        assert_eq!(app.update_toast(start + seconds(3)), Some(seconds(2)));
+        assert_eq!(app.update_toast(start + seconds(5)), None);
+        assert!(app.active_toast.is_none());
+
+        let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
+        let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
+        app.toast_msg = Some("文件已发送".into());
+        let out = ctx.frame(&mut target, &mut app);
+        assert!(out.wake.is_some());
+        let act = UiActions {
+            clear_toast: true,
+            ..Default::default()
+        };
+        let (app, out) = run_action_frame(&mut ctx, &mut target, app, act);
+        assert!(out.repaint);
+        assert!(app.active_toast.is_none());
+        app.client.shutdown();
     }
 
     #[test]

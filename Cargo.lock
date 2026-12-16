@@ -601,7 +601,6 @@ dependencies = [
  "blink-i18n",
  "blink-sdk",
  "cpui",
- "cpui-icons",
  "image",
  "tokio",
  "tracing",

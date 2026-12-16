@@ -12,10 +12,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import java.io.File
 import kotlin.math.roundToInt
@@ -115,7 +112,7 @@ internal fun ChatImagePreview(image: FfiImageAttachment, onClose: () -> Unit) {
                 image.fileName, Modifier.weight(1f).padding(start = 8.dp),
                 color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, strings.actionClose, tint = Color.White) }
+            IconButton(onClick = onClose) { Icon(BlinkIcons.X, strings.actionClose, tint = Color.White) }
         }
         if (bitmap == null) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -173,14 +170,14 @@ private fun ColumnScope.ZoomableImage(bitmap: ImageBitmap, name: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { zoom = (zoom / 1.5f).coerceAtLeast(1f) }, enabled = zoom > 1f) {
-            Icon(Icons.Rounded.Remove, strings.zoomOut, tint = Color.White.copy(alpha = if (zoom > 1f) 1f else 0.38f))
+            Icon(BlinkIcons.Minus, strings.zoomOut, tint = Color.White.copy(alpha = if (zoom > 1f) 1f else 0.38f))
         }
         TextButton(
             onClick = { zoom = 1f; pan = Offset.Zero },
             modifier = Modifier.semantics { contentDescription = strings.resetZoom },
         ) { Text("${(zoom * 100).roundToInt()}%", color = Color.White) }
         IconButton(onClick = { zoom = (zoom * 1.5f).coerceAtMost(6f) }, enabled = zoom < 6f) {
-            Icon(Icons.Rounded.Add, strings.zoomIn, tint = Color.White.copy(alpha = if (zoom < 6f) 1f else 0.38f))
+            Icon(BlinkIcons.Plus, strings.zoomIn, tint = Color.White.copy(alpha = if (zoom < 6f) 1f else 0.38f))
         }
     }
 }

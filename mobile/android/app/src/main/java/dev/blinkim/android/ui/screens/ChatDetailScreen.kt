@@ -39,30 +39,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Reply
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPasteGo
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Done
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.GroupAdd
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -132,6 +108,7 @@ import kotlin.math.ceil
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.DshPalette
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -249,7 +226,7 @@ fun ChatDetailScreen(
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = BlinkIcons.ArrowLeft,
                         contentDescription = null,
                         tint = palette.onSurface,
                         modifier = Modifier.size(22.dp),
@@ -270,13 +247,13 @@ fun ChatDetailScreen(
                     ) {
                         when {
                             isSelfCluster -> Icon(
-                                imageVector = Icons.Rounded.Bookmark,
+                                imageVector = BlinkIcons.Bookmark,
                                 contentDescription = null,
                                 tint = palette.primary,
                                 modifier = Modifier.size(18.dp),
                             )
                             isGroup -> Icon(
-                                imageVector = Icons.Rounded.Groups,
+                                imageVector = BlinkIcons.Users,
                                 contentDescription = null,
                                 tint = palette.purple,
                                 modifier = Modifier.size(18.dp),
@@ -310,7 +287,7 @@ fun ChatDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
+                            imageVector = BlinkIcons.ShieldCheck,
                             contentDescription = null,
                             tint = palette.success,
                             modifier = Modifier.size(14.dp),
@@ -333,7 +310,7 @@ fun ChatDetailScreen(
                             .background(palette.surfaceContainer.copy(alpha = 0.85f), CircleShape)
                             .border(0.5.dp, palette.glassBorder, CircleShape),
                     ) {
-                        Icon(Icons.Rounded.MoreHoriz, strings.conversationActions, tint = palette.primary)
+                        Icon(BlinkIcons.Ellipsis, strings.conversationActions, tint = palette.primary)
                     }
                     DropdownMenu(
                         expanded = showActions,
@@ -344,7 +321,7 @@ fun ChatDetailScreen(
                         if (isGroup) {
                             DropdownMenuItem(
                                 text = { Text(strings.inviteDevices) },
-                                leadingIcon = { Icon(Icons.Rounded.GroupAdd, null, tint = palette.primary) },
+                                leadingIcon = { Icon(BlinkIcons.UserPlus, null, tint = palette.primary) },
                                 onClick = {
                                     showActions = false
                                     onInviteDevices()
@@ -353,7 +330,7 @@ fun ChatDetailScreen(
                         }
                         DropdownMenuItem(
                             text = { Text(strings.securitySheetTitle) },
-                            leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = palette.primary) },
+                            leadingIcon = { Icon(BlinkIcons.Lock, null, tint = palette.primary) },
                             onClick = {
                                 showActions = false
                                 showSecuritySheet = true
@@ -362,7 +339,7 @@ fun ChatDetailScreen(
                         if (state.messages.isNotEmpty()) {
                             DropdownMenuItem(
                                 text = { Text(strings.jumpToLatest) },
-                                leadingIcon = { Icon(Icons.Rounded.ArrowDownward, null, tint = palette.primary) },
+                                leadingIcon = { Icon(BlinkIcons.ArrowDown, null, tint = palette.primary) },
                                 onClick = {
                                     showActions = false
                                     scope.launch { listState.animateScrollToItem(state.messages.size) }
@@ -373,7 +350,7 @@ fun ChatDetailScreen(
                             HorizontalDivider(color = palette.outlineVariant)
                             DropdownMenuItem(
                                 text = { Text(strings.actionDeleteConversation, color = palette.error) },
-                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = palette.error) },
+                                leadingIcon = { Icon(BlinkIcons.Trash2, null, tint = palette.error) },
                                 onClick = {
                                     showActions = false
                                     onDeleteConversation(conv)
@@ -612,7 +589,7 @@ fun ChatDetailScreen(
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = BlinkIcons.X,
                         contentDescription = null,
                         tint = palette.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
@@ -649,7 +626,7 @@ fun ChatDetailScreen(
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AttachFile,
+                        imageVector = BlinkIcons.Paperclip,
                         contentDescription = null,
                         tint = palette.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -661,7 +638,7 @@ fun ChatDetailScreen(
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ContentPasteGo,
+                        imageVector = BlinkIcons.ClipboardPaste,
                         contentDescription = strings.actionPushClip,
                         tint = palette.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -711,7 +688,7 @@ fun ChatDetailScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ArrowUpward,
+                        imageVector = BlinkIcons.ArrowUp,
                         contentDescription = null,
                         tint = if (canSend) palette.onPrimary else palette.onSurfaceVariant,
                         modifier = Modifier.size(19.dp),
@@ -826,7 +803,7 @@ fun ChatDetailScreen(
                         val busy = key in state.downloading
                         val folder = state.fileLocations[msg.msgId.toHexPrefix(16)]
                         BottomSheetActionRow(
-                            icon = Icons.Rounded.ArrowDownward,
+                            icon = BlinkIcons.Download,
                             label = when {
                                 busy -> strings.downloading
                                 folder != null -> strings.downloadAgain
@@ -841,7 +818,7 @@ fun ChatDetailScreen(
                         )
                         HorizontalDivider(color = palette.outlineVariant)
                         BottomSheetActionRow(
-                            icon = Icons.Rounded.FolderOpen,
+                            icon = BlinkIcons.FolderOpen,
                             label = strings.openFileLocation,
                             tint = if (folder == null) palette.onSurfaceVariant.copy(alpha = 0.55f) else palette.onSurface,
                             enabled = folder != null,
@@ -853,7 +830,7 @@ fun ChatDetailScreen(
                         HorizontalDivider(color = palette.outlineVariant)
                     }
                     BottomSheetActionRow(
-                        icon = Icons.Rounded.ContentCopy,
+                        icon = BlinkIcons.Copy,
                         label = strings.actionCopyMsg,
                         tint = palette.onSurface,
                         onClick = {
@@ -863,7 +840,7 @@ fun ChatDetailScreen(
                     )
                     HorizontalDivider(color = palette.outlineVariant)
                     BottomSheetActionRow(
-                        icon = Icons.Rounded.SelectAll,
+                        icon = BlinkIcons.TextSelect,
                         label = strings.actionSelectCopy,
                         tint = palette.onSurface,
                         onClick = {
@@ -873,7 +850,7 @@ fun ChatDetailScreen(
                     )
                     HorizontalDivider(color = palette.outlineVariant)
                     BottomSheetActionRow(
-                        icon = Icons.AutoMirrored.Rounded.Reply,
+                        icon = BlinkIcons.Reply,
                         label = strings.actionReply,
                         tint = palette.onSurface,
                         onClick = {
@@ -884,7 +861,7 @@ fun ChatDetailScreen(
                     if (isSelf) {
                         HorizontalDivider(color = palette.outlineVariant)
                         BottomSheetActionRow(
-                            icon = Icons.Rounded.DeleteOutline,
+                            icon = BlinkIcons.Trash2,
                             label = strings.actionRecall,
                             tint = palette.error,
                             onClick = {
@@ -930,7 +907,7 @@ fun ChatDetailScreen(
                         modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = BlinkIcons.X,
                             contentDescription = null,
                             tint = palette.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
@@ -975,7 +952,7 @@ fun ChatDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
+                        imageVector = BlinkIcons.Copy,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -1012,7 +989,7 @@ fun ChatDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.VerifiedUser,
+                        imageVector = BlinkIcons.ShieldCheck,
                         contentDescription = null,
                         tint = palette.success,
                         modifier = Modifier.size(20.dp),
@@ -1029,7 +1006,7 @@ fun ChatDetailScreen(
                         text = subtitleMeta,
                         containerColor = palette.success.copy(alpha = 0.14f),
                         contentColor = palette.success,
-                        icon = Icons.Rounded.Lock,
+                        icon = BlinkIcons.Lock,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -1081,7 +1058,7 @@ fun ChatDetailScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Description,
+                                        imageVector = BlinkIcons.FileText,
                                         contentDescription = null,
                                         tint = palette.primary,
                                         modifier = Modifier.size(18.dp),
@@ -1102,7 +1079,7 @@ fun ChatDetailScreen(
                                         color = palette.onSurfaceVariant,
                                     )
                                 }
-                                Icon(Icons.Rounded.MoreHoriz, contentDescription = null, tint = palette.onSurfaceVariant)
+                                Icon(BlinkIcons.Ellipsis, contentDescription = null, tint = palette.onSurfaceVariant)
                             }
                         }
                     }
@@ -1333,10 +1310,10 @@ private fun MessageMetaRow(
         }
         if (isSelf) {
             val icon = when (stateCode) {
-                0 -> Icons.Rounded.Schedule
-                1 -> Icons.Rounded.Done
-                2, 3 -> Icons.Rounded.DoneAll
-                else -> Icons.Rounded.ErrorOutline
+                0 -> BlinkIcons.Clock
+                1 -> BlinkIcons.Check
+                2, 3 -> BlinkIcons.CheckCheck
+                else -> BlinkIcons.CircleAlert
             }
             Icon(
                 imageVector = icon,
@@ -1667,7 +1644,7 @@ private fun FileActionCircle(
                     )
                 }
                 Icon(
-                    imageVector = Icons.Rounded.ArrowDownward,
+                    imageVector = BlinkIcons.Download,
                     contentDescription = null,
                     tint = palette.onPrimary,
                     modifier = Modifier.size(15.dp),
@@ -1682,7 +1659,7 @@ private fun FileActionCircle(
             }
         } else {
             Icon(
-                imageVector = if (isSaved) Icons.Rounded.FolderOpen else Icons.Rounded.ArrowDownward,
+                imageVector = if (isSaved) BlinkIcons.FolderOpen else BlinkIcons.Download,
                 contentDescription = null,
                 tint = palette.onPrimary,
                 modifier = Modifier.size(18.dp),
@@ -2155,7 +2132,7 @@ internal fun MessageBubbleRow(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.ContentCopy,
+                                        imageVector = BlinkIcons.Copy,
                                         contentDescription = strings.actionWriteClipShort,
                                         tint = palette.onPrimary,
                                         modifier = Modifier.size(17.dp),
