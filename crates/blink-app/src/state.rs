@@ -41,6 +41,12 @@ pub enum SettingsTab {
     Identity,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum SavedScroll {
+    Bottom,
+    Offset(f32),
+}
+
 #[derive(Clone, Debug)]
 pub struct PendingAttachment {
     pub path: std::path::PathBuf,
@@ -187,6 +193,10 @@ pub struct BlinkApp {
     pub active_downloads: std::collections::HashSet<[u8; 32]>,
     pub preview_image: Option<ImagePreviewState>,
     pub(crate) waker_started: bool,
+    pub(crate) conv_scroll: std::collections::HashMap<ConversationId, SavedScroll>,
+    pub(crate) scroll_to_bottom_conv: Option<ConversationId>,
+    #[cfg(test)]
+    pub(crate) last_chat_scroll: Option<cpui::ScrollMetrics>,
 }
 
 impl BlinkApp {
@@ -242,6 +252,10 @@ impl BlinkApp {
             active_downloads: std::collections::HashSet::new(),
             preview_image: None,
             waker_started: false,
+            conv_scroll: std::collections::HashMap::new(),
+            scroll_to_bottom_conv: None,
+            #[cfg(test)]
+            last_chat_scroll: None,
         };
         app.refresh();
         Ok(app)
@@ -326,7 +340,15 @@ impl BlinkApp {
                                 });
                             }
                         }
-                        BlinkEvent::ConversationUpdated(_) | BlinkEvent::ConversationDeleted(_) => {
+                        BlinkEvent::ConversationUpdated(_) => {
+                            need_convs = true;
+                            need_msgs = true;
+                        }
+                        BlinkEvent::ConversationDeleted(cid) => {
+                            self.conv_scroll.remove(&cid);
+                            if self.scroll_to_bottom_conv == Some(cid) {
+                                self.scroll_to_bottom_conv = None;
+                            }
                             need_convs = true;
                             need_msgs = true;
                         }
@@ -506,6 +528,11 @@ impl BlinkApp {
             .ok();
     }
 
+    pub(crate) fn request_scroll_to_bottom(&mut self, conv_id: ConversationId) {
+        self.conv_scroll.insert(conv_id, SavedScroll::Bottom);
+        self.scroll_to_bottom_conv = Some(conv_id);
+    }
+
     pub fn send_composer(&mut self) {
         let text = self.composer_text.trim().to_string();
         let has_attachments = !self.pending_attachments.is_empty();
@@ -513,6 +540,7 @@ impl BlinkApp {
             return;
         }
         if let Some(cid) = self.active_conv {
+            let mut sent = false;
             if has_attachments {
                 let attachments = std::mem::take(&mut self.pending_attachments);
                 let mut sent_any = false;
@@ -524,6 +552,7 @@ impl BlinkApp {
                     }
                 }
                 if sent_any {
+                    sent = true;
                     self.toast_msg = Some(self.i18n.t("toast-file-sent"));
                 }
             }
@@ -531,15 +560,21 @@ impl BlinkApp {
                 let reply_id = self.reply_to.as_ref().map(|(id, _)| *id);
                 if text == "/clip" {
                     match self.client.push_clipboard(cid) {
-                        Ok(_) => self.toast_msg = Some(self.i18n.t("toast-clip-pushed")),
+                        Ok(_) => {
+                            sent = true;
+                            self.toast_msg = Some(self.i18n.t("toast-clip-pushed"));
+                        }
                         Err(e) => self.toast_msg = Some(format!("Clipboard error: {e}")),
                     }
-                } else {
-                    let _ = self.client.send_text(cid, text, reply_id, vec![]);
+                } else if self.client.send_text(cid, text, reply_id, vec![]).is_ok() {
+                    sent = true;
                 }
             }
             self.composer_text.clear();
             self.reply_to = None;
+            if sent {
+                self.request_scroll_to_bottom(cid);
+            }
             self.refresh();
         }
     }

@@ -4,7 +4,7 @@ use crate::state::{
     current_utc_day_and_year, file_extension_badge, fit_image_size, format_bytes, format_hlc_date,
     format_hlc_time, format_sender_parts, format_speed, hlc_day_key, is_image_extension, os_icon,
     short_initial, should_group_messages, BlinkApp, DrawerTab, ImagePreviewState, NavView,
-    UiActions,
+    SavedScroll, UiActions,
 };
 use crate::theme::DshPalette;
 use blink_core::{
@@ -485,7 +485,9 @@ impl BlinkApp {
                     });
             }
 
-            ui.scroll().fill().px(18).py(10).gap(0).children(|ui| {
+            let active_conv = self.active_conv;
+            let (_, scroll_resp) = ui.key(("chat-messages", active_conv), |ui| {
+                ui.scroll().fill().px(18).py(10).gap(0).stick_to_end().children_with_response(|ui| {
                 let (today_key, current_year) = current_utc_day_and_year();
                 let locale = self.i18n.locale();
                 let dark_mode = self.dark_mode;
@@ -1605,7 +1607,37 @@ impl BlinkApp {
                         });
                     });
                 }
+                })
             });
+
+            #[cfg(test)]
+            {
+                self.last_chat_scroll = ui.scroll_metrics(&scroll_resp);
+            }
+            if let Some(cid) = active_conv {
+                if self.scroll_to_bottom_conv == Some(cid) {
+                    self.scroll_to_bottom_conv = None;
+                    self.conv_scroll.insert(cid, SavedScroll::Bottom);
+                    ui.scroll_to_end(&scroll_resp);
+                } else if let Some(metrics) = ui.scroll_metrics(&scroll_resp) {
+                    let saved = if ui.is_scrolled_to_end(&scroll_resp) {
+                        SavedScroll::Bottom
+                    } else {
+                        SavedScroll::Offset(metrics.offset)
+                    };
+                    self.conv_scroll.insert(cid, saved);
+                } else {
+                    match self
+                        .conv_scroll
+                        .get(&cid)
+                        .copied()
+                        .unwrap_or(SavedScroll::Bottom)
+                    {
+                        SavedScroll::Bottom => ui.scroll_to_end(&scroll_resp),
+                        SavedScroll::Offset(offset) => ui.set_scroll_offset(&scroll_resp, offset),
+                    }
+                }
+            }
 
             if let Some(cid) = self.pending_clip.filter(|id| Some(*id) == self.active_conv) {
                 ui.row().w_fill().gap(8).items_center().children(|ui| {

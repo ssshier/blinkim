@@ -32,12 +32,18 @@ impl App for BlinkApp {
         let dropped: Vec<std::path::PathBuf> = ui.dropped_files().to_vec();
         if !dropped.is_empty() {
             if let Some(cid) = self.active_conv {
+                let mut sent_any = false;
                 for p in dropped {
                     if let Some(s) = p.to_str() {
-                        let _ = self.client.send_file(cid, s);
+                        if self.client.send_file(cid, s).is_ok() {
+                            sent_any = true;
+                        }
                     }
                 }
-                self.toast_msg = Some(self.i18n.t("toast-file-sent"));
+                if sent_any {
+                    self.toast_msg = Some(self.i18n.t("toast-file-sent"));
+                    self.request_scroll_to_bottom(cid);
+                }
                 self.refresh();
             }
         }
@@ -323,6 +329,10 @@ impl BlinkApp {
                 .unwrap_or(false);
             match self.client.delete_conversation(cid) {
                 Ok(_) => {
+                    self.conv_scroll.remove(&cid);
+                    if self.scroll_to_bottom_conv == Some(cid) {
+                        self.scroll_to_bottom_conv = None;
+                    }
                     if self.active_conv == Some(cid) {
                         self.active_conv = None;
                     }
@@ -458,7 +468,10 @@ impl BlinkApp {
         if let Some(cid) = act.confirm_clip {
             if self.pending_clip.take() == Some(cid) && self.active_conv == Some(cid) {
                 match self.client.push_clipboard(cid) {
-                    Ok(_) => self.toast_msg = Some(self.i18n.t("toast-clip-pushed")),
+                    Ok(_) => {
+                        self.toast_msg = Some(self.i18n.t("toast-clip-pushed"));
+                        self.request_scroll_to_bottom(cid);
+                    }
                     Err(e) => self.toast_msg = Some(format!("Clipboard error: {e}")),
                 }
                 self.refresh();
@@ -466,7 +479,9 @@ impl BlinkApp {
         }
         if let Some(txt) = act.forward_clip_text {
             if let Some(cid) = self.active_conv {
-                let _ = self.client.send_text(cid, txt, None, vec![]);
+                if self.client.send_text(cid, txt, None, vec![]).is_ok() {
+                    self.request_scroll_to_bottom(cid);
+                }
                 self.nav = NavView::Chat;
                 self.toast_msg = Some(self.i18n.t("toast-forwarded"));
                 self.refresh();
@@ -590,6 +605,56 @@ pub fn run_desktop_app(config: BlinkConfig) -> BlinkResult<()> {
 mod tests {
     use super::*;
 
+    fn settle_frames(ctx: &mut cpui::Context, target: &mut cpui::Offscreen, app: &mut BlinkApp) {
+        for _ in 0..8 {
+            let out = ctx.frame(target, app);
+            if !out.repaint {
+                return;
+            }
+        }
+    }
+
+    fn scroll_chat_by(
+        ctx: &mut cpui::Context,
+        target: &mut cpui::Offscreen,
+        app: &mut BlinkApp,
+        delta_y: f32,
+    ) {
+        ctx.input.pointer = Some((600.0, 400.0));
+        ctx.input.scroll = delta_y;
+        ctx.input.scroll_notches = false;
+        ctx.input.scroll_began = true;
+        let _ = ctx.frame(target, app);
+        ctx.input.scroll = 0.0;
+        ctx.input.scroll_began = false;
+        settle_frames(ctx, target, app);
+    }
+
+    struct PostUiAction {
+        app: BlinkApp,
+        pending: Option<UiActions>,
+    }
+
+    impl cpui::App for PostUiAction {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            self.app.ui(ui);
+            if let Some(act) = self.pending.take() {
+                self.app.apply_actions(ui, act);
+            }
+        }
+    }
+
+    fn run_action_frame(
+        ctx: &mut cpui::Context,
+        target: &mut cpui::Offscreen,
+        app: BlinkApp,
+        act: UiActions,
+    ) -> (BlinkApp, cpui::FrameOutput) {
+        let mut probe = PostUiAction { app, pending: Some(act) };
+        let out = ctx.frame(target, &mut probe);
+        (probe.app, out)
+    }
+
     #[test]
     fn app_state_initializes_and_sends_message() {
         let mut cfg = BlinkConfig::default();
@@ -604,6 +669,168 @@ mod tests {
             app.messages[0].body.plain_text(),
             "Hello Floating Mist Glass BlinkIM"
         );
+        app.client.shutdown();
+    }
+
+    #[test]
+    fn chat_scroll_follows_new_messages_and_restores_per_conversation() {
+        let mut cfg = BlinkConfig::default();
+        cfg.data_dir = ":memory:".into();
+        cfg.enable_lan_discovery = false;
+        let mut app = BlinkApp::initialize(cfg).unwrap();
+        let conv_a = app.active_conv.expect("self conversation");
+        let conv_b = app
+            .client
+            .create_group("Short".into(), vec![])
+            .unwrap()
+            .conv_id;
+
+        for i in 0..45 {
+            app.client
+                .send_text(conv_a, format!("message {i} payload"), None, vec![])
+                .unwrap();
+        }
+        app.client
+            .send_text(conv_b, "only one".into(), None, vec![])
+            .unwrap();
+        app.refresh();
+
+        let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
+        let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
+        settle_frames(&mut ctx, &mut target, &mut app);
+
+        // 1. Initial load of a long conversation lands at bottom.
+        let m0 = app.last_chat_scroll.expect("initial scroll metrics");
+        assert!(m0.max_offset() > 300.0, "expected overflow, got {m0:?}");
+        assert!((m0.offset - m0.max_offset()).abs() <= 1.0, "{m0:?}");
+        assert_eq!(app.conv_scroll.get(&conv_a), Some(&crate::state::SavedScroll::Bottom));
+
+        // 2. Sending while at bottom advances to the new bottom.
+        app.composer_text = "new at bottom".into();
+        app.send_composer();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m1 = app.last_chat_scroll.unwrap();
+        assert!(m1.max_offset() > m0.max_offset());
+        assert!((m1.offset - m1.max_offset()).abs() <= 1.0, "{m1:?}");
+
+        // 3. Scroll up to ~120.0, then verify sending jumps back to the new bottom.
+        let target_offset = 120.0_f32;
+        scroll_chat_by(&mut ctx, &mut target, &mut app, target_offset - m1.offset);
+        let m_up = app.last_chat_scroll.unwrap();
+        assert!((m_up.offset - target_offset).abs() <= 1.0, "{m_up:?}");
+        app.composer_text = "jump to bottom".into();
+        app.send_composer();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m2 = app.last_chat_scroll.unwrap();
+        assert!(m2.max_offset() > m1.max_offset());
+        assert!((m2.offset - m2.max_offset()).abs() <= 1.0, "{m2:?}");
+
+        // 4. Scroll up to ~120.0; incoming message (without request_scroll_to_bottom) stays put.
+        scroll_chat_by(&mut ctx, &mut target, &mut app, target_offset - m2.offset);
+        let m_up2 = app.last_chat_scroll.unwrap();
+        assert!((m_up2.offset - target_offset).abs() <= 1.0, "{m_up2:?}");
+        app.client
+            .send_text(conv_a, "incoming while reading".into(), None, vec![])
+            .unwrap();
+        app.refresh();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m_after_incoming = app.last_chat_scroll.unwrap();
+        assert!(m_after_incoming.max_offset() > m2.max_offset());
+        assert!(
+            (m_after_incoming.offset - target_offset).abs() <= 1.0,
+            "{m_after_incoming:?}"
+        );
+
+        // 5. Switch A (120.0) -> short B -> Devices -> Chat -> A restores A to 120.0.
+        app.active_conv = Some(conv_b);
+        app.refresh();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let mb = app.last_chat_scroll.unwrap();
+        assert_eq!(mb.max_offset(), 0.0);
+
+        app.nav = crate::state::NavView::Devices;
+        settle_frames(&mut ctx, &mut target, &mut app);
+        app.nav = crate::state::NavView::Chat;
+        app.active_conv = Some(conv_a);
+        app.refresh();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m_restored = app.last_chat_scroll.unwrap();
+        assert!((m_restored.offset - target_offset).abs() <= 1.0, "{m_restored:?}");
+
+        // 6. Scroll A to very top (0.0) -> B -> A restores 0.0 (not bottom).
+        scroll_chat_by(&mut ctx, &mut target, &mut app, -5000.0);
+        let m_top = app.last_chat_scroll.unwrap();
+        assert!(m_top.offset <= 0.5, "{m_top:?}");
+        app.active_conv = Some(conv_b);
+        app.refresh();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        app.active_conv = Some(conv_a);
+        app.refresh();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m_top_restored = app.last_chat_scroll.unwrap();
+        assert!(m_top_restored.offset <= 0.5, "{m_top_restored:?}");
+
+        // 7. Leave A at bottom -> B -> append message to A -> A lands at new bottom.
+        app.composer_text = "back to bottom".into();
+        app.send_composer();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m_bot = app.last_chat_scroll.unwrap();
+        assert!((m_bot.offset - m_bot.max_offset()).abs() <= 1.0, "{m_bot:?}");
+        app.active_conv = Some(conv_b);
+        app.refresh();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        app.client
+            .send_text(conv_a, "arrived while away".into(), None, vec![])
+            .unwrap();
+        app.active_conv = Some(conv_a);
+        app.refresh();
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m_bot_new = app.last_chat_scroll.unwrap();
+        assert!(m_bot_new.max_offset() > m_bot.max_offset());
+        assert!((m_bot_new.offset - m_bot_new.max_offset()).abs() <= 1.0, "{m_bot_new:?}");
+
+        // 8. Sending via post-UI apply_actions (Enter / Send button pass order) while scrolled up.
+        scroll_chat_by(&mut ctx, &mut target, &mut app, target_offset - m_bot_new.offset);
+        let m_up3 = app.last_chat_scroll.unwrap();
+        assert!((m_up3.offset - target_offset).abs() <= 1.0, "{m_up3:?}");
+        app.composer_text = "via enter action".into();
+        ctx.input.keys.push(cpui::Key::Enter);
+        let mut act = UiActions::default();
+        act.trigger_send = true;
+        let (mut app, out) = run_action_frame(&mut ctx, &mut target, app, act);
+        assert!(out.repaint || app.scroll_to_bottom_conv.is_none());
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m_after_action = app.last_chat_scroll.unwrap();
+        assert!(m_after_action.max_offset() > m_bot_new.max_offset());
+        assert!(
+            (m_after_action.offset - m_after_action.max_offset()).abs() <= 1.0,
+            "{m_after_action:?}"
+        );
+
+        // 9. Forwarding clipboard text from Clipboard tab while A was scrolled up lands at bottom.
+        scroll_chat_by(&mut ctx, &mut target, &mut app, target_offset - m_after_action.offset);
+        app.nav = crate::state::NavView::Clipboard;
+        settle_frames(&mut ctx, &mut target, &mut app);
+        ctx.input.pressed = true;
+        ctx.input.released = true;
+        let mut fwd = UiActions::default();
+        fwd.forward_clip_text = Some("forwarded clip".into());
+        let (mut app, _) = run_action_frame(&mut ctx, &mut target, app, fwd);
+        settle_frames(&mut ctx, &mut target, &mut app);
+        let m_after_fwd = app.last_chat_scroll.unwrap();
+        assert_eq!(app.nav, crate::state::NavView::Chat);
+        assert!(m_after_fwd.max_offset() > m_after_action.max_offset());
+        assert!(
+            (m_after_fwd.offset - m_after_fwd.max_offset()).abs() <= 1.0,
+            "{m_after_fwd:?}"
+        );
+
+        // 10. Deleting a conversation clears its saved scroll state.
+        assert!(app.conv_scroll.contains_key(&conv_b));
+        app.client.delete_conversation(conv_b).unwrap();
+        app.drain_events();
+        assert!(!app.conv_scroll.contains_key(&conv_b));
+
         app.client.shutdown();
     }
 }
