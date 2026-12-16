@@ -9,6 +9,9 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -22,16 +25,95 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.blinkim.android.groupInviteCandidates
+import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import uniffi.blink_ffi.FfiConversationSummary
+import uniffi.blink_ffi.FfiDeviceInfo
+
+@Composable
+internal fun GroupInviteDialog(
+    group: FfiConversationSummary,
+    devices: List<FfiDeviceInfo>,
+    selfId: ByteArray,
+    loadMembers: suspend (ByteArray) -> List<ByteArray>?,
+    onCancel: () -> Unit,
+    onConfirm: (Set<String>) -> Unit,
+) {
+    val strings = LocalBlinkStrings.current
+    val palette = LocalBlinkPalette.current
+    val groupKey = group.convId.toHexPrefix(group.convId.size)
+    var members by remember(groupKey, group.currentEpoch) { mutableStateOf<List<ByteArray>?>(null) }
+    var selected by remember(groupKey) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(groupKey, group.currentEpoch) {
+        members = loadMembers(group.convId) ?: return@LaunchedEffect onCancel()
+    }
+    val candidates = remember(devices, members, selfId) {
+        members?.let { groupInviteCandidates(devices, it, selfId) }.orEmpty()
+    }
+    val selection = selected.intersect(candidates.keys)
+    LaunchedEffect(candidates.keys) {
+        if (members != null) selected = selection
+    }
+
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = palette.surfaceHigh,
+        title = { Text(strings.inviteDevices, style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(group.title, color = palette.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                when {
+                    members == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    candidates.isEmpty() -> Text(strings.noInviteDevices, color = palette.onSurfaceVariant)
+                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
+                        items(candidates.keys.toList(), key = { it }) { id ->
+                            val device = candidates.getValue(id)
+                            val checked = id in selection
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .toggleable(checked, role = Role.Checkbox) { pick ->
+                                        selected = if (pick) selected + id else selected - id
+                                    }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        device.nickname.ifBlank { device.shortFingerprint },
+                                        color = palette.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        listOf(device.osName, device.shortFingerprint.takeIf { device.nickname.isNotBlank() })
+                                            .filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant,
+                                    )
+                                }
+                                Checkbox(checked = checked, onCheckedChange = null)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(enabled = selection.isNotEmpty(), onClick = { onConfirm(selection) }) {
+                Text(if (selection.isEmpty()) strings.confirmInvite else "${strings.confirmInvite} (${selection.size})")
+            }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text(strings.actionCancel) } },
+    )
+}
 
 @Composable
 internal fun SwipeConversationRow(

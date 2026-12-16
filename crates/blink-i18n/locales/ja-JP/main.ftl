@@ -39,8 +39,8 @@ action-reply = 返信
 action-recall = 送信取消
 action-cancel = キャンセル
 reply-prefix = 返信:
-attach-tip = ウィンドウへドラッグ＆ドロップで暗号化送信
-clip-push-tip = 現在のクリップボードを送信 (/clip)
+attach-tip = ファイルを選択
+clip-push-tip = このチャットにクリップボードの内容をすぐに送信 (/clip)
 composer-placeholder = メッセージ入力、画像貼付、または /clip で同期...
 send-tip = 送信 (Enter)
 
@@ -143,9 +143,12 @@ dialog-group-placeholder = グループ名（例：BlinkIM コア開発）
 action-create-group = グループ作成
 dialog-manual-label = 2. 手動ノード接続（mDNS 無効環境向け）
 
-toast-clip-pushed = システムクリップボードを同期しました
-toast-file-sent = BLAKE3 分割ストリームでファイルを送信しました
-toast-drag-hint = ウィンドウへファイルをドロップして暗号化送信できます
+toast-clip-pushed = クリップボードの内容を送信しました
+toast-clip-unavailable = クリップボードに送信できるテキストや画像がありません。
+toast-file-sent = ファイルを送信しました
+toast-drag-hint = ファイルを選択できません。チャットにファイルをドロップして送信できます。
+toast-attachment-failed = 送信できなかった添付ファイルは入力欄の上に残っています。再試行してください。
+toast-attachment-unavailable = 添付できません。読み取り可能なファイルを選択してください。
 toast-copied = クリップボードにコピーしました
 toast-forwarded = クリップボード内容をチャットへ転送しました
 toast-group-created = 暗号化グループを作成し Epoch 1 鍵を配布しました

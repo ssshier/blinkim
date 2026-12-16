@@ -128,10 +128,10 @@ pub(crate) struct UiActions {
     pub confirm_pair: Option<(DeviceId, bool)>,
     pub cancel_pair: bool,
     pub trigger_send: bool,
-    pub trigger_clip: bool,
-    pub confirm_clip: Option<ConversationId>,
+    pub request_clip_confirmation: bool,
+    pub send_clip: Option<ConversationId>,
     pub handle_composer_paste: Option<(String, Option<Vec<u8>>)>,
-    pub remove_attachment: Option<usize>,
+    pub remove_attachment: Option<(ConversationId, usize)>,
     pub forward_clip_text: Option<String>,
     pub copy_text: Option<String>,
     pub recall_msg: Option<MessageId>,
@@ -174,7 +174,7 @@ pub struct BlinkApp {
     pub clipboard_items: Vec<ClipboardItemRecord>,
     pub active_members: Vec<DeviceId>,
     pub composer_text: String,
-    pub pending_attachments: Vec<PendingAttachment>,
+    pub(crate) pending_attachments: std::collections::HashMap<ConversationId, Vec<PendingAttachment>>,
     pub search_query: String,
     pub clip_search_query: String,
     pub palette_query: String,
@@ -234,7 +234,7 @@ impl BlinkApp {
             clipboard_items: Vec::new(),
             active_members: Vec::new(),
             composer_text: String::new(),
-            pending_attachments: Vec::new(),
+            pending_attachments: std::collections::HashMap::new(),
             search_query: String::new(),
             clip_search_query: String::new(),
             palette_query: String::new(),
@@ -535,26 +535,22 @@ impl BlinkApp {
 
     pub fn send_composer(&mut self) {
         let text = self.composer_text.trim().to_string();
-        let has_attachments = !self.pending_attachments.is_empty();
-        if text.is_empty() && !has_attachments {
-            return;
-        }
         if let Some(cid) = self.active_conv {
+            let mut attachments = self.pending_attachments.remove(&cid).unwrap_or_default();
+            if text.is_empty() && attachments.is_empty() {
+                return;
+            }
             let mut sent = false;
-            if has_attachments {
-                let attachments = std::mem::take(&mut self.pending_attachments);
-                let mut sent_any = false;
-                for att in attachments {
-                    if let Some(s) = att.path.to_str() {
-                        if self.client.send_file(cid, s).is_ok() {
-                            sent_any = true;
-                        }
-                    }
-                }
-                if sent_any {
-                    sent = true;
-                    self.toast_msg = Some(self.i18n.t("toast-file-sent"));
-                }
+            attachments.retain(|att| {
+                let ok = att
+                    .path
+                    .to_str()
+                    .is_some_and(|s| self.client.send_file(cid, s).is_ok());
+                sent |= ok;
+                !ok
+            });
+            if sent {
+                self.toast_msg = Some(self.i18n.t("toast-file-sent"));
             }
             if !text.is_empty() {
                 let reply_id = self.reply_to.as_ref().map(|(id, _)| *id);
@@ -570,6 +566,10 @@ impl BlinkApp {
                     sent = true;
                 }
             }
+            if !attachments.is_empty() {
+                self.pending_attachments.insert(cid, attachments);
+                self.toast_msg = Some(self.i18n.t("toast-attachment-failed"));
+            }
             self.composer_text.clear();
             self.reply_to = None;
             if sent {
@@ -579,11 +579,18 @@ impl BlinkApp {
         }
     }
 
-    pub(crate) fn stage_pasted_file(&mut self, path: std::path::PathBuf) {
-        if !path.is_file() {
+    pub(crate) fn stage_file(&mut self, path: std::path::PathBuf) {
+        let Some(cid) = self.active_conv else { return };
+        let Ok(metadata) = path.metadata() else {
+            self.toast_msg = Some(self.i18n.t("toast-attachment-unavailable"));
+            return;
+        };
+        if !metadata.is_file() || path.to_str().is_none() {
+            self.toast_msg = Some(self.i18n.t("toast-attachment-unavailable"));
             return;
         }
-        if self.pending_attachments.iter().any(|a| a.path == path) {
+        let attachments = self.pending_attachments.entry(cid).or_default();
+        if attachments.iter().any(|a| a.path == path) {
             return;
         }
         let name = path
@@ -591,9 +598,9 @@ impl BlinkApp {
             .and_then(|n| n.to_str())
             .unwrap_or("file")
             .to_string();
-        let size_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let size_bytes = metadata.len();
         let is_image = is_image_extension(&path);
-        self.pending_attachments.push(PendingAttachment {
+        attachments.push(PendingAttachment {
             path,
             name,
             size_bytes,
@@ -614,14 +621,9 @@ impl BlinkApp {
             .map(|d| d.as_millis())
             .unwrap_or(0);
         let name = format!("pasted_{ts}.png");
-        let path = dir.join(&name);
+        let path = dir.join(name);
         if std::fs::write(&path, png_bytes).is_ok() {
-            self.pending_attachments.push(PendingAttachment {
-                path,
-                name,
-                size_bytes: png_bytes.len() as u64,
-                is_image: true,
-            });
+            self.stage_file(path);
         }
     }
 

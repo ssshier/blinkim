@@ -13,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import uniffi.blink_ffi.FfiBlobRecord
 import uniffi.blink_ffi.FfiConversationSummary
+import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMessageView
 
 class ConversationActionsTest {
@@ -78,7 +79,7 @@ class ConversationActionsTest {
         val opened = mutableListOf<Uri>()
         compose.setContent {
             ChatDetailScreen(
-                state = state.value, onBack = {}, onDeleteConversation = {}, onSendText = {},
+                state = state.value, onBack = {}, onInviteDevices = {}, onDeleteConversation = {}, onSendText = {},
                 onSendFile = {}, onPushClipboard = {}, onCopyText = {}, onReply = {},
                 onReact = { _, _ -> }, onRecall = {}, onDownloadFile = { downloads.add(it) },
                 onOpenLocation = { opened.add(it) },
@@ -93,6 +94,7 @@ class ConversationActionsTest {
             state.value = state.value.copy(fileLocations = mapOf(message.msgId.toHexPrefix(16) to folder))
         }
         compose.onNodeWithContentDescription("会话操作").performClick()
+        compose.onNodeWithText("邀请设备").assertDoesNotExist()
         compose.onNodeWithText("端到端加密与会话文件").performClick()
         compose.onAllNodesWithText("report.pdf").onLast().performClick()
         compose.onNodeWithText("重新下载").assertIsEnabled()
@@ -102,10 +104,12 @@ class ConversationActionsTest {
 
     @Test fun detailMenuProtectsBuiltInConversation() {
         val active = mutableStateOf(self)
+        var invited = false
         val selected = mutableListOf<FfiConversationSummary>()
         compose.setContent {
             ChatDetailScreen(
                 state = BlinkUiState(conversations = chats, activeConvId = active.value.convId),
+                onInviteDevices = { invited = true },
                 onBack = {}, onDeleteConversation = { selected.add(it) }, onSendText = {},
                 onSendFile = {}, onPushClipboard = {}, onCopyText = {}, onReply = {},
                 onReact = { _, _ -> }, onRecall = {}, onDownloadFile = {}, onOpenLocation = {},
@@ -115,9 +119,40 @@ class ConversationActionsTest {
         menu.performClick()
         compose.onNodeWithText("端到端加密与会话文件").assertIsDisplayed()
         compose.onNodeWithText("删除会话").assertDoesNotExist()
+        compose.onNodeWithText("邀请设备").assertDoesNotExist()
         compose.runOnIdle { active.value = group }
+        menu.performClick()
+        compose.onNodeWithText("邀请设备").performClick()
+        compose.runOnIdle { assertTrue(invited) }
         menu.performClick()
         compose.onNodeWithText("删除会话").performClick()
         compose.runOnIdle { assertSame(group, selected.single()) }
+    }
+
+    @Test fun groupInviteRechecksSelectionWhenDevicesChange() {
+        fun device(id: Byte) = FfiDeviceInfo(
+            ByteArray(32).apply { this[31] = id }, ByteArray(32), "ABCD-000$id", "QA",
+            0u, "macOS", null, 0u, true,
+        )
+        val first = device(1)
+        val second = device(2)
+        val existing = device(3)
+        val devices = mutableStateOf(listOf(first, second, existing))
+        var invited = emptySet<String>()
+        compose.setContent {
+            GroupInviteDialog(
+                group, devices.value, ByteArray(32),
+                loadMembers = { listOf(existing.deviceId.copyOf()) },
+                onCancel = {}, onConfirm = { invited = it },
+            )
+        }
+        compose.onNodeWithText("确认邀请").assertIsNotEnabled()
+        compose.onNodeWithText("ABCD-0003", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("ABCD-0001", substring = true).performClick()
+        compose.onNodeWithText("ABCD-0002", substring = true).performClick()
+        compose.onNodeWithText("确认邀请 (2)").assertIsEnabled()
+        compose.runOnIdle { devices.value = listOf(first.copy(online = false), second) }
+        compose.onNodeWithText("确认邀请 (1)").performClick()
+        compose.runOnIdle { assertTrue(invited == setOf(second.deviceId.toHexPrefix(32))) }
     }
 }

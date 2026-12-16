@@ -12,8 +12,8 @@ use blink_core::{
     TrustLevel,
 };
 use cpui::{
-    Color, CursorIcon, FillRule, IconName, Key, LineCap, Path, Rect, Response, Shortcut,
-    StrokeStyle, Ui,
+    Color, CursorIcon, FileDialog, FileDialogOutcome, FillRule, IconName, Key, LineCap, LineJoin,
+    Path, Rect, Response, Shortcut, StrokeStyle, Ui,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -30,6 +30,20 @@ impl BlinkApp {
         files_hovering: bool,
         act: &mut UiActions,
     ) {
+        // The native picker returns in a later frame. Only accept it in the originating chat.
+        let attachment_dialog = ("chat-attachments", self.active_conv);
+        match ui.file_dialog_outcome(attachment_dialog) {
+            Some(FileDialogOutcome::Chosen(paths)) => {
+                for path in paths {
+                    self.stage_file(path.clone());
+                }
+            }
+            Some(FileDialogOutcome::Unavailable) => {
+                self.toast_msg = Some(self.i18n.t("toast-drag-hint"));
+            }
+            _ => {}
+        }
+
         let search_placeholder = self.i18n.t("search-placeholder");
         let new_chat_tip = self.i18n.t("new-chat-tip");
         let e2ee_session = self.i18n.t("e2ee-session");
@@ -325,7 +339,6 @@ impl BlinkApp {
         let action_cancel = self.i18n.t("action-cancel");
         let reply_prefix = self.i18n.t("reply-prefix");
         let attach_tip = self.i18n.t("attach-tip");
-        let toast_drag_hint = self.i18n.t("toast-drag-hint");
         let clip_push_tip = self.i18n.t("clip-push-tip");
         let composer_placeholder = self.i18n.t("composer-placeholder");
         let send_tip = self.i18n.t("send-tip");
@@ -1659,7 +1672,7 @@ impl BlinkApp {
                         .primary()
                         .clicked()
                     {
-                        act.confirm_clip = Some(cid);
+                        act.send_clip = Some(cid);
                     }
                 });
             }
@@ -1686,10 +1699,14 @@ impl BlinkApp {
                     });
             }
 
-            if !self.pending_attachments.is_empty() {
-                ui.row()
+            if let Some((cid, attachments)) = self
+                .active_conv
+                .and_then(|cid| self.pending_attachments.get_key_value(&cid))
+            {
+                ui.scroll()
+                    .flex_row()
                     .w_fill()
-                    .overflow_hidden()
+                    .h(54)
                     .px(12)
                     .py(6)
                     .gap(8)
@@ -1698,7 +1715,7 @@ impl BlinkApp {
                     .bg(pal.surface_low)
                     .border(1, pal.glass_border)
                     .children(|ui| {
-                        for (idx, att) in self.pending_attachments.iter().enumerate() {
+                        for (idx, att) in attachments.iter().enumerate() {
                             ui.row()
                                 .max_w(260)
                                 .overflow_hidden()
@@ -1718,6 +1735,7 @@ impl BlinkApp {
                                     .text_color(pal.accent_blue);
                                     ui.text(&att.name)
                                         .truncate()
+                                        .tooltip(&att.name)
                                         .text_size(12)
                                         .font_semibold()
                                         .text_color(pal.on_surface);
@@ -1726,7 +1744,7 @@ impl BlinkApp {
                                         .text_size(10)
                                         .text_color(pal.on_surface_variant);
                                     if ui.button("×").small().ghost().clicked() {
-                                        act.remove_attachment = Some(idx);
+                                        act.remove_attachment = Some((*cid, idx));
                                     }
                                 });
                         }
@@ -1748,21 +1766,18 @@ impl BlinkApp {
                         .icon(IconName::Paperclip)
                         .icon_only()
                         .ghost()
+                        .disabled(self.active_conv.is_none())
                         .tooltip(&attach_tip)
                         .clicked()
                     {
-                        self.toast_msg = Some(toast_drag_hint.clone());
+                        ui.show_file_dialog(
+                            attachment_dialog,
+                            FileDialog::open_files().title(&attach_tip),
+                        );
                     }
 
-                    if ui
-                        .button("")
-                        .icon(IconName::Clipboard)
-                        .icon_only()
-                        .ghost()
-                        .tooltip(&clip_push_tip)
-                        .clicked()
-                    {
-                        act.trigger_clip = true;
+                    if clipboard_send_button(ui, pal, &clip_push_tip, self.active_conv.is_some()) {
+                        act.send_clip = self.active_conv;
                     }
 
                     let prev_composer = self.composer_text.clone();
@@ -2454,6 +2469,63 @@ fn render_file_badge(ui: &mut Ui<'_>, badge: &str, pal: DshPalette, dark_mode: b
                     .text_color(Color::hex(0xFFFFFF));
             });
     });
+}
+
+fn clipboard_send_button(ui: &mut Ui<'_>, pal: DshPalette, tip: &str, enabled: bool) -> bool {
+    let side = ui.theme().control_height;
+    let ink = pal.on_surface_variant.alpha(if enabled { 1.0 } else { 0.4 });
+    ui.stack().w(side).h(side).center().children(|ui| {
+        let clicked = ui
+            .button("")
+            .w(side)
+            .ghost()
+            .disabled(!enabled)
+            .aria_label(tip)
+            .tooltip(tip)
+            .clicked();
+        // Match Android's rounded ContentPasteGo: an open clipboard and a right arrow.
+        ui.canvas(20, 20).pointer_events_none().paint(move |p| {
+            let mut board = Path::new();
+            board
+                .move_to(8.3, 16.7)
+                .line_to(4.2, 16.7)
+                .quad_to(3.3, 16.7, 3.3, 15.8)
+                .line_to(3.3, 4.2)
+                .quad_to(3.3, 3.3, 4.2, 3.3)
+                .line_to(6.5, 3.3)
+                .move_to(13.5, 3.3)
+                .line_to(15.8, 3.3)
+                .quad_to(16.7, 3.3, 16.7, 4.2)
+                .line_to(16.7, 9.2);
+            p.stroke_path(&board, StrokeStyle::new(1.7), ink);
+            let mut clip = Path::new();
+            clip.move_to(5.8, 2.5)
+                .line_to(7.6, 2.5)
+                .cubic_to(8.4, 0.2, 11.6, 0.2, 12.4, 2.5)
+                .line_to(14.2, 2.5)
+                .line_to(14.2, 5.0)
+                .quad_to(14.2, 6.7, 12.5, 6.7)
+                .line_to(7.5, 6.7)
+                .quad_to(5.8, 6.7, 5.8, 5.0)
+                .close();
+            clip.rounded_rect(Rect::new(9.15, 2.45, 1.7, 1.7), 0.85);
+            p.fill_path(&clip, FillRule::EvenOdd, ink);
+            let mut arrow = Path::new();
+            arrow.move_to(10.8, 14.2).line_to(17.3, 14.2);
+            arrow
+                .move_to(15.0, 11.9)
+                .line_to(17.3, 14.2)
+                .line_to(15.0, 16.5);
+            p.stroke_path(
+                &arrow,
+                StrokeStyle::new(1.7)
+                    .cap(LineCap::Round)
+                    .join(LineJoin::Round),
+                ink,
+            );
+        });
+        clicked
+    })
 }
 
 fn render_clipboard_badge(ui: &mut Ui<'_>, pal: DshPalette, dark_mode: bool) {

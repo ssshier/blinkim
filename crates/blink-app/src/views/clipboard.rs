@@ -137,7 +137,7 @@ impl BlinkApp {
                     .primary()
                     .clicked()
                 {
-                    act.trigger_clip = true;
+                    act.request_clip_confirmation = true;
                 }
             });
 

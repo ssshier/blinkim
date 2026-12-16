@@ -176,14 +176,16 @@ impl DshPalette {
                 error: Color::hex(0xE69089),
             }
         } else {
+            // Keep a faint accent tint behind the borderless light panels.
+            let background = Color::hex(0xF7F8FB);
             Self {
-                bg_top: Color::hex(bg_top_l),
-                bg_bottom: Color::hex(bg_bot_l),
-                background: Color::hex(0xF0F4FD),
-                glass_top: Color::hex(0xFCFDFE),
-                glass_bottom: Color::hex(0xF5F7FD),
-                glass_border: Color::hex(0xFFFFFF),
-                glass_shadow: Color::hex(0x0B152D).alpha(0.065),
+                bg_top: Color::hex(bg_top_l).mix(background, 0.72),
+                bg_bottom: Color::hex(bg_bot_l).mix(background, 0.72),
+                background,
+                glass_top: Color::hex(0xFFFFFF),
+                glass_bottom: Color::hex(0xFCFDFE),
+                glass_border: Color::hex(0x000000).alpha(0.0),
+                glass_shadow: Color::hex(0x0B152D).alpha(0.035),
                 surface: Color::hex(0xF9FBFF),
                 surface_low: Color::hex(0xF4F7FC),
                 surface_container: Color::hex(0xEDF1F9),

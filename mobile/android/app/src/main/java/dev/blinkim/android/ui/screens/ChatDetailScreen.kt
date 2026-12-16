@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
@@ -147,6 +148,7 @@ import uniffi.blink_ffi.FfiMessageView
 fun ChatDetailScreen(
     state: BlinkUiState,
     onBack: () -> Unit,
+    onInviteDevices: () -> Unit,
     onDeleteConversation: (FfiConversationSummary) -> Unit,
     onSendText: (String) -> Unit,
     onSendFile: (Uri) -> Unit,
@@ -339,6 +341,16 @@ fun ChatDetailScreen(
                         shape = RoundedCornerShape(16.dp),
                         containerColor = palette.surfaceHigh,
                     ) {
+                        if (isGroup) {
+                            DropdownMenuItem(
+                                text = { Text(strings.inviteDevices) },
+                                leadingIcon = { Icon(Icons.Rounded.GroupAdd, null, tint = palette.primary) },
+                                onClick = {
+                                    showActions = false
+                                    onInviteDevices()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(strings.securitySheetTitle) },
                             leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = palette.primary) },

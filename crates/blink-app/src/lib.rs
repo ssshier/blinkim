@@ -330,6 +330,7 @@ impl BlinkApp {
             match self.client.delete_conversation(cid) {
                 Ok(_) => {
                     self.conv_scroll.remove(&cid);
+                    self.pending_attachments.remove(&cid);
                     if self.scroll_to_bottom_conv == Some(cid) {
                         self.scroll_to_bottom_conv = None;
                     }
@@ -443,16 +444,21 @@ impl BlinkApp {
                 // Undo any bare filename text inserted by OS pasteboard alongside file URLs
                 self.composer_text = prev_composer;
                 for path in pasted_files {
-                    self.stage_pasted_file(path);
+                    self.stage_file(path);
                 }
             } else if let Some(png_bytes) = clip_image_png.filter(|b| !b.is_empty()) {
                 self.composer_text = prev_composer;
                 self.stage_pasted_image(&png_bytes);
             }
         }
-        if let Some(idx) = act.remove_attachment {
-            if idx < self.pending_attachments.len() {
-                self.pending_attachments.remove(idx);
+        if let Some((cid, idx)) = act.remove_attachment {
+            if let Some(files) = self.pending_attachments.get_mut(&cid) {
+                if idx < files.len() {
+                    files.remove(idx);
+                }
+                if files.is_empty() {
+                    self.pending_attachments.remove(&cid);
+                }
             }
         }
         if act.trigger_send {
@@ -461,16 +467,20 @@ impl BlinkApp {
         if self.pending_clip != self.active_conv || self.nav != NavView::Chat {
             self.pending_clip = None;
         }
-        if act.trigger_clip {
+        if act.request_clip_confirmation {
             self.pending_clip = self.active_conv;
             self.nav = NavView::Chat;
         }
-        if let Some(cid) = act.confirm_clip {
-            if self.pending_clip.take() == Some(cid) && self.active_conv == Some(cid) {
+        if let Some(cid) = act.send_clip {
+            if self.nav == NavView::Chat && self.active_conv == Some(cid) {
+                self.pending_clip = None;
                 match self.client.push_clipboard(cid) {
                     Ok(_) => {
                         self.toast_msg = Some(self.i18n.t("toast-clip-pushed"));
                         self.request_scroll_to_bottom(cid);
+                    }
+                    Err(BlinkError::Clipboard(_)) => {
+                        self.toast_msg = Some(self.i18n.t("toast-clip-unavailable"));
                     }
                     Err(e) => self.toast_msg = Some(format!("Clipboard error: {e}")),
                 }

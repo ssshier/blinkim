@@ -39,8 +39,8 @@ action-reply = 回复
 action-recall = 撤回消息
 action-cancel = 取消
 reply-prefix = 回复:
-attach-tip = 支持直接拖拽文件到窗口加密发送
-clip-push-tip = 推送当前剪贴板 (/clip)
+attach-tip = 选择文件
+clip-push-tip = 直接发送剪贴板内容到当前会话 (/clip)
 composer-placeholder = 输入消息、粘贴截图，或输入 /clip 发送剪贴板...
 send-tip = 发送消息 (Enter)
 
@@ -143,9 +143,12 @@ dialog-group-placeholder = 输入群名称，例如：BlinkIM 核心研发群
 action-create-group = 创建加密群聊
 dialog-manual-label = 2. 手动直连局域网节点（企业内网禁用 mDNS 兜底）
 
-toast-clip-pushed = 已同步当前系统剪贴板
-toast-file-sent = 已通过 BLAKE3 分片流水线发送拖拽文件
-toast-drag-hint = 直接将文件拖入聊天窗口即可通过 BLAKE3 分片发送
+toast-clip-pushed = 已发送剪贴板内容
+toast-clip-unavailable = 剪贴板中没有可发送的文字或图片。
+toast-file-sent = 文件已发送
+toast-drag-hint = 无法打开文件选择器，可将文件直接拖入聊天窗口发送。
+toast-attachment-failed = 有附件发送失败，已保留在输入框上方，请重试。
+toast-attachment-unavailable = 无法添加附件，请选择可读取的文件。
 toast-copied = 已一键写入本机剪贴板
 toast-forwarded = 已转发剪贴板内容至当前对话
 toast-group-created = 已创建加密群聊并分发 Epoch 1 密钥

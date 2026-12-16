@@ -39,8 +39,8 @@ action-reply = Reply
 action-recall = Recall Message
 action-cancel = Cancel
 reply-prefix = Reply:
-attach-tip = Drag and drop files onto the window to send
-clip-push-tip = Push Current Clipboard (/clip)
+attach-tip = Choose Files
+clip-push-tip = Send clipboard to this chat immediately (/clip)
 composer-placeholder = Message, paste screenshot, or type /clip...
 send-tip = Send Message (Enter)
 
@@ -143,9 +143,12 @@ dialog-group-placeholder = Group name, e.g. BlinkIM Core Team
 action-create-group = Create Group
 dialog-manual-label = 2. Manual Peer Connect (Fallback when mDNS is blocked)
 
-toast-clip-pushed = Synced current system clipboard
-toast-file-sent = Sent dropped file via BLAKE3 chunked stream
-toast-drag-hint = Drag and drop files directly onto the chat window to send
+toast-clip-pushed = Clipboard sent
+toast-clip-unavailable = No text or image available on the clipboard.
+toast-file-sent = Files sent
+toast-drag-hint = Could not open the file picker. Drag files into the chat to send them.
+toast-attachment-failed = Some attachments failed to send. They are still above the message box for retry.
+toast-attachment-unavailable = Could not attach the file. Choose a readable file.
 toast-copied = Copied to local clipboard
 toast-forwarded = Forwarded clipboard item to active chat
 toast-group-created = Created encrypted group & distributed Epoch 1 key

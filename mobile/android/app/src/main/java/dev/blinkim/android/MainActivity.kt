@@ -90,6 +90,7 @@ import dev.blinkim.android.ui.screens.ChatDetailScreen
 import dev.blinkim.android.ui.screens.ChatListScreen
 import dev.blinkim.android.ui.screens.ClipboardScreen
 import dev.blinkim.android.ui.screens.DeleteConversationDialog
+import dev.blinkim.android.ui.screens.GroupInviteDialog
 import dev.blinkim.android.ui.screens.DevicesScreen
 import dev.blinkim.android.ui.screens.SettingsScreen
 import dev.blinkim.android.ui.theme.BlinkTheme
@@ -226,6 +227,22 @@ private fun BlinkRootApp(
             pickingKey = null
             vm.saveDownloadedFile(null, pickerFailed = true)
         }
+    }
+
+    var showGroupInvite by remember(state.activeConvId) { mutableStateOf(false) }
+    val group = state.activeConversation
+    if (showGroupInvite && group != null && group.convType == ConversationType.GROUP) {
+        GroupInviteDialog(
+            group = group,
+            devices = state.devices,
+            selfId = state.selfDeviceId,
+            loadMembers = vm::loadGroupMembers,
+            onCancel = { showGroupInvite = false },
+            onConfirm = { selected ->
+                showGroupInvite = false
+                vm.inviteToGroup(group.convId, selected)
+            },
+        )
     }
 
     var deletionTarget by remember { mutableStateOf<FfiConversationSummary?>(null) }
@@ -441,6 +458,7 @@ private fun BlinkRootApp(
                                 ChatDetailScreen(
                                     state = detailState,
                                     onBack = { vm.closeConversation() },
+                                    onInviteDevices = { showGroupInvite = true },
                                     onDeleteConversation = { deletionTarget = it },
                                     onSendText = { vm.sendText(it) },
                                     onSendFile = { vm.sendPickedFile(it) },

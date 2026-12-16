@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.blink_ffi.FfiAppLifecycleState
 import uniffi.blink_ffi.FfiBlinkClient
 import uniffi.blink_ffi.FfiBlinkConfig
@@ -707,6 +708,35 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun loadGroupMembers(convId: ByteArray): List<ByteArray>? = withContext(Dispatchers.IO) {
+        refreshDevices()
+        runCatching { checkNotNull(client).listConversationMembers(convId) }
+            .onFailure { showToast(strings().groupMembersLoadFailed) }
+            .getOrNull()
+    }
+
+    fun inviteToGroup(convId: ByteArray, selected: Set<String>) {
+        val group = _uiState.value.activeConversation ?: return
+        if (group.convType != ConversationType.GROUP || !group.convId.contentEquals(convId) || selected.isEmpty()) return
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                // Recheck before rotating the group key. Never silently invite only part of the selection.
+                val eligible = groupInviteCandidates(
+                    engine.listDiscoveredDevices(), engine.listConversationMembers(convId), engine.selfDeviceId(),
+                )
+                if (!eligible.keys.containsAll(selected)) {
+                    showToast(strings().groupSelectionChanged)
+                    return@launch
+                }
+                engine.inviteToGroup(convId, selected.map { eligible.getValue(it).deviceId })
+            }.onSuccess {
+                refreshConversations()
+                showToast(strings().groupInvited)
+            }.onFailure { showToast(strings().groupInviteFailed) }
+        }
+    }
+
     fun connectManualAddress(ipPort: String) {
         val engine = client ?: return
         val target = ipPort.trim()
@@ -1138,6 +1168,20 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             }
         return "blink_${System.currentTimeMillis()}.bin"
     }
+}
+
+internal fun groupInviteCandidates(
+    devices: List<FfiDeviceInfo>,
+    members: List<ByteArray>,
+    selfId: ByteArray,
+): Map<String, FfiDeviceInfo> {
+    // UniFFI returns new byte arrays on each refresh. Key by the full ID, not the displayed fingerprint.
+    val excluded = members.mapTo(mutableSetOf()) { it.toHexPrefix(it.size) }
+    excluded.add(selfId.toHexPrefix(selfId.size))
+    return devices.asSequence()
+        .filter { it.online }
+        .associateBy { it.deviceId.toHexPrefix(it.deviceId.size) }
+        .filterKeys { it !in excluded }
 }
 
 fun ByteArray.toHexPrefix(bytes: Int = 6): String =

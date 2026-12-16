@@ -39,8 +39,8 @@ action-reply = 답장
 action-recall = 전송 취소
 action-cancel = 취소
 reply-prefix = 답장:
-attach-tip = 창으로 파일을 끌어다 놓아 암호화 전송
-clip-push-tip = 현재 클립보드 전송 (/clip)
+attach-tip = 파일 선택
+clip-push-tip = 현재 대화에 클립보드 내용 바로 보내기 (/clip)
 composer-placeholder = 메시지 입력, 스크린샷 붙여넣기 또는 /clip...
 send-tip = 전송 (Enter)
 
@@ -143,9 +143,12 @@ dialog-group-placeholder = 그룹 이름 (예: BlinkIM 코어 팀)
 action-create-group = 그룹 만들기
 dialog-manual-label = 2. 수동 노드 연결 (mDNS 차단 환경용)
 
-toast-clip-pushed = 현재 시스템 클립보드를 동기화했습니다
-toast-file-sent = BLAKE3 분할 스트림으로 파일을 전송했습니다
-toast-drag-hint = 채팅창으로 파일을 드래그해 암호화 전송할 수 있습니다
+toast-clip-pushed = 클립보드 내용을 보냈습니다
+toast-clip-unavailable = 클립보드에 보낼 수 있는 텍스트나 이미지가 없습니다.
+toast-file-sent = 파일을 전송했습니다
+toast-drag-hint = 파일 선택기를 열 수 없습니다. 채팅창에 파일을 끌어다 놓아 전송하세요.
+toast-attachment-failed = 전송하지 못한 첨부 파일은 입력창 위에 남아 있습니다. 다시 시도하세요.
+toast-attachment-unavailable = 첨부할 수 없습니다. 읽을 수 있는 파일을 선택하세요.
 toast-copied = 로컬 클립보드에 복사했습니다
 toast-forwarded = 클립보드 내용을 대화로 전달했습니다
 toast-group-created = 암호화 그룹을 생성하고 Epoch 1 키를 배포했습니다
