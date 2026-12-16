@@ -605,4 +605,5 @@ mod tests {
             "Hello Floating Mist Glass BlinkIM"
         );
         app.client.shutdown();
-    }}
+    }
+}

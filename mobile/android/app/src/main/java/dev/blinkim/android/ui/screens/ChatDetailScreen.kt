@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
@@ -90,6 +89,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -97,6 +97,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.IntrinsicMeasurable
@@ -541,8 +542,10 @@ fun ChatDetailScreen(
                                     isSaved = isSaved,
                                     speedBps = fileKey?.let { state.transferSpeed[it] },
                                     replySenderId = replyMsg?.senderId,
+                                    replyIsSelf = replyMsg?.senderId?.contentEquals(state.selfDeviceId) == true,
                                     replyImagePath = replyMsg?.takeUnless { it.isRecalled }?.image?.localPath,
                                     mentionNames = mentionNames,
+                                    isGroup = isGroup,
                                     onDownload = { onDownloadFile(msg) },
                                     onOpenFolder = fileFolder?.let { folder -> { onOpenLocation(folder) } },
                                     onReact = { emoji -> onReact(msg.msgId, emoji) },
@@ -1200,21 +1203,31 @@ private fun formatSenderInline(name: String, fingerprint: String): String {
     return if (code != null) "$primary | $code" else primary
 }
 
-private val SENDER_COLORS_LIGHT = longArrayOf(
-    0xFF008FA1, 0xFFD96B00, 0xFF1E60D5, 0xFFCC2E7A, 0xFF1B8556, 0xFF6F42C1,
-)
-private val SENDER_COLORS_DARK = longArrayOf(
-    0xFF5ED3E3, 0xFFFFA64D, 0xFF7EB0FF, 0xFFFF7CB8, 0xFF68D3A1, 0xFFB89BFF,
-)
-
-private fun senderNameColor(senderId: ByteArray?, isDark: Boolean): Color {
-    val idx = ((senderId?.firstOrNull()?.toInt() ?: 0) and 0xFF) % SENDER_COLORS_LIGHT.size
-    return Color(if (isDark) SENDER_COLORS_DARK[idx] else SENDER_COLORS_LIGHT[idx])
+private fun senderNameColor(
+    senderId: ByteArray?,
+    palette: DshPalette,
+    isGroup: Boolean,
+    isSelfSender: Boolean = false,
+): Color {
+    if (!isGroup || isSelfSender || senderId == null) return palette.primary
+    return when ((senderId.firstOrNull()?.toInt()?.and(0xFF) ?: 0) % 6) {
+        0 -> palette.primary
+        1 -> palette.purple
+        2 -> palette.success
+        3 -> palette.warning
+        4 -> lerp(palette.primary, palette.success, 0.50f)
+        else -> lerp(palette.error, palette.purple, 0.35f)
+    }
 }
 
-private fun avatarColors(senderId: ByteArray, isDark: Boolean): Pair<Color, Color> {
-    val accent = senderNameColor(senderId, isDark)
-    return accent.copy(alpha = if (isDark) 0.24f else 0.16f) to accent
+private fun avatarColors(
+    senderId: ByteArray,
+    palette: DshPalette,
+    isGroup: Boolean,
+): Pair<Color, Color> {
+    if (!isGroup) return palette.primaryContainer to palette.primary
+    val accent = senderNameColor(senderId, palette, isGroup = true)
+    return accent.copy(alpha = if (palette.isDark) 0.24f else 0.15f) to accent
 }
 
 private fun groupedBubbleShape(isSelf: Boolean, isGroupStart: Boolean, isGroupEnd: Boolean): RoundedCornerShape {
@@ -1283,7 +1296,7 @@ private fun MessageMetaRow(
     if (timeText.isEmpty() && !isSelf) return
     val textTint = when {
         onImage -> Color.White
-        isSelf -> palette.primary.copy(alpha = 0.84f)
+        isSelf -> palette.primary.copy(alpha = if (palette.isDark) 0.82f else 0.78f)
         else -> palette.onSurfaceVariant.copy(alpha = 0.68f)
     }
     val iconTint = when {
@@ -1339,7 +1352,7 @@ private fun ReactionsRow(
             val pillBg = if (isSelf) {
                 palette.primary.copy(alpha = 0.14f)
             } else {
-                palette.surfaceContainer
+                palette.onSurface.copy(alpha = if (palette.isDark) 0.08f else 0.06f)
             }
             Box(
                 modifier = Modifier
@@ -1492,10 +1505,14 @@ private fun MessageTextWithMeta(
 }
 
 @Composable
-private fun FileTypeBadge(fileName: String, isDark: Boolean) {
+private fun FileTypeBadge(fileName: String, palette: DshPalette) {
     val badge = remember(fileName) { fileExtensionBadge(fileName) }
-    val bodyColor = Color(if (isDark) 0xFF6F7685 else 0xFF8B919E)
-    val foldColor = Color.White.copy(alpha = if (isDark) 0.24f else 0.42f)
+    val bodyColor = if (palette.isDark) {
+        lerp(palette.surfaceHighest, palette.primary, 0.30f)
+    } else {
+        lerp(lerp(palette.onSurfaceVariant, palette.primary, 0.24f), palette.surfaceHigh, 0.16f)
+    }
+    val foldColor = Color.White.copy(alpha = if (palette.isDark) 0.26f else 0.44f)
     Box(
         modifier = Modifier.size(width = 34.dp, height = 40.dp),
         contentAlignment = Alignment.Center,
@@ -1530,6 +1547,59 @@ private fun FileTypeBadge(fileName: String, isDark: Boolean) {
             fontSize = if (badge.length >= 4) 8.sp else 9.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun ClipboardBadge(palette: DshPalette) {
+    val bodyColor = if (palette.isDark) {
+        lerp(palette.primary, palette.surfaceContainer, 0.20f)
+    } else {
+        lerp(palette.primary, palette.surfaceHigh, 0.08f)
+    }
+    val clipColor = if (palette.isDark) {
+        lerp(palette.primary, palette.onPrimary, 0.24f)
+    } else {
+        lerp(palette.primary, palette.onSurface, 0.24f)
+    }
+    val fg = palette.onPrimary
+    Box(
+        modifier = Modifier.size(width = 34.dp, height = 40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val boardTop = 4.dp.toPx()
+            drawRoundRect(
+                color = bodyColor,
+                topLeft = Offset(0f, boardTop),
+                size = Size(w, h - boardTop),
+                cornerRadius = CornerRadius(3.dp.toPx()),
+            )
+            val clipW = 14.dp.toPx()
+            drawRoundRect(
+                color = clipColor,
+                topLeft = Offset((w - clipW) / 2f, 0f),
+                size = Size(clipW, 8.dp.toPx()),
+                cornerRadius = CornerRadius(2.5.dp.toPx()),
+            )
+            val slotW = 6.dp.toPx()
+            drawRoundRect(
+                color = fg.copy(alpha = 0.65f),
+                topLeft = Offset((w - slotW) / 2f, 2.5.dp.toPx()),
+                size = Size(slotW, 2.dp.toPx()),
+                cornerRadius = CornerRadius(1.dp.toPx()),
+            )
+        }
+        Text(
+            text = "CLIP",
+            fontSize = 8.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
             maxLines = 1,
             modifier = Modifier.padding(top = 10.dp),
         )
@@ -1616,15 +1686,17 @@ private fun ReplyQuoteStrip(
     insideBubble: Boolean,
     maxWidth: Dp,
     palette: DshPalette,
+    isGroup: Boolean = false,
+    isSelfSender: Boolean = false,
 ) {
     val sender = senderLabel?.trim()?.takeIf { it.isNotEmpty() }
-    val accent = if (senderId != null) senderNameColor(senderId, palette.isDark) else palette.primary
+    val accent = senderNameColor(senderId, palette, isGroup = isGroup, isSelfSender = isSelfSender)
     val thumb = imagePath?.let { rememberChatImage(it, thumbnail = true) }
     val quoteBg = when {
         palette.isDark && isSelf && insideBubble -> palette.surface.copy(alpha = 0.55f)
-        palette.isDark -> palette.surfaceHigh.copy(alpha = 0.62f)
-        isSelf && insideBubble -> Color.White.copy(alpha = 0.72f)
-        insideBubble -> palette.surfaceContainer.copy(alpha = 0.88f)
+        palette.isDark -> palette.surfaceHigh.copy(alpha = 0.68f)
+        isSelf && insideBubble -> palette.surfaceHigh.copy(alpha = 0.76f)
+        insideBubble -> lerp(palette.bgTop, palette.surfaceHigh, 0.35f)
         else -> palette.surfaceHigh.copy(alpha = 0.92f)
     }
     Row(
@@ -1692,8 +1764,10 @@ internal fun MessageBubbleRow(
     isSaved: Boolean = false,
     speedBps: Long? = null,
     replySenderId: ByteArray? = null,
+    replyIsSelf: Boolean = false,
     replyImagePath: String? = null,
     mentionNames: List<String> = emptyList(),
+    isGroup: Boolean = false,
     onDownload: (() -> Unit)? = null,
     onOpenFolder: (() -> Unit)? = null,
     onReact: ((String) -> Unit)? = null,
@@ -1709,16 +1783,17 @@ internal fun MessageBubbleRow(
     val (primaryLabel, _) = splitSenderLabel(senderName, msg.senderFingerprint)
     val timeText = formatHlcTime(msg.hlcTs)
     val showInnerHeader = !isSelf && showHeader
-    val senderColor = senderNameColor(msg.senderId, palette.isDark)
+    val senderColor = senderNameColor(msg.senderId, palette, isGroup = isGroup, isSelfSender = isSelf)
     val bubbleShape = groupedBubbleShape(isSelf, showHeader, isGroupEnd)
     val bubbleBg = when {
         isSelf -> palette.primaryContainer
         palette.isDark -> palette.surfaceContainer
-        else -> Color(0xFFE9E9EA)
+        else -> palette.surfaceHigh
     }
-    val bubbleBorder = if (isSelf) palette.primary.copy(alpha = 0.16f) else Color.Transparent
+    val bubbleBorder = if (isSelf) palette.primary.copy(alpha = 0.16f) else palette.outlineVariant
     val bubbleFg = if (isSelf) palette.onPrimaryContainer else palette.onSurface
-    val metaFg = if (isSelf) palette.userBubbleMeta else palette.onSurfaceVariant
+    val metaFg = if (isSelf) palette.onPrimaryContainer.copy(alpha = 0.68f) else palette.onSurfaceVariant
+    val cardDividerColor = if (isSelf) palette.primary.copy(alpha = 0.18f) else palette.outlineVariant
     val stateCode = msg.state.toInt()
     val reactions = if (isRecalled) emptyList() else msg.reactionsSummary
 
@@ -1739,12 +1814,13 @@ internal fun MessageBubbleRow(
         ) {
             if (!isSelf) {
                 if (showHeader) {
-                    val (avBg, avFg) = avatarColors(msg.senderId, palette.isDark)
+                    val (avBg, avFg) = avatarColors(msg.senderId, palette, isGroup = isGroup)
                     Box(
                         modifier = Modifier
                             .size(avatarSize)
                             .clip(CircleShape)
-                            .background(avBg),
+                            .background(avBg)
+                            .border(0.5.dp, avFg.copy(alpha = if (palette.isDark) 0.22f else 0.14f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -1805,6 +1881,8 @@ internal fun MessageBubbleRow(
                                     insideBubble = true,
                                     maxWidth = maxBubbleWidth - 12.dp,
                                     palette = palette,
+                                    isGroup = isGroup,
+                                    isSelfSender = replyIsSelf,
                                 )
                             }
                             Box(
@@ -1846,7 +1924,6 @@ internal fun MessageBubbleRow(
                         val pct = progress?.takeIf { it.second > 0 }?.let { (it.first * 100L / it.second).toInt().coerceIn(0, 99) }
                         val isTransferring = file != null && (downloading || (pct != null && !isSaved))
                         val progressFraction = pct?.let { it / 100f }
-                        val dividerColor = if (isSelf) palette.primary.copy(alpha = 0.18f) else palette.outlineVariant
                         val circleAction: (() -> Unit)? = when {
                             file == null || isTransferring -> null
                             isSaved && onOpenFolder != null -> onOpenFolder
@@ -1881,6 +1958,8 @@ internal fun MessageBubbleRow(
                                     insideBubble = true,
                                     maxWidth = maxBubbleWidth - 24.dp,
                                     palette = palette,
+                                    isGroup = isGroup,
+                                    isSelfSender = replyIsSelf,
                                 )
                             }
                             Row(
@@ -1888,15 +1967,14 @@ internal fun MessageBubbleRow(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                FileTypeBadge(displayName, palette.isDark)
+                                FileTypeBadge(displayName, palette)
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
                                         text = displayName,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                         color = bubbleFg,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -1955,7 +2033,7 @@ internal fun MessageBubbleRow(
                                         modifier = Modifier
                                             .width(1.dp)
                                             .height(26.dp)
-                                            .background(dividerColor),
+                                            .background(cardDividerColor),
                                     )
                                     FileActionCircle(
                                         isTransferring = isTransferring,
@@ -1974,8 +2052,7 @@ internal fun MessageBubbleRow(
                         val trimmed = raw.trim()
                         Column(
                             modifier = Modifier
-                                .widthIn(max = maxBubbleWidth)
-                                .width(IntrinsicSize.Max)
+                                .widthIn(min = minOf(238.dp, maxBubbleWidth), max = maxBubbleWidth)
                                 .clip(bubbleShape)
                                 .background(bubbleBg)
                                 .border(0.5.dp, bubbleBorder, bubbleShape)
@@ -1984,8 +2061,8 @@ internal fun MessageBubbleRow(
                                     onClick = onTapMessage,
                                     onLongClick = onLongPressMessage,
                                 )
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             if (showInnerHeader) {
                                 InnerSenderHeader(primaryLabel, senderColor)
@@ -2000,40 +2077,73 @@ internal fun MessageBubbleRow(
                                     insideBubble = true,
                                     maxWidth = maxBubbleWidth - 24.dp,
                                     palette = palette,
+                                    isGroup = isGroup,
+                                    isSelfSender = replyIsSelf,
                                 )
                             }
                             Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ContentPaste,
-                                    contentDescription = null,
-                                    tint = palette.primary,
-                                    modifier = Modifier.padding(top = 2.dp).size(14.dp),
-                                )
-                                Text(
-                                    text = trimmed.ifEmpty { "—" },
-                                    fontSize = 12.5.sp,
-                                    lineHeight = 18.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = if (trimmed.isEmpty()) metaFg else bubbleFg,
-                                    maxLines = 6,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
+                                ClipboardBadge(palette)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = trimmed.ifEmpty { "—" },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = if (trimmed.isEmpty()) metaFg else bubbleFg,
+                                        maxLines = 6,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = strings.clipSnapshot,
+                                            fontSize = 11.5.sp,
+                                            color = metaFg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        if (trimmed.isNotEmpty()) {
+                                            Text(
+                                                text = strings.actionWriteClipShort,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.primary,
+                                                maxLines = 1,
+                                                modifier = Modifier.clickable { onCopyText(raw) },
+                                            )
+                                        }
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(26.dp)
+                                        .background(cardDividerColor),
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .size(26.dp)
+                                        .size(36.dp)
                                         .clip(CircleShape)
-                                        .clickable { onCopyText(raw) },
+                                        .background(palette.primary)
+                                        .then(
+                                            if (trimmed.isNotEmpty()) Modifier.clickable { onCopyText(raw) }
+                                            else Modifier
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.ContentCopy,
                                         contentDescription = strings.actionWriteClipShort,
-                                        tint = palette.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp),
+                                        tint = palette.onPrimary,
+                                        modifier = Modifier.size(17.dp),
                                     )
                                 }
                             }
@@ -2069,6 +2179,8 @@ internal fun MessageBubbleRow(
                                     insideBubble = true,
                                     maxWidth = maxBubbleWidth - 24.dp,
                                     palette = palette,
+                                    isGroup = isGroup,
+                                    isSelfSender = replyIsSelf,
                                 )
                             }
                             if (reactions.isEmpty()) {

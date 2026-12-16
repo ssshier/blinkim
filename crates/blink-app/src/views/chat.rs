@@ -12,7 +12,8 @@ use blink_core::{
     TrustLevel,
 };
 use cpui::{
-    Color, CursorIcon, FillRule, IconName, Key, LineCap, Path, Response, Shortcut, StrokeStyle, Ui,
+    Color, CursorIcon, FillRule, IconName, Key, LineCap, Path, Rect, Response, Shortcut,
+    StrokeStyle, Ui,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -530,6 +531,8 @@ impl BlinkApp {
                     .iter()
                     .map(|d| (d.device_id, d.nickname.clone()))
                     .collect();
+                let is_group = active_summary.as_ref().map(|c| c.conv_type)
+                    == Some(ConversationType::Group);
                 let direct_peer_title = active_summary
                     .as_ref()
                     .filter(|c| c.conv_type == ConversationType::Chat)
@@ -651,7 +654,7 @@ impl BlinkApp {
                     let (primary_label, _) = format_sender_parts(raw_name, &fp);
                     let time_str = format_hlc_time(wall_ms);
                     let show_inner_header = !is_self && is_group_start;
-                    let sender_color = sender_name_color(m.sender_id, dark_mode);
+                    let sender_color = sender_name_color(m.sender_id, pal, is_group, is_self);
                     let (r_tl, r_tr, r_br, r_bl) =
                         bubble_corner_radii(is_self, is_group_start, is_group_end);
 
@@ -692,7 +695,7 @@ impl BlinkApp {
                     let peer_bubble_bg = if dark_mode {
                         pal.surface_container
                     } else {
-                        Color::hex(0xE9E9EA)
+                        pal.surface_high
                     };
                     let bubble_bg = if is_self {
                         pal.primary_container
@@ -702,7 +705,7 @@ impl BlinkApp {
                     let bubble_border = if is_self {
                         pal.primary.alpha(0.16)
                     } else {
-                        Color::hex(0xE9E9EA).alpha(0.0)
+                        pal.outline_variant
                     };
                     let bubble_fg = if is_self {
                         pal.user_bubble_fg
@@ -710,14 +713,19 @@ impl BlinkApp {
                         pal.on_surface
                     };
                     let meta_fg = if is_self {
-                        pal.user_bubble_meta
+                        pal.user_bubble_fg.alpha(0.68)
                     } else {
                         pal.on_surface_variant
                     };
                     let time_color = if is_self {
-                        pal.accent_blue.alpha(0.84)
+                        pal.primary.alpha(if dark_mode { 0.82 } else { 0.78 })
                     } else {
                         pal.on_surface_variant.alpha(0.68)
+                    };
+                    let card_divider_col = if is_self {
+                        pal.primary.alpha(0.18)
+                    } else {
+                        pal.outline_variant
                     };
                     let status_color = match m.state {
                         DeliveryState::Failed => pal.error,
@@ -988,12 +996,14 @@ impl BlinkApp {
                     row_container.children(|ui| {
                         if !is_self {
                             if is_group_start {
-                                let (av_bg, av_fg) = avatar_colors(m.sender_id, dark_mode);
+                                let (av_bg, av_fg) =
+                                    avatar_colors(m.sender_id, pal, dark_mode, is_group);
                                 ui.column()
                                     .w(32)
                                     .h(32)
                                     .rounded_full()
                                     .bg(av_bg)
+                                    .border(1, av_fg.alpha(if dark_mode { 0.22 } else { 0.14 }))
                                     .items_center()
                                     .justify_center()
                                     .children(|ui| {
@@ -1046,6 +1056,8 @@ impl BlinkApp {
                                                 pal,
                                                 dark_mode,
                                                 is_self,
+                                                is_group,
+                                                self_id,
                                                 info,
                                                 w.max(220.0),
                                                 true,
@@ -1117,6 +1129,7 @@ impl BlinkApp {
                                                 &reaction_pills,
                                                 m.msg_id,
                                                 is_self,
+                                                is_group,
                                                 dark_mode,
                                                 pal,
                                                 self_id,
@@ -1137,15 +1150,10 @@ impl BlinkApp {
                                 } => {
                                     let badge = file_extension_badge(file_name);
                                     let progress_frac = progress_pct.map(|p| p as f32 / 100.0);
-                                    let divider_col = if is_self {
-                                        pal.primary.alpha(0.18)
-                                    } else {
-                                        pal.outline_variant
-                                    };
                                     let (name_resp, card_resp) = ui
                                         .column()
-                                        .min_w(268)
-                                        .max_w(344)
+                                        .min_w(MSG_CARD_MIN_W)
+                                        .max_w(MSG_CARD_MAX_W)
                                         .px(12)
                                         .py(10)
                                         .gap(6)
@@ -1165,23 +1173,33 @@ impl BlinkApp {
                                             }
                                             if let Some(ref info) = reply_info {
                                                 render_reply_quote(
-                                                    ui, pal, dark_mode, is_self, info, 320.0, true,
+                                                    ui,
+                                                    pal,
+                                                    dark_mode,
+                                                    is_self,
+                                                    is_group,
+                                                    self_id,
+                                                    info,
+                                                    MSG_CARD_MAX_W - 24.0,
+                                                    true,
                                                 );
                                             }
                                             let mut nr: Option<Response> = None;
                                             ui.row().w_fill().gap(10).items_center().children(
                                                 |ui| {
-                                                    render_file_badge(ui, &badge, dark_mode);
+                                                    render_file_badge(ui, &badge, pal, dark_mode);
                                                     ui.column()
                                                         .w_fill()
                                                         .min_w(0)
+                                                        .max_w(MSG_CARD_BODY_MAX_W)
                                                         .gap(3)
                                                         .children(|ui| {
                                                             nr = Some(
                                                                 ui.text(file_name)
+                                                                    .w_fill()
                                                                     .truncate()
                                                                     .selectable()
-                                                                    .text_size(13.5)
+                                                                    .text_size(MSG_BODY_FONT_SIZE)
                                                                     .font_medium()
                                                                     .text_color(bubble_fg)
                                                                     .response(),
@@ -1237,7 +1255,7 @@ impl BlinkApp {
                                                     ui.column()
                                                         .w(1)
                                                         .h(26)
-                                                        .bg(divider_col)
+                                                        .bg(card_divider_col)
                                                         .children(|_| {});
                                                     render_file_action_circle(
                                                         ui,
@@ -1258,6 +1276,7 @@ impl BlinkApp {
                                                 m.msg_id,
                                                 &time_str,
                                                 is_self,
+                                                is_group,
                                                 m.state,
                                                 time_color,
                                                 status_color,
@@ -1299,7 +1318,8 @@ impl BlinkApp {
                                             }
                                             if let Some(ref info) = reply_info {
                                                 render_reply_quote(
-                                                    ui, pal, dark_mode, is_self, info, 296.0, true,
+                                                    ui, pal, dark_mode, is_self, is_group, self_id,
+                                                    info, 296.0, true,
                                                 );
                                             }
                                             ui.row().gap(8).items_center().children(|ui| {
@@ -1330,6 +1350,7 @@ impl BlinkApp {
                                                 m.msg_id,
                                                 &time_str,
                                                 is_self,
+                                                is_group,
                                                 m.state,
                                                 time_color,
                                                 status_color,
@@ -1348,10 +1369,11 @@ impl BlinkApp {
                                 } => {
                                     let (text_resp, card_resp) = ui
                                         .column()
-                                        .max_w(440)
+                                        .min_w(MSG_CARD_MIN_W)
+                                        .max_w(MSG_CARD_MAX_W)
                                         .px(12)
-                                        .py(8)
-                                        .gap(5)
+                                        .py(10)
+                                        .gap(6)
                                         .rounded_tl(r_tl)
                                         .rounded_tr(r_tr)
                                         .rounded_br(r_br)
@@ -1368,24 +1390,33 @@ impl BlinkApp {
                                             }
                                             if let Some(ref info) = reply_info {
                                                 render_reply_quote(
-                                                    ui, pal, dark_mode, is_self, info, 416.0, true,
+                                                    ui,
+                                                    pal,
+                                                    dark_mode,
+                                                    is_self,
+                                                    is_group,
+                                                    self_id,
+                                                    info,
+                                                    MSG_CARD_MAX_W - 24.0,
+                                                    true,
                                                 );
                                             }
                                             let mut tr: Option<Response> = None;
-                                            ui.row().max_w(416).gap(8).items_start().children(
+                                            ui.row().w_fill().gap(10).items_center().children(
                                                 |ui| {
-                                                    ui.column().pt(2).children(|ui| {
-                                                        ui.icon(IconName::Clipboard)
-                                                            .text_color(pal.accent_blue);
-                                                    });
-                                                    ui.column().min_w(0).max_w(340).children(
-                                                        |ui| {
+                                                    render_clipboard_badge(ui, pal, dark_mode);
+                                                    ui.column()
+                                                        .w_fill()
+                                                        .min_w(0)
+                                                        .max_w(MSG_CARD_BODY_MAX_W)
+                                                        .gap(3)
+                                                        .children(|ui| {
                                                             tr = Some(
                                                                 ui.text(display)
+                                                                    .w_fill()
                                                                     .line_clamp(6)
-                                                                    .mono()
                                                                     .selectable()
-                                                                    .text_size(12)
+                                                                    .text_size(MSG_BODY_FONT_SIZE)
                                                                     .text_color(if *is_empty {
                                                                         meta_fg
                                                                     } else {
@@ -1393,16 +1424,45 @@ impl BlinkApp {
                                                                     })
                                                                     .response(),
                                                             );
-                                                        },
-                                                    );
-                                                    if ui
-                                                        .button("")
-                                                        .icon(IconName::Copy)
-                                                        .icon_only()
-                                                        .small()
-                                                        .ghost()
-                                                        .tooltip(&action_write_clip)
-                                                        .clicked()
+                                                            ui.row()
+                                                                .w_fill()
+                                                                .min_w(0)
+                                                                .gap(6)
+                                                                .items_center()
+                                                                .children(|ui| {
+                                                                    ui.text(&clip_snapshot)
+                                                                        .truncate()
+                                                                        .text_size(11.5)
+                                                                        .text_color(meta_fg);
+                                                                    if !*is_empty {
+                                                                        let link_resp = ui
+                                                                            .text(&action_write_clip)
+                                                                            .text_size(11.5)
+                                                                            .font_medium()
+                                                                            .text_color(pal.accent_blue)
+                                                                            .response();
+                                                                        if link_resp.hovered() {
+                                                                            ui.set_cursor(CursorIcon::Pointer);
+                                                                        }
+                                                                        if link_resp.clicked() {
+                                                                            act.copy_text = Some(raw.clone());
+                                                                        }
+                                                                    }
+                                                                });
+                                                        });
+                                                    ui.column()
+                                                        .w(1)
+                                                        .h(26)
+                                                        .bg(card_divider_col)
+                                                        .children(|_| {});
+                                                    if render_card_action_circle(
+                                                        ui,
+                                                        pal,
+                                                        IconName::Copy,
+                                                        &action_write_clip,
+                                                    )
+                                                    .clicked()
+                                                        && !*is_empty
                                                     {
                                                         act.copy_text = Some(raw.clone());
                                                     }
@@ -1414,6 +1474,7 @@ impl BlinkApp {
                                                 m.msg_id,
                                                 &time_str,
                                                 is_self,
+                                                is_group,
                                                 m.state,
                                                 time_color,
                                                 status_color,
@@ -1467,7 +1528,8 @@ impl BlinkApp {
                                             }
                                             if let Some(ref info) = reply_info {
                                                 render_reply_quote(
-                                                    ui, pal, dark_mode, is_self, info, 436.0, true,
+                                                    ui, pal, dark_mode, is_self, is_group, self_id,
+                                                    info, 436.0, true,
                                                 );
                                             }
                                             if inline_meta {
@@ -1501,6 +1563,7 @@ impl BlinkApp {
                                                     m.msg_id,
                                                     &time_str,
                                                     is_self,
+                                                    is_group,
                                                     m.state,
                                                     time_color,
                                                     status_color,
@@ -2011,6 +2074,13 @@ struct ReactionPill {
     single_reactor: Option<(DeviceId, String)>,
 }
 
+const MSG_BODY_FONT_SIZE: f32 = 14.0;
+const MSG_CARD_MIN_W: f32 = 268.0;
+const MSG_CARD_MAX_W: f32 = 380.0;
+// Max width of the middle text column inside a message card:
+// card max width minus px(12)*2, 34px badge, 1px divider, 36px action circle, and gap(10)*3.
+const MSG_CARD_BODY_MAX_W: f32 = MSG_CARD_MAX_W - 24.0 - 34.0 - 1.0 - 36.0 - 30.0;
+
 fn bubble_corner_radii(is_self: bool, is_group_start: bool, is_group_end: bool) -> (f32, f32, f32, f32) {
     const R: f32 = 12.0;
     const S: f32 = 4.0;
@@ -2027,16 +2097,36 @@ fn approx_display_units(text: &str) -> f32 {
         .sum()
 }
 
-fn sender_name_color(sender_id: DeviceId, dark_mode: bool) -> Color {
-    const LIGHT: [u32; 6] = [0x008FA1, 0xD96B00, 0x1E60D5, 0xCC2E7A, 0x1B8556, 0x6F42C1];
-    const DARK: [u32; 6] = [0x5ED3E3, 0xFFA64D, 0x7EB0FF, 0xFF7CB8, 0x68D3A1, 0xB89BFF];
-    let idx = (sender_id.as_bytes()[0] as usize) % LIGHT.len();
-    Color::hex(if dark_mode { DARK[idx] } else { LIGHT[idx] })
+fn sender_name_color(
+    sender_id: DeviceId,
+    pal: DshPalette,
+    is_group: bool,
+    is_self_sender: bool,
+) -> Color {
+    if !is_group || is_self_sender {
+        return pal.primary;
+    }
+    match (sender_id.as_bytes()[0] as usize) % 6 {
+        0 => pal.primary,
+        1 => pal.purple,
+        2 => pal.success,
+        3 => pal.warning,
+        4 => pal.primary.mix(pal.success, 0.50),
+        _ => pal.error.mix(pal.purple, 0.35),
+    }
 }
 
-fn avatar_colors(sender_id: DeviceId, dark_mode: bool) -> (Color, Color) {
-    let accent = sender_name_color(sender_id, dark_mode);
-    (accent.alpha(if dark_mode { 0.24 } else { 0.16 }), accent)
+fn avatar_colors(
+    sender_id: DeviceId,
+    pal: DshPalette,
+    dark_mode: bool,
+    is_group: bool,
+) -> (Color, Color) {
+    if !is_group {
+        return (pal.primary_container, pal.primary);
+    }
+    let accent = sender_name_color(sender_id, pal, true, false);
+    (accent.alpha(if dark_mode { 0.24 } else { 0.15 }), accent)
 }
 
 fn render_inner_sender_header(
@@ -2110,7 +2200,7 @@ fn render_message_text(
         }
     })
     .selectable()
-    .text_size(14)
+    .text_size(MSG_BODY_FONT_SIZE)
     .text_color(color)
     .response()
 }
@@ -2179,6 +2269,7 @@ fn render_reactions_row(
     pills: &[ReactionPill],
     msg_id: MessageId,
     is_self: bool,
+    is_group: bool,
     dark_mode: bool,
     pal: DshPalette,
     self_id: DeviceId,
@@ -2191,7 +2282,7 @@ fn render_reactions_row(
             } else if is_self {
                 pal.primary.alpha(0.11)
             } else {
-                pal.surface_container
+                pal.on_surface.alpha(if dark_mode { 0.08 } else { 0.06 })
             };
             let (_, resp) = ui
                 .row()
@@ -2207,7 +2298,7 @@ fn render_reactions_row(
                         let (av_bg, av_fg) = if uid == self_id {
                             (pal.primary, pal.on_primary)
                         } else {
-                            avatar_colors(uid, dark_mode)
+                            avatar_colors(uid, pal, dark_mode, is_group)
                         };
                         ui.column()
                             .w(16)
@@ -2251,6 +2342,7 @@ fn render_bubble_footer(
     msg_id: MessageId,
     time_str: &str,
     is_self: bool,
+    is_group: bool,
     state: DeliveryState,
     time_color: Color,
     status_color: Color,
@@ -2274,7 +2366,9 @@ fn render_bubble_footer(
             .justify_between()
             .children(|ui| {
                 ui.column().min_w(0).children(|ui| {
-                    render_reactions_row(ui, pills, msg_id, is_self, dark_mode, pal, self_id, act);
+                    render_reactions_row(
+                        ui, pills, msg_id, is_self, is_group, dark_mode, pal, self_id, act,
+                    );
                 });
                 ui.row().pb(2).children(|ui| {
                     render_msg_meta(ui, time_str, is_self, state, time_color, status_color, false);
@@ -2283,9 +2377,15 @@ fn render_bubble_footer(
     }
 }
 
-fn render_file_badge(ui: &mut Ui<'_>, badge: &str, dark_mode: bool) {
-    let body_col = Color::hex(if dark_mode { 0x6F7685 } else { 0x8B919E });
-    let fold_col = Color::hex(0xFFFFFF).alpha(if dark_mode { 0.24 } else { 0.42 });
+fn render_file_badge(ui: &mut Ui<'_>, badge: &str, pal: DshPalette, dark_mode: bool) {
+    let body_col = if dark_mode {
+        pal.surface_highest.mix(pal.primary, 0.30)
+    } else {
+        pal.on_surface_variant
+            .mix(pal.primary, 0.24)
+            .mix(pal.surface_high, 0.16)
+    };
+    let fold_col = Color::hex(0xFFFFFF).alpha(if dark_mode { 0.26 } else { 0.44 });
     let label = badge.to_string();
     let font_sz = if label.len() >= 4 { 8.0 } else { 9.0 };
     ui.stack().w(34).h(40).children(|ui| {
@@ -2321,6 +2421,62 @@ fn render_file_badge(ui: &mut Ui<'_>, badge: &str, dark_mode: bool) {
                     .text_color(Color::hex(0xFFFFFF));
             });
     });
+}
+
+fn render_clipboard_badge(ui: &mut Ui<'_>, pal: DshPalette, dark_mode: bool) {
+    let body_col = if dark_mode {
+        pal.primary.mix(pal.surface_container, 0.20)
+    } else {
+        pal.primary.mix(pal.surface_high, 0.08)
+    };
+    let clip_col = if dark_mode {
+        pal.primary.mix(pal.on_primary, 0.24)
+    } else {
+        pal.primary.mix(pal.on_surface, 0.24)
+    };
+    let fg = pal.on_primary;
+    ui.stack().w(34).h(40).children(|ui| {
+        ui.canvas(34, 40).pointer_events_none().paint(move |p| {
+            p.rounded(Rect::new(3.0, 6.0, 28.0, 32.0), 3.0, body_col);
+            p.rounded(Rect::new(10.0, 2.0, 14.0, 8.0), 2.5, clip_col);
+            p.rounded(Rect::new(14.0, 4.5, 6.0, 2.0), 1.0, fg.alpha(0.65));
+        });
+        ui.column()
+            .w(34)
+            .h(40)
+            .pt(11)
+            .items_center()
+            .justify_center()
+            .children(|ui| {
+                ui.text("CLIP")
+                    .text_size(8.0)
+                    .font_semibold()
+                    .text_color(fg);
+            });
+    });
+}
+
+fn render_card_action_circle(
+    ui: &mut Ui<'_>,
+    pal: DshPalette,
+    icon: IconName,
+    tip: &str,
+) -> Response {
+    let (_, resp) = ui
+        .column()
+        .w(36)
+        .h(36)
+        .rounded_full()
+        .bg(pal.primary)
+        .items_center()
+        .justify_center()
+        .children_with_response(|ui| {
+            ui.icon(icon).size(17).text_color(pal.on_primary).tooltip(tip);
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    resp
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2380,21 +2536,7 @@ fn render_file_action_circle(
     } else {
         action_download_file
     };
-    let (_, resp) = ui
-        .column()
-        .w(36)
-        .h(36)
-        .rounded_full()
-        .bg(pal.primary)
-        .items_center()
-        .justify_center()
-        .children_with_response(|ui| {
-            ui.icon(icon).size(17).text_color(pal.on_primary).tooltip(tip);
-        });
-    if resp.hovered() {
-        ui.set_cursor(CursorIcon::Pointer);
-    }
-    if resp.clicked() {
+    if render_card_action_circle(ui, pal, icon, tip).clicked() {
         if let Some(lp) = local_ready {
             act.open_path = Some(lp.clone());
         } else {
@@ -2403,23 +2545,26 @@ fn render_file_action_circle(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_reply_quote(
     ui: &mut Ui<'_>,
     pal: DshPalette,
     dark_mode: bool,
     is_self: bool,
+    is_group: bool,
+    self_id: DeviceId,
     info: &ReplyInfo,
     max_width: f32,
     inside_bubble: bool,
 ) {
     let quote_bg = match (dark_mode, is_self, inside_bubble) {
         (true, true, true) => pal.surface.alpha(0.55),
-        (true, _, _) => pal.surface_high.alpha(0.62),
-        (false, true, true) => Color::hex(0xFFFFFF).alpha(0.72),
-        (false, false, true) => pal.surface_container.alpha(0.88),
+        (true, _, _) => pal.surface_high.alpha(0.68),
+        (false, true, true) => pal.surface_high.alpha(0.76),
+        (false, false, true) => pal.bg_top.mix(pal.surface_high, 0.35),
         (false, _, false) => pal.surface_high.alpha(0.92),
     };
-    let accent = sender_name_color(info.sender_id, dark_mode);
+    let accent = sender_name_color(info.sender_id, pal, is_group, info.sender_id == self_id);
     let row = ui.row().max_w(max_width);
     let row = if inside_bubble { row.w_fill() } else { row };
     row.px(8)
