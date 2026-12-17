@@ -28,10 +28,12 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
 use tokio::sync::{broadcast, mpsc, Semaphore};
 
 const MAX_CONCURRENT_CHUNK_REQUESTS: usize = 8;
+const KEY_SYNC_COOLDOWN: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug)]
 pub struct BlinkConfig {
@@ -392,6 +394,19 @@ fn group_key_signing_bytes(
     out
 }
 
+fn group_key_sync_req_signing_bytes(
+    conv_id: &ConversationId,
+    sender_id: &DeviceId,
+    have_epoch: u64,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(90);
+    out.extend_from_slice(b"blinkim.gkeysync.v1");
+    out.extend_from_slice(conv_id.as_bytes());
+    out.extend_from_slice(sender_id.as_bytes());
+    out.extend_from_slice(&have_epoch.to_be_bytes());
+    out
+}
+
 fn group_member_left_signing_bytes(conv_id: &ConversationId, sender_id: &DeviceId) -> Vec<u8> {
     let mut out = Vec::with_capacity(80);
     out.extend_from_slice(b"blinkim.gleft.v1");
@@ -429,6 +444,8 @@ pub struct BlinkClient {
     discovered: Arc<RwLock<HashMap<DeviceId, DeviceInfo>>>,
     pending_pairings: Arc<Mutex<HashMap<DeviceId, PendingPairing>>>,
     active_downloads: Mutex<HashMap<[u8; 32], ActiveDownload>>,
+    retrying_peers: Arc<Mutex<HashSet<DeviceId>>>,
+    key_sync_cooldown: Mutex<HashMap<(ConversationId, DeviceId), Instant>>,
     lifecycle: RwLock<AppLifecycleState>,
     auto_clipboard_sync: Arc<AtomicBool>,
     shutdown_flag: Arc<AtomicBool>,
@@ -545,6 +562,8 @@ impl BlinkClient {
             discovered: discovered.clone(),
             pending_pairings: Arc::new(Mutex::new(HashMap::new())),
             active_downloads: Mutex::new(HashMap::new()),
+            retrying_peers: Arc::new(Mutex::new(HashSet::new())),
+            key_sync_cooldown: Mutex::new(HashMap::new()),
             lifecycle: RwLock::new(AppLifecycleState::Foreground),
             auto_clipboard_sync,
             shutdown_flag,
@@ -590,9 +609,12 @@ impl BlinkClient {
                 let peer_ids: Vec<DeviceId> = c.discovered.read().keys().copied().collect();
                 for id in peer_ids {
                     if let Some(addr) = c.net.peer_addr(id) {
+                        let has_pending = c.store.has_pending_for(id).unwrap_or(false);
                         if c.net.connected_peer(addr) == Some(id) {
-                            c.retry_pending(id, addr);
-                        } else if c.store.has_pending_for(id).unwrap_or(false) {
+                            if has_pending {
+                                c.retry_pending(id, addr);
+                            }
+                        } else if has_pending {
                             let hb = c.build_heartbeat();
                             let _ = c.net.send_control(addr, &hb).await;
                         }
@@ -1226,41 +1248,8 @@ impl BlinkClient {
                 .add_conversation_member(conv_id, *m, MemberRole::Member, epoch_key.epoch)?;
         }
 
-        // Distribute signed & wrapped Epoch key to each member over 1v1 E2EE
-        for m in &member_ids {
-            let Some(peer) = self.store.get_device(*m).ok().flatten() else {
-                continue;
-            };
-            let Some(addr) = self.net.peer_addr(*m) else {
-                continue;
-            };
-            if let Ok((nonce, wrapped_key)) =
-                GroupKeyManager::wrap_for_member(&self.identity, &peer.x25519_pub, &epoch_key)
-            {
-                let sig_payload = group_key_signing_bytes(
-                    &self.identity.device_id(),
-                    &conv_id,
-                    epoch_key.epoch,
-                    &nonce,
-                    &wrapped_key,
-                );
-                let signature = self.identity.sign(&sig_payload).to_vec();
-                let dist = ControlFrame::GroupKeyDist {
-                    sender_id: self.identity.device_id(),
-                    conv_id,
-                    title: title.clone(),
-                    epoch: epoch_key.epoch,
-                    members: all_members.clone(),
-                    nonce,
-                    wrapped_key,
-                    signature,
-                };
-                let net = self.net.clone();
-                self.runtime.spawn(async move {
-                    let _ = net.send_control(addr, &dist).await;
-                });
-            }
-        }
+        // Distribute signed & wrapped Epoch key to each member over 1v1 E2EE (and queue offline peers)
+        self.distribute_group_key(conv_id, &title, &epoch_key, &all_members);
 
         let _ = self
             .events_tx
@@ -1277,9 +1266,7 @@ impl BlinkClient {
     ) -> BlinkResult<Vec<DeviceId>> {
         let existing_conv = self
             .store
-            .list_conversations()?
-            .into_iter()
-            .find(|c| c.conv_id == conv_id)
+            .get_conversation(conv_id)?
             .ok_or_else(|| BlinkError::NotFound("group conversation not found".into()))?;
         if existing_conv.conv_type != ConversationType::Group {
             return Err(BlinkError::InvalidArgument(
@@ -1317,49 +1304,44 @@ impl BlinkClient {
                 .add_conversation_member(conv_id, *m, role, epoch_key.epoch)?;
         }
 
-        // Distribute new rotated Epoch key to all peer members
-        for m in &all_members {
-            if *m == self_id {
-                continue;
-            }
-            let Some(peer) = self.store.get_device(*m).ok().flatten() else {
-                continue;
-            };
-            let Some(addr) = self.net.peer_addr(*m) else {
-                continue;
-            };
-            if let Ok((nonce, wrapped_key)) =
-                GroupKeyManager::wrap_for_member(&self.identity, &peer.x25519_pub, &epoch_key)
-            {
-                let sig_payload = group_key_signing_bytes(
-                    &self_id,
-                    &conv_id,
-                    epoch_key.epoch,
-                    &nonce,
-                    &wrapped_key,
-                );
-                let signature = self.identity.sign(&sig_payload).to_vec();
-                let dist = ControlFrame::GroupKeyDist {
-                    sender_id: self_id,
-                    conv_id,
-                    title: updated_summary.title.clone(),
-                    epoch: epoch_key.epoch,
-                    members: all_members.clone(),
-                    nonce,
-                    wrapped_key,
-                    signature,
-                };
-                let net = self.net.clone();
-                self.runtime.spawn(async move {
-                    let _ = net.send_control(addr, &dist).await;
-                });
-            }
-        }
+        // Distribute new rotated Epoch key to all peer members (and queue offline peers)
+        self.distribute_group_key(conv_id, &updated_summary.title, &epoch_key, &all_members);
 
         let _ = self
             .events_tx
             .send(BlinkEvent::ConversationUpdated(updated_summary));
         Ok(all_members)
+    }
+
+    fn build_group_key_dist(
+        &self,
+        peer_x25519_pub: &[u8; 32],
+        conv_id: ConversationId,
+        title: &str,
+        epoch_key: &blink_crypto::GroupEpochKey,
+        all_members: &[DeviceId],
+    ) -> Option<ControlFrame> {
+        let self_id = self.identity.device_id();
+        let (nonce, wrapped_key) =
+            GroupKeyManager::wrap_for_member(&self.identity, peer_x25519_pub, epoch_key).ok()?;
+        let sig_payload = group_key_signing_bytes(
+            &self_id,
+            &conv_id,
+            epoch_key.epoch,
+            &nonce,
+            &wrapped_key,
+        );
+        let signature = self.identity.sign(&sig_payload).to_vec();
+        Some(ControlFrame::GroupKeyDist {
+            sender_id: self_id,
+            conv_id,
+            title: title.to_string(),
+            epoch: epoch_key.epoch,
+            members: all_members.to_vec(),
+            nonce,
+            wrapped_key,
+            signature,
+        })
     }
 
     fn distribute_group_key(
@@ -1370,43 +1352,159 @@ impl BlinkClient {
         all_members: &[DeviceId],
     ) {
         let self_id = self.identity.device_id();
-        for m in all_members {
-            if *m == self_id {
-                continue;
-            }
-            let Some(peer) = self.store.get_device(*m).ok().flatten() else {
+        let recipients: Vec<DeviceId> = all_members
+            .iter()
+            .copied()
+            .filter(|m| *m != self_id)
+            .collect();
+        let _ = self
+            .store
+            .queue_group_key_sync(conv_id, epoch_key.epoch, &recipients);
+        for m in recipients {
+            let Some(peer) = self.store.get_device(m).ok().flatten() else {
                 continue;
             };
-            let Some(addr) = self.net.peer_addr(*m) else {
+            if peer.ed25519_pub == [0u8; 32] {
+                continue;
+            }
+            let Some(addr) = self.net.peer_addr(m) else {
                 continue;
             };
-            if let Ok((nonce, wrapped_key)) =
-                GroupKeyManager::wrap_for_member(&self.identity, &peer.x25519_pub, epoch_key)
-            {
-                let sig_payload = group_key_signing_bytes(
-                    &self_id,
-                    &conv_id,
-                    epoch_key.epoch,
-                    &nonce,
-                    &wrapped_key,
-                );
-                let signature = self.identity.sign(&sig_payload).to_vec();
-                let dist = ControlFrame::GroupKeyDist {
-                    sender_id: self_id,
-                    conv_id,
-                    title: title.to_string(),
-                    epoch: epoch_key.epoch,
-                    members: all_members.to_vec(),
-                    nonce,
-                    wrapped_key,
-                    signature,
-                };
-                let net = self.net.clone();
-                self.runtime.spawn(async move {
-                    let _ = net.send_control(addr, &dist).await;
-                });
-            }
+            let Some(dist) =
+                self.build_group_key_dist(&peer.x25519_pub, conv_id, title, epoch_key, all_members)
+            else {
+                continue;
+            };
+            let net = self.net.clone();
+            let store = self.store.clone();
+            let epoch = epoch_key.epoch;
+            self.runtime.spawn(async move {
+                if net.send_control(addr, &dist).await.is_ok() {
+                    let _ = store.ack_group_key_sync(m, conv_id, epoch);
+                }
+            });
         }
+    }
+
+    fn should_trigger_key_sync(&self, conv_id: ConversationId, peer_id: DeviceId) -> bool {
+        let now = Instant::now();
+        let mut map = self.key_sync_cooldown.lock();
+        if map
+            .get(&(conv_id, peer_id))
+            .is_some_and(|last| now.duration_since(*last) < KEY_SYNC_COOLDOWN)
+        {
+            return false;
+        }
+        map.insert((conv_id, peer_id), now);
+        if map.len() > 128 {
+            map.retain(|_, ts| now.duration_since(*ts) < Duration::from_secs(60));
+        }
+        true
+    }
+
+    fn maybe_request_group_key_sync(
+        &self,
+        conv_id: ConversationId,
+        sender_id: DeviceId,
+        fallback_addr: Option<SocketAddr>,
+    ) {
+        let self_id = self.self_device_id();
+        if conv_id == self.self_conversation_id() || sender_id == self_id {
+            return;
+        }
+        let Ok(Some(conv)) = self.store.get_conversation(conv_id) else {
+            return;
+        };
+        if conv.conv_type != ConversationType::Group {
+            return;
+        }
+        let members = self
+            .store
+            .list_conversation_members(conv_id)
+            .unwrap_or_default();
+        if !members.contains(&self_id) || !members.contains(&sender_id) {
+            return;
+        }
+        let Some(addr) = self.net.peer_addr(sender_id).or(fallback_addr) else {
+            return;
+        };
+        if !self.should_trigger_key_sync(conv_id, sender_id) {
+            return;
+        }
+        let have_epoch = self
+            .group_keys
+            .current_epoch(conv_id)
+            .map(|(e, _)| e)
+            .unwrap_or(0);
+        let sig_payload = group_key_sync_req_signing_bytes(&conv_id, &self_id, have_epoch);
+        let signature = self.identity.sign(&sig_payload).to_vec();
+        let req = ControlFrame::GroupKeySyncRequest {
+            conv_id,
+            sender_id: self_id,
+            have_epoch,
+            signature,
+        };
+        let net = self.net.clone();
+        self.runtime.spawn(async move {
+            let _ = net.send_control(addr, &req).await;
+        });
+    }
+
+    fn maybe_push_latest_group_key(
+        &self,
+        conv_id: ConversationId,
+        peer_id: DeviceId,
+        fallback_addr: Option<SocketAddr>,
+    ) {
+        let self_id = self.self_device_id();
+        if conv_id == self.self_conversation_id() || peer_id == self_id {
+            return;
+        }
+        let Ok(Some(conv)) = self.store.get_conversation(conv_id) else {
+            return;
+        };
+        if conv.conv_type != ConversationType::Group {
+            return;
+        }
+        let members = self
+            .store
+            .list_conversation_members(conv_id)
+            .unwrap_or_default();
+        if !members.contains(&self_id) || !members.contains(&peer_id) {
+            return;
+        }
+        let Some((epoch, key)) = self.group_keys.current_epoch(conv_id) else {
+            return;
+        };
+        let Some(peer) = self.store.get_device(peer_id).ok().flatten() else {
+            return;
+        };
+        if peer.ed25519_pub == [0u8; 32] {
+            return;
+        }
+        let Some(addr) = self.net.peer_addr(peer_id).or(fallback_addr) else {
+            return;
+        };
+        if !self.should_trigger_key_sync(conv_id, peer_id) {
+            return;
+        }
+        let epoch_key = blink_crypto::GroupEpochKey {
+            conv_id,
+            epoch,
+            key,
+        };
+        let Some(dist) =
+            self.build_group_key_dist(&peer.x25519_pub, conv_id, &conv.title, &epoch_key, &members)
+        else {
+            return;
+        };
+        let net = self.net.clone();
+        let store = self.store.clone();
+        self.runtime.spawn(async move {
+            if net.send_control(addr, &dist).await.is_ok() {
+                let _ = store.ack_group_key_sync(peer_id, conv_id, epoch);
+            }
+        });
     }
 
     /// Rotate the Epoch key for a Group conversation and distribute it to online members.
@@ -2207,8 +2305,78 @@ impl BlinkClient {
     }
 
     fn retry_pending(self: &Arc<Self>, id: DeviceId, addr: SocketAddr) {
+        struct RetryPeerGuard {
+            set: Arc<Mutex<HashSet<DeviceId>>>,
+            id: DeviceId,
+        }
+        impl Drop for RetryPeerGuard {
+            fn drop(&mut self) {
+                self.set.lock().remove(&self.id);
+            }
+        }
+
+        if !self.retrying_peers.lock().insert(id) {
+            return;
+        }
+        let guard = RetryPeerGuard {
+            set: self.retrying_peers.clone(),
+            id,
+        };
         let weak = Arc::downgrade(self);
         self.spawn_worker(async move {
+            let _guard = guard;
+            let Some(c) = weak.upgrade() else { return };
+            let Ok(Some(peer)) = c.store.get_device(id) else {
+                return;
+            };
+            if c.net.connected_peer(addr) != Some(id) {
+                return;
+            }
+            // Deliver any pending group epoch keys BEFORE replaying group messages so
+            // lagging members can decrypt queued messages on the first pass.
+            if let Ok(pending_keys) = c.store.pending_group_keys_for(id) {
+                let self_id = c.self_device_id();
+                for (conv_id, _) in pending_keys {
+                    if c.net.connected_peer(addr) != Some(id) {
+                        return;
+                    }
+                    let Ok(Some(conv)) = c.store.get_conversation(conv_id) else {
+                        let _ = c.store.ack_group_key_sync(id, conv_id, u64::MAX);
+                        continue;
+                    };
+                    if conv.conv_type != ConversationType::Group {
+                        let _ = c.store.ack_group_key_sync(id, conv_id, u64::MAX);
+                        continue;
+                    }
+                    let members = c.store.list_conversation_members(conv_id).unwrap_or_default();
+                    if !members.contains(&self_id) || !members.contains(&id) {
+                        let _ = c.store.ack_group_key_sync(id, conv_id, u64::MAX);
+                        continue;
+                    }
+                    let Some((epoch, key)) = c.group_keys.current_epoch(conv_id) else {
+                        continue;
+                    };
+                    let epoch_key = blink_crypto::GroupEpochKey {
+                        conv_id,
+                        epoch,
+                        key,
+                    };
+                    let Some(dist) = c.build_group_key_dist(
+                        &peer.x25519_pub,
+                        conv_id,
+                        &conv.title,
+                        &epoch_key,
+                        &members,
+                    ) else {
+                        continue;
+                    };
+                    if c.net.send_control(addr, &dist).await.is_err() {
+                        return;
+                    }
+                    let _ = c.store.ack_group_key_sync(id, conv_id, epoch);
+                }
+            }
+
             let mut cursor = 0;
             loop {
                 let Some(c) = weak.upgrade() else { break };
@@ -2306,10 +2474,36 @@ impl BlinkClient {
         {
             return;
         }
+        let existing_direct = if envelope.epoch > 0 {
+            self.store.get_conversation(envelope.conv_id).ok().flatten()
+        } else {
+            None
+        };
+        if let Some(ref ex) = existing_direct {
+            if ex.conv_type == ConversationType::Group {
+                let members = self
+                    .store
+                    .list_conversation_members(envelope.conv_id)
+                    .unwrap_or_default();
+                if !members.contains(&self.self_device_id())
+                    || !members.contains(&envelope.sender_id)
+                {
+                    return;
+                }
+            }
+        }
         let key = if envelope.epoch > 0 {
-            self.group_keys
-                .key_for_epoch(envelope.conv_id, envelope.epoch)
-                .unwrap_or_else(|| self.identity.shared_secret(&peer.x25519_pub))
+            match self.group_keys.key_for_epoch(envelope.conv_id, envelope.epoch) {
+                Some(k) => k,
+                None => {
+                    self.maybe_request_group_key_sync(
+                        envelope.conv_id,
+                        envelope.sender_id,
+                        reply_ack_to,
+                    );
+                    return;
+                }
+            }
         } else {
             self.identity.shared_secret(&peer.x25519_pub)
         };
@@ -2338,6 +2532,17 @@ impl BlinkClient {
         {
             return;
         }
+        if envelope.epoch > 0 {
+            if let Some((cur_ep, _)) = self.group_keys.current_epoch(envelope.conv_id) {
+                if envelope.epoch < cur_ep {
+                    self.maybe_push_latest_group_key(
+                        envelope.conv_id,
+                        envelope.sender_id,
+                        reply_ack_to,
+                    );
+                }
+            }
+        }
         let merged_hlc = self.clock.receive(msg.hlc_ts);
         // A lost ack must not repeat side effects, unread increments or FTS entries.
         if let Ok(Some(sender)) = self.store.get_message_sender(msg.msg_id) {
@@ -2351,11 +2556,8 @@ impl BlinkClient {
 
         msg.conv_id = self.map_inbound_conv_id(envelope.conv_id, envelope.sender_id);
 
-        let existing = self
-            .store
-            .list_conversations()
-            .ok()
-            .and_then(|v| v.into_iter().find(|c| c.conv_id == msg.conv_id));
+        let existing = existing_direct
+            .or_else(|| self.store.get_conversation(msg.conv_id).ok().flatten());
 
         let conv_type = if is_peer_self_cluster {
             ConversationType::SelfCluster
@@ -2779,15 +2981,46 @@ impl BlinkClient {
                     wrapped_key,
                     signature,
                 } => {
+                    let self_id = self.identity.device_id();
+                    if epoch == 0
+                        || sender_id == self_id
+                        || conv_id == self.self_conversation_id()
+                    {
+                        return;
+                    }
                     let Some(sender) = self.store.get_device(sender_id).ok().flatten() else {
                         return;
                     };
+                    if sender.ed25519_pub == [0u8; 32] {
+                        return;
+                    }
                     let sig_payload =
                         group_key_signing_bytes(&sender_id, &conv_id, epoch, &nonce, &wrapped_key);
                     if DeviceIdentity::verify(&sender.ed25519_pub, &sig_payload, &signature)
                         .is_err()
                     {
                         return;
+                    }
+                    let existing = self.store.get_conversation(conv_id).ok().flatten();
+                    if let Some(ref cur) = existing {
+                        if cur.conv_type != ConversationType::Group {
+                            return;
+                        }
+                        let cur_members = self
+                            .store
+                            .list_conversation_members(conv_id)
+                            .unwrap_or_default();
+                        if !cur_members.contains(&sender_id) {
+                            return;
+                        }
+                        if epoch < cur.current_epoch {
+                            return;
+                        }
+                        if epoch == cur.current_epoch
+                            && self.group_keys.key_for_epoch(conv_id, epoch).is_some()
+                        {
+                            return;
+                        }
                     }
                     let Ok(record) = GroupKeyManager::unwrap_from_sender(
                         &self.identity,
@@ -2799,17 +3032,9 @@ impl BlinkClient {
                     ) else {
                         return;
                     };
-                    let existing = self
-                        .store
-                        .list_conversations()
-                        .ok()
-                        .and_then(|list| list.into_iter().find(|c| c.conv_id == conv_id));
-                    if let Some(ref cur) = existing {
-                        if epoch < cur.current_epoch {
-                            return;
-                        }
-                    }
-                    let self_id = self.identity.device_id();
+                    let was_epoch_upgrade = existing
+                        .as_ref()
+                        .is_some_and(|cur| epoch > cur.current_epoch);
                     let mut summary = ConversationSummary {
                         conv_id,
                         conv_type: ConversationType::Group,
@@ -2828,7 +3053,8 @@ impl BlinkClient {
                     if self.store.upsert_conversation(&summary).is_err() {
                         return;
                     }
-                    if !members.contains(&self_id) {
+                    let included = members.contains(&self_id);
+                    if !included {
                         self.group_keys.remove_conversation(conv_id);
                         let _ = self.store.delete_group_key(conv_id);
                     } else {
@@ -2862,6 +3088,9 @@ impl BlinkClient {
                     let _ = self
                         .events_tx
                         .send(BlinkEvent::ConversationUpdated(summary));
+                    if was_epoch_upgrade && included {
+                        let _ = self.request_sync(sender_id, conv_id);
+                    }
                 }
                 ControlFrame::MessageRecall {
                     conv_id,
@@ -3010,6 +3239,50 @@ impl BlinkClient {
                     {
                         let _ = self.events_tx.send(BlinkEvent::ConversationUpdated(summary));
                     }
+                }
+                ControlFrame::GroupKeySyncRequest {
+                    conv_id,
+                    sender_id,
+                    have_epoch,
+                    signature,
+                } => {
+                    let self_id = self.self_device_id();
+                    if conv_id == self.self_conversation_id() || sender_id == self_id {
+                        return;
+                    }
+                    let Some(sender) = self.store.get_device(sender_id).ok().flatten() else {
+                        return;
+                    };
+                    if sender.ed25519_pub == [0u8; 32] {
+                        return;
+                    }
+                    let sig_payload =
+                        group_key_sync_req_signing_bytes(&conv_id, &sender_id, have_epoch);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_payload, &signature)
+                        .is_err()
+                    {
+                        return;
+                    }
+                    let Ok(Some(conv)) = self.store.get_conversation(conv_id) else {
+                        return;
+                    };
+                    if conv.conv_type != ConversationType::Group {
+                        return;
+                    }
+                    let members = self
+                        .store
+                        .list_conversation_members(conv_id)
+                        .unwrap_or_default();
+                    if !members.contains(&self_id) || !members.contains(&sender_id) {
+                        return;
+                    }
+                    let Some((cur_epoch, _)) = self.group_keys.current_epoch(conv_id) else {
+                        return;
+                    };
+                    if cur_epoch <= have_epoch {
+                        return;
+                    }
+                    self.maybe_push_latest_group_key(conv_id, sender_id, Some(peer_addr));
                 }
             },
             NetInbound::Message {
@@ -4271,5 +4544,172 @@ mod tests {
             .iter()
             .any(|c| c.conv_id == g.conv_id));
         client.shutdown();
+    }
+
+    #[test]
+    fn cross_lan_group_invite_auto_upgrades_offline_peer_and_blocks_removed() {
+        let base_dir = std::env::temp_dir().join(format!("blink-cross-lan-{}", uuid::Uuid::now_v7()));
+        let pc1_dir = base_dir.join("pc1");
+        let app_dir = base_dir.join("app");
+        let pc2_dir = base_dir.join("pc2");
+        let pc1_adapt = Arc::new(MemoryAdapters::default());
+        let app_adapt = Arc::new(MemoryAdapters::default());
+        let pc2_adapt = Arc::new(MemoryAdapters::default());
+
+        let pc1_cfg = BlinkConfig {
+            data_dir: pc1_dir.to_string_lossy().into_owned(),
+            device_name: "PC1".into(),
+            listen_port: 0,
+            auto_download_limit: DEFAULT_AUTO_DOWNLOAD_LIMIT,
+            enable_lan_discovery: false,
+        };
+        let app_cfg = BlinkConfig {
+            data_dir: app_dir.to_string_lossy().into_owned(),
+            device_name: "App".into(),
+            listen_port: 0,
+            auto_download_limit: DEFAULT_AUTO_DOWNLOAD_LIMIT,
+            enable_lan_discovery: false,
+        };
+        let pc2_cfg = BlinkConfig {
+            data_dir: pc2_dir.to_string_lossy().into_owned(),
+            device_name: "PC2".into(),
+            listen_port: 0,
+            auto_download_limit: DEFAULT_AUTO_DOWNLOAD_LIMIT,
+            enable_lan_discovery: false,
+        };
+
+        let pc1 = BlinkClient::start(pc1_cfg.clone(), pc1_adapt.clone()).unwrap();
+        let app = BlinkClient::start(app_cfg.clone(), app_adapt.clone()).unwrap();
+        connect_pair(&pc1, &app);
+        let pc1_id = pc1.self_device_id();
+        let app_id = app.self_device_id();
+
+        wait_for(&app, || {
+            app.list_discovered_devices()
+                .iter()
+                .any(|d| d.device_id == pc1_id && d.online)
+        });
+        wait_for(&pc1, || {
+            pc1.list_discovered_devices()
+                .iter()
+                .any(|d| d.device_id == app_id && d.online)
+        });
+
+        // 1. LAN 1: PC1 and App create group at Epoch 1
+        let group = pc1.create_group("Cross-LAN Team".into(), vec![app_id]).unwrap();
+        wait_for(&app, || {
+            app.list_conversations()
+                .unwrap()
+                .iter()
+                .any(|c| c.conv_id == group.conv_id && c.current_epoch == 1)
+        });
+
+        // 2. PC1 goes offline (App moves to LAN 2)
+        pc1.shutdown();
+        drop(pc1);
+
+        let pc2 = BlinkClient::start(pc2_cfg.clone(), pc2_adapt.clone()).unwrap();
+        let pc2_id = pc2.self_device_id();
+        connect_pair(&app, &pc2);
+        wait_for(&app, || {
+            app.list_discovered_devices()
+                .iter()
+                .any(|d| d.device_id == pc2_id && d.online)
+        });
+
+        // App invites PC2 in LAN 2 -> rotates to Epoch 2, queues PC1 offline
+        app.invite_to_group(group.conv_id, vec![pc2_id]).unwrap();
+        wait_for(&pc2, || {
+            pc2.list_conversations()
+                .unwrap()
+                .iter()
+                .any(|c| c.conv_id == group.conv_id && c.current_epoch == 2)
+        });
+
+        // App sends a message at Epoch 2 while PC1 is offline, then App restarts (e.g. app update)
+        let msg_app_ep2 = app
+            .send_text(group.conv_id, "Epoch 2 from App".into(), None, vec![])
+            .unwrap();
+        wait_for(&pc2, || {
+            pc2.list_messages(group.conv_id, None, 20)
+                .unwrap()
+                .iter()
+                .any(|m| m.msg_id == msg_app_ep2.msg_id)
+        });
+        app.shutdown();
+        drop(app);
+
+        // 3. Both App and PC1 restart and reconnect on LAN 1
+        let app = BlinkClient::start(app_cfg, app_adapt).unwrap();
+        let pc1 = BlinkClient::start(pc1_cfg, pc1_adapt).unwrap();
+        // PC1 sends a message while still at Epoch 1 before upgrading
+        let msg_pc1_ep1 = pc1
+            .send_text(group.conv_id, "Epoch 1 from PC1".into(), None, vec![])
+            .unwrap();
+        connect_pair(&pc1, &app);
+
+        // PC1 must auto-upgrade to Epoch 2 and receive App's Epoch 2 message
+        wait_for(&pc1, || {
+            pc1.list_conversations()
+                .unwrap()
+                .iter()
+                .any(|c| c.conv_id == group.conv_id && c.current_epoch == 2)
+                && pc1
+                    .list_messages(group.conv_id, None, 20)
+                    .unwrap()
+                    .iter()
+                    .any(|m| m.msg_id == msg_app_ep2.msg_id)
+        });
+        // App must still decrypt PC1's queued Epoch 1 message even after restart!
+        wait_for(&app, || {
+            app.list_messages(group.conv_id, None, 20)
+                .unwrap()
+                .iter()
+                .any(|m| m.msg_id == msg_pc1_ep1.msg_id)
+        });
+
+        // PC1 now sends at Epoch 2
+        let msg_pc1_ep2 = pc1
+            .send_text(group.conv_id, "Epoch 2 from PC1".into(), None, vec![])
+            .unwrap();
+        assert_eq!(msg_pc1_ep2.epoch, 2);
+        wait_for(&app, || {
+            app.list_messages(group.conv_id, None, 20)
+                .unwrap()
+                .iter()
+                .any(|m| m.msg_id == msg_pc1_ep2.msg_id)
+        });
+
+        // 4. Security: removed member cannot request or receive Epoch 3 keys
+        app.remove_group_member(group.conv_id, pc2_id).unwrap();
+        connect_pair(&app, &pc2);
+        let req_payload = group_key_sync_req_signing_bytes(&group.conv_id, &pc2_id, 2);
+        let req_sig = pc2.identity.sign(&req_payload).to_vec();
+        let app_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), app.local_addr().port());
+        pc2.runtime.block_on(async {
+            let _ = pc2
+                .net
+                .send_control(
+                    app_addr,
+                    &ControlFrame::GroupKeySyncRequest {
+                        conv_id: group.conv_id,
+                        sender_id: pc2_id,
+                        have_epoch: 2,
+                        signature: req_sig,
+                    },
+                )
+                .await;
+        });
+        std::thread::sleep(Duration::from_millis(250));
+        assert_ne!(
+            pc2.group_keys.current_epoch(group.conv_id).map(|(e, _)| e),
+            Some(3),
+            "removed member must never receive rotated Epoch 3 key"
+        );
+
+        pc1.shutdown();
+        app.shutdown();
+        pc2.shutdown();
+        let _ = std::fs::remove_dir_all(base_dir);
     }
 }

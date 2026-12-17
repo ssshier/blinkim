@@ -2,7 +2,9 @@
 //! 1v1 symmetric-key ratchet over XChaCha20-Poly1305, Group Epoch key rotation,
 //! and BLAKE3-bound streaming file chunk encryption.
 
-use blink_core::{BlinkError, BlinkResult, ConversationId, DeviceId};
+use blink_core::{
+    BlinkError, BlinkResult, ConversationId, DeviceId, MAX_RETAINED_GROUP_EPOCHS,
+};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
@@ -265,6 +267,16 @@ impl GroupKeyManager {
         self.latest_epoch.write().remove(&conv_id);
         self.keys.write().retain(|(cid, _), _| *cid != conv_id);
     }
+
+    fn prune_epochs_locked(
+        keys: &mut HashMap<(ConversationId, u64), [u8; 32]>,
+        conv_id: ConversationId,
+        latest_epoch: u64,
+    ) {
+        let min_keep =
+            latest_epoch.saturating_sub((MAX_RETAINED_GROUP_EPOCHS as u64).saturating_sub(1));
+        keys.retain(|(cid, ep), _| *cid != conv_id || *ep >= min_keep);
+    }
 }
 
 impl GroupKeyProvider for GroupKeyManager {
@@ -284,7 +296,9 @@ impl GroupKeyProvider for GroupKeyManager {
         let mut key = [0u8; 32];
         OsRng.fill_bytes(&mut key);
         latest.insert(conv_id, next_epoch);
-        self.keys.write().insert((conv_id, next_epoch), key);
+        let mut keys = self.keys.write();
+        keys.insert((conv_id, next_epoch), key);
+        Self::prune_epochs_locked(&mut keys, conv_id, next_epoch);
         GroupEpochKey {
             conv_id,
             epoch: next_epoch,
@@ -295,12 +309,19 @@ impl GroupKeyProvider for GroupKeyManager {
     fn install_epoch_key(&self, record: GroupEpochKey) {
         let mut latest = self.latest_epoch.write();
         let cur = latest.get(&record.conv_id).copied().unwrap_or(0);
-        if record.epoch >= cur {
+        let top = if record.epoch >= cur {
             latest.insert(record.conv_id, record.epoch);
+            record.epoch
+        } else {
+            cur
+        };
+        let min_keep = top.saturating_sub((MAX_RETAINED_GROUP_EPOCHS as u64).saturating_sub(1));
+        if record.epoch < min_keep {
+            return;
         }
-        self.keys
-            .write()
-            .insert((record.conv_id, record.epoch), record.key);
+        let mut keys = self.keys.write();
+        keys.insert((record.conv_id, record.epoch), record.key);
+        Self::prune_epochs_locked(&mut keys, record.conv_id, top);
     }
 }
 

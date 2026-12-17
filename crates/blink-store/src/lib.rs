@@ -4,7 +4,7 @@ use blink_core::{
     current_wall_ms, BlinkError, BlinkResult, BlobRecord, ClipboardContentType,
     ClipboardItemRecord, ConversationId, ConversationSummary, ConversationType, DeliveryState,
     DeviceId, DeviceInfo, HlcTimestamp, MemberRole, MessageBody, MessageId, MessageView, MsgType,
-    PlatformOs, SearchHit, TrustLevel,
+    PlatformOs, SearchHit, TrustLevel, MAX_RETAINED_GROUP_EPOCHS,
 };
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -48,10 +48,19 @@ CREATE TABLE IF NOT EXISTS conversations (
 );
 
 CREATE TABLE IF NOT EXISTS group_keys (
-    conv_id BLOB PRIMARY KEY REFERENCES conversations(conv_id) ON DELETE CASCADE,
+    conv_id BLOB NOT NULL REFERENCES conversations(conv_id) ON DELETE CASCADE,
     epoch INTEGER NOT NULL,
-    sealed_key TEXT NOT NULL
+    sealed_key TEXT NOT NULL,
+    PRIMARY KEY (conv_id, epoch)
 );
+
+CREATE TABLE IF NOT EXISTS pending_group_keys (
+    recipient BLOB NOT NULL,
+    conv_id BLOB NOT NULL REFERENCES conversations(conv_id) ON DELETE CASCADE,
+    epoch INTEGER NOT NULL,
+    PRIMARY KEY (recipient, conv_id)
+);
+CREATE INDEX IF NOT EXISTS pending_group_keys_by_recipient ON pending_group_keys(recipient);
 
 CREATE TABLE IF NOT EXISTS conversation_members (
     conv_id         BLOB NOT NULL,
@@ -87,6 +96,10 @@ CREATE TRIGGER IF NOT EXISTS cancel_removed_member AFTER DELETE ON conversation_
 BEGIN
     DELETE FROM pending_deliveries WHERE recipient = OLD.device_id AND msg_id IN
         (SELECT msg_id FROM messages WHERE conv_id = OLD.conv_id);
+END;
+CREATE TRIGGER IF NOT EXISTS cancel_removed_member_key AFTER DELETE ON conversation_members
+BEGIN
+    DELETE FROM pending_group_keys WHERE recipient = OLD.device_id AND conv_id = OLD.conv_id;
 END;
 
 CREATE TABLE IF NOT EXISTS message_reactions (
@@ -172,7 +185,7 @@ impl BlinkStore {
         self.storage_key.is_some()
     }
 
-    /// Keep only the latest epoch. Bind its group and epoch inside the sealed payload.
+    /// Persist an epoch key and retain a bounded window of recent epochs per group.
     pub fn save_group_key(
         &self,
         id: ConversationId,
@@ -187,25 +200,49 @@ impl BlinkStore {
         let data = serde_json::to_string(&(id, epoch, key))
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         let sealed = self.seal_text(&data)?;
-        self.conn
-            .lock()
-            .execute(
-                "INSERT INTO group_keys (conv_id, epoch, sealed_key) VALUES (?1, ?2, ?3)
-             ON CONFLICT(conv_id) DO UPDATE SET epoch=excluded.epoch, sealed_key=excluded.sealed_key
-             WHERE excluded.epoch >= group_keys.epoch",
-                params![id.as_bytes().as_slice(), epoch, sealed],
-            )
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute(
+            "INSERT INTO group_keys (conv_id, epoch, sealed_key) VALUES (?1, ?2, ?3)
+             ON CONFLICT(conv_id, epoch) DO UPDATE SET sealed_key=excluded.sealed_key",
+            params![id.as_bytes().as_slice(), epoch, sealed],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute(
+            "DELETE FROM group_keys
+             WHERE conv_id = ?1
+               AND epoch NOT IN (
+                   SELECT epoch FROM group_keys
+                   WHERE conv_id = ?1
+                   ORDER BY epoch DESC
+                   LIMIT ?2
+               )",
+            params![id.as_bytes().as_slice(), MAX_RETAINED_GROUP_EPOCHS as i64],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.commit()
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         Ok(())
     }
 
     pub fn delete_group_key(&self, id: ConversationId) -> BlinkResult<()> {
-        self.conn
-            .lock()
-            .execute(
-                "DELETE FROM group_keys WHERE conv_id = ?1",
-                params![id.as_bytes().as_slice()],
-            )
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute(
+            "DELETE FROM group_keys WHERE conv_id = ?1",
+            params![id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute(
+            "DELETE FROM pending_group_keys WHERE conv_id = ?1",
+            params![id.as_bytes().as_slice()],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.commit()
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         Ok(())
     }
@@ -213,7 +250,7 @@ impl BlinkStore {
     pub fn load_group_keys(&self) -> BlinkResult<Vec<(ConversationId, u64, [u8; 32])>> {
         let conn = self.conn.lock();
         let mut stmt = conn
-            .prepare("SELECT conv_id, epoch, sealed_key FROM group_keys")
+            .prepare("SELECT conv_id, epoch, sealed_key FROM group_keys ORDER BY conv_id ASC, epoch ASC")
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         let rows = stmt
             .query_map([], |row| {
@@ -289,7 +326,49 @@ impl BlinkStore {
         Self::open_text_with_key(self.storage_key, stored)
     }
 
-    fn init_conn(conn: Connection, key: Option<[u8; 32]>) -> BlinkResult<Self> {
+    fn migrate_group_keys_composite_pk(conn: &mut Connection) -> BlinkResult<()> {
+        let epoch_pk: i64 = {
+            let mut stmt = conn
+                .prepare("PRAGMA table_info(group_keys)")
+                .map_err(|e| BlinkError::Storage(e.to_string()))?;
+            let mut rows = stmt
+                .query([])
+                .map_err(|e| BlinkError::Storage(e.to_string()))?;
+            let mut pk = 0i64;
+            while let Some(row) = rows.next().map_err(|e| BlinkError::Storage(e.to_string()))? {
+                let name: String = row.get(1).map_err(|e| BlinkError::Storage(e.to_string()))?;
+                if name == "epoch" {
+                    pk = row.get(5).map_err(|e| BlinkError::Storage(e.to_string()))?;
+                    break;
+                }
+            }
+            pk
+        };
+        if epoch_pk > 0 {
+            return Ok(());
+        }
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.execute_batch(
+            "CREATE TABLE group_keys_v2 (
+                conv_id BLOB NOT NULL REFERENCES conversations(conv_id) ON DELETE CASCADE,
+                epoch INTEGER NOT NULL,
+                sealed_key TEXT NOT NULL,
+                PRIMARY KEY (conv_id, epoch)
+            );
+            INSERT OR IGNORE INTO group_keys_v2 (conv_id, epoch, sealed_key)
+                SELECT conv_id, epoch, sealed_key FROM group_keys;
+            DROP TABLE group_keys;
+            ALTER TABLE group_keys_v2 RENAME TO group_keys;",
+        )
+        .map_err(|e| BlinkError::Storage(format!("group_keys migration failed: {e}")))?;
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    fn init_conn(mut conn: Connection, key: Option<[u8; 32]>) -> BlinkResult<Self> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
@@ -298,6 +377,7 @@ impl BlinkStore {
         .map_err(|e| BlinkError::Storage(format!("pragma setup failed: {e}")))?;
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| BlinkError::Storage(format!("schema migration failed: {e}")))?;
+        Self::migrate_group_keys_composite_pk(&mut conn)?;
 
         let fts_conn = Connection::open_in_memory()
             .map_err(|e| BlinkError::Storage(format!("in-memory fts5 open failed: {e}")))?;
@@ -640,6 +720,55 @@ impl BlinkStore {
         Ok(())
     }
 
+    fn decode_conversation_summary(
+        storage_key: Option<[u8; 32]>,
+        row: &rusqlite::Row<'_>,
+    ) -> rusqlite::Result<ConversationSummary> {
+        let cid_b: Vec<u8> = row.get(0)?;
+        let last_body_json: Option<String> = row.get(9)?;
+        let preview = last_body_json.and_then(|j| {
+            let dec = Self::open_text_with_key(storage_key, &j);
+            serde_json::from_str::<MessageBody>(&dec)
+                .ok()
+                .map(|b| b.plain_text())
+        });
+        Ok(ConversationSummary {
+            conv_id: ConversationId::from_slice(&cid_b).unwrap_or(ConversationId([0u8; 32])),
+            conv_type: ConversationType::from_i64(row.get(1)?),
+            title: row.get(2)?,
+            current_epoch: row.get::<_, i64>(3)? as u64,
+            pinned: row.get::<_, i64>(4)? != 0,
+            muted: row.get::<_, i64>(5)? != 0,
+            unread_count: row.get::<_, i64>(6)? as u32,
+            last_msg_hlc: HlcTimestamp(row.get::<_, i64>(7)? as u64),
+            last_preview: preview,
+            updated_at: row.get::<_, i64>(8)? as u64,
+        })
+    }
+
+    pub fn get_conversation(
+        &self,
+        conv_id: ConversationId,
+    ) -> BlinkResult<Option<ConversationSummary>> {
+        let conn = self.conn.lock();
+        conn.query_row(
+            "SELECT c.conv_id, c.conv_type,
+                    COALESCE((SELECT d.nickname FROM conversation_members cm
+                              JOIN devices d ON d.device_id = cm.device_id
+                              WHERE c.conv_type = 0 AND cm.conv_id = c.conv_id AND d.is_self = 0
+                              LIMIT 1), c.title),
+                    c.current_epoch, c.pinned, c.muted,
+                    c.unread_count, c.last_msg_hlc, c.updated_at,
+                    (SELECT m.body_json FROM messages m WHERE m.conv_id = c.conv_id ORDER BY m.hlc_ts DESC LIMIT 1)
+             FROM conversations c
+             WHERE c.conv_id = ?1",
+            params![conv_id.as_bytes().as_slice()],
+            |row| Self::decode_conversation_summary(self.storage_key, row),
+        )
+        .optional()
+        .map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
     pub fn list_conversations(&self) -> BlinkResult<Vec<ConversationSummary>> {
         let conn = self.conn.lock();
         let mut stmt = conn
@@ -657,29 +786,7 @@ impl BlinkStore {
             )
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         let rows = stmt
-            .query_map([], |row| {
-                let cid_b: Vec<u8> = row.get(0)?;
-                let last_body_json: Option<String> = row.get(9)?;
-                let preview = last_body_json.and_then(|j| {
-                    let dec = Self::open_text_with_key(self.storage_key, &j);
-                    serde_json::from_str::<MessageBody>(&dec)
-                        .ok()
-                        .map(|b| b.plain_text())
-                });
-                Ok(ConversationSummary {
-                    conv_id: ConversationId::from_slice(&cid_b)
-                        .unwrap_or(ConversationId([0u8; 32])),
-                    conv_type: ConversationType::from_i64(row.get(1)?),
-                    title: row.get(2)?,
-                    current_epoch: row.get::<_, i64>(3)? as u64,
-                    pinned: row.get::<_, i64>(4)? != 0,
-                    muted: row.get::<_, i64>(5)? != 0,
-                    unread_count: row.get::<_, i64>(6)? as u32,
-                    last_msg_hlc: HlcTimestamp(row.get::<_, i64>(7)? as u64),
-                    last_preview: preview,
-                    updated_at: row.get::<_, i64>(8)? as u64,
-                })
-            })
+            .query_map([], |row| Self::decode_conversation_summary(self.storage_key, row))
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         let mut out = Vec::new();
         for r in rows {
@@ -1223,10 +1330,89 @@ impl BlinkStore {
         self.conn
             .lock()
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM pending_deliveries WHERE recipient = ?1)",
+                "SELECT EXISTS(SELECT 1 FROM pending_deliveries WHERE recipient = ?1)
+                     OR EXISTS(SELECT 1 FROM pending_group_keys WHERE recipient = ?1)",
                 params![peer.as_bytes().as_slice()],
                 |row| row.get(0),
             )
+            .map_err(|e| BlinkError::Storage(e.to_string()))
+    }
+
+    pub fn queue_group_key_sync(
+        &self,
+        conv_id: ConversationId,
+        epoch: u64,
+        recipients: &[DeviceId],
+    ) -> BlinkResult<()> {
+        if recipients.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO pending_group_keys (recipient, conv_id, epoch) VALUES (?1, ?2, ?3)
+                     ON CONFLICT(recipient, conv_id) DO UPDATE SET epoch = MAX(pending_group_keys.epoch, excluded.epoch)",
+                )
+                .map_err(|e| BlinkError::Storage(e.to_string()))?;
+            for recipient in recipients {
+                stmt.execute(params![
+                    recipient.as_bytes().as_slice(),
+                    conv_id.as_bytes().as_slice(),
+                    epoch as i64,
+                ])
+                .map_err(|e| BlinkError::Storage(e.to_string()))?;
+            }
+        }
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn ack_group_key_sync(
+        &self,
+        recipient: DeviceId,
+        conv_id: ConversationId,
+        epoch: u64,
+    ) -> BlinkResult<()> {
+        self.conn
+            .lock()
+            .execute(
+                "DELETE FROM pending_group_keys WHERE recipient = ?1 AND conv_id = ?2 AND epoch <= ?3",
+                params![
+                    recipient.as_bytes().as_slice(),
+                    conv_id.as_bytes().as_slice(),
+                    epoch as i64,
+                ],
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn pending_group_keys_for(&self, peer: DeviceId) -> BlinkResult<Vec<(ConversationId, u64)>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT p.conv_id, p.epoch
+                 FROM pending_group_keys p
+                 JOIN conversation_members cm ON cm.conv_id = p.conv_id AND cm.device_id = p.recipient
+                 WHERE p.recipient = ?1
+                 ORDER BY p.epoch ASC",
+            )
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![peer.as_bytes().as_slice()], |row| {
+                let cid_b: Vec<u8> = row.get(0)?;
+                Ok((
+                    ConversationId::from_slice(&cid_b).unwrap_or(ConversationId([0u8; 32])),
+                    row.get::<_, i64>(1)? as u64,
+                ))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
             .map_err(|e| BlinkError::Storage(e.to_string()))
     }
 
@@ -1562,6 +1748,75 @@ mod tests {
             .unwrap();
         assert_eq!(hits.len(), 1);
 
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(tmp.with_extension("db-wal"));
+        let _ = std::fs::remove_file(tmp.with_extension("db-shm"));
+    }
+
+    #[test]
+    fn group_keys_retain_bounded_epochs_and_migrate_legacy_schema() {
+        let tmp = std::env::temp_dir().join(format!("blinkim_gkey_mig_{}.db", current_wall_ms()));
+        let storage_key = [11u8; 32];
+        let conv_id = ConversationId::new_group();
+
+        // Simulate legacy single-PK group_keys table
+        {
+            let conn = Connection::open(&tmp).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE conversations (
+                    conv_id BLOB PRIMARY KEY, conv_type INTEGER NOT NULL, title TEXT NOT NULL,
+                    current_epoch INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0,
+                    muted INTEGER NOT NULL DEFAULT 0, unread_count INTEGER NOT NULL DEFAULT 0,
+                    last_msg_hlc INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL
+                );
+                CREATE TABLE group_keys (
+                    conv_id BLOB PRIMARY KEY REFERENCES conversations(conv_id) ON DELETE CASCADE,
+                    epoch INTEGER NOT NULL,
+                    sealed_key TEXT NOT NULL
+                );",
+            )
+            .unwrap();
+        }
+
+        let store = BlinkStore::open_with_key(&tmp, storage_key).unwrap();
+        store
+            .upsert_conversation(&ConversationSummary {
+                conv_id,
+                conv_type: ConversationType::Group,
+                title: "Migrated Group".into(),
+                current_epoch: 1,
+                pinned: false,
+                muted: false,
+                unread_count: 0,
+                last_msg_hlc: HlcTimestamp::default(),
+                last_preview: None,
+                updated_at: 1,
+            })
+            .unwrap();
+
+        let total = (MAX_RETAINED_GROUP_EPOCHS as u64) + 3;
+        for ep in 1..=total {
+            store.save_group_key(conv_id, ep, &[ep as u8; 32]).unwrap();
+        }
+        let loaded = store.load_group_keys().unwrap();
+        assert_eq!(loaded.len(), MAX_RETAINED_GROUP_EPOCHS);
+        assert_eq!(loaded.first().unwrap().1, 4);
+        assert_eq!(loaded.last().unwrap().1, total);
+
+        let peer = DeviceId::from_ed25519_pub(&[5u8; 32]);
+        store
+            .add_conversation_member(conv_id, peer, MemberRole::Member, total)
+            .unwrap();
+        store.queue_group_key_sync(conv_id, total, &[peer]).unwrap();
+        assert!(store.has_pending_for(peer).unwrap());
+        assert_eq!(store.pending_group_keys_for(peer).unwrap(), vec![(conv_id, total)]);
+
+        // Removing the member automatically cancels pending group key sync via trigger.
+        store.remove_conversation_member(conv_id, peer).unwrap();
+        assert!(!store.has_pending_for(peer).unwrap());
+        assert!(store.pending_group_keys_for(peer).unwrap().is_empty());
+
+        drop(store);
         let _ = std::fs::remove_file(&tmp);
         let _ = std::fs::remove_file(tmp.with_extension("db-wal"));
         let _ = std::fs::remove_file(tmp.with_extension("db-shm"));

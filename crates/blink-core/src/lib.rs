@@ -10,6 +10,8 @@ use thiserror::Error;
 use uuid::Uuid;
 
 pub const PROTOCOL_VERSION: u16 = 1;
+/// Maximum number of historical group epoch keys retained per group (bounds memory & limits forward-secrecy window).
+pub const MAX_RETAINED_GROUP_EPOCHS: usize = 16;
 pub const MDNS_SERVICE_TYPE: &str = "_blinkim._udp.local.";
 pub const DEFAULT_AUTO_DOWNLOAD_LIMIT: u64 = 5 * 1024 * 1024; // 5 MiB
 pub const CLIPBOARD_INLINE_LIMIT: u64 = 10 * 1024 * 1024; // 10 MiB
@@ -696,6 +698,13 @@ pub enum ControlFrame {
         sender_id: DeviceId,
         target_id: DeviceId,
         #[serde(default)]
+        signature: Vec<u8>,
+    },
+    /// Appended at end to preserve bincode discriminants: request latest group epoch key from a member.
+    GroupKeySyncRequest {
+        conv_id: ConversationId,
+        sender_id: DeviceId,
+        have_epoch: u64,
         signature: Vec<u8>,
     },
 }
