@@ -447,6 +447,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
+    typealias FfiType = Int32
+    typealias SwiftType = Int32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int32, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
     typealias FfiType = UInt64
     typealias SwiftType = UInt64
@@ -550,9 +566,15 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func addReaction(msgId: Data, emoji: String) throws 
     
+    func addTotpFromUri(uri: String, issuerOverride: String?, accountOverride: String?, note: String) throws  -> FfiTotpCodeView
+    
+    func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: UInt8, digits: UInt8, period: UInt32, note: String) throws  -> FfiTotpCodeView
+    
     func autoClipboardSync()  -> Bool
     
     func cancelPairing(deviceId: Data) throws 
+    
+    func cancelSelfUpgrade(deviceId: Data) throws 
     
     func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool) throws 
     
@@ -561,6 +583,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func createGroup(title: String, memberIds: [Data]) throws  -> FfiConversationSummary
     
     func deleteConversation(convId: Data) throws 
+    
+    func deleteTotpEntry(id: Data) throws 
     
     func deviceName()  -> String
     
@@ -584,6 +608,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func listMessages(convId: Data, beforeHlc: UInt64?, limit: UInt32) throws  -> [FfiMessageView]
     
+    func listTotpCodes(nowSecs: UInt64)  -> [FfiTotpCodeView]
+    
     func localPort()  -> UInt16
     
     func markRead(convId: Data, upToHlc: UInt64) throws 
@@ -593,6 +619,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func onNetworkChanged() 
     
     func openDirectChat(peerDeviceId: Data) throws  -> FfiConversationSummary
+    
+    func previewTotpUri(uri: String, nowSecs: UInt64) throws  -> FfiTotpParsedPreview
     
     func pushClipboard(convId: Data) throws  -> FfiMessageView
     
@@ -606,7 +634,11 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func requestMessageDownload(msgId: Data) throws 
     
+    func requestSelfUpgrade(deviceId: Data) throws 
+    
     func requestSync(peerId: Data, convId: Data) throws 
+    
+    func respondSelfUpgrade(deviceId: Data, accept: Bool) throws 
     
     func rotateGroupKey(convId: Data) throws  -> UInt64
     
@@ -633,6 +665,12 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func startPairing(deviceId: Data) throws  -> String
     
     func subscribeEvents(listener: FfiBlinkEventListener) 
+    
+    func suppressClipboardSyncText(text: String) 
+    
+    func syncTotpVaultNow() 
+    
+    func updateTotpEntry(id: Data, issuer: String, account: String, note: String, pinned: Bool) throws  -> FfiTotpCodeView
     
     func writeClipboardText(text: String) throws 
     
@@ -705,6 +743,31 @@ open func addReaction(msgId: Data, emoji: String)throws  {try rustCallWithError(
 }
 }
     
+open func addTotpFromUri(uri: String, issuerOverride: String?, accountOverride: String?, note: String)throws  -> FfiTotpCodeView {
+    return try  FfiConverterTypeFfiTotpCodeView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_from_uri(self.uniffiClonePointer(),
+        FfiConverterString.lower(uri),
+        FfiConverterOptionString.lower(issuerOverride),
+        FfiConverterOptionString.lower(accountOverride),
+        FfiConverterString.lower(note),$0
+    )
+})
+}
+    
+open func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: UInt8, digits: UInt8, period: UInt32, note: String)throws  -> FfiTotpCodeView {
+    return try  FfiConverterTypeFfiTotpCodeView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(self.uniffiClonePointer(),
+        FfiConverterString.lower(issuer),
+        FfiConverterString.lower(account),
+        FfiConverterString.lower(secretBase32),
+        FfiConverterUInt8.lower(algorithm),
+        FfiConverterUInt8.lower(digits),
+        FfiConverterUInt32.lower(period),
+        FfiConverterString.lower(note),$0
+    )
+})
+}
+    
 open func autoClipboardSync() -> Bool {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(self.uniffiClonePointer(),$0
@@ -714,6 +777,13 @@ open func autoClipboardSync() -> Bool {
     
 open func cancelPairing(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing(self.uniffiClonePointer(),
+        FfiConverterData.lower(deviceId),$0
+    )
+}
+}
+    
+open func cancelSelfUpgrade(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
     )
 }
@@ -747,6 +817,13 @@ open func createGroup(title: String, memberIds: [Data])throws  -> FfiConversatio
 open func deleteConversation(convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_delete_conversation(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),$0
+    )
+}
+}
+    
+open func deleteTotpEntry(id: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_delete_totp_entry(self.uniffiClonePointer(),
+        FfiConverterData.lower(id),$0
     )
 }
 }
@@ -839,6 +916,14 @@ open func listMessages(convId: Data, beforeHlc: UInt64?, limit: UInt32)throws  -
 })
 }
     
+open func listTotpCodes(nowSecs: UInt64) -> [FfiTotpCodeView] {
+    return try!  FfiConverterSequenceTypeFfiTotpCodeView.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_list_totp_codes(self.uniffiClonePointer(),
+        FfiConverterUInt64.lower(nowSecs),$0
+    )
+})
+}
+    
 open func localPort() -> UInt16 {
     return try!  FfiConverterUInt16.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_local_port(self.uniffiClonePointer(),$0
@@ -871,6 +956,15 @@ open func openDirectChat(peerDeviceId: Data)throws  -> FfiConversationSummary {
     return try  FfiConverterTypeFfiConversationSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_open_direct_chat(self.uniffiClonePointer(),
         FfiConverterData.lower(peerDeviceId),$0
+    )
+})
+}
+    
+open func previewTotpUri(uri: String, nowSecs: UInt64)throws  -> FfiTotpParsedPreview {
+    return try  FfiConverterTypeFfiTotpParsedPreview.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_preview_totp_uri(self.uniffiClonePointer(),
+        FfiConverterString.lower(uri),
+        FfiConverterUInt64.lower(nowSecs),$0
     )
 })
 }
@@ -927,10 +1021,25 @@ open func requestMessageDownload(msgId: Data)throws  {try rustCallWithError(FfiC
 }
 }
     
+open func requestSelfUpgrade(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_request_self_upgrade(self.uniffiClonePointer(),
+        FfiConverterData.lower(deviceId),$0
+    )
+}
+}
+    
 open func requestSync(peerId: Data, convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(self.uniffiClonePointer(),
         FfiConverterData.lower(peerId),
         FfiConverterData.lower(convId),$0
+    )
+}
+}
+    
+open func respondSelfUpgrade(deviceId: Data, accept: Bool)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_respond_self_upgrade(self.uniffiClonePointer(),
+        FfiConverterData.lower(deviceId),
+        FfiConverterBool.lower(accept),$0
     )
 }
 }
@@ -1037,6 +1146,31 @@ open func subscribeEvents(listener: FfiBlinkEventListener) {try! rustCall() {
         FfiConverterCallbackInterfaceFfiBlinkEventListener.lower(listener),$0
     )
 }
+}
+    
+open func suppressClipboardSyncText(text: String) {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_suppress_clipboard_sync_text(self.uniffiClonePointer(),
+        FfiConverterString.lower(text),$0
+    )
+}
+}
+    
+open func syncTotpVaultNow() {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_sync_totp_vault_now(self.uniffiClonePointer(),$0
+    )
+}
+}
+    
+open func updateTotpEntry(id: Data, issuer: String, account: String, note: String, pinned: Bool)throws  -> FfiTotpCodeView {
+    return try  FfiConverterTypeFfiTotpCodeView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_update_totp_entry(self.uniffiClonePointer(),
+        FfiConverterData.lower(id),
+        FfiConverterString.lower(issuer),
+        FfiConverterString.lower(account),
+        FfiConverterString.lower(note),
+        FfiConverterBool.lower(pinned),$0
+    )
+})
 }
     
 open func writeClipboardText(text: String)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
@@ -1946,6 +2080,274 @@ public func FfiConverterTypeFfiSearchHit_lower(_ value: FfiSearchHit) -> RustBuf
     return FfiConverterTypeFfiSearchHit.lower(value)
 }
 
+
+public struct FfiTotpCodeView {
+    public var id: Data
+    public var issuer: String
+    public var account: String
+    public var note: String
+    public var algorithm: UInt8
+    public var digits: UInt8
+    public var period: UInt32
+    public var pinned: Bool
+    public var sortOrder: Int32
+    public var code: String
+    public var nextCode: String
+    public var remainingSecs: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: Data, issuer: String, account: String, note: String, algorithm: UInt8, digits: UInt8, period: UInt32, pinned: Bool, sortOrder: Int32, code: String, nextCode: String, remainingSecs: UInt32) {
+        self.id = id
+        self.issuer = issuer
+        self.account = account
+        self.note = note
+        self.algorithm = algorithm
+        self.digits = digits
+        self.period = period
+        self.pinned = pinned
+        self.sortOrder = sortOrder
+        self.code = code
+        self.nextCode = nextCode
+        self.remainingSecs = remainingSecs
+    }
+}
+
+
+
+extension FfiTotpCodeView: Equatable, Hashable {
+    public static func ==(lhs: FfiTotpCodeView, rhs: FfiTotpCodeView) -> Bool {
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.issuer != rhs.issuer {
+            return false
+        }
+        if lhs.account != rhs.account {
+            return false
+        }
+        if lhs.note != rhs.note {
+            return false
+        }
+        if lhs.algorithm != rhs.algorithm {
+            return false
+        }
+        if lhs.digits != rhs.digits {
+            return false
+        }
+        if lhs.period != rhs.period {
+            return false
+        }
+        if lhs.pinned != rhs.pinned {
+            return false
+        }
+        if lhs.sortOrder != rhs.sortOrder {
+            return false
+        }
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.nextCode != rhs.nextCode {
+            return false
+        }
+        if lhs.remainingSecs != rhs.remainingSecs {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(issuer)
+        hasher.combine(account)
+        hasher.combine(note)
+        hasher.combine(algorithm)
+        hasher.combine(digits)
+        hasher.combine(period)
+        hasher.combine(pinned)
+        hasher.combine(sortOrder)
+        hasher.combine(code)
+        hasher.combine(nextCode)
+        hasher.combine(remainingSecs)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiTotpCodeView: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiTotpCodeView {
+        return
+            try FfiTotpCodeView(
+                id: FfiConverterData.read(from: &buf), 
+                issuer: FfiConverterString.read(from: &buf), 
+                account: FfiConverterString.read(from: &buf), 
+                note: FfiConverterString.read(from: &buf), 
+                algorithm: FfiConverterUInt8.read(from: &buf), 
+                digits: FfiConverterUInt8.read(from: &buf), 
+                period: FfiConverterUInt32.read(from: &buf), 
+                pinned: FfiConverterBool.read(from: &buf), 
+                sortOrder: FfiConverterInt32.read(from: &buf), 
+                code: FfiConverterString.read(from: &buf), 
+                nextCode: FfiConverterString.read(from: &buf), 
+                remainingSecs: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiTotpCodeView, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.id, into: &buf)
+        FfiConverterString.write(value.issuer, into: &buf)
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterString.write(value.note, into: &buf)
+        FfiConverterUInt8.write(value.algorithm, into: &buf)
+        FfiConverterUInt8.write(value.digits, into: &buf)
+        FfiConverterUInt32.write(value.period, into: &buf)
+        FfiConverterBool.write(value.pinned, into: &buf)
+        FfiConverterInt32.write(value.sortOrder, into: &buf)
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterString.write(value.nextCode, into: &buf)
+        FfiConverterUInt32.write(value.remainingSecs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpCodeView_lift(_ buf: RustBuffer) throws -> FfiTotpCodeView {
+    return try FfiConverterTypeFfiTotpCodeView.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpCodeView_lower(_ value: FfiTotpCodeView) -> RustBuffer {
+    return FfiConverterTypeFfiTotpCodeView.lower(value)
+}
+
+
+public struct FfiTotpParsedPreview {
+    public var issuer: String
+    public var account: String
+    public var algorithm: UInt8
+    public var digits: UInt8
+    public var period: UInt32
+    public var currentCode: String
+    public var remainingSecs: UInt32
+    public var duplicateEntryId: Data?
+    public var duplicateLabel: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(issuer: String, account: String, algorithm: UInt8, digits: UInt8, period: UInt32, currentCode: String, remainingSecs: UInt32, duplicateEntryId: Data?, duplicateLabel: String?) {
+        self.issuer = issuer
+        self.account = account
+        self.algorithm = algorithm
+        self.digits = digits
+        self.period = period
+        self.currentCode = currentCode
+        self.remainingSecs = remainingSecs
+        self.duplicateEntryId = duplicateEntryId
+        self.duplicateLabel = duplicateLabel
+    }
+}
+
+
+
+extension FfiTotpParsedPreview: Equatable, Hashable {
+    public static func ==(lhs: FfiTotpParsedPreview, rhs: FfiTotpParsedPreview) -> Bool {
+        if lhs.issuer != rhs.issuer {
+            return false
+        }
+        if lhs.account != rhs.account {
+            return false
+        }
+        if lhs.algorithm != rhs.algorithm {
+            return false
+        }
+        if lhs.digits != rhs.digits {
+            return false
+        }
+        if lhs.period != rhs.period {
+            return false
+        }
+        if lhs.currentCode != rhs.currentCode {
+            return false
+        }
+        if lhs.remainingSecs != rhs.remainingSecs {
+            return false
+        }
+        if lhs.duplicateEntryId != rhs.duplicateEntryId {
+            return false
+        }
+        if lhs.duplicateLabel != rhs.duplicateLabel {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(issuer)
+        hasher.combine(account)
+        hasher.combine(algorithm)
+        hasher.combine(digits)
+        hasher.combine(period)
+        hasher.combine(currentCode)
+        hasher.combine(remainingSecs)
+        hasher.combine(duplicateEntryId)
+        hasher.combine(duplicateLabel)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiTotpParsedPreview: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiTotpParsedPreview {
+        return
+            try FfiTotpParsedPreview(
+                issuer: FfiConverterString.read(from: &buf), 
+                account: FfiConverterString.read(from: &buf), 
+                algorithm: FfiConverterUInt8.read(from: &buf), 
+                digits: FfiConverterUInt8.read(from: &buf), 
+                period: FfiConverterUInt32.read(from: &buf), 
+                currentCode: FfiConverterString.read(from: &buf), 
+                remainingSecs: FfiConverterUInt32.read(from: &buf), 
+                duplicateEntryId: FfiConverterOptionData.read(from: &buf), 
+                duplicateLabel: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiTotpParsedPreview, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.issuer, into: &buf)
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterUInt8.write(value.algorithm, into: &buf)
+        FfiConverterUInt8.write(value.digits, into: &buf)
+        FfiConverterUInt32.write(value.period, into: &buf)
+        FfiConverterString.write(value.currentCode, into: &buf)
+        FfiConverterUInt32.write(value.remainingSecs, into: &buf)
+        FfiConverterOptionData.write(value.duplicateEntryId, into: &buf)
+        FfiConverterOptionString.write(value.duplicateLabel, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpParsedPreview_lift(_ buf: RustBuffer) throws -> FfiTotpParsedPreview {
+    return try FfiConverterTypeFfiTotpParsedPreview.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpParsedPreview_lower(_ value: FfiTotpParsedPreview) -> RustBuffer {
+    return FfiConverterTypeFfiTotpParsedPreview.lower(value)
+}
+
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
@@ -2103,6 +2505,11 @@ public enum FfiBlinkEvent {
     )
     case typingIndicator(convId: Data, senderId: Data, isTyping: Bool
     )
+    case totpVaultUpdated
+    case selfUpgradeRequested(deviceId: Data, shortFingerprint: String
+    )
+    case selfUpgradeDeclined(deviceId: Data
+    )
 }
 
 
@@ -2153,6 +2560,14 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         )
         
         case 13: return .typingIndicator(convId: try FfiConverterData.read(from: &buf), senderId: try FfiConverterData.read(from: &buf), isTyping: try FfiConverterBool.read(from: &buf)
+        )
+        
+        case 14: return .totpVaultUpdated
+        
+        case 15: return .selfUpgradeRequested(deviceId: try FfiConverterData.read(from: &buf), shortFingerprint: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 16: return .selfUpgradeDeclined(deviceId: try FfiConverterData.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -2238,6 +2653,21 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
             FfiConverterData.write(convId, into: &buf)
             FfiConverterData.write(senderId, into: &buf)
             FfiConverterBool.write(isTyping, into: &buf)
+            
+        
+        case .totpVaultUpdated:
+            writeInt(&buf, Int32(14))
+        
+        
+        case let .selfUpgradeRequested(deviceId,shortFingerprint):
+            writeInt(&buf, Int32(15))
+            FfiConverterData.write(deviceId, into: &buf)
+            FfiConverterString.write(shortFingerprint, into: &buf)
+            
+        
+        case let .selfUpgradeDeclined(deviceId):
+            writeInt(&buf, Int32(16))
+            FfiConverterData.write(deviceId, into: &buf)
             
         }
     }
@@ -2865,6 +3295,31 @@ fileprivate struct FfiConverterSequenceTypeFfiSearchHit: FfiConverterRustBuffer 
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFfiTotpCodeView: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiTotpCodeView]
+
+    public static func write(_ value: [FfiTotpCodeView], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiTotpCodeView.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiTotpCodeView] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiTotpCodeView]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiTotpCodeView.read(from: &buf))
+        }
+        return seq
+    }
+}
+
 private enum InitializationResult {
     case ok
     case contractVersionMismatch
@@ -2883,10 +3338,19 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_add_reaction() != 65457) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_from_uri() != 25658) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_manual() != 28069) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync() != 5636) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing() != 7412) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade() != 6199) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing() != 33908) {
@@ -2899,6 +3363,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation() != 33305) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_totp_entry() != 35200) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599) {
@@ -2934,6 +3401,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_list_messages() != 60727) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_list_totp_codes() != 61528) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_local_port() != 65044) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2947,6 +3417,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_open_direct_chat() != 13613) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_preview_totp_uri() != 48998) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard() != 57702) {
@@ -2967,7 +3440,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_message_download() != 59518) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_self_upgrade() != 25359) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync() != 44089) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_self_upgrade() != 4751) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key() != 11847) {
@@ -3007,6 +3486,15 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_subscribe_events() != 7047) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_suppress_clipboard_sync_text() != 6327) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_sync_totp_vault_now() != 42095) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_update_totp_entry() != 33814) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_write_clipboard_text() != 13054) {

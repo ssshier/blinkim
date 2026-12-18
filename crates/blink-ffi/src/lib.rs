@@ -3,6 +3,7 @@
 
 use blink_core::{
     AppLifecycleState, BlinkEvent, ConversationId, DeviceId, HlcTimestamp, MessageId,
+    TotpAlgorithm, TotpCodeView, TotpParsedPreview,
 };
 use blink_sdk::{BlinkClient, BlinkConfig, BlinkEventListener, PlatformAdapters};
 use std::path::PathBuf;
@@ -119,6 +120,72 @@ pub enum FfiAppLifecycleState {
     Suspended,
 }
 
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiTotpCodeView {
+    pub id: Vec<u8>,
+    pub issuer: String,
+    pub account: String,
+    pub note: String,
+    pub algorithm: u8,
+    pub digits: u8,
+    pub period: u32,
+    pub pinned: bool,
+    pub sort_order: i32,
+    pub code: String,
+    pub next_code: String,
+    pub remaining_secs: u32,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiTotpParsedPreview {
+    pub issuer: String,
+    pub account: String,
+    pub algorithm: u8,
+    pub digits: u8,
+    pub period: u32,
+    pub current_code: String,
+    pub remaining_secs: u32,
+    pub duplicate_entry_id: Option<Vec<u8>>,
+    pub duplicate_label: Option<String>,
+}
+
+fn map_totp_code(v: TotpCodeView) -> FfiTotpCodeView {
+    FfiTotpCodeView {
+        id: v.id.to_vec(),
+        issuer: v.issuer,
+        account: v.account,
+        note: v.note,
+        algorithm: v.algorithm as u8,
+        digits: v.digits,
+        period: v.period,
+        pinned: v.pinned,
+        sort_order: v.sort_order,
+        code: v.code,
+        next_code: v.next_code,
+        remaining_secs: v.remaining_secs,
+    }
+}
+
+fn map_totp_preview(p: TotpParsedPreview) -> FfiTotpParsedPreview {
+    FfiTotpParsedPreview {
+        issuer: p.issuer,
+        account: p.account,
+        algorithm: p.algorithm as u8,
+        digits: p.digits,
+        period: p.period,
+        current_code: p.current_code,
+        remaining_secs: p.remaining_secs,
+        duplicate_entry_id: p.duplicate_entry_id.map(|id| id.to_vec()),
+        duplicate_label: p.duplicate_label,
+    }
+}
+
+fn parse_totp_id(bytes: &[u8]) -> Result<[u8; 16], FfiBlinkError> {
+    bytes.try_into().map_err(|_| FfiBlinkError::Failure {
+        reason: "invalid TOTP entry id length".to_string(),
+    })
+}
+
 #[derive(Clone, Debug, uniffi::Enum)]
 pub enum FfiBlinkEvent {
     DeviceOffline {
@@ -171,6 +238,14 @@ pub enum FfiBlinkEvent {
         conv_id: Vec<u8>,
         sender_id: Vec<u8>,
         is_typing: bool,
+    },
+    TotpVaultUpdated,
+    SelfUpgradeRequested {
+        device_id: Vec<u8>,
+        short_fingerprint: String,
+    },
+    SelfUpgradeDeclined {
+        device_id: Vec<u8>,
     },
 }
 
@@ -461,6 +536,14 @@ impl BlinkEventListener for ListenerBridge {
                 sender_id: sender_id.as_bytes().to_vec(),
                 is_typing,
             },
+            BlinkEvent::TotpVaultUpdated => FfiBlinkEvent::TotpVaultUpdated,
+            BlinkEvent::SelfUpgradeRequested { device_id } => FfiBlinkEvent::SelfUpgradeRequested {
+                device_id: device_id.as_bytes().to_vec(),
+                short_fingerprint: device_id.short_fingerprint(),
+            },
+            BlinkEvent::SelfUpgradeDeclined { device_id } => FfiBlinkEvent::SelfUpgradeDeclined {
+                device_id: device_id.as_bytes().to_vec(),
+            },
             BlinkEvent::DeviceRemoved(_)
             | BlinkEvent::ConversationDeleted(_) => return,
         };
@@ -568,6 +651,28 @@ impl FfiBlinkClient {
     ) -> Result<(), FfiBlinkError> {
         self.inner
             .confirm_pairing(DeviceId::from_slice(&device_id)?, &pin, mark_as_self)?;
+        Ok(())
+    }
+
+    pub fn request_self_upgrade(&self, device_id: Vec<u8>) -> Result<(), FfiBlinkError> {
+        self.inner
+            .request_self_upgrade(DeviceId::from_slice(&device_id)?)?;
+        Ok(())
+    }
+
+    pub fn respond_self_upgrade(
+        &self,
+        device_id: Vec<u8>,
+        accept: bool,
+    ) -> Result<(), FfiBlinkError> {
+        self.inner
+            .respond_self_upgrade(DeviceId::from_slice(&device_id)?, accept)?;
+        Ok(())
+    }
+
+    pub fn cancel_self_upgrade(&self, device_id: Vec<u8>) -> Result<(), FfiBlinkError> {
+        self.inner
+            .cancel_self_upgrade(DeviceId::from_slice(&device_id)?);
         Ok(())
     }
 
@@ -856,6 +961,87 @@ impl FfiBlinkClient {
         self.inner
             .send_typing(ConversationId::from_slice(&conv_id)?, is_typing)?;
         Ok(())
+    }
+
+    pub fn suppress_clipboard_sync_text(&self, text: String) {
+        self.inner.suppress_clipboard_sync_text(&text);
+    }
+
+    pub fn preview_totp_uri(
+        &self,
+        uri: String,
+        now_secs: u64,
+    ) -> Result<FfiTotpParsedPreview, FfiBlinkError> {
+        let preview = self.inner.preview_totp_uri(&uri, now_secs)?;
+        Ok(map_totp_preview(preview))
+    }
+
+    pub fn add_totp_from_uri(
+        &self,
+        uri: String,
+        issuer_override: Option<String>,
+        account_override: Option<String>,
+        note: String,
+    ) -> Result<FfiTotpCodeView, FfiBlinkError> {
+        let view = self
+            .inner
+            .add_totp_from_uri(&uri, issuer_override, account_override, note)?;
+        Ok(map_totp_code(view))
+    }
+
+    pub fn add_totp_manual(
+        &self,
+        issuer: String,
+        account: String,
+        secret_base32: String,
+        algorithm: u8,
+        digits: u8,
+        period: u32,
+        note: String,
+    ) -> Result<FfiTotpCodeView, FfiBlinkError> {
+        let view = self.inner.add_totp_manual(
+            issuer,
+            account,
+            secret_base32,
+            TotpAlgorithm::from_u8(algorithm),
+            digits,
+            period,
+            note,
+        )?;
+        Ok(map_totp_code(view))
+    }
+
+    pub fn update_totp_entry(
+        &self,
+        id: Vec<u8>,
+        issuer: String,
+        account: String,
+        note: String,
+        pinned: bool,
+    ) -> Result<FfiTotpCodeView, FfiBlinkError> {
+        let entry_id = parse_totp_id(&id)?;
+        let view = self
+            .inner
+            .update_totp_entry(entry_id, issuer, account, note, pinned)?;
+        Ok(map_totp_code(view))
+    }
+
+    pub fn delete_totp_entry(&self, id: Vec<u8>) -> Result<(), FfiBlinkError> {
+        let entry_id = parse_totp_id(&id)?;
+        self.inner.delete_totp_entry(entry_id)?;
+        Ok(())
+    }
+
+    pub fn list_totp_codes(&self, now_secs: u64) -> Vec<FfiTotpCodeView> {
+        self.inner
+            .list_totp_codes(now_secs)
+            .into_iter()
+            .map(map_totp_code)
+            .collect()
+    }
+
+    pub fn sync_totp_vault_now(&self) {
+        self.inner.sync_totp_vault_now();
     }
 
     pub fn subscribe_events(&self, listener: Box<dyn FfiBlinkEventListener>) {

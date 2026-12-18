@@ -49,92 +49,104 @@ pub(crate) enum BlinkIcon {
     Download = 13,
     /// Lucide `ellipsis`
     Ellipsis = 14,
+    /// Lucide `eye`
+    Eye = 15,
+    /// Lucide `eye-off`
+    EyeOff = 16,
     /// Lucide `file`
-    File = 15,
+    File = 17,
     /// Lucide `file-archive`
-    FileArchive = 16,
+    FileArchive = 18,
     /// Lucide `file-code`
-    FileCode = 17,
+    FileCode = 19,
     /// Lucide `file-text`
-    FileText = 18,
+    FileText = 20,
+    /// Lucide `flashlight`
+    Flashlight = 21,
+    /// Lucide `flashlight-off`
+    FlashlightOff = 22,
     /// Lucide `folder`
-    Folder = 19,
+    Folder = 23,
     /// Lucide `folder-open`
-    FolderOpen = 20,
+    FolderOpen = 24,
     /// Lucide `forward`
-    Forward = 21,
+    Forward = 25,
     /// Lucide `globe`
-    Globe = 22,
+    Globe = 26,
     /// Lucide `heart`
-    Heart = 23,
+    Heart = 27,
     /// Lucide `image`
-    Image = 24,
+    Image = 28,
     /// Lucide `key-round`
-    KeyRound = 25,
+    KeyRound = 29,
     /// Lucide `laptop`
-    Laptop = 26,
+    Laptop = 30,
+    /// Lucide `layout-grid`
+    LayoutGrid = 31,
     /// Lucide `link`
-    Link = 27,
+    Link = 32,
     /// Lucide `loader-circle`
-    LoaderCircle = 28,
+    LoaderCircle = 33,
     /// Lucide `lock`
-    Lock = 29,
+    Lock = 34,
     /// Lucide `message-square`
-    MessageSquare = 30,
+    MessageSquare = 35,
     /// Lucide `minus`
-    Minus = 31,
+    Minus = 36,
     /// Lucide `monitor`
-    Monitor = 32,
+    Monitor = 37,
     /// Lucide `monitor-smartphone`
-    MonitorSmartphone = 33,
+    MonitorSmartphone = 38,
     /// Lucide `moon`
-    Moon = 34,
+    Moon = 39,
     /// Lucide `panel-right`
-    PanelRight = 35,
+    PanelRight = 40,
     /// Lucide `paperclip`
-    Paperclip = 36,
+    Paperclip = 41,
     /// Lucide `pin`
-    Pin = 37,
+    Pin = 42,
     /// Lucide `plus`
-    Plus = 38,
+    Plus = 43,
     /// Lucide `refresh-cw`
-    RefreshCw = 39,
+    RefreshCw = 44,
     /// Lucide `reply`
-    Reply = 40,
+    Reply = 45,
+    /// Lucide `scan-qr-code`
+    ScanQrCode = 46,
     /// Lucide `search`
-    Search = 41,
+    Search = 47,
     /// Lucide `settings`
-    Settings = 42,
+    Settings = 48,
     /// Lucide `shield`
-    Shield = 43,
+    Shield = 49,
     /// Lucide `shield-check`
-    ShieldCheck = 44,
+    ShieldCheck = 50,
     /// Lucide `smartphone`
-    Smartphone = 45,
+    Smartphone = 51,
     /// Lucide `square`
-    Square = 46,
+    Square = 52,
     /// Lucide `square-check`
-    SquareCheck = 47,
+    SquareCheck = 53,
     /// Lucide `square-pen`
-    SquarePen = 48,
+    SquarePen = 54,
     /// Lucide `sun`
-    Sun = 49,
+    Sun = 55,
     /// Lucide `sun-moon`
-    SunMoon = 50,
+    SunMoon = 56,
     /// Lucide `text-select`
-    TextSelect = 51,
+    TextSelect = 57,
     /// Lucide `trash-2`
-    Trash2 = 52,
+    Trash2 = 58,
     /// Lucide `user`
-    User = 53,
+    User = 59,
     /// Lucide `user-plus`
-    UserPlus = 54,
+    UserPlus = 60,
     /// Lucide `users`
-    Users = 55,
+    Users = 61,
     /// Lucide `wifi`
-    Wifi = 56,
+    Wifi = 62,
     /// Lucide `x`
-    X = 57,
+    X = 63,
 }
 
 #[derive(Clone, Copy)]
@@ -170,10 +182,14 @@ impl BlinkIcon {
         BlinkIcon::Copy,
         BlinkIcon::Download,
         BlinkIcon::Ellipsis,
+        BlinkIcon::Eye,
+        BlinkIcon::EyeOff,
         BlinkIcon::File,
         BlinkIcon::FileArchive,
         BlinkIcon::FileCode,
         BlinkIcon::FileText,
+        BlinkIcon::Flashlight,
+        BlinkIcon::FlashlightOff,
         BlinkIcon::Folder,
         BlinkIcon::FolderOpen,
         BlinkIcon::Forward,
@@ -182,6 +198,7 @@ impl BlinkIcon {
         BlinkIcon::Image,
         BlinkIcon::KeyRound,
         BlinkIcon::Laptop,
+        BlinkIcon::LayoutGrid,
         BlinkIcon::Link,
         BlinkIcon::LoaderCircle,
         BlinkIcon::Lock,
@@ -196,6 +213,7 @@ impl BlinkIcon {
         BlinkIcon::Plus,
         BlinkIcon::RefreshCw,
         BlinkIcon::Reply,
+        BlinkIcon::ScanQrCode,
         BlinkIcon::Search,
         BlinkIcon::Settings,
         BlinkIcon::Shield,
@@ -491,6 +509,49 @@ impl BlinkIcon {
                     Z,
                 ] },
             ],
+            BlinkIcon::Eye => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(2.062, 12.348),
+                    C(1.9787, 12.1235, 1.9787, 11.8765, 2.062, 11.652),
+                    C(3.722, 7.6269, 7.646, 5.0006, 12.0, 5.0006),
+                    C(16.354, 5.0006, 20.278, 7.6269, 21.938, 11.652),
+                    C(22.0213, 11.8765, 22.0213, 12.1235, 21.938, 12.348),
+                    C(20.278, 16.3731, 16.354, 18.9994, 12.0, 18.9994),
+                    C(7.646, 18.9994, 3.722, 16.3731, 2.062, 12.348),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(15.0, 12.0),
+                    C(15.0, 13.6569, 13.6569, 15.0, 12.0, 15.0),
+                    C(10.3431, 15.0, 9.0, 13.6569, 9.0, 12.0),
+                    C(9.0, 10.3431, 10.3431, 9.0, 12.0, 9.0),
+                    C(13.6569, 9.0, 15.0, 10.3431, 15.0, 12.0),
+                    Z,
+                ] },
+            ],
+            BlinkIcon::EyeOff => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(10.733, 5.076),
+                    C(15.5201, 4.5055, 20.1012, 7.1936, 21.938, 11.651),
+                    C(22.0213, 11.8755, 22.0213, 12.1225, 21.938, 12.347),
+                    C(21.5705, 13.238, 21.0848, 14.0755, 20.494, 14.837),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(14.084, 14.158),
+                    C(12.9069, 15.2949, 11.0357, 15.2787, 9.8785, 14.1215),
+                    C(8.7213, 12.9643, 8.7051, 11.0931, 9.842, 9.916),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(17.479, 17.499),
+                    C(14.7949, 19.0889, 11.5525, 19.4345, 8.5936, 18.4459),
+                    C(5.6348, 17.4573, 3.2513, 15.2321, 2.062, 12.348),
+                    C(1.9787, 12.1235, 1.9787, 11.8765, 2.062, 11.652),
+                    C(2.9486, 9.5019, 4.5087, 7.6972, 6.508, 6.509),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(2.0, 2.0),
+                    L(22.0, 22.0),
+                ] },
+            ],
             BlinkIcon::File => &[
                 Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
                     M(6.0, 22.0),
@@ -614,6 +675,55 @@ impl BlinkIcon {
                 Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
                     M(16.0, 17.0),
                     L(8.0, 17.0),
+                ] },
+            ],
+            BlinkIcon::Flashlight => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(18.0, 6.0),
+                    C(18.0, 8.0, 16.0, 8.0, 16.0, 10.0),
+                    L(16.0, 20.0),
+                    C(16.0, 21.1046, 15.1046, 22.0, 14.0, 22.0),
+                    L(10.0, 22.0),
+                    C(8.8954, 22.0, 8.0, 21.1046, 8.0, 20.0),
+                    L(8.0, 10.0),
+                    C(8.0, 8.0, 6.0, 8.0, 6.0, 6.0),
+                    L(6.0, 2.0),
+                    L(18.0, 2.0),
+                    Z,
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(6.0, 6.0),
+                    L(18.0, 6.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(12.0, 12.0),
+                    L(12.0, 12.0),
+                ] },
+            ],
+            BlinkIcon::FlashlightOff => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(16.0, 16.0),
+                    L(16.0, 20.0),
+                    C(16.0, 21.1046, 15.1046, 22.0, 14.0, 22.0),
+                    L(10.0, 22.0),
+                    C(8.8954, 22.0, 8.0, 21.1046, 8.0, 20.0),
+                    L(8.0, 10.0),
+                    C(8.0, 8.0, 6.0, 8.0, 6.0, 6.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(7.0, 2.0),
+                    L(18.0, 2.0),
+                    L(18.0, 6.0),
+                    C(18.0, 8.0, 16.0, 8.0, 16.0, 10.0),
+                    L(16.0, 11.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(11.0, 6.0),
+                    L(18.0, 6.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(2.0, 2.0),
+                    L(22.0, 22.0),
                 ] },
             ],
             BlinkIcon::Folder => &[
@@ -786,6 +896,56 @@ impl BlinkIcon {
                 Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
                     M(20.054, 15.987),
                     L(3.946, 15.987),
+                ] },
+            ],
+            BlinkIcon::LayoutGrid => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(4.0, 3.0),
+                    L(9.0, 3.0),
+                    C(9.5523, 3.0, 10.0, 3.4477, 10.0, 4.0),
+                    L(10.0, 9.0),
+                    C(10.0, 9.5523, 9.5523, 10.0, 9.0, 10.0),
+                    L(4.0, 10.0),
+                    C(3.4477, 10.0, 3.0, 9.5523, 3.0, 9.0),
+                    L(3.0, 4.0),
+                    C(3.0, 3.4477, 3.4477, 3.0, 4.0, 3.0),
+                    Z,
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(15.0, 3.0),
+                    L(20.0, 3.0),
+                    C(20.5523, 3.0, 21.0, 3.4477, 21.0, 4.0),
+                    L(21.0, 9.0),
+                    C(21.0, 9.5523, 20.5523, 10.0, 20.0, 10.0),
+                    L(15.0, 10.0),
+                    C(14.4477, 10.0, 14.0, 9.5523, 14.0, 9.0),
+                    L(14.0, 4.0),
+                    C(14.0, 3.4477, 14.4477, 3.0, 15.0, 3.0),
+                    Z,
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(15.0, 14.0),
+                    L(20.0, 14.0),
+                    C(20.5523, 14.0, 21.0, 14.4477, 21.0, 15.0),
+                    L(21.0, 20.0),
+                    C(21.0, 20.5523, 20.5523, 21.0, 20.0, 21.0),
+                    L(15.0, 21.0),
+                    C(14.4477, 21.0, 14.0, 20.5523, 14.0, 20.0),
+                    L(14.0, 15.0),
+                    C(14.0, 14.4477, 14.4477, 14.0, 15.0, 14.0),
+                    Z,
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(4.0, 14.0),
+                    L(9.0, 14.0),
+                    C(9.5523, 14.0, 10.0, 14.4477, 10.0, 15.0),
+                    L(10.0, 20.0),
+                    C(10.0, 20.5523, 9.5523, 21.0, 9.0, 21.0),
+                    L(4.0, 21.0),
+                    C(3.4477, 21.0, 3.0, 20.5523, 3.0, 20.0),
+                    L(3.0, 15.0),
+                    C(3.0, 14.4477, 3.4477, 14.0, 4.0, 14.0),
+                    Z,
                 ] },
             ],
             BlinkIcon::Link => &[
@@ -1035,6 +1195,58 @@ impl BlinkIcon {
                     M(9.0, 17.0),
                     L(4.0, 12.0),
                     L(9.0, 7.0),
+                ] },
+            ],
+            BlinkIcon::ScanQrCode => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(17.0, 12.0),
+                    L(17.0, 16.0),
+                    C(17.0, 16.5523, 16.5523, 17.0, 16.0, 17.0),
+                    L(12.0, 17.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(17.0, 3.0),
+                    L(19.0, 3.0),
+                    C(20.1046, 3.0, 21.0, 3.8954, 21.0, 5.0),
+                    L(21.0, 7.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(17.0, 8.0),
+                    L(17.0, 7.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(21.0, 17.0),
+                    L(21.0, 19.0),
+                    C(21.0, 20.1046, 20.1046, 21.0, 19.0, 21.0),
+                    L(17.0, 21.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(3.0, 7.0),
+                    L(3.0, 5.0),
+                    C(3.0, 3.8954, 3.8954, 3.0, 5.0, 3.0),
+                    L(7.0, 3.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(7.0, 17.0),
+                    L(7.01, 17.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(7.0, 21.0),
+                    L(5.0, 21.0),
+                    C(3.8954, 21.0, 3.0, 20.1046, 3.0, 19.0),
+                    L(3.0, 17.0),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(8.0, 7.0),
+                    L(11.0, 7.0),
+                    C(11.5523, 7.0, 12.0, 7.4477, 12.0, 8.0),
+                    L(12.0, 11.0),
+                    C(12.0, 11.5523, 11.5523, 12.0, 11.0, 12.0),
+                    L(8.0, 12.0),
+                    C(7.4477, 12.0, 7.0, 11.5523, 7.0, 11.0),
+                    L(7.0, 8.0),
+                    C(7.0, 7.4477, 7.4477, 7.0, 8.0, 7.0),
+                    Z,
                 ] },
             ],
             BlinkIcon::Search => &[

@@ -363,6 +363,57 @@ object BlinkIcons {
         }
     }
 
+    /** Lucide `eye` */
+    val Eye: ImageVector by lazy {
+        icon(name = "Eye") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(2.062f, 12.348f)
+                curveTo(1.9787f, 12.1235f, 1.9787f, 11.8765f, 2.062f, 11.652f)
+                curveTo(3.722f, 7.6269f, 7.646f, 5.0006f, 12.0f, 5.0006f)
+                curveTo(16.354f, 5.0006f, 20.278f, 7.6269f, 21.938f, 11.652f)
+                curveTo(22.0213f, 11.8765f, 22.0213f, 12.1235f, 21.938f, 12.348f)
+                curveTo(20.278f, 16.3731f, 16.354f, 18.9994f, 12.0f, 18.9994f)
+                curveTo(7.646f, 18.9994f, 3.722f, 16.3731f, 2.062f, 12.348f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15.0f, 12.0f)
+                curveTo(15.0f, 13.6569f, 13.6569f, 15.0f, 12.0f, 15.0f)
+                curveTo(10.3431f, 15.0f, 9.0f, 13.6569f, 9.0f, 12.0f)
+                curveTo(9.0f, 10.3431f, 10.3431f, 9.0f, 12.0f, 9.0f)
+                curveTo(13.6569f, 9.0f, 15.0f, 10.3431f, 15.0f, 12.0f)
+                close()
+            }
+        }
+    }
+
+    /** Lucide `eye-off` */
+    val EyeOff: ImageVector by lazy {
+        icon(name = "EyeOff") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(10.733f, 5.076f)
+                curveTo(15.5201f, 4.5055f, 20.1012f, 7.1936f, 21.938f, 11.651f)
+                curveTo(22.0213f, 11.8755f, 22.0213f, 12.1225f, 21.938f, 12.347f)
+                curveTo(21.5705f, 13.238f, 21.0848f, 14.0755f, 20.494f, 14.837f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(14.084f, 14.158f)
+                curveTo(12.9069f, 15.2949f, 11.0357f, 15.2787f, 9.8785f, 14.1215f)
+                curveTo(8.7213f, 12.9643f, 8.7051f, 11.0931f, 9.842f, 9.916f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(17.479f, 17.499f)
+                curveTo(14.7949f, 19.0889f, 11.5525f, 19.4345f, 8.5936f, 18.4459f)
+                curveTo(5.6348f, 17.4573f, 3.2513f, 15.2321f, 2.062f, 12.348f)
+                curveTo(1.9787f, 12.1235f, 1.9787f, 11.8765f, 2.062f, 11.652f)
+                curveTo(2.9486f, 9.5019f, 4.5087f, 7.6972f, 6.508f, 6.509f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(2.0f, 2.0f)
+                lineTo(22.0f, 22.0f)
+            }
+        }
+    }
+
     /** Lucide `file` */
     val File: ImageVector by lazy {
         icon(name = "File") {
@@ -500,6 +551,63 @@ object BlinkIcons {
             path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
                 moveTo(16.0f, 17.0f)
                 lineTo(8.0f, 17.0f)
+            }
+        }
+    }
+
+    /** Lucide `flashlight` */
+    val Flashlight: ImageVector by lazy {
+        icon(name = "Flashlight") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(18.0f, 6.0f)
+                curveTo(18.0f, 8.0f, 16.0f, 8.0f, 16.0f, 10.0f)
+                lineTo(16.0f, 20.0f)
+                curveTo(16.0f, 21.1046f, 15.1046f, 22.0f, 14.0f, 22.0f)
+                lineTo(10.0f, 22.0f)
+                curveTo(8.8954f, 22.0f, 8.0f, 21.1046f, 8.0f, 20.0f)
+                lineTo(8.0f, 10.0f)
+                curveTo(8.0f, 8.0f, 6.0f, 8.0f, 6.0f, 6.0f)
+                lineTo(6.0f, 2.0f)
+                lineTo(18.0f, 2.0f)
+                close()
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6.0f, 6.0f)
+                lineTo(18.0f, 6.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12.0f, 12.0f)
+                lineTo(12.0f, 12.0f)
+            }
+        }
+    }
+
+    /** Lucide `flashlight-off` */
+    val FlashlightOff: ImageVector by lazy {
+        icon(name = "FlashlightOff") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(16.0f, 16.0f)
+                lineTo(16.0f, 20.0f)
+                curveTo(16.0f, 21.1046f, 15.1046f, 22.0f, 14.0f, 22.0f)
+                lineTo(10.0f, 22.0f)
+                curveTo(8.8954f, 22.0f, 8.0f, 21.1046f, 8.0f, 20.0f)
+                lineTo(8.0f, 10.0f)
+                curveTo(8.0f, 8.0f, 6.0f, 8.0f, 6.0f, 6.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7.0f, 2.0f)
+                lineTo(18.0f, 2.0f)
+                lineTo(18.0f, 6.0f)
+                curveTo(18.0f, 8.0f, 16.0f, 8.0f, 16.0f, 10.0f)
+                lineTo(16.0f, 11.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(11.0f, 6.0f)
+                lineTo(18.0f, 6.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(2.0f, 2.0f)
+                lineTo(22.0f, 22.0f)
             }
         }
     }
@@ -704,6 +812,60 @@ object BlinkIcons {
             path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
                 moveTo(20.054f, 15.987f)
                 lineTo(3.946f, 15.987f)
+            }
+        }
+    }
+
+    /** Lucide `layout-grid` */
+    val LayoutGrid: ImageVector by lazy {
+        icon(name = "LayoutGrid") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4.0f, 3.0f)
+                lineTo(9.0f, 3.0f)
+                curveTo(9.5523f, 3.0f, 10.0f, 3.4477f, 10.0f, 4.0f)
+                lineTo(10.0f, 9.0f)
+                curveTo(10.0f, 9.5523f, 9.5523f, 10.0f, 9.0f, 10.0f)
+                lineTo(4.0f, 10.0f)
+                curveTo(3.4477f, 10.0f, 3.0f, 9.5523f, 3.0f, 9.0f)
+                lineTo(3.0f, 4.0f)
+                curveTo(3.0f, 3.4477f, 3.4477f, 3.0f, 4.0f, 3.0f)
+                close()
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15.0f, 3.0f)
+                lineTo(20.0f, 3.0f)
+                curveTo(20.5523f, 3.0f, 21.0f, 3.4477f, 21.0f, 4.0f)
+                lineTo(21.0f, 9.0f)
+                curveTo(21.0f, 9.5523f, 20.5523f, 10.0f, 20.0f, 10.0f)
+                lineTo(15.0f, 10.0f)
+                curveTo(14.4477f, 10.0f, 14.0f, 9.5523f, 14.0f, 9.0f)
+                lineTo(14.0f, 4.0f)
+                curveTo(14.0f, 3.4477f, 14.4477f, 3.0f, 15.0f, 3.0f)
+                close()
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15.0f, 14.0f)
+                lineTo(20.0f, 14.0f)
+                curveTo(20.5523f, 14.0f, 21.0f, 14.4477f, 21.0f, 15.0f)
+                lineTo(21.0f, 20.0f)
+                curveTo(21.0f, 20.5523f, 20.5523f, 21.0f, 20.0f, 21.0f)
+                lineTo(15.0f, 21.0f)
+                curveTo(14.4477f, 21.0f, 14.0f, 20.5523f, 14.0f, 20.0f)
+                lineTo(14.0f, 15.0f)
+                curveTo(14.0f, 14.4477f, 14.4477f, 14.0f, 15.0f, 14.0f)
+                close()
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4.0f, 14.0f)
+                lineTo(9.0f, 14.0f)
+                curveTo(9.5523f, 14.0f, 10.0f, 14.4477f, 10.0f, 15.0f)
+                lineTo(10.0f, 20.0f)
+                curveTo(10.0f, 20.5523f, 9.5523f, 21.0f, 9.0f, 21.0f)
+                lineTo(4.0f, 21.0f)
+                curveTo(3.4477f, 21.0f, 3.0f, 20.5523f, 3.0f, 20.0f)
+                lineTo(3.0f, 15.0f)
+                curveTo(3.0f, 14.4477f, 3.4477f, 14.0f, 4.0f, 14.0f)
+                close()
             }
         }
     }
@@ -1009,6 +1171,62 @@ object BlinkIcons {
                 moveTo(9.0f, 17.0f)
                 lineTo(4.0f, 12.0f)
                 lineTo(9.0f, 7.0f)
+            }
+        }
+    }
+
+    /** Lucide `scan-qr-code` */
+    val ScanQrCode: ImageVector by lazy {
+        icon(name = "ScanQrCode") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(17.0f, 12.0f)
+                lineTo(17.0f, 16.0f)
+                curveTo(17.0f, 16.5523f, 16.5523f, 17.0f, 16.0f, 17.0f)
+                lineTo(12.0f, 17.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(17.0f, 3.0f)
+                lineTo(19.0f, 3.0f)
+                curveTo(20.1046f, 3.0f, 21.0f, 3.8954f, 21.0f, 5.0f)
+                lineTo(21.0f, 7.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(17.0f, 8.0f)
+                lineTo(17.0f, 7.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(21.0f, 17.0f)
+                lineTo(21.0f, 19.0f)
+                curveTo(21.0f, 20.1046f, 20.1046f, 21.0f, 19.0f, 21.0f)
+                lineTo(17.0f, 21.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3.0f, 7.0f)
+                lineTo(3.0f, 5.0f)
+                curveTo(3.0f, 3.8954f, 3.8954f, 3.0f, 5.0f, 3.0f)
+                lineTo(7.0f, 3.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7.0f, 17.0f)
+                lineTo(7.01f, 17.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7.0f, 21.0f)
+                lineTo(5.0f, 21.0f)
+                curveTo(3.8954f, 21.0f, 3.0f, 20.1046f, 3.0f, 19.0f)
+                lineTo(3.0f, 17.0f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8.0f, 7.0f)
+                lineTo(11.0f, 7.0f)
+                curveTo(11.5523f, 7.0f, 12.0f, 7.4477f, 12.0f, 8.0f)
+                lineTo(12.0f, 11.0f)
+                curveTo(12.0f, 11.5523f, 11.5523f, 12.0f, 11.0f, 12.0f)
+                lineTo(8.0f, 12.0f)
+                curveTo(7.4477f, 12.0f, 7.0f, 11.5523f, 7.0f, 11.0f)
+                lineTo(7.0f, 8.0f)
+                curveTo(7.0f, 7.4477f, 7.4477f, 7.0f, 8.0f, 7.0f)
+                close()
             }
         }
     }

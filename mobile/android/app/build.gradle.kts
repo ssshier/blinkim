@@ -69,6 +69,19 @@ dependencies {
     // JNA runtime required by UniFFI Kotlin bindings
     implementation("net.java.dev.jna:jna:5.14.0@aar")
 
+    // CameraX + MLKit offline barcode scanning for TOTP QR code onboarding
+    val cameraXVersion = "1.4.2"
+    implementation("androidx.camera:camera-core:$cameraXVersion")
+    implementation("androidx.camera:camera-camera2:$cameraXVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
+    implementation("androidx.camera:camera-view:$cameraXVersion")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    constraints {
+        // Align with androidx.test.ext:junit 1.2.1 / espresso 3.7.0 (CameraX 1.4.2 pulls 1.1.0).
+        implementation("androidx.concurrent:concurrent-futures:1.2.0")
+        implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
+    }
+
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

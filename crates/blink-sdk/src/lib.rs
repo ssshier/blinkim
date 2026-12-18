@@ -3,6 +3,8 @@
 //! BLAKE3 chunked file transfer with bounded concurrency & bitmap resume, signed control frames,
 //! two-way SPAKE2 device pairing, and anti-loop background clipboard sync.
 
+mod totp;
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use blink_clipboard::SystemClipboard;
 use blink_clipboard::{prepare_clipboard_payload, ClipboardAntiLoopGuard, PreparedClipboard};
@@ -27,7 +29,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::{Duration, Instant};
 use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
 use tokio::sync::{broadcast, mpsc, Semaphore};
@@ -289,6 +291,45 @@ fn pairing_proof(key: &[u8; 32], initiator: bool, self_cluster: bool) -> blake3:
     mac.finalize()
 }
 
+const SELF_UPGRADE_REQ_DOMAIN: &[u8] = b"blinkim.self_upgrade.req.v1";
+const SELF_UPGRADE_RESP_DOMAIN: &[u8] = b"blinkim.self_upgrade.resp.v1";
+
+struct PendingSelfUpgrade {
+    started: Instant,
+    nonce: [u8; 16],
+    outgoing: bool,
+}
+
+fn generate_self_upgrade_nonce() -> [u8; 16] {
+    let mut nonce = [0u8; 16];
+    nonce.copy_from_slice(&FileChunkCipher::generate_file_key()[..16]);
+    nonce
+}
+
+fn self_upgrade_req_bytes(from: DeviceId, to: DeviceId, nonce: &[u8; 16]) -> Vec<u8> {
+    let mut buf = Vec::with_capacity(SELF_UPGRADE_REQ_DOMAIN.len() + 32 + 32 + 16);
+    buf.extend_from_slice(SELF_UPGRADE_REQ_DOMAIN);
+    buf.extend_from_slice(from.as_bytes());
+    buf.extend_from_slice(to.as_bytes());
+    buf.extend_from_slice(nonce);
+    buf
+}
+
+fn self_upgrade_resp_bytes(
+    from: DeviceId,
+    to: DeviceId,
+    nonce: &[u8; 16],
+    accepted: bool,
+) -> Vec<u8> {
+    let mut buf = Vec::with_capacity(SELF_UPGRADE_RESP_DOMAIN.len() + 32 + 32 + 16 + 1);
+    buf.extend_from_slice(SELF_UPGRADE_RESP_DOMAIN);
+    buf.extend_from_slice(from.as_bytes());
+    buf.extend_from_slice(to.as_bytes());
+    buf.extend_from_slice(nonce);
+    buf.push(accepted as u8);
+    buf
+}
+
 fn ack_payload(
     recipient: DeviceId,
     conv: ConversationId,
@@ -443,9 +484,13 @@ pub struct BlinkClient {
     events_tx: broadcast::Sender<BlinkEvent>,
     discovered: Arc<RwLock<HashMap<DeviceId, DeviceInfo>>>,
     pending_pairings: Arc<Mutex<HashMap<DeviceId, PendingPairing>>>,
+    pending_self_upgrades: Arc<Mutex<HashMap<DeviceId, PendingSelfUpgrade>>>,
+    self_weak: OnceLock<Weak<BlinkClient>>,
     active_downloads: Mutex<HashMap<[u8; 32], ActiveDownload>>,
     retrying_peers: Arc<Mutex<HashSet<DeviceId>>>,
     key_sync_cooldown: Mutex<HashMap<(ConversationId, DeviceId), Instant>>,
+    totp_cache: RwLock<HashMap<[u8; 16], blink_core::TotpEntry>>,
+    totp_sync_cooldown: Mutex<HashMap<DeviceId, Instant>>,
     lifecycle: RwLock<AppLifecycleState>,
     auto_clipboard_sync: Arc<AtomicBool>,
     shutdown_flag: Arc<AtomicBool>,
@@ -541,6 +586,11 @@ impl BlinkClient {
                 key,
             });
         }
+        let totp_cache: HashMap<[u8; 16], blink_core::TotpEntry> = store
+            .list_totp_entries(true)?
+            .into_iter()
+            .map(|e| (e.id, e))
+            .collect();
         let clipboard_guard = Arc::new(ClipboardAntiLoopGuard::new(identity.device_id()));
         let discovered = Arc::new(RwLock::new(HashMap::new()));
         let auto_clipboard_sync = Arc::new(AtomicBool::new(false));
@@ -561,13 +611,18 @@ impl BlinkClient {
             events_tx: events_tx.clone(),
             discovered: discovered.clone(),
             pending_pairings: Arc::new(Mutex::new(HashMap::new())),
+            pending_self_upgrades: Arc::new(Mutex::new(HashMap::new())),
+            self_weak: OnceLock::new(),
             active_downloads: Mutex::new(HashMap::new()),
             retrying_peers: Arc::new(Mutex::new(HashSet::new())),
             key_sync_cooldown: Mutex::new(HashMap::new()),
+            totp_cache: RwLock::new(totp_cache),
+            totp_sync_cooldown: Mutex::new(HashMap::new()),
             lifecycle: RwLock::new(AppLifecycleState::Foreground),
             auto_clipboard_sync,
             shutdown_flag,
         });
+        let _ = client.self_weak.set(Arc::downgrade(&client));
 
         let c_weak = Arc::downgrade(&client);
         client.spawn_worker(async move {
@@ -876,6 +931,7 @@ impl BlinkClient {
             ));
         }
         self.pending_pairings.lock().remove(&device_id);
+        self.pending_self_upgrades.lock().remove(&device_id);
         self.discovered.write().remove(&device_id);
         let _ = self
             .store
@@ -1144,6 +1200,202 @@ impl BlinkClient {
         Ok(())
     }
 
+    fn verify_verified_sender(
+        &self,
+        from_device: DeviceId,
+        to_device: DeviceId,
+    ) -> Option<DeviceInfo> {
+        let self_id = self.self_device_id();
+        if to_device != self_id || from_device == self_id {
+            return None;
+        }
+        let sender = self.store.get_device(from_device).ok().flatten()?;
+        if !matches!(
+            sender.trust_level,
+            TrustLevel::Verified | TrustLevel::SelfCluster
+        ) || sender.ed25519_pub == [0u8; 32]
+        {
+            return None;
+        }
+        Some(sender)
+    }
+
+    fn begin_self_upgrade(&self, device_id: DeviceId, nonce: [u8; 16], outgoing: bool) -> Instant {
+        let started = Instant::now();
+        self.pending_self_upgrades.lock().insert(
+            device_id,
+            PendingSelfUpgrade {
+                started,
+                nonce,
+                outgoing,
+            },
+        );
+        let pending = self.pending_self_upgrades.clone();
+        let events = self.events_tx.clone();
+        self.runtime.spawn(async move {
+            tokio::time::sleep(Duration::from_secs(120)).await;
+            let mut pending = pending.lock();
+            if pending
+                .get(&device_id)
+                .is_some_and(|p| p.started == started)
+            {
+                pending.remove(&device_id);
+                let _ = events.send(BlinkEvent::SelfUpgradeDeclined { device_id });
+            }
+        });
+        started
+    }
+
+    /// Request upgrading an already-`Verified` peer to `SelfCluster` without a PIN.
+    /// Authenticated by pinned Ed25519 signatures over a fresh 16-byte challenge nonce.
+    pub fn request_self_upgrade(&self, device_id: DeviceId) -> BlinkResult<()> {
+        let self_id = self.self_device_id();
+        if device_id == self_id {
+            return Err(BlinkError::InvalidArgument(
+                "cannot upgrade local self device".into(),
+            ));
+        }
+        let peer = self
+            .store
+            .get_device(device_id)?
+            .ok_or_else(|| BlinkError::NotFound("device not found".into()))?;
+        match peer.trust_level {
+            TrustLevel::SelfCluster => {
+                return Err(BlinkError::Pairing(
+                    "device is already in SelfCluster".into(),
+                ));
+            }
+            TrustLevel::Unverified => {
+                return Err(BlinkError::Pairing(
+                    "device must be paired and verified first".into(),
+                ));
+            }
+            TrustLevel::Verified => {}
+        }
+        let has_incoming = matches!(
+            self.pending_self_upgrades.lock().get(&device_id),
+            Some(p) if !p.outgoing
+        );
+        if has_incoming {
+            return self.respond_self_upgrade(device_id, true);
+        }
+        let addr = self
+            .net
+            .peer_addr(device_id)
+            .ok_or_else(|| BlinkError::Pairing("peer is offline".into()))?;
+        let nonce = generate_self_upgrade_nonce();
+        let sig_bytes = self_upgrade_req_bytes(self_id, device_id, &nonce);
+        let frame = ControlFrame::SelfUpgradeRequest {
+            from_device: self_id,
+            to_device: device_id,
+            nonce,
+            signature: self.identity.sign(&sig_bytes).to_vec(),
+        };
+        let started = self.begin_self_upgrade(device_id, nonce, true);
+        let net = self.net.clone();
+        let pending = self.pending_self_upgrades.clone();
+        let events = self.events_tx.clone();
+        self.runtime.spawn(async move {
+            if net.send_control(addr, &frame).await.is_err() {
+                let mut pending = pending.lock();
+                if pending
+                    .get(&device_id)
+                    .is_some_and(|p| p.started == started)
+                {
+                    pending.remove(&device_id);
+                    let _ = events.send(BlinkEvent::SelfUpgradeDeclined { device_id });
+                }
+            }
+        });
+        Ok(())
+    }
+
+    /// Accept or decline a pending incoming `SelfCluster` upgrade request.
+    /// On accept, elevates locally only after the signed response is sent.
+    pub fn respond_self_upgrade(&self, device_id: DeviceId, accept: bool) -> BlinkResult<()> {
+        let addr = if accept {
+            let peer = self
+                .store
+                .get_device(device_id)?
+                .ok_or_else(|| BlinkError::NotFound("device not found".into()))?;
+            if !matches!(
+                peer.trust_level,
+                TrustLevel::Verified | TrustLevel::SelfCluster
+            ) {
+                return Err(BlinkError::Pairing(
+                    "device must be paired and verified first".into(),
+                ));
+            }
+            Some(
+                self.net
+                    .peer_addr(device_id)
+                    .ok_or_else(|| BlinkError::Pairing("peer is offline".into()))?,
+            )
+        } else {
+            self.net.peer_addr(device_id)
+        };
+        let pending = {
+            let mut map = self.pending_self_upgrades.lock();
+            if !matches!(map.get(&device_id), Some(p) if !p.outgoing) {
+                return Err(BlinkError::Pairing(
+                    "no pending self-upgrade request".into(),
+                ));
+            }
+            map.remove(&device_id).expect("checked above")
+        };
+        let self_id = self.self_device_id();
+        let sig_bytes = self_upgrade_resp_bytes(self_id, device_id, &pending.nonce, accept);
+        let frame = ControlFrame::SelfUpgradeResponse {
+            from_device: self_id,
+            to_device: device_id,
+            nonce: pending.nonce,
+            accepted: accept,
+            signature: self.identity.sign(&sig_bytes).to_vec(),
+        };
+        if let Some(addr) = addr {
+            let net = self.net.clone();
+            let weak = self.self_weak.get().cloned();
+            let events = self.events_tx.clone();
+            self.runtime.spawn(async move {
+                let sent = net.send_control(addr, &frame).await.is_ok();
+                if accept {
+                    let upgraded = sent
+                        && weak
+                            .and_then(|w| w.upgrade())
+                            .is_some_and(|c| c.elevate_device_trust(device_id, true).is_ok());
+                    if !upgraded {
+                        let _ = events.send(BlinkEvent::SelfUpgradeDeclined { device_id });
+                    }
+                }
+            });
+        }
+        Ok(())
+    }
+
+    /// Cancel a pending local upgrade request; if outgoing, notifies the peer best-effort.
+    pub fn cancel_self_upgrade(&self, device_id: DeviceId) {
+        let Some(entry) = self.pending_self_upgrades.lock().remove(&device_id) else {
+            return;
+        };
+        if entry.outgoing {
+            if let Some(addr) = self.net.peer_addr(device_id) {
+                let self_id = self.self_device_id();
+                let sig_bytes = self_upgrade_resp_bytes(self_id, device_id, &entry.nonce, false);
+                let frame = ControlFrame::SelfUpgradeResponse {
+                    from_device: self_id,
+                    to_device: device_id,
+                    nonce: entry.nonce,
+                    accepted: false,
+                    signature: self.identity.sign(&sig_bytes).to_vec(),
+                };
+                let net = self.net.clone();
+                self.runtime.spawn(async move {
+                    let _ = net.send_control(addr, &frame).await;
+                });
+            }
+        }
+    }
+
     fn elevate_device_trust(&self, device_id: DeviceId, mark_as_self: bool) -> BlinkResult<()> {
         let level = if mark_as_self {
             TrustLevel::SelfCluster
@@ -1161,6 +1413,7 @@ impl BlinkClient {
                 MemberRole::Member,
                 1,
             );
+            self.request_totp_sync(device_id, None, true);
         } else {
             self.store
                 .remove_conversation_member(self.self_conversation_id(), device_id)?;
@@ -2770,6 +3023,7 @@ impl BlinkClient {
                     };
                     let _ = self.store.upsert_device(&dev);
                     let previous = self.discovered.write().insert(device_id, dev.clone());
+                    let was_offline = previous.as_ref().is_none_or(|p| !p.online);
                     if device_ui_changed(previous.as_ref(), &dev) {
                         let _ = self.events_tx.send(BlinkEvent::DeviceDiscovered(dev));
                     }
@@ -2781,6 +3035,9 @@ impl BlinkClient {
                     if needs_reply {
                         let hb = self.build_heartbeat();
                         let _ = self.net.send_control(peer_addr, &hb).await;
+                    }
+                    if preserved_trust == TrustLevel::SelfCluster && (was_offline || needs_reply) {
+                        self.request_totp_sync(device_id, Some(peer_addr), false);
                     }
                 }
                 ControlFrame::PairingInit { .. } | ControlFrame::PairingResponse { .. } => {}
@@ -3283,6 +3540,130 @@ impl BlinkClient {
                         return;
                     }
                     self.maybe_push_latest_group_key(conv_id, sender_id, Some(peer_addr));
+                }
+                ControlFrame::TotpVaultSyncReq {
+                    sender_id,
+                    recipient_id,
+                    nonce,
+                    ciphertext,
+                    signature,
+                } => {
+                    self.handle_totp_sync_req(
+                        peer_addr,
+                        sender_id,
+                        recipient_id,
+                        nonce,
+                        ciphertext,
+                        signature,
+                    );
+                }
+                ControlFrame::TotpVaultSync {
+                    sender_id,
+                    recipient_id,
+                    nonce,
+                    ciphertext,
+                    signature,
+                } => {
+                    self.handle_totp_sync_batch(
+                        sender_id,
+                        recipient_id,
+                        nonce,
+                        ciphertext,
+                        signature,
+                    );
+                }
+                ControlFrame::SelfUpgradeRequest {
+                    from_device,
+                    to_device,
+                    nonce,
+                    signature,
+                } => {
+                    let Some(sender) = self.verify_verified_sender(from_device, to_device) else {
+                        return;
+                    };
+                    let sig_bytes = self_upgrade_req_bytes(from_device, to_device, &nonce);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_bytes, &signature).is_err()
+                    {
+                        return;
+                    }
+                    let self_id = self.self_device_id();
+                    let already_consented = sender.trust_level == TrustLevel::SelfCluster || {
+                        let mut pending = self.pending_self_upgrades.lock();
+                        if matches!(pending.get(&from_device), Some(p) if p.outgoing) {
+                            pending.remove(&from_device);
+                            true
+                        } else {
+                            false
+                        }
+                    };
+                    if already_consented {
+                        let resp_bytes =
+                            self_upgrade_resp_bytes(self_id, from_device, &nonce, true);
+                        let reply = ControlFrame::SelfUpgradeResponse {
+                            from_device: self_id,
+                            to_device: from_device,
+                            nonce,
+                            accepted: true,
+                            signature: self.identity.sign(&resp_bytes).to_vec(),
+                        };
+                        let sent = self.net.send_control(peer_addr, &reply).await.is_ok();
+                        if sender.trust_level != TrustLevel::SelfCluster {
+                            if !sent || self.elevate_device_trust(from_device, true).is_err() {
+                                let _ = self.events_tx.send(BlinkEvent::SelfUpgradeDeclined {
+                                    device_id: from_device,
+                                });
+                            }
+                        } else if sent {
+                            self.request_totp_sync(from_device, Some(peer_addr), true);
+                        }
+                        return;
+                    }
+                    self.begin_self_upgrade(from_device, nonce, false);
+                    let _ = self.events_tx.send(BlinkEvent::SelfUpgradeRequested {
+                        device_id: from_device,
+                    });
+                }
+                ControlFrame::SelfUpgradeResponse {
+                    from_device,
+                    to_device,
+                    nonce,
+                    accepted,
+                    signature,
+                } => {
+                    let Some(sender) = self.verify_verified_sender(from_device, to_device) else {
+                        return;
+                    };
+                    let sig_bytes =
+                        self_upgrade_resp_bytes(from_device, to_device, &nonce, accepted);
+                    if DeviceIdentity::verify(&sender.ed25519_pub, &sig_bytes, &signature).is_err()
+                    {
+                        return;
+                    }
+                    let matched = {
+                        let mut pending = self.pending_self_upgrades.lock();
+                        match pending.get(&from_device) {
+                            Some(entry) if entry.nonce == nonce && (entry.outgoing || !accepted) => {
+                                let was_outgoing = entry.outgoing;
+                                pending.remove(&from_device);
+                                Some(was_outgoing)
+                            }
+                            _ => None,
+                        }
+                    };
+                    let Some(was_outgoing) = matched else {
+                        return;
+                    };
+                    if was_outgoing && accepted {
+                        if self.elevate_device_trust(from_device, true).is_err() {
+                            let _ = self.events_tx.send(BlinkEvent::SelfUpgradeDeclined {
+                                device_id: from_device,
+                            });
+                        }
+                    } else {
+                        let _ = self.events_tx.send(BlinkEvent::SelfUpgradeDeclined {
+                            device_id: from_device,
+                        });
+                    }
                 }
             },
             NetInbound::Message {
@@ -4711,5 +5092,303 @@ mod tests {
         app.shutdown();
         pc2.shutdown();
         let _ = std::fs::remove_dir_all(base_dir);
+    }
+
+    #[test]
+    fn totp_syncs_only_within_self_cluster_and_handles_multihop_older_hlc() {
+        let (mac, mac_adapt) = start_test_node("Mac");
+        let (phone, _) = start_test_node("Phone");
+        let (home_pc, _) = start_test_node("HomePC");
+        let (friend, _) = start_test_node("Friend");
+
+        connect_pair(&mac, &phone);
+        connect_pair(&phone, &home_pc);
+        connect_pair(&phone, &friend);
+
+        let mac_id = mac.self_device_id();
+        let phone_id = phone.self_device_id();
+        let home_id = home_pc.self_device_id();
+        let friend_id = friend.self_device_id();
+
+        mac.elevate_device_trust(phone_id, true).unwrap();
+        phone.elevate_device_trust(mac_id, true).unwrap();
+        phone.elevate_device_trust(home_id, true).unwrap();
+        home_pc.elevate_device_trust(phone_id, true).unwrap();
+        phone.elevate_device_trust(friend_id, false).unwrap();
+        friend.elevate_device_trust(phone_id, false).unwrap();
+
+        let uri = "otpauth://totp/GitHub:alice@acme.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=GitHub";
+        let preview = phone.preview_totp_uri(uri, 59).unwrap();
+        assert!(preview.duplicate_entry_id.is_none());
+        let added = phone
+            .add_totp_from_uri(uri, None, None, "primary".into())
+            .unwrap();
+        let dup_preview = phone.preview_totp_uri(uri, 59).unwrap();
+        assert_eq!(dup_preview.duplicate_entry_id, Some(added.id));
+
+        wait_for(&mac, || mac.list_totp_codes(59).len() == 1);
+        wait_for(&home_pc, || home_pc.list_totp_codes(59).len() == 1);
+        std::thread::sleep(Duration::from_millis(180));
+        assert!(friend.list_totp_codes(59).is_empty());
+
+        // Sensitive copy writes locally and marks hash suppressed from auto-sync.
+        mac.write_sensitive_clipboard_text("287082").unwrap();
+        assert_eq!(mac_adapt.read_clipboard_text().unwrap(), "287082");
+        let hash = *blake3::hash(b"287082").as_bytes();
+        assert!(mac.clipboard_guard.should_ignore_local_event(&hash));
+
+        // Verified (non-SelfCluster) peer cannot inject TOTP entries.
+        let forged_entry = blink_core::TotpEntry {
+            id: *uuid::Uuid::now_v7().as_bytes(),
+            payload: blink_core::TotpEntryPayload {
+                issuer: "Evil".into(),
+                account: "x".into(),
+                secret: b"12345678901234567890".to_vec(),
+                algorithm: blink_core::TotpAlgorithm::Sha1,
+                digits: 6,
+                period: 30,
+                note: String::new(),
+                pinned: false,
+                sort_order: 0,
+                created_at_ms: 1,
+            },
+            updated_at: HlcTimestamp::new(current_wall_ms() + 10_000, 0),
+            updated_by: friend_id,
+            deleted: false,
+        };
+        let phone_info = friend.store.get_device(phone_id).unwrap().unwrap();
+        let phone_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), phone.local_addr().port());
+        friend.send_totp_entries_to_peer(&phone_info, phone_addr, &[forged_entry]);
+        std::thread::sleep(Duration::from_millis(150));
+        assert_eq!(phone.list_totp_codes(59).len(), 1);
+
+        // Offline older-HLC entry on Mac still propagates Mac -> Phone -> HomePC via version digest.
+        let old_id = *uuid::Uuid::now_v7().as_bytes();
+        let old_entry = blink_core::TotpEntry {
+            id: old_id,
+            payload: blink_core::TotpEntryPayload {
+                issuer: "LegacyVPN".into(),
+                account: "ops".into(),
+                secret: b"12345678901234567890".to_vec(),
+                algorithm: blink_core::TotpAlgorithm::Sha1,
+                digits: 6,
+                period: 30,
+                note: String::new(),
+                pinned: false,
+                sort_order: 0,
+                created_at_ms: 100,
+            },
+            updated_at: HlcTimestamp::new(100, 0),
+            updated_by: mac_id,
+            deleted: false,
+        };
+        mac.store.upsert_totp_entry(&old_entry).unwrap();
+        mac.insert_totp_cache_lww(old_entry);
+
+        phone.sync_totp_vault_now();
+        wait_for(&phone, || phone.list_totp_codes(59).len() == 2);
+        home_pc.sync_totp_vault_now();
+        wait_for(&home_pc, || home_pc.list_totp_codes(59).len() == 2);
+        assert!(friend.list_totp_codes(59).is_empty());
+
+        // Update + tombstone delete propagate and clear secret bytes.
+        mac.update_totp_entry(
+            added.id,
+            "GitHub Enterprise".into(),
+            "alice@acme.test".into(),
+            "updated".into(),
+            true,
+        )
+        .unwrap();
+        wait_for(&phone, || {
+            phone
+                .list_totp_codes(59)
+                .iter()
+                .any(|c| c.id == added.id && c.issuer == "GitHub Enterprise" && c.pinned)
+        });
+        phone.delete_totp_entry(old_id).unwrap();
+        wait_for(&mac, || mac.list_totp_codes(59).len() == 1);
+        wait_for(&home_pc, || home_pc.list_totp_codes(59).len() == 1);
+        assert!(mac
+            .store
+            .get_totp_entry(old_id)
+            .unwrap()
+            .unwrap()
+            .payload
+            .secret
+            .is_empty());
+
+        mac.shutdown();
+        phone.shutdown();
+        home_pc.shutdown();
+        friend.shutdown();
+    }
+
+    #[test]
+    fn verified_peer_upgrades_to_self_cluster_without_pin_and_rejects_unverified_or_decline() {
+        let (mac, _) = start_test_node("Mac");
+        let (phone, _) = start_test_node("Phone");
+        let (friend, _) = start_test_node("Friend");
+        let (stranger, _) = start_test_node("Stranger");
+
+        connect_pair(&mac, &phone);
+        connect_pair(&mac, &friend);
+        connect_pair(&mac, &stranger);
+
+        let mac_id = mac.self_device_id();
+        let phone_id = phone.self_device_id();
+        let friend_id = friend.self_device_id();
+        let stranger_id = stranger.self_device_id();
+
+        mac.elevate_device_trust(phone_id, false).unwrap();
+        phone.elevate_device_trust(mac_id, false).unwrap();
+        mac.elevate_device_trust(friend_id, false).unwrap();
+        friend.elevate_device_trust(mac_id, false).unwrap();
+
+        let uri = "otpauth://totp/GitHub:alice@acme.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=GitHub";
+        phone
+            .add_totp_from_uri(uri, None, None, String::new())
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(120));
+        assert!(mac.list_totp_codes(59).is_empty());
+
+        // Self and Unverified peers are rejected locally.
+        assert!(mac.request_self_upgrade(mac_id).is_err());
+        assert!(mac.request_self_upgrade(stranger_id).is_err());
+
+        // Forged inbound request from an Unverified peer is ignored.
+        let mac_addr = stranger.net.peer_addr(mac_id).unwrap();
+        let forged_nonce = [0x11; 16];
+        let forged_sig = stranger
+            .identity
+            .sign(&self_upgrade_req_bytes(stranger_id, mac_id, &forged_nonce))
+            .to_vec();
+        stranger.runtime.block_on(async {
+            let _ = stranger
+                .net
+                .send_control(
+                    mac_addr,
+                    &ControlFrame::SelfUpgradeRequest {
+                        from_device: stranger_id,
+                        to_device: mac_id,
+                        nonce: forged_nonce,
+                        signature: forged_sig,
+                    },
+                )
+                .await;
+        });
+        std::thread::sleep(Duration::from_millis(120));
+        assert!(mac.respond_self_upgrade(stranger_id, true).is_err());
+
+        let mut rx_mac = mac.events_tx.subscribe();
+        let mut rx_phone = phone.events_tx.subscribe();
+        let mut rx_friend = friend.events_tx.subscribe();
+
+        let recv_event = |rx: &mut broadcast::Receiver<BlinkEvent>,
+                          pred: &dyn Fn(&BlinkEvent) -> bool| {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while Instant::now() < deadline {
+                match rx.try_recv() {
+                    Ok(ev) if pred(&ev) => return true,
+                    Ok(_) => continue,
+                    Err(broadcast::error::TryRecvError::Lagged(_)) => continue,
+                    Err(_) => std::thread::sleep(Duration::from_millis(20)),
+                }
+            }
+            false
+        };
+
+        // Decline path + bad-nonce rejection.
+        mac.request_self_upgrade(friend_id).unwrap();
+        assert!(recv_event(&mut rx_friend, &|ev| matches!(
+            ev,
+            BlinkEvent::SelfUpgradeRequested { device_id } if *device_id == mac_id
+        )));
+
+        let bad_nonce = [0xAB; 16];
+        let bad_sig = friend
+            .identity
+            .sign(&self_upgrade_resp_bytes(friend_id, mac_id, &bad_nonce, true))
+            .to_vec();
+        friend.runtime.block_on(async {
+            let _ = friend
+                .net
+                .send_control(
+                    mac_addr,
+                    &ControlFrame::SelfUpgradeResponse {
+                        from_device: friend_id,
+                        to_device: mac_id,
+                        nonce: bad_nonce,
+                        accepted: true,
+                        signature: bad_sig,
+                    },
+                )
+                .await;
+        });
+        std::thread::sleep(Duration::from_millis(120));
+        assert_eq!(
+            mac.store.get_device(friend_id).unwrap().unwrap().trust_level,
+            TrustLevel::Verified
+        );
+
+        friend.respond_self_upgrade(mac_id, false).unwrap();
+        assert!(recv_event(&mut rx_mac, &|ev| matches!(
+            ev,
+            BlinkEvent::SelfUpgradeDeclined { device_id } if *device_id == friend_id
+        )));
+        assert_eq!(
+            mac.store.get_device(friend_id).unwrap().unwrap().trust_level,
+            TrustLevel::Verified
+        );
+        assert_eq!(
+            friend.store.get_device(mac_id).unwrap().unwrap().trust_level,
+            TrustLevel::Verified
+        );
+        assert!(friend.respond_self_upgrade(mac_id, true).is_err());
+
+        // Initiator cancel dismisses the responder's incoming prompt.
+        mac.request_self_upgrade(friend_id).unwrap();
+        assert!(recv_event(&mut rx_friend, &|ev| matches!(
+            ev,
+            BlinkEvent::SelfUpgradeRequested { device_id } if *device_id == mac_id
+        )));
+        mac.cancel_self_upgrade(friend_id);
+        assert!(recv_event(&mut rx_friend, &|ev| matches!(
+            ev,
+            BlinkEvent::SelfUpgradeDeclined { device_id } if *device_id == mac_id
+        )));
+        assert!(friend.respond_self_upgrade(mac_id, true).is_err());
+
+        // Accept path upgrades both sides to SelfCluster and triggers TOTP sync.
+        mac.request_self_upgrade(phone_id).unwrap();
+        assert!(recv_event(&mut rx_phone, &|ev| matches!(
+            ev,
+            BlinkEvent::SelfUpgradeRequested { device_id } if *device_id == mac_id
+        )));
+        phone.respond_self_upgrade(mac_id, true).unwrap();
+        wait_for(&mac, || {
+            mac.store.get_device(phone_id).unwrap().unwrap().trust_level == TrustLevel::SelfCluster
+        });
+        wait_for(&phone, || {
+            phone.store.get_device(mac_id).unwrap().unwrap().trust_level == TrustLevel::SelfCluster
+        });
+        wait_for(&mac, || mac.list_totp_codes(59).len() == 1);
+        assert!(mac.request_self_upgrade(phone_id).is_err());
+        assert!(friend.list_totp_codes(59).is_empty());
+
+        // Simultaneous request from both sides upgrades cleanly without deadlock.
+        mac.request_self_upgrade(friend_id).unwrap();
+        friend.request_self_upgrade(mac_id).unwrap();
+        wait_for(&mac, || {
+            mac.store.get_device(friend_id).unwrap().unwrap().trust_level == TrustLevel::SelfCluster
+        });
+        wait_for(&friend, || {
+            friend.store.get_device(mac_id).unwrap().unwrap().trust_level == TrustLevel::SelfCluster
+        });
+
+        mac.shutdown();
+        phone.shutdown();
+        friend.shutdown();
+        stranger.shutdown();
     }
 }

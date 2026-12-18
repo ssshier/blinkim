@@ -85,6 +85,15 @@ impl App for BlinkApp {
         if let Some(remaining) = self.update_toast(std::time::Instant::now()) {
             ui.request_repaint_after(remaining);
         }
+        if self.nav == NavView::Totp {
+            let wall_ms = blink_core::current_wall_ms();
+            let now_sec = wall_ms / 1000;
+            if now_sec != self.totp_last_tick_sec {
+                self.refresh_totp();
+            }
+            let wait_ms = (1000 - (wall_ms % 1000)).max(16);
+            ui.request_repaint_after(std::time::Duration::from_millis(wait_ms));
+        }
 
         let pal = DshPalette::for_mode(self.dark_mode, self.accent);
         let self_id = self.client.self_device_id();
@@ -271,6 +280,7 @@ impl App for BlinkApp {
                                     (NavView::Chat, BlinkIcon::MessageSquare, "nav-messages"),
                                     (NavView::Devices, BlinkIcon::Wifi, "nav-devices"),
                                     (NavView::Clipboard, BlinkIcon::Clipboard, "nav-clipboard"),
+                                    (NavView::Totp, BlinkIcon::KeyRound, "nav-totp"),
                                 ];
                                 for (view, icon, tip_key) in nav_items {
                                     let active = self.nav == view;
@@ -337,6 +347,9 @@ impl App for BlinkApp {
                         }
                         NavView::Clipboard => {
                             self.render_clipboard_hub(ui, pal, &mut act);
+                        }
+                        NavView::Totp => {
+                            self.render_totp_view(ui, pal, &mut act);
                         }
                         NavView::Settings => {
                             self.render_settings_view(ui, pal, &self_fp, local_addr, &mut act);
@@ -510,6 +523,12 @@ impl BlinkApp {
                         self.pairing_pin_display.clear();
                         self.pairing_pin_input.clear();
                     }
+                    if self.incoming_self_upgrade == Some(pid) {
+                        self.incoming_self_upgrade = None;
+                    }
+                    if self.outgoing_self_upgrade == Some(pid) {
+                        self.outgoing_self_upgrade = None;
+                    }
                     self.new_group_selected.remove(&pid);
                     self.invite_group_selected.remove(&pid);
                     self.toast_msg = Some(self.i18n.t("toast-device-deleted"));
@@ -542,6 +561,50 @@ impl BlinkApp {
             self.pairing_target = None;
             self.pairing_pin_display.clear();
             self.pairing_pin_input.clear();
+        }
+        if let Some(pid) = act.request_self_upgrade {
+            if let Some(prev) = self.outgoing_self_upgrade.take() {
+                if prev != pid {
+                    self.client.cancel_self_upgrade(prev);
+                }
+            }
+            match self.client.request_self_upgrade(pid) {
+                Ok(_) => {
+                    if self.incoming_self_upgrade == Some(pid) {
+                        self.incoming_self_upgrade = None;
+                    } else {
+                        self.outgoing_self_upgrade = Some(pid);
+                    }
+                    self.toast_msg = Some(self.i18n.t("toast-self-upgrade-sent"));
+                }
+                Err(e) => {
+                    self.toast_msg = Some(e.to_string());
+                }
+            }
+        }
+        if let Some((pid, accept)) = act.respond_self_upgrade {
+            match self.client.respond_self_upgrade(pid, accept) {
+                Ok(_) => {
+                    if self.incoming_self_upgrade == Some(pid) {
+                        self.incoming_self_upgrade = None;
+                    }
+                    if !accept {
+                        self.toast_msg = Some(self.i18n.t("toast-self-upgrade-declined"));
+                    }
+                }
+                Err(e) => {
+                    self.toast_msg = Some(e.to_string());
+                }
+            }
+        }
+        if let Some(pid) = act.cancel_self_upgrade {
+            self.client.cancel_self_upgrade(pid);
+            if self.outgoing_self_upgrade == Some(pid) {
+                self.outgoing_self_upgrade = None;
+            }
+            if self.incoming_self_upgrade == Some(pid) {
+                self.incoming_self_upgrade = None;
+            }
         }
         if let Some((conv_id, member_ids)) = act.invite_group_members {
             if !member_ids.is_empty() {
@@ -649,6 +712,34 @@ impl BlinkApp {
             ui.copy_text(&txt);
             let _ = self.client.write_clipboard_text(&txt);
             self.toast_msg = Some(self.i18n.t("toast-copied"));
+        }
+        if let Some((id, code)) = act.copy_totp_code {
+            self.client.suppress_clipboard_sync_text(&code);
+            let _ = self.client.write_sensitive_clipboard_text(&code);
+            ui.copy_text(&code);
+            self.totp_copied_id = Some((id, std::time::Instant::now() + std::time::Duration::from_millis(1600)));
+            self.toast_msg = Some(self.i18n.t("totp-toast-copied"));
+        }
+        if let Some((id, pinned)) = act.toggle_pin_totp {
+            if let Some(existing) = self.totp_codes.iter().find(|c| c.id == id).cloned() {
+                match self.client.update_totp_entry(
+                    id,
+                    existing.issuer,
+                    existing.account,
+                    existing.note,
+                    pinned,
+                ) {
+                    Ok(_) => {
+                        self.refresh_totp();
+                        self.toast_msg = Some(self.i18n.t("totp-toast-updated"));
+                    }
+                    Err(e) => self.toast_msg = Some(e.to_string()),
+                }
+            }
+        }
+        if act.sync_totp_now {
+            self.client.sync_totp_vault_now();
+            self.toast_msg = Some(self.i18n.t("totp-toast-synced"));
         }
         if let Some(hash) = act.copy_image_blob {
             match self.copy_preview_image(&hash) {

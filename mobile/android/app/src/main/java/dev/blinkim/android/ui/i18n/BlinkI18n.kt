@@ -1,5 +1,6 @@
 package dev.blinkim.android.ui.i18n
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.blinkim.android.ui.theme.DshAccent
 
@@ -17,208 +18,282 @@ enum class BlinkLocale(
     KO_KR("ko-KR", "한국어", "한"),
 }
 
-data class BlinkStrings(
+@Immutable
+interface BlinkStrings {
     // Bottom Navigation & Top Bar
-    val navMessages: String,
-    val navDevices: String,
-    val navClipboard: String,
-    val navSettings: String,
-    val selfAvatar: String,
-    val initLoading: String,
-    val initFailed: String,
+    val navMessages: String
+    val navDevices: String
+    val navClipboard: String
+    val navSettings: String
+    val selfAvatar: String
+    val initLoading: String
+    val initFailed: String
 
     // Chat List & Filters
-    val searchChatsPlaceholder: String,
-    val filterAll: String,
-    val filterUnread: String,
-    val filterGroups: String,
-    val filterSelfDevices: String,
-    val e2eeSession: String,
-    val draftPrefix: String,
-    val searchHitsTitle: String,
-    val emptyChatsTitle: String,
-    val emptyChatsDesc: String,
-    val dialogNewTitle: String,
-    val dialogGroupLabel: String,
-    val dialogGroupPlaceholder: String,
-    val actionCreateGroup: String,
-    val inviteDevices: String,
-    val confirmInvite: String,
-    val noInviteDevices: String,
-    val groupMembersLoadFailed: String,
-    val groupSelectionChanged: String,
-    val groupInvited: String,
-    val groupInviteFailed: String,
-    val dialogManualLabel: String,
-    val actionConnect: String,
-    val actionCancel: String,
-    val actionClose: String,
-    val conversationActions: String,
-    val jumpToLatest: String,
-    val actionDeleteConversation: String,
-    val actionDelete: String,
-    val deleteConversationInfo: String,
-    val toastConversationDeleted: String,
-    val toastConversationDeleteFailed: String,
+    val searchChatsPlaceholder: String
+    val filterAll: String
+    val filterUnread: String
+    val filterGroups: String
+    val filterSelfDevices: String
+    val e2eeSession: String
+    val draftPrefix: String
+    val searchHitsTitle: String
+    val emptyChatsTitle: String
+    val emptyChatsDesc: String
+    val dialogNewTitle: String
+    val dialogGroupLabel: String
+    val dialogGroupPlaceholder: String
+    val actionCreateGroup: String
+    val inviteDevices: String
+    val confirmInvite: String
+    val noInviteDevices: String
+    val groupMembersLoadFailed: String
+    val groupSelectionChanged: String
+    val groupInvited: String
+    val groupInviteFailed: String
+    val dialogManualLabel: String
+    val actionConnect: String
+    val actionCancel: String
+    val actionClose: String
+    val conversationActions: String
+    val jumpToLatest: String
+    val actionDeleteConversation: String
+    val actionDelete: String
+    val deleteConversationInfo: String
+    val toastConversationDeleted: String
+    val toastConversationDeleteFailed: String
 
     // Chat Detail & Bubbles
-    val badgeSelfCluster: String,
-    val badgeVerified: String,
-    val badgeGroupEpoch: String,
-    val hlcDivider: String,
-    val emptyChat: String,
-    val fileDedupTag: String,
-    val downloadFile: String,
-    val downloadAgain: String,
-    val downloading: String,
-    val openFileLocation: String,
-    val downloadFailed: String,
-    val fileSaved: String,
-    val saveFileFailed: String,
-    val openLocationFailed: String,
-    val previewImage: String,
-    val zoomIn: String,
-    val zoomOut: String,
-    val resetZoom: String,
-    val imageUnavailable: String,
-    val clipSnapshot: String,
-    val actionWriteClip: String,
-    val actionWriteClipShort: String,
-    val actionCopyMsg: String,
-    val actionSelectCopy: String,
-    val selectCopyTitle: String,
-    val selectCopyHint: String,
-    val actionCopyAll: String,
-    val actionReply: String,
-    val actionRecall: String,
-    val replyPrefix: String,
-    val composerPlaceholder: String,
-    val msgRecalled: String,
-    val securitySheetTitle: String,
-    val e2eeChannelDesc: String,
-    val recentFiles: String,
-    val emptyFiles: String,
-    val chunksSuffix: String,
+    val badgeSelfCluster: String
+    val badgeVerified: String
+    val badgeGroupEpoch: String
+    val hlcDivider: String
+    val emptyChat: String
+    val fileDedupTag: String
+    val downloadFile: String
+    val downloadAgain: String
+    val downloading: String
+    val openFileLocation: String
+    val downloadFailed: String
+    val fileSaved: String
+    val saveFileFailed: String
+    val openLocationFailed: String
+    val previewImage: String
+    val zoomIn: String
+    val zoomOut: String
+    val resetZoom: String
+    val imageUnavailable: String
+    val clipSnapshot: String
+    val actionWriteClip: String
+    val actionWriteClipShort: String
+    val actionCopyMsg: String
+    val actionSelectCopy: String
+    val selectCopyTitle: String
+    val selectCopyHint: String
+    val actionCopyAll: String
+    val actionReply: String
+    val actionRecall: String
+    val replyPrefix: String
+    val composerPlaceholder: String
+    val msgRecalled: String
+    val securitySheetTitle: String
+    val e2eeChannelDesc: String
+    val recentFiles: String
+    val emptyFiles: String
+    val chunksSuffix: String
 
     // Devices & SPAKE2 Pairing
-    val devicesTitle: String,
-    val devicesSearchPlaceholder: String,
-    val lanDiscovered: String,
-    val lanOnlineSuffix: String,
-    val spakeWaiting: String,
-    val spakePinLabel: String,
-    val spakePinPlaceholder: String,
-    val actionTrustPeer: String,
-    val actionJoinSelf: String,
-    val trustVerified: String,
-    val trustSelf: String,
-    val trustUnverified: String,
-    val actionStartPair: String,
-    val actionOpenChat: String,
-    val actionRemoveDevice: String,
-    val removeDeviceInfo: String,
-    val toastDeviceRemoved: String,
-    val toastDeviceRemoveFailed: String,
-    val devicesEmptyTitle: String,
-    val devicesEmptyDesc: String,
-    val manualConnectTitle: String,
-    val actionQuicConnect: String,
+    val devicesTitle: String
+    val devicesSearchPlaceholder: String
+    val lanDiscovered: String
+    val lanOnlineSuffix: String
+    val spakeWaiting: String
+    val spakePinLabel: String
+    val spakePinPlaceholder: String
+    val actionTrustPeer: String
+    val actionJoinSelf: String
+    val trustVerified: String
+    val trustSelf: String
+    val trustUnverified: String
+    val actionStartPair: String
+    val actionOpenChat: String
+    val actionRemoveDevice: String
+    val removeDeviceInfo: String
+    val toastDeviceRemoved: String
+    val toastDeviceRemoveFailed: String
+    val devicesEmptyTitle: String
+    val devicesEmptyDesc: String
+    val manualConnectTitle: String
+    val actionQuicConnect: String
 
     // Clipboard Hub
-    val clipTitle: String,
-    val clipClusterBadge: String,
-    val clipSearchPlaceholder: String,
-    val clipFilterAll: String,
-    val clipFilterText: String,
-    val clipFilterFiles: String,
-    val clipAutoTitle: String,
-    val clipAutoDesc: String,
-    val clipFromDevice: String,
-    val actionPushClip: String,
-    val actionForwardChat: String,
-    val clipEmptyTitle: String,
-    val clipEmptyDesc: String,
+    val clipTitle: String
+    val clipClusterBadge: String
+    val clipSearchPlaceholder: String
+    val clipFilterAll: String
+    val clipFilterText: String
+    val clipFilterFiles: String
+    val clipAutoTitle: String
+    val clipAutoDesc: String
+    val clipFromDevice: String
+    val actionPushClip: String
+    val actionForwardChat: String
+    val clipEmptyTitle: String
+    val clipEmptyDesc: String
 
     // Settings
-    val settingsTitle: String,
-    val settingsIdentityTitle: String,
-    val deviceNameLabel: String,
-    val saveName: String,
-    val resetName: String,
-    val nameSaved: String,
-    val invalidName: String,
-    val actionCopyFp: String,
-    val settingsThemeTitle: String,
-    val settingsThemeDesc: String,
-    val modeLight: String,
-    val modeDark: String,
-    val modeSystem: String,
-    val settingsLangTitle: String,
-    val settingsLangDesc: String,
-    val settingsTransportTitle: String,
-    val settingsAutoSync: String,
-    val settingsAutoSyncDesc: String,
-    val settingsAutoDl: String,
-    val settingsQuicPort: String,
-    val settingsStorage: String,
-    val stateEncryptedOk: String,
-    val mdnsActive: String,
+    val settingsTitle: String
+    val settingsIdentityTitle: String
+    val deviceNameLabel: String
+    val saveName: String
+    val resetName: String
+    val nameSaved: String
+    val invalidName: String
+    val actionCopyFp: String
+    val settingsThemeTitle: String
+    val settingsThemeDesc: String
+    val modeLight: String
+    val modeDark: String
+    val modeSystem: String
+    val settingsLangTitle: String
+    val settingsLangDesc: String
+    val settingsTransportTitle: String
+    val settingsAutoSync: String
+    val settingsAutoSyncDesc: String
+    val settingsAutoDl: String
+    val settingsQuicPort: String
+    val settingsStorage: String
+    val stateEncryptedOk: String
+    val mdnsActive: String
 
     // 6 Accent names
-    val accentMist: String,
-    val accentDaiqing: String,
-    val accentDusk: String,
-    val accentTurquoise: String,
-    val accentAmber: String,
-    val accentGraphite: String,
+    val accentMist: String
+    val accentDaiqing: String
+    val accentDusk: String
+    val accentTurquoise: String
+    val accentAmber: String
+    val accentGraphite: String
 
     // Toasts
-    val toastClipPushed: String,
-    val toastFileSent: String,
-    val toastCopied: String,
-    val toastFpCopied: String,
-    val toastForwarded: String,
-    val toastGroupCreated: String,
-    val toastPairVerified: String,
-    val toastPairFailed: String,
-    val toastPairSubmitted: String,
+    val toastClipPushed: String
+    val toastFileSent: String
+    val toastCopied: String
+    val toastFpCopied: String
+    val toastForwarded: String
+    val toastGroupCreated: String
+    val toastPairVerified: String
+    val toastPairFailed: String
+    val toastPairSubmitted: String
 
-    val notifChannelMessages: String,
-    val notifChannelMessagesDesc: String,
-    val notifPreviewImage: String,
-    val notifPreviewFile: String,
-    val notifPreviewClipboard: String,
-    val notifPreviewFallback: String,
+    val notifChannelMessages: String
+    val notifChannelMessagesDesc: String
+    val notifPreviewImage: String
+    val notifPreviewFile: String
+    val notifPreviewClipboard: String
+    val notifPreviewFallback: String
 
-    val notifChannelKeepAlive: String,
-    val notifChannelKeepAliveDesc: String,
-    val keepAliveNotifTitle: String,
-    val keepAliveNotifBody: String,
-    val actionStopKeepAlive: String,
-    val settingsKeepAlive: String,
-    val settingsKeepAliveDesc: String,
-    val actionPinConversation: String,
-    val actionUnpinConversation: String,
-    val actionForward: String,
-    val dialogForwardTitle: String,
-    val dialogShareTitle: String,
-    val dialogGroupMembersTitle: String,
-    val actionRemoveMember: String,
-    val actionRotateKey: String,
-    val actionLeaveGroup: String,
-    val confirmLeaveGroupInfo: String,
-    val statusTyping: String,
-    val searchInChatPlaceholder: String,
-    val searchNoMatches: String,
-    val toastConversationPinned: String,
-    val toastConversationUnpinned: String,
-    val toastMemberRemoved: String,
-    val toastGroupLeft: String,
-    val toastKeyRotated: String,
-    val toastMessageForwarded: String,
-    val toastSharedSent: String,
-    val badgeSelf: String,
-) {
+    val notifChannelKeepAlive: String
+    val notifChannelKeepAliveDesc: String
+    val keepAliveNotifTitle: String
+    val keepAliveNotifBody: String
+    val actionStopKeepAlive: String
+    val settingsKeepAlive: String
+    val settingsKeepAliveDesc: String
+    val actionPinConversation: String
+    val actionUnpinConversation: String
+    val actionForward: String
+    val dialogForwardTitle: String
+    val dialogShareTitle: String
+    val dialogGroupMembersTitle: String
+    val actionRemoveMember: String
+    val actionRotateKey: String
+    val actionLeaveGroup: String
+    val confirmLeaveGroupInfo: String
+    val statusTyping: String
+    val searchInChatPlaceholder: String
+    val searchNoMatches: String
+    val toastConversationPinned: String
+    val toastConversationUnpinned: String
+    val toastMemberRemoved: String
+    val toastGroupLeft: String
+    val toastKeyRotated: String
+    val toastMessageForwarded: String
+    val toastSharedSent: String
+    val badgeSelf: String
+    val navToolbox: String
+    val toolboxToolTotp: String
+    val toolboxToolClipboard: String
+    val totpTitle: String
+    val totpSearchPlaceholder: String
+    val totpScanAdd: String
+    val totpAddManual: String
+    val totpEditTitle: String
+    val totpDeleteTitle: String
+    val totpDeleteDesc: String
+    val totpEmptyTitle: String
+    val totpEmptyDesc: String
+    val totpNoMatch: String
+    val totpMaskShow: String
+    val totpMaskHide: String
+    val totpCopied: String
+    val totpToastCopied: String
+    val totpToastAdded: String
+    val totpToastUpdated: String
+    val totpToastDeleted: String
+    val totpToastSynced: String
+    val totpNextPrefix: String
+    val totpPin: String
+    val totpUnpin: String
+    val totpEdit: String
+    val totpSave: String
+    val totpSyncTitle: String
+    val totpSyncDesc: String
+    val totpSyncNone: String
+    val totpSyncNow: String
+    val totpSyncBadge: (Int) -> String
+    val totpOnline: String
+    val totpOffline: String
+    val totpFieldIssuer: String
+    val totpFieldIssuerHint: String
+    val totpFieldAccount: String
+    val totpFieldAccountHint: String
+    val totpFieldSecret: String
+    val totpFieldSecretHint: String
+    val totpFieldNote: String
+    val totpFieldNoteHint: String
+    val totpFieldAlgorithm: String
+    val totpFieldDigits: String
+    val totpFieldPeriod: String
+    val totpPreviewTitle: String
+    val totpPreviewSubtitle: String
+    val totpDuplicateWarn: (String) -> String
+    val totpDuplicateReplace: String
+    val totpDuplicateKeepBoth: String
+    val totpScannerTitle: String
+    val totpScannerHint: String
+    val totpScannerAlbum: String
+    val totpScannerManual: String
+    val totpScannerTorch: String
+    val totpScannerPermTitle: String
+    val totpScannerPermDesc: String
+    val totpScannerPermGrant: String
+    val totpScannerNoQr: String
+    val totpScannerMigrationUnsupported: String
+    val totpScannerHotpUnsupported: String
+    val totpScannerInvalidQr: String
+    val actionUpgradeSelf: String
+    val actionAcceptUpgrade: String
+    val actionDeclineUpgrade: String
+    val selfUpgradeIncomingTitle: String
+    val selfUpgradeIncomingDesc: String
+    val selfUpgradeOutgoingTitle: String
+    val selfUpgradeOutgoingDesc: String
+    val selfUpgradeBadgeReq: String
+    val selfUpgradeBadgeWait: String
+    val toastSelfUpgradeSent: String
+    val toastSelfUpgradeDeclined: String
+    val toastSelfUpgradeRequested: String
+    val toastSelfUpgradeSuccess: String
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing
@@ -230,785 +305,1086 @@ data class BlinkStrings(
 }
 
 fun blinkStringsFor(locale: BlinkLocale): BlinkStrings = when (locale) {
-    BlinkLocale.ZH_CN -> BlinkStrings(
-        navMessages = "消息",
-        navDevices = "设备",
-        navClipboard = "剪贴板",
-        navSettings = "设置",
-        selfAvatar = "我",
-        initLoading = "正在初始化加密身份与局域网引擎...",
-        initFailed = "BlinkIM 引擎启动失败",
+    BlinkLocale.ZH_CN -> ZhCnStrings
+    BlinkLocale.EN_US -> EnUsStrings
+    BlinkLocale.JA_JP -> JaJpStrings
+    BlinkLocale.KO_KR -> KoKrStrings
+}
 
-        searchChatsPlaceholder = "搜索消息、设备或剪贴板...",
-        filterAll = "全部",
-        filterUnread = "未读",
-        filterGroups = "群聊",
-        filterSelfDevices = "我的设备",
-        e2eeSession = "端到端加密会话",
-        draftPrefix = "[草稿] ",
-        searchHitsTitle = "SQLite FTS5 搜索结果",
-        emptyChatsTitle = "暂无局域网会话",
-        emptyChatsDesc = "前往「设备」发现同行节点，或点击右上角发起群聊 / 手动直连。",
-        dialogNewTitle = "新建群聊 / 手动 QUIC 直连",
-        dialogGroupLabel = "1. 创建加密群聊（Epoch 密钥轮转）",
-        dialogGroupPlaceholder = "输入群聊名称，如 BlinkIM 核心研发",
-        actionCreateGroup = "创建群聊",
-        inviteDevices = "邀请设备",
-        confirmInvite = "确认邀请",
-        noInviteDevices = "暂无可邀请的在线设备。请确认对方已打开 BlinkIM 并连接同一局域网。",
-        groupMembersLoadFailed = "无法加载群成员，请重试",
-        groupSelectionChanged = "所选设备已离线或已在群内，请重新选择",
-        groupInvited = "已发起群组邀请，群密钥已更新",
-        groupInviteFailed = "邀请设备失败，请重试",
-        dialogManualLabel = "2. 手动直连对端（适用于禁 mDNS 的企业网）",
-        actionConnect = "连接",
-        actionCancel = "取消",
-        actionClose = "关闭",
-        conversationActions = "会话操作",
-        jumpToLatest = "回到最新消息",
-        actionDeleteConversation = "删除会话",
-        actionDelete = "删除",
-        deleteConversationInfo = "将从本机删除此会话及全部聊天记录，无法恢复。其他设备上的记录不受影响。",
-        toastConversationDeleted = "已删除会话",
-        toastConversationDeleteFailed = "删除会话失败，请重试",
+private object ZhCnStrings : BlinkStrings {
+    override val navMessages = "消息"
+    override val navDevices = "设备"
+    override val navClipboard = "剪贴板"
+    override val navSettings = "设置"
+    override val selfAvatar = "我"
+    override val initLoading = "正在初始化加密身份与局域网引擎..."
+    override val initFailed = "BlinkIM 引擎启动失败"
 
-        badgeSelfCluster = "Self 簇加密",
-        badgeVerified = "Noise_IK 已验证",
-        badgeGroupEpoch = "群组加密",
-        hlcDivider = "今天 · HLC 因果同步对齐",
-        emptyChat = "暂无消息，输入文字、推送剪贴板或发送文件开始局域网加密通信。",
-        fileDedupTag = "BLAKE3 局域网极速秒传",
-        downloadFile = "下载",
-        downloadAgain = "重新下载",
-        downloading = "下载中…",
-        openFileLocation = "打开文件位置",
-        downloadFailed = "下载失败，请确认发送设备在线后重试",
-        fileSaved = "文件已保存",
-        saveFileFailed = "保存失败，请选择可写入的文件夹重试",
-        openLocationFailed = "无法打开文件夹，请在文件管理器中查看",
-        previewImage = "查看图片",
-        zoomIn = "放大",
-        zoomOut = "缩小",
-        resetZoom = "重置缩放",
-        imageUnavailable = "无法加载图片",
-        clipSnapshot = "剪贴板快照",
-        actionWriteClip = "写入本机剪贴板",
-        actionWriteClipShort = "写入",
-        actionCopyMsg = "直接复制",
-        actionSelectCopy = "选择复制",
-        selectCopyTitle = "自由选择文本复制",
-        selectCopyHint = "长按或拖动下方文本即可自由选择并复制任意片段",
-        actionCopyAll = "复制全部",
-        actionReply = "回复",
-        actionRecall = "撤回消息",
-        replyPrefix = "回复：",
-        composerPlaceholder = "输入加密消息...",
-        msgRecalled = "消息已撤回",
-        securitySheetTitle = "端到端加密与会话文件",
-        e2eeChannelDesc = "消息正文和剪贴板预览在本机使用 ChaCha20-Poly1305 加密存储。请在设备页查看配对状态。",
-        recentFiles = "近期共享文件",
-        emptyFiles = "点击左下角附件按钮发送文件，支持 BLAKE3 分片加密与秒传去重。",
-        chunksSuffix = "片",
+    override val searchChatsPlaceholder = "搜索消息、设备或剪贴板..."
+    override val filterAll = "全部"
+    override val filterUnread = "未读"
+    override val filterGroups = "群聊"
+    override val filterSelfDevices = "我的设备"
+    override val e2eeSession = "端到端加密会话"
+    override val draftPrefix = "[草稿] "
+    override val searchHitsTitle = "SQLite FTS5 搜索结果"
+    override val emptyChatsTitle = "暂无局域网会话"
+    override val emptyChatsDesc = "前往「设备」发现同行节点，或点击右上角发起群聊 / 手动直连。"
+    override val dialogNewTitle = "新建群聊 / 手动 QUIC 直连"
+    override val dialogGroupLabel = "1. 创建加密群聊（Epoch 密钥轮转）"
+    override val dialogGroupPlaceholder = "输入群聊名称，如 BlinkIM 核心研发"
+    override val actionCreateGroup = "创建群聊"
+    override val inviteDevices = "邀请设备"
+    override val confirmInvite = "确认邀请"
+    override val noInviteDevices = "暂无可邀请的在线设备。请确认对方已打开 BlinkIM 并连接同一局域网。"
+    override val groupMembersLoadFailed = "无法加载群成员，请重试"
+    override val groupSelectionChanged = "所选设备已离线或已在群内，请重新选择"
+    override val groupInvited = "已发起群组邀请，群密钥已更新"
+    override val groupInviteFailed = "邀请设备失败，请重试"
+    override val dialogManualLabel = "2. 手动直连对端（适用于禁 mDNS 的企业网）"
+    override val actionConnect = "连接"
+    override val actionCancel = "取消"
+    override val actionClose = "关闭"
+    override val conversationActions = "会话操作"
+    override val jumpToLatest = "回到最新消息"
+    override val actionDeleteConversation = "删除会话"
+    override val actionDelete = "删除"
+    override val deleteConversationInfo = "将从本机删除此会话及全部聊天记录，无法恢复。其他设备上的记录不受影响。"
+    override val toastConversationDeleted = "已删除会话"
+    override val toastConversationDeleteFailed = "删除会话失败，请重试"
 
-        devicesTitle = "设备与配对",
-        devicesSearchPlaceholder = "搜索设备名、IP 或指纹...",
-        lanDiscovered = "mDNS 在线节点",
-        lanOnlineSuffix = "在线",
-        spakeWaiting = "等待 SPAKE2 验证",
-        spakePinLabel = "一次性 SPAKE2 配对码",
-        spakePinPlaceholder = "输入对方 6 位配对码",
-        actionTrustPeer = "确认已信任",
-        actionJoinSelf = "设为我的设备",
-        trustVerified = "已信任",
-        trustSelf = "Self 簇",
-        trustUnverified = "未验证 (TOFU)",
-        actionStartPair = "配对",
-        actionOpenChat = "发起会话",
-        actionRemoveDevice = "删除设备",
-        removeDeviceInfo = "将清除本机保存的配对和信任关系，并从本机会话成员中移除此设备。历史消息会保留。设备在线时可能再次被发现。",
-        toastDeviceRemoved = "已删除设备",
-        toastDeviceRemoveFailed = "删除设备失败，请重试",
-        devicesEmptyTitle = "暂未发现局域网内其他节点",
-        devicesEmptyDesc = "请在同 Wi-Fi 下启动 BlinkIM，或点击右上角输入 IP:Port 手动直连。",
-        manualConnectTitle = "手动 QUIC 直连 (IP:Port)",
-        actionQuicConnect = "QUIC 直连",
+    override val badgeSelfCluster = "Self 簇加密"
+    override val badgeVerified = "Noise_IK 已验证"
+    override val badgeGroupEpoch = "群组加密"
+    override val hlcDivider = "今天 · HLC 因果同步对齐"
+    override val emptyChat = "暂无消息，输入文字、推送剪贴板或发送文件开始局域网加密通信。"
+    override val fileDedupTag = "BLAKE3 局域网极速秒传"
+    override val downloadFile = "下载"
+    override val downloadAgain = "重新下载"
+    override val downloading = "下载中…"
+    override val openFileLocation = "打开文件位置"
+    override val downloadFailed = "下载失败，请确认发送设备在线后重试"
+    override val fileSaved = "文件已保存"
+    override val saveFileFailed = "保存失败，请选择可写入的文件夹重试"
+    override val openLocationFailed = "无法打开文件夹，请在文件管理器中查看"
+    override val previewImage = "查看图片"
+    override val zoomIn = "放大"
+    override val zoomOut = "缩小"
+    override val resetZoom = "重置缩放"
+    override val imageUnavailable = "无法加载图片"
+    override val clipSnapshot = "剪贴板快照"
+    override val actionWriteClip = "写入本机剪贴板"
+    override val actionWriteClipShort = "写入"
+    override val actionCopyMsg = "直接复制"
+    override val actionSelectCopy = "选择复制"
+    override val selectCopyTitle = "自由选择文本复制"
+    override val selectCopyHint = "长按或拖动下方文本即可自由选择并复制任意片段"
+    override val actionCopyAll = "复制全部"
+    override val actionReply = "回复"
+    override val actionRecall = "撤回消息"
+    override val replyPrefix = "回复："
+    override val composerPlaceholder = "输入加密消息..."
+    override val msgRecalled = "消息已撤回"
+    override val securitySheetTitle = "端到端加密与会话文件"
+    override val e2eeChannelDesc = "消息正文和剪贴板预览在本机使用 ChaCha20-Poly1305 加密存储。请在设备页查看配对状态。"
+    override val recentFiles = "近期共享文件"
+    override val emptyFiles = "点击左下角附件按钮发送文件，支持 BLAKE3 分片加密与秒传去重。"
+    override val chunksSuffix = "片"
 
-        clipTitle = "剪贴板中枢",
-        clipClusterBadge = "Self 簇",
-        clipSearchPlaceholder = "搜索跨设备剪贴板历史...",
-        clipFilterAll = "全部",
-        clipFilterText = "文本/代码",
-        clipFilterFiles = "文件引用",
-        clipAutoTitle = "前台自动同步至我的设备",
-        clipAutoDesc = "Self 簇内 < 2 MB 自动防环同步",
-        clipFromDevice = "来自设备",
-        actionPushClip = "立即推送剪贴板",
-        actionForwardChat = "转发",
-        clipEmptyTitle = "暂无跨设备剪贴板记录",
-        clipEmptyDesc = "点击右上角推送按钮，将当前剪贴板加密广播至局域网。",
+    override val devicesTitle = "设备与配对"
+    override val devicesSearchPlaceholder = "搜索设备名、IP 或指纹..."
+    override val lanDiscovered = "mDNS 在线节点"
+    override val lanOnlineSuffix = "在线"
+    override val spakeWaiting = "等待 SPAKE2 验证"
+    override val spakePinLabel = "一次性 SPAKE2 配对码"
+    override val spakePinPlaceholder = "输入对方 6 位配对码"
+    override val actionTrustPeer = "确认已信任"
+    override val actionJoinSelf = "设为我的设备"
+    override val trustVerified = "已信任"
+    override val trustSelf = "Self 簇"
+    override val trustUnverified = "未验证 (TOFU)"
+    override val actionStartPair = "配对"
+    override val actionOpenChat = "发起会话"
+    override val actionRemoveDevice = "删除设备"
+    override val removeDeviceInfo = "将清除本机保存的配对和信任关系，并从本机会话成员中移除此设备。历史消息会保留。设备在线时可能再次被发现。"
+    override val toastDeviceRemoved = "已删除设备"
+    override val toastDeviceRemoveFailed = "删除设备失败，请重试"
+    override val devicesEmptyTitle = "暂未发现局域网内其他节点"
+    override val devicesEmptyDesc = "请在同 Wi-Fi 下启动 BlinkIM，或点击右上角输入 IP:Port 手动直连。"
+    override val manualConnectTitle = "手动 QUIC 直连 (IP:Port)"
+    override val actionQuicConnect = "QUIC 直连"
 
-        settingsTitle = "系统设置",
-        settingsIdentityTitle = "本机身份 (Device-as-Identity)",
-        deviceNameLabel = "本机设备名",
-        saveName = "保存",
-        resetName = "恢复默认",
-        nameSaved = "设备名已更新",
-        invalidName = "请输入 1 至 60 个字符的单行设备名。",
-        actionCopyFp = "复制指纹",
-        settingsThemeTitle = "外观与主题色",
-        settingsThemeDesc = "70% 低彩度雾面玻璃与 6 套官方主题配色。",
-        modeLight = "晨雾浅色",
-        modeDark = "深海石板",
-        modeSystem = "跟随系统",
-        settingsLangTitle = "界面语言 (blink-i18n)",
-        settingsLangDesc = "支持简体中文、English、日本語、한국어 实时切换。",
-        settingsTransportTitle = "局域网与剪贴板策略",
-        settingsAutoSync = "自动同步剪贴板至 Self 簇",
-        settingsAutoSyncDesc = "已启用 16 条 BLAKE3 防回环缓存",
-        settingsAutoDl = "静默自动下载阈值",
-        settingsQuicPort = "QUIC 监听端口 (mDNS)",
-        settingsStorage = "本地加密存储 (SQLite WAL + ChaCha20-Poly1305)",
-        stateEncryptedOk = "已加密",
-        mdnsActive = "mDNS 局域网发现运行中",
+    override val clipTitle = "剪贴板中枢"
+    override val clipClusterBadge = "Self 簇"
+    override val clipSearchPlaceholder = "搜索跨设备剪贴板历史..."
+    override val clipFilterAll = "全部"
+    override val clipFilterText = "文本/代码"
+    override val clipFilterFiles = "文件引用"
+    override val clipAutoTitle = "前台自动同步至我的设备"
+    override val clipAutoDesc = "Self 簇内 < 2 MB 自动防环同步"
+    override val clipFromDevice = "来自设备"
+    override val actionPushClip = "立即推送剪贴板"
+    override val actionForwardChat = "转发"
+    override val clipEmptyTitle = "暂无跨设备剪贴板记录"
+    override val clipEmptyDesc = "点击右上角推送按钮，将当前剪贴板加密广播至局域网。"
 
-        accentMist = "雾蓝 Mist",
-        accentDaiqing = "黛青 Daiqing",
-        accentDusk = "暮紫 Dusk",
-        accentTurquoise = "松石 Turquoise",
-        accentAmber = "琥珀 Amber",
-        accentGraphite = "石墨 Graphite",
+    override val settingsTitle = "系统设置"
+    override val settingsIdentityTitle = "本机身份 (Device-as-Identity)"
+    override val deviceNameLabel = "本机设备名"
+    override val saveName = "保存"
+    override val resetName = "恢复默认"
+    override val nameSaved = "设备名已更新"
+    override val invalidName = "请输入 1 至 60 个字符的单行设备名。"
+    override val actionCopyFp = "复制指纹"
+    override val settingsThemeTitle = "外观与主题色"
+    override val settingsThemeDesc = "70% 低彩度雾面玻璃与 6 套官方主题配色。"
+    override val modeLight = "晨雾浅色"
+    override val modeDark = "深海石板"
+    override val modeSystem = "跟随系统"
+    override val settingsLangTitle = "界面语言 (blink-i18n)"
+    override val settingsLangDesc = "支持简体中文、English、日本語、한국어 实时切换。"
+    override val settingsTransportTitle = "局域网与剪贴板策略"
+    override val settingsAutoSync = "自动同步剪贴板至 Self 簇"
+    override val settingsAutoSyncDesc = "已启用 16 条 BLAKE3 防回环缓存"
+    override val settingsAutoDl = "静默自动下载阈值"
+    override val settingsQuicPort = "QUIC 监听端口 (mDNS)"
+    override val settingsStorage = "本地加密存储 (SQLite WAL + ChaCha20-Poly1305)"
+    override val stateEncryptedOk = "已加密"
+    override val mdnsActive = "mDNS 局域网发现运行中"
 
-        toastClipPushed = "已同步当前系统剪贴板",
-        toastFileSent = "文件已通过 BLAKE3 分片加密发送",
-        toastCopied = "已写入本机剪贴板",
-        toastFpCopied = "已复制本机 Ed25519 指纹",
-        toastForwarded = "已将剪贴板内容转发到会话",
-        toastGroupCreated = "已创建加密群聊并分发 Epoch 1 密钥",
-        toastPairVerified = "SPAKE2 配对验证完成",
-        toastPairFailed = "配对失败或已过期，请重新配对",
-        toastPairSubmitted = "已提交配对确认",
+    override val accentMist = "雾蓝 Mist"
+    override val accentDaiqing = "黛青 Daiqing"
+    override val accentDusk = "暮紫 Dusk"
+    override val accentTurquoise = "松石 Turquoise"
+    override val accentAmber = "琥珀 Amber"
+    override val accentGraphite = "石墨 Graphite"
 
-        notifChannelMessages = "新消息通知",
-        notifChannelMessagesDesc = "收到来自其他设备的局域网加密消息提醒",
-        notifPreviewImage = "[图片]",
-        notifPreviewFile = "[文件]",
-        notifPreviewClipboard = "[剪贴板]",
-        notifPreviewFallback = "发来一条新消息",
+    override val toastClipPushed = "已同步当前系统剪贴板"
+    override val toastFileSent = "文件已通过 BLAKE3 分片加密发送"
+    override val toastCopied = "已写入本机剪贴板"
+    override val toastFpCopied = "已复制本机 Ed25519 指纹"
+    override val toastForwarded = "已将剪贴板内容转发到会话"
+    override val toastGroupCreated = "已创建加密群聊并分发 Epoch 1 密钥"
+    override val toastPairVerified = "SPAKE2 配对验证完成"
+    override val toastPairFailed = "配对失败或已过期，请重新配对"
+    override val toastPairSubmitted = "已提交配对确认"
 
-        notifChannelKeepAlive = "后台连接保活",
-        notifChannelKeepAliveDesc = "开启后台保活时显示的常驻静默通知",
-        keepAliveNotifTitle = "BlinkIM 正在后台运行",
-        keepAliveNotifBody = "保持局域网加密连接以实时接收消息",
-        actionStopKeepAlive = "停止",
-        settingsKeepAlive = "后台连接保活",
-        settingsKeepAliveDesc = "显示低干扰常驻通知，降低切到后台后断连概率",
-        actionPinConversation = "置顶会话",
-        actionUnpinConversation = "取消置顶",
-        actionForward = "转发",
-        dialogForwardTitle = "转发消息到",
-        dialogShareTitle = "分享到会话",
-        dialogGroupMembersTitle = "群成员与安全",
-        actionRemoveMember = "移除",
-        actionRotateKey = "轮换群密钥",
-        actionLeaveGroup = "退出群聊",
-        confirmLeaveGroupInfo = "退出后将删除本机群聊记录与群密钥，并通知其他成员。",
-        statusTyping = "正在输入...",
-        searchInChatPlaceholder = "搜索当前会话消息...",
-        searchNoMatches = "0/0",
-        toastConversationPinned = "已置顶会话",
-        toastConversationUnpinned = "已取消置顶",
-        toastMemberRemoved = "已移除成员并轮换群密钥",
-        toastGroupLeft = "已退出群聊",
-        toastKeyRotated = "已轮换群密钥",
-        toastMessageForwarded = "已转发消息",
-        toastSharedSent = "已发送分享内容",
-        badgeSelf = "本机",
-    )
+    override val notifChannelMessages = "新消息通知"
+    override val notifChannelMessagesDesc = "收到来自其他设备的局域网加密消息提醒"
+    override val notifPreviewImage = "[图片]"
+    override val notifPreviewFile = "[文件]"
+    override val notifPreviewClipboard = "[剪贴板]"
+    override val notifPreviewFallback = "发来一条新消息"
 
-    BlinkLocale.EN_US -> BlinkStrings(
-        navMessages = "Messages",
-        navDevices = "Devices",
-        navClipboard = "Clipboard",
-        navSettings = "Settings",
-        selfAvatar = "ME",
-        initLoading = "Initializing E2EE identity & LAN engine...",
-        initFailed = "BlinkIM Engine Startup Failed",
+    override val notifChannelKeepAlive = "后台连接保活"
+    override val notifChannelKeepAliveDesc = "开启后台保活时显示的常驻静默通知"
+    override val keepAliveNotifTitle = "BlinkIM 正在后台运行"
+    override val keepAliveNotifBody = "保持局域网加密连接以实时接收消息"
+    override val actionStopKeepAlive = "停止"
+    override val settingsKeepAlive = "后台连接保活"
+    override val settingsKeepAliveDesc = "显示低干扰常驻通知，降低切到后台后断连概率"
+    override val actionPinConversation = "置顶会话"
+    override val actionUnpinConversation = "取消置顶"
+    override val actionForward = "转发"
+    override val dialogForwardTitle = "转发消息到"
+    override val dialogShareTitle = "分享到会话"
+    override val dialogGroupMembersTitle = "群成员与安全"
+    override val actionRemoveMember = "移除"
+    override val actionRotateKey = "轮换群密钥"
+    override val actionLeaveGroup = "退出群聊"
+    override val confirmLeaveGroupInfo = "退出后将删除本机群聊记录与群密钥，并通知其他成员。"
+    override val statusTyping = "正在输入..."
+    override val searchInChatPlaceholder = "搜索当前会话消息..."
+    override val searchNoMatches = "0/0"
+    override val toastConversationPinned = "已置顶会话"
+    override val toastConversationUnpinned = "已取消置顶"
+    override val toastMemberRemoved = "已移除成员并轮换群密钥"
+    override val toastGroupLeft = "已退出群聊"
+    override val toastKeyRotated = "已轮换群密钥"
+    override val toastMessageForwarded = "已转发消息"
+    override val toastSharedSent = "已发送分享内容"
+    override val badgeSelf = "本机"
+    override val navToolbox = "工具箱"
+    override val toolboxToolTotp = "动态口令"
+    override val toolboxToolClipboard = "剪贴板"
+    override val totpTitle = "动态口令"
+    override val totpSearchPlaceholder = "搜索服务名、账号或备注..."
+    override val totpScanAdd = "扫码添加"
+    override val totpAddManual = "手动输入"
+    override val totpEditTitle = "编辑动态口令"
+    override val totpDeleteTitle = "删除动态口令"
+    override val totpDeleteDesc = "删除后将同步移除所有「我的设备」上的该条目，此操作不可撤销。"
+    override val totpEmptyTitle = "还没有动态口令"
+    override val totpEmptyDesc = "点击右上角扫描网站二步验证二维码，或手动输入 Base32 密钥。所有条目会在「我的设备」间自动加密同步。"
+    override val totpNoMatch = "未找到匹配的动态口令"
+    override val totpMaskShow = "显示验证码"
+    override val totpMaskHide = "隐藏验证码"
+    override val totpCopied = "已复制"
+    override val totpToastCopied = "验证码已复制（不会同步到剪贴板）"
+    override val totpToastAdded = "已添加动态口令"
+    override val totpToastUpdated = "已更新动态口令"
+    override val totpToastDeleted = "已删除动态口令"
+    override val totpToastSynced = "已向我的设备发起同步"
+    override val totpNextPrefix = "下个"
+    override val totpPin = "置顶"
+    override val totpUnpin = "取消置顶"
+    override val totpEdit = "编辑"
+    override val totpSave = "保存"
+    override val totpSyncTitle = "已同步设备"
+    override val totpSyncDesc = "仅在已验证的「我的设备」之间端到端加密双向同步，好友与群聊不可见。"
+    override val totpSyncNone = "暂无其他已验证的「我的设备」，前往设备页完成配对后会自动同步。"
+    override val totpSyncNow = "立即同步"
+    override val totpSyncBadge: (Int) -> String = { n -> if (n <= 0) "仅本机" else "已同步 $n 台" }
+    override val totpOnline = "在线"
+    override val totpOffline = "离线"
+    override val totpFieldIssuer = "服务商 / 网站"
+    override val totpFieldIssuerHint = "例如 GitHub、Cloudflare"
+    override val totpFieldAccount = "账号 / 邮箱"
+    override val totpFieldAccountHint = "例如 alice@example.com"
+    override val totpFieldSecret = "密钥（Base32 或 otpauth://）"
+    override val totpFieldSecretHint = "输入 Base32 密钥或粘贴 otpauth:// 链接"
+    override val totpFieldNote = "备注（可选）"
+    override val totpFieldNoteHint = "例如 生产环境"
+    override val totpFieldAlgorithm = "算法"
+    override val totpFieldDigits = "位数"
+    override val totpFieldPeriod = "周期"
+    override val totpPreviewTitle = "确认添加动态口令"
+    override val totpPreviewSubtitle = "请核对信息并确认实时验证码正常后再保存"
+    override val totpDuplicateWarn: (String) -> String = { label -> "已存在相同密钥的条目：$label" }
+    override val totpDuplicateReplace = "更新已有条目"
+    override val totpDuplicateKeepBoth = "仍然新增"
+    override val totpScannerTitle = "扫描动态口令二维码"
+    override val totpScannerHint = "将网站二步验证二维码放入框内自动识别"
+    override val totpScannerAlbum = "从相册选择"
+    override val totpScannerManual = "手动输入密钥"
+    override val totpScannerTorch = "手电筒"
+    override val totpScannerPermTitle = "需要相机权限"
+    override val totpScannerPermDesc = "授予相机权限以扫描二步验证二维码，或直接从相册选图 / 手动输入密钥。"
+    override val totpScannerPermGrant = "授予相机权限"
+    override val totpScannerNoQr = "未在图片中识别到二维码"
+    override val totpScannerMigrationUnsupported = "暂不支持批量迁移二维码（otpauth-migration），请逐条扫描单个账号二维码"
+    override val totpScannerHotpUnsupported = "暂不支持计次型 HOTP，仅支持时间型 TOTP 动态口令"
+    override val totpScannerInvalidQr = "未识别到有效的 otpauth://totp 二维码"
+    override val actionUpgradeSelf = "升级为我的设备"
+    override val actionAcceptUpgrade = "同意升级"
+    override val actionDeclineUpgrade = "拒绝"
+    override val selfUpgradeIncomingTitle = "收到升级为我的设备请求"
+    override val selfUpgradeIncomingDesc = "该设备已完成配对。同意后将加入我的设备簇，自动同步剪贴板与 TOTP 动态口令。"
+    override val selfUpgradeOutgoingTitle = "等待对方同意升级"
+    override val selfUpgradeOutgoingDesc = "已发送升级请求，请在对方设备的「设备」页点击同意（无需 PIN）。"
+    override val selfUpgradeBadgeReq = "升级请求"
+    override val selfUpgradeBadgeWait = "等待同意"
+    override val toastSelfUpgradeSent = "已发送升级请求，等待对方同意"
+    override val toastSelfUpgradeDeclined = "升级请求已取消、被拒绝或已过期"
+    override val toastSelfUpgradeRequested = "收到升级为我的设备请求"
+    override val toastSelfUpgradeSuccess = "已升级为我的设备并加入设备簇"
+}
 
-        searchChatsPlaceholder = "Search messages, devices, or clipboard...",
-        filterAll = "All",
-        filterUnread = "Unread",
-        filterGroups = "Groups",
-        filterSelfDevices = "My Devices",
-        e2eeSession = "End-to-End Encrypted Chat",
-        draftPrefix = "[Draft] ",
-        searchHitsTitle = "SQLite FTS5 Matches",
-        emptyChatsTitle = "No LAN conversations yet",
-        emptyChatsDesc = "Open Devices to discover peers or tap top-right to create a group.",
-        dialogNewTitle = "New Group / Manual QUIC Connect",
-        dialogGroupLabel = "1. Create Encrypted Group (Epoch Key Rotation)",
-        dialogGroupPlaceholder = "Group name, e.g. BlinkIM Core Team",
-        actionCreateGroup = "Create Group",
-        inviteDevices = "Invite Devices",
-        confirmInvite = "Invite",
-        noInviteDevices = "No online devices to invite. Make sure the other device is running BlinkIM on the same local network.",
-        groupMembersLoadFailed = "Could not load group members. Try again.",
-        groupSelectionChanged = "A selected device went offline or joined the group. Please select again.",
-        groupInvited = "Group invitation started and group key updated.",
-        groupInviteFailed = "Could not invite devices. Try again.",
-        dialogManualLabel = "2. Manual Direct Connect (IP:Port)",
-        actionConnect = "Connect",
-        actionCancel = "Cancel",
-        actionClose = "Close",
-        conversationActions = "Conversation actions",
-        jumpToLatest = "Jump to latest",
-        actionDeleteConversation = "Delete conversation",
-        actionDelete = "Delete",
-        deleteConversationInfo = "This permanently deletes the conversation and all its messages from this device. Other devices are unaffected.",
-        toastConversationDeleted = "Conversation deleted",
-        toastConversationDeleteFailed = "Could not delete the conversation. Try again.",
+private object EnUsStrings : BlinkStrings {
+    override val navMessages = "Messages"
+    override val navDevices = "Devices"
+    override val navClipboard = "Clipboard"
+    override val navSettings = "Settings"
+    override val selfAvatar = "ME"
+    override val initLoading = "Initializing E2EE identity & LAN engine..."
+    override val initFailed = "BlinkIM Engine Startup Failed"
 
-        badgeSelfCluster = "Self Cluster E2EE",
-        badgeVerified = "Noise_IK Verified",
-        badgeGroupEpoch = "Group E2EE",
-        hlcDivider = "Today · HLC Causal Sync Aligned",
-        emptyChat = "No messages yet. Type a message, push clipboard, or attach a file.",
-        fileDedupTag = "BLAKE3 LAN Instant Transfer",
-        downloadFile = "Download",
-        downloadAgain = "Download again",
-        downloading = "Downloading…",
-        openFileLocation = "Open file location",
-        downloadFailed = "Download failed. Check that the sender is online and try again.",
-        fileSaved = "File saved",
-        saveFileFailed = "Couldn’t save the file. Try a writable folder.",
-        openLocationFailed = "Can’t open the folder. Check your file manager.",
-        previewImage = "View image",
-        zoomIn = "Zoom in",
-        zoomOut = "Zoom out",
-        resetZoom = "Reset zoom",
-        imageUnavailable = "Image unavailable",
-        clipSnapshot = "Clipboard Snapshot",
-        actionWriteClip = "Copy to Local Clipboard",
-        actionWriteClipShort = "Copy",
-        actionCopyMsg = "Direct Copy",
-        actionSelectCopy = "Select & Copy",
-        selectCopyTitle = "Select & Copy Text",
-        selectCopyHint = "Long-press and drag below to select and copy any part of the text",
-        actionCopyAll = "Copy All",
-        actionReply = "Reply",
-        actionRecall = "Recall",
-        replyPrefix = "Reply: ",
-        composerPlaceholder = "Encrypted message...",
-        msgRecalled = "Message recalled",
-        securitySheetTitle = "E2EE Channel & Shared Files",
-        e2eeChannelDesc = "Message bodies and clipboard previews are stored locally with ChaCha20-Poly1305 encryption. Check Devices for pairing status.",
-        recentFiles = "Recent Shared Files",
-        emptyFiles = "Attach files for encrypted BLAKE3 chunked LAN transfer.",
-        chunksSuffix = "chunks",
+    override val searchChatsPlaceholder = "Search messages, devices, or clipboard..."
+    override val filterAll = "All"
+    override val filterUnread = "Unread"
+    override val filterGroups = "Groups"
+    override val filterSelfDevices = "My Devices"
+    override val e2eeSession = "End-to-End Encrypted Chat"
+    override val draftPrefix = "[Draft] "
+    override val searchHitsTitle = "SQLite FTS5 Matches"
+    override val emptyChatsTitle = "No LAN conversations yet"
+    override val emptyChatsDesc = "Open Devices to discover peers or tap top-right to create a group."
+    override val dialogNewTitle = "New Group / Manual QUIC Connect"
+    override val dialogGroupLabel = "1. Create Encrypted Group (Epoch Key Rotation)"
+    override val dialogGroupPlaceholder = "Group name, e.g. BlinkIM Core Team"
+    override val actionCreateGroup = "Create Group"
+    override val inviteDevices = "Invite Devices"
+    override val confirmInvite = "Invite"
+    override val noInviteDevices = "No online devices to invite. Make sure the other device is running BlinkIM on the same local network."
+    override val groupMembersLoadFailed = "Could not load group members. Try again."
+    override val groupSelectionChanged = "A selected device went offline or joined the group. Please select again."
+    override val groupInvited = "Group invitation started and group key updated."
+    override val groupInviteFailed = "Could not invite devices. Try again."
+    override val dialogManualLabel = "2. Manual Direct Connect (IP:Port)"
+    override val actionConnect = "Connect"
+    override val actionCancel = "Cancel"
+    override val actionClose = "Close"
+    override val conversationActions = "Conversation actions"
+    override val jumpToLatest = "Jump to latest"
+    override val actionDeleteConversation = "Delete conversation"
+    override val actionDelete = "Delete"
+    override val deleteConversationInfo = "This permanently deletes the conversation and all its messages from this device. Other devices are unaffected."
+    override val toastConversationDeleted = "Conversation deleted"
+    override val toastConversationDeleteFailed = "Could not delete the conversation. Try again."
 
-        devicesTitle = "Devices & Pairing",
-        devicesSearchPlaceholder = "Search device, IP, or fingerprint...",
-        lanDiscovered = "mDNS Online Peers",
-        lanOnlineSuffix = "online",
-        spakeWaiting = "Awaiting SPAKE2 Verification",
-        spakePinLabel = "One-Time SPAKE2 Code",
-        spakePinPlaceholder = "Enter peer's 6-digit code",
-        actionTrustPeer = "Verify & Trust",
-        actionJoinSelf = "Add to Self Cluster",
-        trustVerified = "Verified",
-        trustSelf = "Self Cluster",
-        trustUnverified = "Unverified (TOFU)",
-        actionStartPair = "Pair",
-        actionOpenChat = "Chat",
-        actionRemoveDevice = "Delete device",
-        removeDeviceInfo = "This clears pairing and trust and removes the device from local conversation membership. Messages are kept. An online device may be discovered again.",
-        toastDeviceRemoved = "Device deleted",
-        toastDeviceRemoveFailed = "Could not delete the device. Try again.",
-        devicesEmptyTitle = "No other BlinkIM peers on LAN",
-        devicesEmptyDesc = "Launch BlinkIM on another device on the same Wi-Fi or connect via IP:Port.",
-        manualConnectTitle = "Manual QUIC Connect (IP:Port)",
-        actionQuicConnect = "Connect via QUIC",
+    override val badgeSelfCluster = "Self Cluster E2EE"
+    override val badgeVerified = "Noise_IK Verified"
+    override val badgeGroupEpoch = "Group E2EE"
+    override val hlcDivider = "Today · HLC Causal Sync Aligned"
+    override val emptyChat = "No messages yet. Type a message, push clipboard, or attach a file."
+    override val fileDedupTag = "BLAKE3 LAN Instant Transfer"
+    override val downloadFile = "Download"
+    override val downloadAgain = "Download again"
+    override val downloading = "Downloading…"
+    override val openFileLocation = "Open file location"
+    override val downloadFailed = "Download failed. Check that the sender is online and try again."
+    override val fileSaved = "File saved"
+    override val saveFileFailed = "Couldn’t save the file. Try a writable folder."
+    override val openLocationFailed = "Can’t open the folder. Check your file manager."
+    override val previewImage = "View image"
+    override val zoomIn = "Zoom in"
+    override val zoomOut = "Zoom out"
+    override val resetZoom = "Reset zoom"
+    override val imageUnavailable = "Image unavailable"
+    override val clipSnapshot = "Clipboard Snapshot"
+    override val actionWriteClip = "Copy to Local Clipboard"
+    override val actionWriteClipShort = "Copy"
+    override val actionCopyMsg = "Direct Copy"
+    override val actionSelectCopy = "Select & Copy"
+    override val selectCopyTitle = "Select & Copy Text"
+    override val selectCopyHint = "Long-press and drag below to select and copy any part of the text"
+    override val actionCopyAll = "Copy All"
+    override val actionReply = "Reply"
+    override val actionRecall = "Recall"
+    override val replyPrefix = "Reply: "
+    override val composerPlaceholder = "Encrypted message..."
+    override val msgRecalled = "Message recalled"
+    override val securitySheetTitle = "E2EE Channel & Shared Files"
+    override val e2eeChannelDesc = "Message bodies and clipboard previews are stored locally with ChaCha20-Poly1305 encryption. Check Devices for pairing status."
+    override val recentFiles = "Recent Shared Files"
+    override val emptyFiles = "Attach files for encrypted BLAKE3 chunked LAN transfer."
+    override val chunksSuffix = "chunks"
 
-        clipTitle = "Clipboard Hub",
-        clipClusterBadge = "Self Cluster",
-        clipSearchPlaceholder = "Search clipboard history...",
-        clipFilterAll = "All",
-        clipFilterText = "Text & Code",
-        clipFilterFiles = "File Refs",
-        clipAutoTitle = "Foreground Auto-Sync",
-        clipAutoDesc = "Silent anti-loop sync < 2 MB in Self Cluster",
-        clipFromDevice = "From device",
-        actionPushClip = "Push Clipboard",
-        actionForwardChat = "Forward",
-        clipEmptyTitle = "No clipboard snapshots yet",
-        clipEmptyDesc = "Tap the top-right button to push your current clipboard over LAN.",
+    override val devicesTitle = "Devices & Pairing"
+    override val devicesSearchPlaceholder = "Search device, IP, or fingerprint..."
+    override val lanDiscovered = "mDNS Online Peers"
+    override val lanOnlineSuffix = "online"
+    override val spakeWaiting = "Awaiting SPAKE2 Verification"
+    override val spakePinLabel = "One-Time SPAKE2 Code"
+    override val spakePinPlaceholder = "Enter peer's 6-digit code"
+    override val actionTrustPeer = "Verify & Trust"
+    override val actionJoinSelf = "Add to Self Cluster"
+    override val trustVerified = "Verified"
+    override val trustSelf = "Self Cluster"
+    override val trustUnverified = "Unverified (TOFU)"
+    override val actionStartPair = "Pair"
+    override val actionOpenChat = "Chat"
+    override val actionRemoveDevice = "Delete device"
+    override val removeDeviceInfo = "This clears pairing and trust and removes the device from local conversation membership. Messages are kept. An online device may be discovered again."
+    override val toastDeviceRemoved = "Device deleted"
+    override val toastDeviceRemoveFailed = "Could not delete the device. Try again."
+    override val devicesEmptyTitle = "No other BlinkIM peers on LAN"
+    override val devicesEmptyDesc = "Launch BlinkIM on another device on the same Wi-Fi or connect via IP:Port."
+    override val manualConnectTitle = "Manual QUIC Connect (IP:Port)"
+    override val actionQuicConnect = "Connect via QUIC"
 
-        settingsTitle = "Settings",
-        settingsIdentityTitle = "Device Identity (Device-as-Identity)",
-        deviceNameLabel = "Device name",
-        saveName = "Save",
-        resetName = "Restore default",
-        nameSaved = "Device name updated",
-        invalidName = "Enter a single-line name of 1–60 characters.",
-        actionCopyFp = "Copy Fingerprint",
-        settingsThemeTitle = "Appearance & Accent",
-        settingsThemeDesc = "70% neutral glass surfaces with 6 low-saturation accents.",
-        modeLight = "Mist Light",
-        modeDark = "Night Slate",
-        modeSystem = "System",
-        settingsLangTitle = "Display Language (blink-i18n)",
-        settingsLangDesc = "Instant switch across Chinese, English, Japanese, and Korean.",
-        settingsTransportTitle = "LAN & Clipboard Policies",
-        settingsAutoSync = "Auto-Sync to Self Cluster",
-        settingsAutoSyncDesc = "16-entry BLAKE3 anti-loop ring buffer active",
-        settingsAutoDl = "Silent Auto-Download Threshold",
-        settingsQuicPort = "QUIC Listen Port (mDNS)",
-        settingsStorage = "Encrypted Storage (SQLite WAL + ChaCha20-Poly1305)",
-        stateEncryptedOk = "Encrypted",
-        mdnsActive = "mDNS LAN Discovery Active",
+    override val clipTitle = "Clipboard Hub"
+    override val clipClusterBadge = "Self Cluster"
+    override val clipSearchPlaceholder = "Search clipboard history..."
+    override val clipFilterAll = "All"
+    override val clipFilterText = "Text & Code"
+    override val clipFilterFiles = "File Refs"
+    override val clipAutoTitle = "Foreground Auto-Sync"
+    override val clipAutoDesc = "Silent anti-loop sync < 2 MB in Self Cluster"
+    override val clipFromDevice = "From device"
+    override val actionPushClip = "Push Clipboard"
+    override val actionForwardChat = "Forward"
+    override val clipEmptyTitle = "No clipboard snapshots yet"
+    override val clipEmptyDesc = "Tap the top-right button to push your current clipboard over LAN."
 
-        accentMist = "Mist",
-        accentDaiqing = "Daiqing",
-        accentDusk = "Dusk",
-        accentTurquoise = "Turquoise",
-        accentAmber = "Amber",
-        accentGraphite = "Graphite",
+    override val settingsTitle = "Settings"
+    override val settingsIdentityTitle = "Device Identity (Device-as-Identity)"
+    override val deviceNameLabel = "Device name"
+    override val saveName = "Save"
+    override val resetName = "Restore default"
+    override val nameSaved = "Device name updated"
+    override val invalidName = "Enter a single-line name of 1–60 characters."
+    override val actionCopyFp = "Copy Fingerprint"
+    override val settingsThemeTitle = "Appearance & Accent"
+    override val settingsThemeDesc = "70% neutral glass surfaces with 6 low-saturation accents."
+    override val modeLight = "Mist Light"
+    override val modeDark = "Night Slate"
+    override val modeSystem = "System"
+    override val settingsLangTitle = "Display Language (blink-i18n)"
+    override val settingsLangDesc = "Instant switch across Chinese, English, Japanese, and Korean."
+    override val settingsTransportTitle = "LAN & Clipboard Policies"
+    override val settingsAutoSync = "Auto-Sync to Self Cluster"
+    override val settingsAutoSyncDesc = "16-entry BLAKE3 anti-loop ring buffer active"
+    override val settingsAutoDl = "Silent Auto-Download Threshold"
+    override val settingsQuicPort = "QUIC Listen Port (mDNS)"
+    override val settingsStorage = "Encrypted Storage (SQLite WAL + ChaCha20-Poly1305)"
+    override val stateEncryptedOk = "Encrypted"
+    override val mdnsActive = "mDNS LAN Discovery Active"
 
-        toastClipPushed = "Synced current system clipboard",
-        toastFileSent = "Sent file via encrypted BLAKE3 stream",
-        toastCopied = "Copied to local clipboard",
-        toastFpCopied = "Copied Ed25519 device fingerprint",
-        toastForwarded = "Forwarded clipboard item to chat",
-        toastGroupCreated = "Created encrypted group (Epoch 1)",
-        toastPairVerified = "SPAKE2 device verification complete",
-        toastPairFailed = "Pairing failed or expired. Start again.",
-        toastPairSubmitted = "Pairing confirmation submitted",
+    override val accentMist = "Mist"
+    override val accentDaiqing = "Daiqing"
+    override val accentDusk = "Dusk"
+    override val accentTurquoise = "Turquoise"
+    override val accentAmber = "Amber"
+    override val accentGraphite = "Graphite"
 
-        notifChannelMessages = "Messages",
-        notifChannelMessagesDesc = "Alerts for incoming encrypted messages from other devices",
-        notifPreviewImage = "[Image]",
-        notifPreviewFile = "[File]",
-        notifPreviewClipboard = "[Clipboard]",
-        notifPreviewFallback = "Sent a new message",
+    override val toastClipPushed = "Synced current system clipboard"
+    override val toastFileSent = "Sent file via encrypted BLAKE3 stream"
+    override val toastCopied = "Copied to local clipboard"
+    override val toastFpCopied = "Copied Ed25519 device fingerprint"
+    override val toastForwarded = "Forwarded clipboard item to chat"
+    override val toastGroupCreated = "Created encrypted group (Epoch 1)"
+    override val toastPairVerified = "SPAKE2 device verification complete"
+    override val toastPairFailed = "Pairing failed or expired. Start again."
+    override val toastPairSubmitted = "Pairing confirmation submitted"
 
-        notifChannelKeepAlive = "Background keep-alive",
-        notifChannelKeepAliveDesc = "Silent ongoing notification while background keep-alive is enabled",
-        keepAliveNotifTitle = "BlinkIM is running in the background",
-        keepAliveNotifBody = "Keeping the encrypted LAN link active for new messages",
-        actionStopKeepAlive = "Stop",
-        settingsKeepAlive = "Background keep-alive",
-        settingsKeepAliveDesc = "Show a silent ongoing notification to stay connected in the background",
-        actionPinConversation = "Pin conversation",
-        actionUnpinConversation = "Unpin conversation",
-        actionForward = "Forward",
-        dialogForwardTitle = "Forward message to",
-        dialogShareTitle = "Share to conversation",
-        dialogGroupMembersTitle = "Group members & security",
-        actionRemoveMember = "Remove",
-        actionRotateKey = "Rotate group key",
-        actionLeaveGroup = "Leave group",
-        confirmLeaveGroupInfo = "Leaving removes local history and the group key on this device and notifies peers.",
-        statusTyping = "Typing...",
-        searchInChatPlaceholder = "Search in this chat...",
-        searchNoMatches = "0/0",
-        toastConversationPinned = "Conversation pinned",
-        toastConversationUnpinned = "Conversation unpinned",
-        toastMemberRemoved = "Member removed and key rotated",
-        toastGroupLeft = "Left group",
-        toastKeyRotated = "Group key rotated",
-        toastMessageForwarded = "Message forwarded",
-        toastSharedSent = "Shared content sent",
-        badgeSelf = "This device",
-    )
+    override val notifChannelMessages = "Messages"
+    override val notifChannelMessagesDesc = "Alerts for incoming encrypted messages from other devices"
+    override val notifPreviewImage = "[Image]"
+    override val notifPreviewFile = "[File]"
+    override val notifPreviewClipboard = "[Clipboard]"
+    override val notifPreviewFallback = "Sent a new message"
 
-    BlinkLocale.JA_JP -> BlinkStrings(
-        navMessages = "メッセージ",
-        navDevices = "デバイス",
-        navClipboard = "クリップボード",
-        navSettings = "設定",
-        selfAvatar = "自分",
-        initLoading = "暗号化 ID と LAN エンジンを初期化中...",
-        initFailed = "BlinkIM エンジンの起動に失敗しました",
+    override val notifChannelKeepAlive = "Background keep-alive"
+    override val notifChannelKeepAliveDesc = "Silent ongoing notification while background keep-alive is enabled"
+    override val keepAliveNotifTitle = "BlinkIM is running in the background"
+    override val keepAliveNotifBody = "Keeping the encrypted LAN link active for new messages"
+    override val actionStopKeepAlive = "Stop"
+    override val settingsKeepAlive = "Background keep-alive"
+    override val settingsKeepAliveDesc = "Show a silent ongoing notification to stay connected in the background"
+    override val actionPinConversation = "Pin conversation"
+    override val actionUnpinConversation = "Unpin conversation"
+    override val actionForward = "Forward"
+    override val dialogForwardTitle = "Forward message to"
+    override val dialogShareTitle = "Share to conversation"
+    override val dialogGroupMembersTitle = "Group members & security"
+    override val actionRemoveMember = "Remove"
+    override val actionRotateKey = "Rotate group key"
+    override val actionLeaveGroup = "Leave group"
+    override val confirmLeaveGroupInfo = "Leaving removes local history and the group key on this device and notifies peers."
+    override val statusTyping = "Typing..."
+    override val searchInChatPlaceholder = "Search in this chat..."
+    override val searchNoMatches = "0/0"
+    override val toastConversationPinned = "Conversation pinned"
+    override val toastConversationUnpinned = "Conversation unpinned"
+    override val toastMemberRemoved = "Member removed and key rotated"
+    override val toastGroupLeft = "Left group"
+    override val toastKeyRotated = "Group key rotated"
+    override val toastMessageForwarded = "Message forwarded"
+    override val toastSharedSent = "Shared content sent"
+    override val badgeSelf = "This device"
+    override val navToolbox = "Toolbox"
+    override val toolboxToolTotp = "Authenticator"
+    override val toolboxToolClipboard = "Clipboard"
+    override val totpTitle = "Authenticator"
+    override val totpSearchPlaceholder = "Search issuer, account, or note..."
+    override val totpScanAdd = "Scan QR"
+    override val totpAddManual = "Enter manually"
+    override val totpEditTitle = "Edit account"
+    override val totpDeleteTitle = "Delete account"
+    override val totpDeleteDesc = "Deleting removes this entry from all of your My Devices. This cannot be undone."
+    override val totpEmptyTitle = "No authenticator codes yet"
+    override val totpEmptyDesc = "Tap Scan QR to capture a 2FA code or enter a Base32 secret manually. Entries auto-sync across your My Devices."
+    override val totpNoMatch = "No matching entries"
+    override val totpMaskShow = "Show codes"
+    override val totpMaskHide = "Hide codes"
+    override val totpCopied = "Copied"
+    override val totpToastCopied = "Code copied (excluded from clipboard sync)"
+    override val totpToastAdded = "Authenticator entry added"
+    override val totpToastUpdated = "Authenticator entry updated"
+    override val totpToastDeleted = "Authenticator entry deleted"
+    override val totpToastSynced = "Sync requested across My Devices"
+    override val totpNextPrefix = "Next"
+    override val totpPin = "Pin"
+    override val totpUnpin = "Unpin"
+    override val totpEdit = "Edit"
+    override val totpSave = "Save"
+    override val totpSyncTitle = "Synced Devices"
+    override val totpSyncDesc = "Automatically synced end-to-end only across verified My Devices. Hidden from friends and groups."
+    override val totpSyncNone = "No other verified My Devices yet. Pair your own devices in the Devices tab to sync automatically."
+    override val totpSyncNow = "Sync now"
+    override val totpSyncBadge: (Int) -> String = { n -> if (n <= 0) "This device" else "Synced · $n" }
+    override val totpOnline = "Online"
+    override val totpOffline = "Offline"
+    override val totpFieldIssuer = "Issuer / Service"
+    override val totpFieldIssuerHint = "e.g. GitHub, Cloudflare"
+    override val totpFieldAccount = "Account / Email"
+    override val totpFieldAccountHint = "e.g. alice@example.com"
+    override val totpFieldSecret = "Secret (Base32 or otpauth://)"
+    override val totpFieldSecretHint = "Enter Base32 secret or paste otpauth:// URI"
+    override val totpFieldNote = "Note (optional)"
+    override val totpFieldNoteHint = "e.g. Production"
+    override val totpFieldAlgorithm = "Algorithm"
+    override val totpFieldDigits = "Digits"
+    override val totpFieldPeriod = "Period"
+    override val totpPreviewTitle = "Confirm new account"
+    override val totpPreviewSubtitle = "Verify the details and live code before saving"
+    override val totpDuplicateWarn: (String) -> String = { label -> "An entry with the same secret already exists: $label" }
+    override val totpDuplicateReplace = "Update existing"
+    override val totpDuplicateKeepBoth = "Add anyway"
+    override val totpScannerTitle = "Scan 2FA QR Code"
+    override val totpScannerHint = "Align the authenticator QR code inside the frame"
+    override val totpScannerAlbum = "From gallery"
+    override val totpScannerManual = "Enter secret manually"
+    override val totpScannerTorch = "Flashlight"
+    override val totpScannerPermTitle = "Camera permission needed"
+    override val totpScannerPermDesc = "Allow camera access to scan 2FA QR codes, or pick an image from your gallery / enter the secret manually."
+    override val totpScannerPermGrant = "Grant camera access"
+    override val totpScannerNoQr = "No QR code detected in the selected image"
+    override val totpScannerMigrationUnsupported = "Batch migration QR codes (otpauth-migration) are not supported yet. Scan individual account QR codes."
+    override val totpScannerHotpUnsupported = "Counter-based HOTP tokens are not supported yet. Only time-based TOTP is supported."
+    override val totpScannerInvalidQr = "Not a valid otpauth://totp QR code"
+    override val actionUpgradeSelf = "Make My Device"
+    override val actionAcceptUpgrade = "Accept"
+    override val actionDeclineUpgrade = "Decline"
+    override val selfUpgradeIncomingTitle = "Upgrade to My Device request"
+    override val selfUpgradeIncomingDesc = "This device is already paired. Accepting adds it to your Self Cluster for automatic clipboard and TOTP sync."
+    override val selfUpgradeOutgoingTitle = "Waiting for approval"
+    override val selfUpgradeOutgoingDesc = "Upgrade request sent. Tap Accept on the Devices page of the other device (no PIN needed)."
+    override val selfUpgradeBadgeReq = "Upgrade Request"
+    override val selfUpgradeBadgeWait = "Pending"
+    override val toastSelfUpgradeSent = "Upgrade request sent; waiting for approval"
+    override val toastSelfUpgradeDeclined = "Upgrade request was canceled, declined, or expired"
+    override val toastSelfUpgradeRequested = "Upgrade to My Device request received"
+    override val toastSelfUpgradeSuccess = "Upgraded to My Device (Self Cluster)"
+}
 
-        searchChatsPlaceholder = "メッセージ・端末・クリップボードを検索...",
-        filterAll = "すべて",
-        filterUnread = "未読",
-        filterGroups = "グループ",
-        filterSelfDevices = "自分の端末",
-        e2eeSession = "エンドツーエンド暗号化チャット",
-        draftPrefix = "[下書き] ",
-        searchHitsTitle = "SQLite FTS5 検索結果",
-        emptyChatsTitle = "LAN 会話はまだありません",
-        emptyChatsDesc = "「デバイス」で端末を検出するか、右上からグループ作成・手動接続できます。",
-        dialogNewTitle = "新規グループ / 手動 QUIC 接続",
-        dialogGroupLabel = "1. 暗号化グループを作成（Epoch 鍵ローテーション）",
-        dialogGroupPlaceholder = "グループ名（例：BlinkIM コア開発）",
-        actionCreateGroup = "グループ作成",
-        inviteDevices = "デバイスを招待",
-        confirmInvite = "招待する",
-        noInviteDevices = "招待できるオンラインのデバイスがありません。相手が同じネットワークで BlinkIM を開いているか確認してください。",
-        groupMembersLoadFailed = "グループメンバーを読み込めませんでした。もう一度お試しください。",
-        groupSelectionChanged = "選択したデバイスがオフラインになったか、すでに参加しています。選び直してください。",
-        groupInvited = "招待を開始し、グループ鍵を更新しました。",
-        groupInviteFailed = "デバイスを招待できませんでした。もう一度お試しください。",
-        dialogManualLabel = "2. 手動直接接続 (IP:Port)",
-        actionConnect = "接続",
-        actionCancel = "キャンセル",
-        actionClose = "閉じる",
-        conversationActions = "会話メニュー",
-        jumpToLatest = "最新のメッセージへ",
-        actionDeleteConversation = "会話を削除",
-        actionDelete = "削除",
-        deleteConversationInfo = "この端末から会話とすべてのメッセージを削除します。元に戻せません。他の端末の履歴には影響しません。",
-        toastConversationDeleted = "会話を削除しました",
-        toastConversationDeleteFailed = "会話を削除できませんでした。もう一度お試しください。",
+private object JaJpStrings : BlinkStrings {
+    override val navMessages = "メッセージ"
+    override val navDevices = "デバイス"
+    override val navClipboard = "クリップボード"
+    override val navSettings = "設定"
+    override val selfAvatar = "自分"
+    override val initLoading = "暗号化 ID と LAN エンジンを初期化中..."
+    override val initFailed = "BlinkIM エンジンの起動に失敗しました"
 
-        badgeSelfCluster = "Self クラスター暗号化",
-        badgeVerified = "Noise_IK 検証済み",
-        badgeGroupEpoch = "グループ暗号化",
-        hlcDivider = "今日 · HLC 因果同期済み",
-        emptyChat = "メッセージはまだありません。入力・クリップボード送信・ファイル添付で開始できます。",
-        fileDedupTag = "BLAKE3 LAN 高速転送",
-        downloadFile = "ダウンロード",
-        downloadAgain = "再ダウンロード",
-        downloading = "ダウンロード中…",
-        openFileLocation = "保存先を開く",
-        downloadFailed = "ダウンロードできません。送信元がオンラインか確認して再試行してください。",
-        fileSaved = "ファイルを保存しました",
-        saveFileFailed = "保存できません。書き込み可能なフォルダを選択してください。",
-        openLocationFailed = "フォルダを開けません。ファイル管理アプリで確認してください。",
-        previewImage = "画像を表示",
-        zoomIn = "拡大",
-        zoomOut = "縮小",
-        resetZoom = "倍率をリセット",
-        imageUnavailable = "画像を読み込めません",
-        clipSnapshot = "クリップボードスナップショット",
-        actionWriteClip = "ローカルにコピー",
-        actionWriteClipShort = "コピー",
-        actionCopyMsg = "そのままコピー",
-        actionSelectCopy = "選択してコピー",
-        selectCopyTitle = "テキストを選択してコピー",
-        selectCopyHint = "下のテキストを長押し・ドラッグして任意の範囲を選択コピーできます",
-        actionCopyAll = "すべてコピー",
-        actionReply = "返信",
-        actionRecall = "送信取消",
-        replyPrefix = "返信: ",
-        composerPlaceholder = "暗号化メッセージを入力...",
-        msgRecalled = "メッセージは取り消されました",
-        securitySheetTitle = "E2EE チャネルと共有ファイル",
-        e2eeChannelDesc = "メッセージ本文とクリップボードのプレビューは端末内で ChaCha20-Poly1305 により暗号化されます。ペアリング状態はデバイス画面で確認できます。",
-        recentFiles = "最近の共有ファイル",
-        emptyFiles = "左下の添付ボタンから BLAKE3 分割暗号化転送を行えます。",
-        chunksSuffix = "チャンク",
+    override val searchChatsPlaceholder = "メッセージ・端末・クリップボードを検索..."
+    override val filterAll = "すべて"
+    override val filterUnread = "未読"
+    override val filterGroups = "グループ"
+    override val filterSelfDevices = "自分の端末"
+    override val e2eeSession = "エンドツーエンド暗号化チャット"
+    override val draftPrefix = "[下書き] "
+    override val searchHitsTitle = "SQLite FTS5 検索結果"
+    override val emptyChatsTitle = "LAN 会話はまだありません"
+    override val emptyChatsDesc = "「デバイス」で端末を検出するか、右上からグループ作成・手動接続できます。"
+    override val dialogNewTitle = "新規グループ / 手動 QUIC 接続"
+    override val dialogGroupLabel = "1. 暗号化グループを作成（Epoch 鍵ローテーション）"
+    override val dialogGroupPlaceholder = "グループ名（例：BlinkIM コア開発）"
+    override val actionCreateGroup = "グループ作成"
+    override val inviteDevices = "デバイスを招待"
+    override val confirmInvite = "招待する"
+    override val noInviteDevices = "招待できるオンラインのデバイスがありません。相手が同じネットワークで BlinkIM を開いているか確認してください。"
+    override val groupMembersLoadFailed = "グループメンバーを読み込めませんでした。もう一度お試しください。"
+    override val groupSelectionChanged = "選択したデバイスがオフラインになったか、すでに参加しています。選び直してください。"
+    override val groupInvited = "招待を開始し、グループ鍵を更新しました。"
+    override val groupInviteFailed = "デバイスを招待できませんでした。もう一度お試しください。"
+    override val dialogManualLabel = "2. 手動直接接続 (IP:Port)"
+    override val actionConnect = "接続"
+    override val actionCancel = "キャンセル"
+    override val actionClose = "閉じる"
+    override val conversationActions = "会話メニュー"
+    override val jumpToLatest = "最新のメッセージへ"
+    override val actionDeleteConversation = "会話を削除"
+    override val actionDelete = "削除"
+    override val deleteConversationInfo = "この端末から会話とすべてのメッセージを削除します。元に戻せません。他の端末の履歴には影響しません。"
+    override val toastConversationDeleted = "会話を削除しました"
+    override val toastConversationDeleteFailed = "会話を削除できませんでした。もう一度お試しください。"
 
-        devicesTitle = "デバイスとペアリング",
-        devicesSearchPlaceholder = "端末名・IP・指紋を検索...",
-        lanDiscovered = "mDNS オンライン端末",
-        lanOnlineSuffix = "オンライン",
-        spakeWaiting = "SPAKE2 検証待ち",
-        spakePinLabel = "ワンタイム SPAKE2 コード",
-        spakePinPlaceholder = "相手の 6 桁コードを入力",
-        actionTrustPeer = "一致確認して信頼",
-        actionJoinSelf = "自分の端末に追加",
-        trustVerified = "信頼済み",
-        trustSelf = "Self クラスター",
-        trustUnverified = "未検証 (TOFU)",
-        actionStartPair = "ペアリング",
-        actionOpenChat = "チャット",
-        actionRemoveDevice = "デバイスを削除",
-        removeDeviceInfo = "ペアリングと信頼設定を解除し、この端末の会話メンバーから削除します。過去のメッセージは残ります。オンラインの場合は再検出されることがあります。",
-        toastDeviceRemoved = "デバイスを削除しました",
-        toastDeviceRemoveFailed = "デバイスを削除できませんでした。もう一度お試しください。",
-        devicesEmptyTitle = "LAN 内に他のノードが見つかりません",
-        devicesEmptyDesc = "同じ Wi-Fi で BlinkIM を起動するか、右上から IP:Port で直接接続してください。",
-        manualConnectTitle = "手動 QUIC 接続 (IP:Port)",
-        actionQuicConnect = "QUIC 直接接続",
+    override val badgeSelfCluster = "Self クラスター暗号化"
+    override val badgeVerified = "Noise_IK 検証済み"
+    override val badgeGroupEpoch = "グループ暗号化"
+    override val hlcDivider = "今日 · HLC 因果同期済み"
+    override val emptyChat = "メッセージはまだありません。入力・クリップボード送信・ファイル添付で開始できます。"
+    override val fileDedupTag = "BLAKE3 LAN 高速転送"
+    override val downloadFile = "ダウンロード"
+    override val downloadAgain = "再ダウンロード"
+    override val downloading = "ダウンロード中…"
+    override val openFileLocation = "保存先を開く"
+    override val downloadFailed = "ダウンロードできません。送信元がオンラインか確認して再試行してください。"
+    override val fileSaved = "ファイルを保存しました"
+    override val saveFileFailed = "保存できません。書き込み可能なフォルダを選択してください。"
+    override val openLocationFailed = "フォルダを開けません。ファイル管理アプリで確認してください。"
+    override val previewImage = "画像を表示"
+    override val zoomIn = "拡大"
+    override val zoomOut = "縮小"
+    override val resetZoom = "倍率をリセット"
+    override val imageUnavailable = "画像を読み込めません"
+    override val clipSnapshot = "クリップボードスナップショット"
+    override val actionWriteClip = "ローカルにコピー"
+    override val actionWriteClipShort = "コピー"
+    override val actionCopyMsg = "そのままコピー"
+    override val actionSelectCopy = "選択してコピー"
+    override val selectCopyTitle = "テキストを選択してコピー"
+    override val selectCopyHint = "下のテキストを長押し・ドラッグして任意の範囲を選択コピーできます"
+    override val actionCopyAll = "すべてコピー"
+    override val actionReply = "返信"
+    override val actionRecall = "送信取消"
+    override val replyPrefix = "返信: "
+    override val composerPlaceholder = "暗号化メッセージを入力..."
+    override val msgRecalled = "メッセージは取り消されました"
+    override val securitySheetTitle = "E2EE チャネルと共有ファイル"
+    override val e2eeChannelDesc = "メッセージ本文とクリップボードのプレビューは端末内で ChaCha20-Poly1305 により暗号化されます。ペアリング状態はデバイス画面で確認できます。"
+    override val recentFiles = "最近の共有ファイル"
+    override val emptyFiles = "左下の添付ボタンから BLAKE3 分割暗号化転送を行えます。"
+    override val chunksSuffix = "チャンク"
 
-        clipTitle = "クリップボードハブ",
-        clipClusterBadge = "Self クラスター",
-        clipSearchPlaceholder = "クリップボード履歴を検索...",
-        clipFilterAll = "すべて",
-        clipFilterText = "テキスト/コード",
-        clipFilterFiles = "ファイル参照",
-        clipAutoTitle = "フォアグラウンド自動同期",
-        clipAutoDesc = "Self クラスター内で 2 MB 未満を自動同期",
-        clipFromDevice = "送信元端末",
-        actionPushClip = "クリップボード送信",
-        actionForwardChat = "転送",
-        clipEmptyTitle = "クリップボード履歴はまだありません",
-        clipEmptyDesc = "右上のボタンから現在のクリップボードを LAN へ送信できます。",
+    override val devicesTitle = "デバイスとペアリング"
+    override val devicesSearchPlaceholder = "端末名・IP・指紋を検索..."
+    override val lanDiscovered = "mDNS オンライン端末"
+    override val lanOnlineSuffix = "オンライン"
+    override val spakeWaiting = "SPAKE2 検証待ち"
+    override val spakePinLabel = "ワンタイム SPAKE2 コード"
+    override val spakePinPlaceholder = "相手の 6 桁コードを入力"
+    override val actionTrustPeer = "一致確認して信頼"
+    override val actionJoinSelf = "自分の端末に追加"
+    override val trustVerified = "信頼済み"
+    override val trustSelf = "Self クラスター"
+    override val trustUnverified = "未検証 (TOFU)"
+    override val actionStartPair = "ペアリング"
+    override val actionOpenChat = "チャット"
+    override val actionRemoveDevice = "デバイスを削除"
+    override val removeDeviceInfo = "ペアリングと信頼設定を解除し、この端末の会話メンバーから削除します。過去のメッセージは残ります。オンラインの場合は再検出されることがあります。"
+    override val toastDeviceRemoved = "デバイスを削除しました"
+    override val toastDeviceRemoveFailed = "デバイスを削除できませんでした。もう一度お試しください。"
+    override val devicesEmptyTitle = "LAN 内に他のノードが見つかりません"
+    override val devicesEmptyDesc = "同じ Wi-Fi で BlinkIM を起動するか、右上から IP:Port で直接接続してください。"
+    override val manualConnectTitle = "手動 QUIC 接続 (IP:Port)"
+    override val actionQuicConnect = "QUIC 直接接続"
 
-        settingsTitle = "システム設定",
-        settingsIdentityTitle = "端末 ID (Device-as-Identity)",
-        deviceNameLabel = "端末名",
-        saveName = "保存",
-        resetName = "既定に戻す",
-        nameSaved = "端末名を更新しました",
-        invalidName = "端末名は改行なしで 1～60 文字にしてください。",
-        actionCopyFp = "指紋をコピー",
-        settingsThemeTitle = "外観とアクセント色",
-        settingsThemeDesc = "70% の低彩度ガラス面と 6 種類の公式アクセント配色。",
-        modeLight = "朝霧ライト",
-        modeDark = "深海スレート",
-        modeSystem = "システム準拠",
-        settingsLangTitle = "表示言語 (blink-i18n)",
-        settingsLangDesc = "中国語・英語・日本語・韓国語を即座に切り替えられます。",
-        settingsTransportTitle = "LAN 転送とクリップボード",
-        settingsAutoSync = "Self クラスターへ自動同期",
-        settingsAutoSyncDesc = "16 件の BLAKE3 ループ防止キャッシュ有効",
-        settingsAutoDl = "自動受信ファイル上限",
-        settingsQuicPort = "QUIC 待受ポート (mDNS)",
-        settingsStorage = "ローカル暗号化保存 (SQLite WAL + ChaCha20-Poly1305)",
-        stateEncryptedOk = "暗号化正常",
-        mdnsActive = "mDNS LAN 検出稼働中",
+    override val clipTitle = "クリップボードハブ"
+    override val clipClusterBadge = "Self クラスター"
+    override val clipSearchPlaceholder = "クリップボード履歴を検索..."
+    override val clipFilterAll = "すべて"
+    override val clipFilterText = "テキスト/コード"
+    override val clipFilterFiles = "ファイル参照"
+    override val clipAutoTitle = "フォアグラウンド自動同期"
+    override val clipAutoDesc = "Self クラスター内で 2 MB 未満を自動同期"
+    override val clipFromDevice = "送信元端末"
+    override val actionPushClip = "クリップボード送信"
+    override val actionForwardChat = "転送"
+    override val clipEmptyTitle = "クリップボード履歴はまだありません"
+    override val clipEmptyDesc = "右上のボタンから現在のクリップボードを LAN へ送信できます。"
 
-        accentMist = "霧藍 Mist",
-        accentDaiqing = "黛青 Daiqing",
-        accentDusk = "暮紫 Dusk",
-        accentTurquoise = "松石 Turquoise",
-        accentAmber = "琥珀 Amber",
-        accentGraphite = "石墨 Graphite",
+    override val settingsTitle = "システム設定"
+    override val settingsIdentityTitle = "端末 ID (Device-as-Identity)"
+    override val deviceNameLabel = "端末名"
+    override val saveName = "保存"
+    override val resetName = "既定に戻す"
+    override val nameSaved = "端末名を更新しました"
+    override val invalidName = "端末名は改行なしで 1～60 文字にしてください。"
+    override val actionCopyFp = "指紋をコピー"
+    override val settingsThemeTitle = "外観とアクセント色"
+    override val settingsThemeDesc = "70% の低彩度ガラス面と 6 種類の公式アクセント配色。"
+    override val modeLight = "朝霧ライト"
+    override val modeDark = "深海スレート"
+    override val modeSystem = "システム準拠"
+    override val settingsLangTitle = "表示言語 (blink-i18n)"
+    override val settingsLangDesc = "中国語・英語・日本語・韓国語を即座に切り替えられます。"
+    override val settingsTransportTitle = "LAN 転送とクリップボード"
+    override val settingsAutoSync = "Self クラスターへ自動同期"
+    override val settingsAutoSyncDesc = "16 件の BLAKE3 ループ防止キャッシュ有効"
+    override val settingsAutoDl = "自動受信ファイル上限"
+    override val settingsQuicPort = "QUIC 待受ポート (mDNS)"
+    override val settingsStorage = "ローカル暗号化保存 (SQLite WAL + ChaCha20-Poly1305)"
+    override val stateEncryptedOk = "暗号化正常"
+    override val mdnsActive = "mDNS LAN 検出稼働中"
 
-        toastClipPushed = "システムクリップボードを同期しました",
-        toastFileSent = "BLAKE3 分割ストリームでファイルを送信しました",
-        toastCopied = "クリップボードにコピーしました",
-        toastFpCopied = "端末の Ed25519 指紋をコピーしました",
-        toastForwarded = "クリップボード内容をチャットへ転送しました",
-        toastGroupCreated = "暗号化グループを作成しました",
-        toastPairVerified = "SPAKE2 ペアリング検証完了",
-        toastPairFailed = "ペアリングに失敗したか期限が切れました。もう一度お試しください。",
-        toastPairSubmitted = "ペアリング確認を送信しました",
+    override val accentMist = "霧藍 Mist"
+    override val accentDaiqing = "黛青 Daiqing"
+    override val accentDusk = "暮紫 Dusk"
+    override val accentTurquoise = "松石 Turquoise"
+    override val accentAmber = "琥珀 Amber"
+    override val accentGraphite = "石墨 Graphite"
 
-        notifChannelMessages = "新着メッセージ",
-        notifChannelMessagesDesc = "他のデバイスからの暗号化メッセージ通知",
-        notifPreviewImage = "[画像]",
-        notifPreviewFile = "[ファイル]",
-        notifPreviewClipboard = "[クリップボード]",
-        notifPreviewFallback = "新しいメッセージが届きました",
+    override val toastClipPushed = "システムクリップボードを同期しました"
+    override val toastFileSent = "BLAKE3 分割ストリームでファイルを送信しました"
+    override val toastCopied = "クリップボードにコピーしました"
+    override val toastFpCopied = "端末の Ed25519 指紋をコピーしました"
+    override val toastForwarded = "クリップボード内容をチャットへ転送しました"
+    override val toastGroupCreated = "暗号化グループを作成しました"
+    override val toastPairVerified = "SPAKE2 ペアリング検証完了"
+    override val toastPairFailed = "ペアリングに失敗したか期限が切れました。もう一度お試しください。"
+    override val toastPairSubmitted = "ペアリング確認を送信しました"
 
-        notifChannelKeepAlive = "バックグラウンド接続維持",
-        notifChannelKeepAliveDesc = "バックグラウンド維持が有効な間の静かな常駐通知",
-        keepAliveNotifTitle = "BlinkIM はバックグラウンドで実行中",
-        keepAliveNotifBody = "暗号化 LAN 接続を維持してメッセージを受信しています",
-        actionStopKeepAlive = "停止",
-        settingsKeepAlive = "バックグラウンド接続維持",
-        settingsKeepAliveDesc = "静かな常駐通知を表示し、バックグラウンドでの切断を減らします",
-        actionPinConversation = "ピン留め",
-        actionUnpinConversation = "ピン留めを解除",
-        actionForward = "転送",
-        dialogForwardTitle = "転送先を選択",
-        dialogShareTitle = "共有先を選択",
-        dialogGroupMembersTitle = "グループメンバーとセキュリティ",
-        actionRemoveMember = "削除",
-        actionRotateKey = "グループ鍵をローテーション",
-        actionLeaveGroup = "グループを退出",
-        confirmLeaveGroupInfo = "退出するとこの端末の履歴とグループ鍵が削除され、他のメンバーに通知されます。",
-        statusTyping = "入力中...",
-        searchInChatPlaceholder = "このトーク内を検索...",
-        searchNoMatches = "0/0",
-        toastConversationPinned = "会話をピン留めしました",
-        toastConversationUnpinned = "ピン留めを解除しました",
-        toastMemberRemoved = "メンバーを削除し鍵を更新しました",
-        toastGroupLeft = "グループを退出しました",
-        toastKeyRotated = "グループ鍵を更新しました",
-        toastMessageForwarded = "メッセージを転送しました",
-        toastSharedSent = "共有内容を送信しました",
-        badgeSelf = "この端末",
-    )
+    override val notifChannelMessages = "新着メッセージ"
+    override val notifChannelMessagesDesc = "他のデバイスからの暗号化メッセージ通知"
+    override val notifPreviewImage = "[画像]"
+    override val notifPreviewFile = "[ファイル]"
+    override val notifPreviewClipboard = "[クリップボード]"
+    override val notifPreviewFallback = "新しいメッセージが届きました"
 
-    BlinkLocale.KO_KR -> BlinkStrings(
-        navMessages = "메시지",
-        navDevices = "기기",
-        navClipboard = "클립보드",
-        navSettings = "설정",
-        selfAvatar = "나",
-        initLoading = "암호화 신원 및 LAN 엔진 초기화 중...",
-        initFailed = "BlinkIM 엔진 시작 실패",
+    override val notifChannelKeepAlive = "バックグラウンド接続維持"
+    override val notifChannelKeepAliveDesc = "バックグラウンド維持が有効な間の静かな常駐通知"
+    override val keepAliveNotifTitle = "BlinkIM はバックグラウンドで実行中"
+    override val keepAliveNotifBody = "暗号化 LAN 接続を維持してメッセージを受信しています"
+    override val actionStopKeepAlive = "停止"
+    override val settingsKeepAlive = "バックグラウンド接続維持"
+    override val settingsKeepAliveDesc = "静かな常駐通知を表示し、バックグラウンドでの切断を減らします"
+    override val actionPinConversation = "ピン留め"
+    override val actionUnpinConversation = "ピン留めを解除"
+    override val actionForward = "転送"
+    override val dialogForwardTitle = "転送先を選択"
+    override val dialogShareTitle = "共有先を選択"
+    override val dialogGroupMembersTitle = "グループメンバーとセキュリティ"
+    override val actionRemoveMember = "削除"
+    override val actionRotateKey = "グループ鍵をローテーション"
+    override val actionLeaveGroup = "グループを退出"
+    override val confirmLeaveGroupInfo = "退出するとこの端末の履歴とグループ鍵が削除され、他のメンバーに通知されます。"
+    override val statusTyping = "入力中..."
+    override val searchInChatPlaceholder = "このトーク内を検索..."
+    override val searchNoMatches = "0/0"
+    override val toastConversationPinned = "会話をピン留めしました"
+    override val toastConversationUnpinned = "ピン留めを解除しました"
+    override val toastMemberRemoved = "メンバーを削除し鍵を更新しました"
+    override val toastGroupLeft = "グループを退出しました"
+    override val toastKeyRotated = "グループ鍵を更新しました"
+    override val toastMessageForwarded = "メッセージを転送しました"
+    override val toastSharedSent = "共有内容を送信しました"
+    override val badgeSelf = "この端末"
+    override val navToolbox = "ツール"
+    override val toolboxToolTotp = "認証コード"
+    override val toolboxToolClipboard = "クリップボード"
+    override val totpTitle = "認証コード"
+    override val totpSearchPlaceholder = "サービス名・アカウント・メモを検索..."
+    override val totpScanAdd = "QR スキャン"
+    override val totpAddManual = "手動入力"
+    override val totpEditTitle = "項目を編集"
+    override val totpDeleteTitle = "項目を削除"
+    override val totpDeleteDesc = "削除するとすべてのマイデバイスからも削除されます。元に戻せません。"
+    override val totpEmptyTitle = "認証コードがまだありません"
+    override val totpEmptyDesc = "右上のボタンで QR コードをスキャンするか、Base32 キーを手動入力してください。マイデバイス間で自動同期されます。"
+    override val totpNoMatch = "一致する項目がありません"
+    override val totpMaskShow = "コードを表示"
+    override val totpMaskHide = "コードを隠す"
+    override val totpCopied = "コピー済み"
+    override val totpToastCopied = "コピーしました（クリップボード同期から除外）"
+    override val totpToastAdded = "認証コードを追加しました"
+    override val totpToastUpdated = "認証コードを更新しました"
+    override val totpToastDeleted = "認証コードを削除しました"
+    override val totpToastSynced = "マイデバイスへ同期を要求しました"
+    override val totpNextPrefix = "次"
+    override val totpPin = "ピン留め"
+    override val totpUnpin = "ピン解除"
+    override val totpEdit = "編集"
+    override val totpSave = "保存"
+    override val totpSyncTitle = "同期デバイス"
+    override val totpSyncDesc = "認証済みのマイデバイス間のみで E2EE 双方向同期されます。"
+    override val totpSyncNone = "他のマイデバイスがまだありません。デバイスタブでペアリングしてください。"
+    override val totpSyncNow = "今すぐ同期"
+    override val totpSyncBadge: (Int) -> String = { n -> if (n <= 0) "この端末のみ" else "同期 $n 台" }
+    override val totpOnline = "オンライン"
+    override val totpOffline = "オフライン"
+    override val totpFieldIssuer = "サービス名"
+    override val totpFieldIssuerHint = "例: GitHub, Cloudflare"
+    override val totpFieldAccount = "アカウント / メール"
+    override val totpFieldAccountHint = "例: alice@example.com"
+    override val totpFieldSecret = "シークレット（Base32 / otpauth://）"
+    override val totpFieldSecretHint = "Base32 キーを入力または otpauth:// を貼り付け"
+    override val totpFieldNote = "メモ（任意）"
+    override val totpFieldNoteHint = "例: 本番環境"
+    override val totpFieldAlgorithm = "アルゴリズム"
+    override val totpFieldDigits = "桁数"
+    override val totpFieldPeriod = "周期"
+    override val totpPreviewTitle = "認証コードを追加"
+    override val totpPreviewSubtitle = "内容とリアルタイムコードを確認して保存してください"
+    override val totpDuplicateWarn: (String) -> String = { label -> "同じキーの項目が既にあります: $label" }
+    override val totpDuplicateReplace = "既存を更新"
+    override val totpDuplicateKeepBoth = "新規追加"
+    override val totpScannerTitle = "QR コードをスキャン"
+    override val totpScannerHint = "二段階認証の QR コードを枠内に合わせてください"
+    override val totpScannerAlbum = "アルバムから選択"
+    override val totpScannerManual = "キーを手動入力"
+    override val totpScannerTorch = "ライト"
+    override val totpScannerPermTitle = "カメラ権限が必要です"
+    override val totpScannerPermDesc = "QR スキャンのためカメラを許可するか、画像選択・手動入力をご利用ください。"
+    override val totpScannerPermGrant = "カメラを許可"
+    override val totpScannerNoQr = "画像から QR コードを検出できませんでした"
+    override val totpScannerMigrationUnsupported = "一括移行 QR（otpauth-migration）は未対応です。個別の QR をスキャンしてください。"
+    override val totpScannerHotpUnsupported = "カウンタ型 HOTP は未対応です。TOTP のみ対応しています。"
+    override val totpScannerInvalidQr = "有効な otpauth://totp QR コードではありません"
+    override val actionUpgradeSelf = "自分のデバイスに昇格"
+    override val actionAcceptUpgrade = "承認する"
+    override val actionDeclineUpgrade = "拒否"
+    override val selfUpgradeIncomingTitle = "自分のデバイスへの昇格リクエスト"
+    override val selfUpgradeIncomingDesc = "このデバイスはペアリング済みです。承認すると Self クラスターに追加され、クリップボードと TOTP が自動同期されます。"
+    override val selfUpgradeOutgoingTitle = "相手の承認待ち"
+    override val selfUpgradeOutgoingDesc = "昇格リクエストを送信しました。相手のデバイス画面で「承認する」を押してください（PIN 不要）。"
+    override val selfUpgradeBadgeReq = "昇格リクエスト"
+    override val selfUpgradeBadgeWait = "承認待ち"
+    override val toastSelfUpgradeSent = "昇格リクエストを送信しました。承認を待っています"
+    override val toastSelfUpgradeDeclined = "昇格リクエストはキャンセル・拒否または期限切れになりました"
+    override val toastSelfUpgradeRequested = "自分のデバイスへの昇格リクエストが届きました"
+    override val toastSelfUpgradeSuccess = "自分のデバイス（Self クラスター）に昇格しました"
+}
 
-        searchChatsPlaceholder = "메시지, 기기, 클립보드 검색...",
-        filterAll = "전체",
-        filterUnread = "안 읽음",
-        filterGroups = "그룹",
-        filterSelfDevices = "내 기기",
-        e2eeSession = "종단간 암호화 대화",
-        draftPrefix = "[초안] ",
-        searchHitsTitle = "SQLite FTS5 검색 결과",
-        emptyChatsTitle = "LAN 대화가 아직 없습니다",
-        emptyChatsDesc = "'기기' 탭에서 피어를 찾거나 우측 상단에서 그룹 생성/직접 연결을 시작하세요.",
-        dialogNewTitle = "새 그룹 / 수동 QUIC 연결",
-        dialogGroupLabel = "1. 암호화 그룹 생성 (Epoch 키 순환)",
-        dialogGroupPlaceholder = "그룹 이름 (예: BlinkIM 코어 팀)",
-        actionCreateGroup = "그룹 만들기",
-        inviteDevices = "기기 초대",
-        confirmInvite = "초대하기",
-        noInviteDevices = "초대할 온라인 기기가 없습니다. 상대 기기가 같은 로컬 네트워크에서 BlinkIM을 실행 중인지 확인하세요.",
-        groupMembersLoadFailed = "그룹 멤버를 불러오지 못했습니다. 다시 시도하세요.",
-        groupSelectionChanged = "선택한 기기가 오프라인이거나 이미 참여 중입니다. 다시 선택하세요.",
-        groupInvited = "그룹 초대를 시작하고 그룹 키를 갱신했습니다.",
-        groupInviteFailed = "기기 초대에 실패했습니다. 다시 시도하세요.",
-        dialogManualLabel = "2. 수동 직접 연결 (IP:Port)",
-        actionConnect = "연결",
-        actionCancel = "취소",
-        actionClose = "닫기",
-        conversationActions = "대화 메뉴",
-        jumpToLatest = "최신 메시지로 이동",
-        actionDeleteConversation = "대화 삭제",
-        actionDelete = "삭제",
-        deleteConversationInfo = "이 기기에서 대화와 모든 메시지를 영구 삭제합니다. 다른 기기의 기록에는 영향을 주지 않습니다.",
-        toastConversationDeleted = "대화를 삭제했습니다",
-        toastConversationDeleteFailed = "대화를 삭제하지 못했습니다. 다시 시도하세요.",
+private object KoKrStrings : BlinkStrings {
+    override val navMessages = "메시지"
+    override val navDevices = "기기"
+    override val navClipboard = "클립보드"
+    override val navSettings = "설정"
+    override val selfAvatar = "나"
+    override val initLoading = "암호화 신원 및 LAN 엔진 초기화 중..."
+    override val initFailed = "BlinkIM 엔진 시작 실패"
 
-        badgeSelfCluster = "Self 클러스터 암호화",
-        badgeVerified = "Noise_IK 검증됨",
-        badgeGroupEpoch = "그룹 암호화",
-        hlcDivider = "오늘 · HLC 인과 동기화 정렬됨",
-        emptyChat = "메시지가 없습니다. 텍스트 입력, 클립보드 전송 또는 파일 첨부로 시작하세요.",
-        fileDedupTag = "BLAKE3 LAN 고속 전송",
-        downloadFile = "다운로드",
-        downloadAgain = "다시 다운로드",
-        downloading = "다운로드 중…",
-        openFileLocation = "파일 위치 열기",
-        downloadFailed = "다운로드에 실패했습니다. 보낸 기기가 온라인인지 확인한 후 다시 시도하세요.",
-        fileSaved = "파일을 저장했습니다",
-        saveFileFailed = "저장할 수 없습니다. 쓰기 가능한 폴더를 선택하세요.",
-        openLocationFailed = "폴더를 열 수 없습니다. 파일 관리자에서 확인하세요.",
-        previewImage = "이미지 보기",
-        zoomIn = "확대",
-        zoomOut = "축소",
-        resetZoom = "배율 초기화",
-        imageUnavailable = "이미지를 불러올 수 없습니다",
-        clipSnapshot = "클립보드 스냅샷",
-        actionWriteClip = "로컬 클립보드에 복사",
-        actionWriteClipShort = "복사",
-        actionCopyMsg = "바로 복사",
-        actionSelectCopy = "선택 복사",
-        selectCopyTitle = "텍스트 선택 복사",
-        selectCopyHint = "아래 텍스트를 길게 눌러 원하는 부분만 자유롭게 선택 복사하세요",
-        actionCopyAll = "전체 복사",
-        actionReply = "답장",
-        actionRecall = "전송 취소",
-        replyPrefix = "답장: ",
-        composerPlaceholder = "암호화 메시지 입력...",
-        msgRecalled = "메시지 전송이 취소되었습니다",
-        securitySheetTitle = "E2EE 채널 및 공유 파일",
-        e2eeChannelDesc = "메시지 본문과 클립보드 미리보기는 기기에서 ChaCha20-Poly1305로 암호화됩니다. 페어링 상태는 기기 화면에서 확인하세요.",
-        recentFiles = "최근 공유 파일",
-        emptyFiles = "좌측 하단 첨부 버튼으로 BLAKE3 분할 암호화 전송을 시작할 수 있습니다.",
-        chunksSuffix = "청크",
+    override val searchChatsPlaceholder = "메시지, 기기, 클립보드 검색..."
+    override val filterAll = "전체"
+    override val filterUnread = "안 읽음"
+    override val filterGroups = "그룹"
+    override val filterSelfDevices = "내 기기"
+    override val e2eeSession = "종단간 암호화 대화"
+    override val draftPrefix = "[초안] "
+    override val searchHitsTitle = "SQLite FTS5 검색 결과"
+    override val emptyChatsTitle = "LAN 대화가 아직 없습니다"
+    override val emptyChatsDesc = "'기기' 탭에서 피어를 찾거나 우측 상단에서 그룹 생성/직접 연결을 시작하세요."
+    override val dialogNewTitle = "새 그룹 / 수동 QUIC 연결"
+    override val dialogGroupLabel = "1. 암호화 그룹 생성 (Epoch 키 순환)"
+    override val dialogGroupPlaceholder = "그룹 이름 (예: BlinkIM 코어 팀)"
+    override val actionCreateGroup = "그룹 만들기"
+    override val inviteDevices = "기기 초대"
+    override val confirmInvite = "초대하기"
+    override val noInviteDevices = "초대할 온라인 기기가 없습니다. 상대 기기가 같은 로컬 네트워크에서 BlinkIM을 실행 중인지 확인하세요."
+    override val groupMembersLoadFailed = "그룹 멤버를 불러오지 못했습니다. 다시 시도하세요."
+    override val groupSelectionChanged = "선택한 기기가 오프라인이거나 이미 참여 중입니다. 다시 선택하세요."
+    override val groupInvited = "그룹 초대를 시작하고 그룹 키를 갱신했습니다."
+    override val groupInviteFailed = "기기 초대에 실패했습니다. 다시 시도하세요."
+    override val dialogManualLabel = "2. 수동 직접 연결 (IP:Port)"
+    override val actionConnect = "연결"
+    override val actionCancel = "취소"
+    override val actionClose = "닫기"
+    override val conversationActions = "대화 메뉴"
+    override val jumpToLatest = "최신 메시지로 이동"
+    override val actionDeleteConversation = "대화 삭제"
+    override val actionDelete = "삭제"
+    override val deleteConversationInfo = "이 기기에서 대화와 모든 메시지를 영구 삭제합니다. 다른 기기의 기록에는 영향을 주지 않습니다."
+    override val toastConversationDeleted = "대화를 삭제했습니다"
+    override val toastConversationDeleteFailed = "대화를 삭제하지 못했습니다. 다시 시도하세요."
 
-        devicesTitle = "기기 및 페어링",
-        devicesSearchPlaceholder = "기기 이름, IP 또는 지문 검색...",
-        lanDiscovered = "mDNS 온라인 노드",
-        lanOnlineSuffix = "온라인",
-        spakeWaiting = "SPAKE2 검증 대기 중",
-        spakePinLabel = "일회용 SPAKE2 코드",
-        spakePinPlaceholder = "상대방 6자리 코드 입력",
-        actionTrustPeer = "일치 확인 및 신뢰",
-        actionJoinSelf = "내 기기로 추가",
-        trustVerified = "신뢰됨",
-        trustSelf = "Self 클러스터",
-        trustUnverified = "미검증 (TOFU)",
-        actionStartPair = "페어링",
-        actionOpenChat = "대화 열기",
-        actionRemoveDevice = "기기 삭제",
-        removeDeviceInfo = "페어링 및 신뢰 설정을 지우고 이 기기의 대화 참여자 목록에서 해당 기기를 삭제합니다. 이전 메시지는 유지됩니다. 온라인 기기는 다시 검색될 수 있습니다.",
-        toastDeviceRemoved = "기기를 삭제했습니다",
-        toastDeviceRemoveFailed = "기기를 삭제하지 못했습니다. 다시 시도하세요.",
-        devicesEmptyTitle = "LAN에서 다른 노드를 찾지 못했습니다",
-        devicesEmptyDesc = "같은 Wi-Fi에서 BlinkIM을 실행하거나 우측 상단에서 IP:Port로 연결하세요.",
-        manualConnectTitle = "수동 QUIC 연결 (IP:Port)",
-        actionQuicConnect = "QUIC 직접 연결",
+    override val badgeSelfCluster = "Self 클러스터 암호화"
+    override val badgeVerified = "Noise_IK 검증됨"
+    override val badgeGroupEpoch = "그룹 암호화"
+    override val hlcDivider = "오늘 · HLC 인과 동기화 정렬됨"
+    override val emptyChat = "메시지가 없습니다. 텍스트 입력, 클립보드 전송 또는 파일 첨부로 시작하세요."
+    override val fileDedupTag = "BLAKE3 LAN 고속 전송"
+    override val downloadFile = "다운로드"
+    override val downloadAgain = "다시 다운로드"
+    override val downloading = "다운로드 중…"
+    override val openFileLocation = "파일 위치 열기"
+    override val downloadFailed = "다운로드에 실패했습니다. 보낸 기기가 온라인인지 확인한 후 다시 시도하세요."
+    override val fileSaved = "파일을 저장했습니다"
+    override val saveFileFailed = "저장할 수 없습니다. 쓰기 가능한 폴더를 선택하세요."
+    override val openLocationFailed = "폴더를 열 수 없습니다. 파일 관리자에서 확인하세요."
+    override val previewImage = "이미지 보기"
+    override val zoomIn = "확대"
+    override val zoomOut = "축소"
+    override val resetZoom = "배율 초기화"
+    override val imageUnavailable = "이미지를 불러올 수 없습니다"
+    override val clipSnapshot = "클립보드 스냅샷"
+    override val actionWriteClip = "로컬 클립보드에 복사"
+    override val actionWriteClipShort = "복사"
+    override val actionCopyMsg = "바로 복사"
+    override val actionSelectCopy = "선택 복사"
+    override val selectCopyTitle = "텍스트 선택 복사"
+    override val selectCopyHint = "아래 텍스트를 길게 눌러 원하는 부분만 자유롭게 선택 복사하세요"
+    override val actionCopyAll = "전체 복사"
+    override val actionReply = "답장"
+    override val actionRecall = "전송 취소"
+    override val replyPrefix = "답장: "
+    override val composerPlaceholder = "암호화 메시지 입력..."
+    override val msgRecalled = "메시지 전송이 취소되었습니다"
+    override val securitySheetTitle = "E2EE 채널 및 공유 파일"
+    override val e2eeChannelDesc = "메시지 본문과 클립보드 미리보기는 기기에서 ChaCha20-Poly1305로 암호화됩니다. 페어링 상태는 기기 화면에서 확인하세요."
+    override val recentFiles = "최근 공유 파일"
+    override val emptyFiles = "좌측 하단 첨부 버튼으로 BLAKE3 분할 암호화 전송을 시작할 수 있습니다."
+    override val chunksSuffix = "청크"
 
-        clipTitle = "클립보드 허브",
-        clipClusterBadge = "Self 클러스터",
-        clipSearchPlaceholder = "클립보드 기록 검색...",
-        clipFilterAll = "전체",
-        clipFilterText = "텍스트/코드",
-        clipFilterFiles = "파일 참조",
-        clipAutoTitle = "포그라운드 자동 동기화",
-        clipAutoDesc = "Self 클러스터 내 2 MB 미만 자동 동기화",
-        clipFromDevice = "발신 기기",
-        actionPushClip = "클립보드 전송",
-        actionForwardChat = "전달",
-        clipEmptyTitle = "클립보드 기록이 없습니다",
-        clipEmptyDesc = "우측 상단 버튼으로 현재 클립보드를 LAN에 동기화하세요.",
+    override val devicesTitle = "기기 및 페어링"
+    override val devicesSearchPlaceholder = "기기 이름, IP 또는 지문 검색..."
+    override val lanDiscovered = "mDNS 온라인 노드"
+    override val lanOnlineSuffix = "온라인"
+    override val spakeWaiting = "SPAKE2 검증 대기 중"
+    override val spakePinLabel = "일회용 SPAKE2 코드"
+    override val spakePinPlaceholder = "상대방 6자리 코드 입력"
+    override val actionTrustPeer = "일치 확인 및 신뢰"
+    override val actionJoinSelf = "내 기기로 추가"
+    override val trustVerified = "신뢰됨"
+    override val trustSelf = "Self 클러스터"
+    override val trustUnverified = "미검증 (TOFU)"
+    override val actionStartPair = "페어링"
+    override val actionOpenChat = "대화 열기"
+    override val actionRemoveDevice = "기기 삭제"
+    override val removeDeviceInfo = "페어링 및 신뢰 설정을 지우고 이 기기의 대화 참여자 목록에서 해당 기기를 삭제합니다. 이전 메시지는 유지됩니다. 온라인 기기는 다시 검색될 수 있습니다."
+    override val toastDeviceRemoved = "기기를 삭제했습니다"
+    override val toastDeviceRemoveFailed = "기기를 삭제하지 못했습니다. 다시 시도하세요."
+    override val devicesEmptyTitle = "LAN에서 다른 노드를 찾지 못했습니다"
+    override val devicesEmptyDesc = "같은 Wi-Fi에서 BlinkIM을 실행하거나 우측 상단에서 IP:Port로 연결하세요."
+    override val manualConnectTitle = "수동 QUIC 연결 (IP:Port)"
+    override val actionQuicConnect = "QUIC 직접 연결"
 
-        settingsTitle = "시스템 설정",
-        settingsIdentityTitle = "기기 신원 (Device-as-Identity)",
-        deviceNameLabel = "기기 이름",
-        saveName = "저장",
-        resetName = "기본값 복원",
-        nameSaved = "기기 이름이 변경되었습니다",
-        invalidName = "기기 이름은 한 줄로 1~60자 이내로 입력하세요.",
-        actionCopyFp = "지문 복사",
-        settingsThemeTitle = "외관 및 테마 색상",
-        settingsThemeDesc = "70% 뉴트럴 글래스 표면과 6종의 공식 저채도 팔레트.",
-        modeLight = "안개 라이트",
-        modeDark = "심해 슬레이트",
-        modeSystem = "시스템 설정",
-        settingsLangTitle = "표시 언어 (blink-i18n)",
-        settingsLangDesc = "중국어, 영어, 일본어, 한국어를 즉시 전환할 수 있습니다.",
-        settingsTransportTitle = "LAN 전송 및 클립보드",
-        settingsAutoSync = "Self 클러스터 자동 동기화",
-        settingsAutoSyncDesc = "16개 BLAKE3 루프 방지 캐시 활성",
-        settingsAutoDl = "자동 수신 파일 크기 제한",
-        settingsQuicPort = "QUIC 수신 포트 (mDNS)",
-        settingsStorage = "로컬 암호화 저장소 (SQLite WAL + ChaCha20-Poly1305)",
-        stateEncryptedOk = "암호화 정상",
-        mdnsActive = "mDNS LAN 검색 활성",
+    override val clipTitle = "클립보드 허브"
+    override val clipClusterBadge = "Self 클러스터"
+    override val clipSearchPlaceholder = "클립보드 기록 검색..."
+    override val clipFilterAll = "전체"
+    override val clipFilterText = "텍스트/코드"
+    override val clipFilterFiles = "파일 참조"
+    override val clipAutoTitle = "포그라운드 자동 동기화"
+    override val clipAutoDesc = "Self 클러스터 내 2 MB 미만 자동 동기화"
+    override val clipFromDevice = "발신 기기"
+    override val actionPushClip = "클립보드 전송"
+    override val actionForwardChat = "전달"
+    override val clipEmptyTitle = "클립보드 기록이 없습니다"
+    override val clipEmptyDesc = "우측 상단 버튼으로 현재 클립보드를 LAN에 동기화하세요."
 
-        accentMist = "안개 블루 Mist",
-        accentDaiqing = "대청 Daiqing",
-        accentDusk = "황혼 퍼플 Dusk",
-        accentTurquoise = "청록 Turquoise",
-        accentAmber = "호박 Amber",
-        accentGraphite = "그래파이트 Graphite",
+    override val settingsTitle = "시스템 설정"
+    override val settingsIdentityTitle = "기기 신원 (Device-as-Identity)"
+    override val deviceNameLabel = "기기 이름"
+    override val saveName = "저장"
+    override val resetName = "기본값 복원"
+    override val nameSaved = "기기 이름이 변경되었습니다"
+    override val invalidName = "기기 이름은 한 줄로 1~60자 이내로 입력하세요."
+    override val actionCopyFp = "지문 복사"
+    override val settingsThemeTitle = "외관 및 테마 색상"
+    override val settingsThemeDesc = "70% 뉴트럴 글래스 표면과 6종의 공식 저채도 팔레트."
+    override val modeLight = "안개 라이트"
+    override val modeDark = "심해 슬레이트"
+    override val modeSystem = "시스템 설정"
+    override val settingsLangTitle = "표시 언어 (blink-i18n)"
+    override val settingsLangDesc = "중국어, 영어, 일본어, 한국어를 즉시 전환할 수 있습니다."
+    override val settingsTransportTitle = "LAN 전송 및 클립보드"
+    override val settingsAutoSync = "Self 클러스터 자동 동기화"
+    override val settingsAutoSyncDesc = "16개 BLAKE3 루프 방지 캐시 활성"
+    override val settingsAutoDl = "자동 수신 파일 크기 제한"
+    override val settingsQuicPort = "QUIC 수신 포트 (mDNS)"
+    override val settingsStorage = "로컬 암호화 저장소 (SQLite WAL + ChaCha20-Poly1305)"
+    override val stateEncryptedOk = "암호화 정상"
+    override val mdnsActive = "mDNS LAN 검색 활성"
 
-        toastClipPushed = "현재 시스템 클립보드를 동기화했습니다",
-        toastFileSent = "BLAKE3 분할 스트림으로 파일을 전송했습니다",
-        toastCopied = "로컬 클립보드에 복사했습니다",
-        toastFpCopied = "기기 Ed25519 지문을 복사했습니다",
-        toastForwarded = "클립보드 내용을 대화로 전달했습니다",
-        toastGroupCreated = "암호화 그룹을 생성했습니다",
-        toastPairVerified = "SPAKE2 기기 검증 완료",
-        toastPairFailed = "페어링에 실패했거나 만료되었습니다. 다시 시도하세요.",
-        toastPairSubmitted = "페어링 확인이 제출되었습니다",
+    override val accentMist = "안개 블루 Mist"
+    override val accentDaiqing = "대청 Daiqing"
+    override val accentDusk = "황혼 퍼플 Dusk"
+    override val accentTurquoise = "청록 Turquoise"
+    override val accentAmber = "호박 Amber"
+    override val accentGraphite = "그래파이트 Graphite"
 
-        notifChannelMessages = "새 메시지",
-        notifChannelMessagesDesc = "다른 기기에서 수신한 암호화 메시지 알림",
-        notifPreviewImage = "[이미지]",
-        notifPreviewFile = "[파일]",
-        notifPreviewClipboard = "[클립보드]",
-        notifPreviewFallback = "새 메시지를 보냈습니다",
+    override val toastClipPushed = "현재 시스템 클립보드를 동기화했습니다"
+    override val toastFileSent = "BLAKE3 분할 스트림으로 파일을 전송했습니다"
+    override val toastCopied = "로컬 클립보드에 복사했습니다"
+    override val toastFpCopied = "기기 Ed25519 지문을 복사했습니다"
+    override val toastForwarded = "클립보드 내용을 대화로 전달했습니다"
+    override val toastGroupCreated = "암호화 그룹을 생성했습니다"
+    override val toastPairVerified = "SPAKE2 기기 검증 완료"
+    override val toastPairFailed = "페어링에 실패했거나 만료되었습니다. 다시 시도하세요."
+    override val toastPairSubmitted = "페어링 확인이 제출되었습니다"
 
-        notifChannelKeepAlive = "백그라운드 연결 유지",
-        notifChannelKeepAliveDesc = "백그라운드 연결 유지가 켜져 있을 때 표시되는 무음 상단 알림",
-        keepAliveNotifTitle = "BlinkIM이 백그라운드에서 실행 중",
-        keepAliveNotifBody = "새 메시지를 받기 위해 암호화된 LAN 연결을 유지합니다",
-        actionStopKeepAlive = "중지",
-        settingsKeepAlive = "백그라운드 연결 유지",
-        settingsKeepAliveDesc = "무음 상단 알림을 표시해 백그라운드에서 연결 끊김을 줄입니다",
-        actionPinConversation = "대화 고정",
-        actionUnpinConversation = "고정 해제",
-        actionForward = "전달",
-        dialogForwardTitle = "전달할 대화 선택",
-        dialogShareTitle = "공유할 대화 선택",
-        dialogGroupMembersTitle = "그룹 멤버 및 보안",
-        actionRemoveMember = "제거",
-        actionRotateKey = "그룹 키 회전",
-        actionLeaveGroup = "그룹 나가기",
-        confirmLeaveGroupInfo = "나가면 이 기기의 기록과 그룹 키가 삭제되고 다른 멤버에게 알립니다.",
-        statusTyping = "입력 중...",
-        searchInChatPlaceholder = "대화 내용 검색...",
-        searchNoMatches = "0/0",
-        toastConversationPinned = "대화를 고정했습니다",
-        toastConversationUnpinned = "고정을 해제했습니다",
-        toastMemberRemoved = "멤버를 제거하고 키를 회전했습니다",
-        toastGroupLeft = "그룹에서 나갔습니다",
-        toastKeyRotated = "그룹 키를 회전했습니다",
-        toastMessageForwarded = "메시지를 전달했습니다",
-        toastSharedSent = "공유 항목을 보냈습니다",
-        badgeSelf = "이 기기",
-    )
+    override val notifChannelMessages = "새 메시지"
+    override val notifChannelMessagesDesc = "다른 기기에서 수신한 암호화 메시지 알림"
+    override val notifPreviewImage = "[이미지]"
+    override val notifPreviewFile = "[파일]"
+    override val notifPreviewClipboard = "[클립보드]"
+    override val notifPreviewFallback = "새 메시지를 보냈습니다"
+
+    override val notifChannelKeepAlive = "백그라운드 연결 유지"
+    override val notifChannelKeepAliveDesc = "백그라운드 연결 유지가 켜져 있을 때 표시되는 무음 상단 알림"
+    override val keepAliveNotifTitle = "BlinkIM이 백그라운드에서 실행 중"
+    override val keepAliveNotifBody = "새 메시지를 받기 위해 암호화된 LAN 연결을 유지합니다"
+    override val actionStopKeepAlive = "중지"
+    override val settingsKeepAlive = "백그라운드 연결 유지"
+    override val settingsKeepAliveDesc = "무음 상단 알림을 표시해 백그라운드에서 연결 끊김을 줄입니다"
+    override val actionPinConversation = "대화 고정"
+    override val actionUnpinConversation = "고정 해제"
+    override val actionForward = "전달"
+    override val dialogForwardTitle = "전달할 대화 선택"
+    override val dialogShareTitle = "공유할 대화 선택"
+    override val dialogGroupMembersTitle = "그룹 멤버 및 보안"
+    override val actionRemoveMember = "제거"
+    override val actionRotateKey = "그룹 키 회전"
+    override val actionLeaveGroup = "그룹 나가기"
+    override val confirmLeaveGroupInfo = "나가면 이 기기의 기록과 그룹 키가 삭제되고 다른 멤버에게 알립니다."
+    override val statusTyping = "입력 중..."
+    override val searchInChatPlaceholder = "대화 내용 검색..."
+    override val searchNoMatches = "0/0"
+    override val toastConversationPinned = "대화를 고정했습니다"
+    override val toastConversationUnpinned = "고정을 해제했습니다"
+    override val toastMemberRemoved = "멤버를 제거하고 키를 회전했습니다"
+    override val toastGroupLeft = "그룹에서 나갔습니다"
+    override val toastKeyRotated = "그룹 키를 회전했습니다"
+    override val toastMessageForwarded = "메시지를 전달했습니다"
+    override val toastSharedSent = "공유 항목을 보냈습니다"
+    override val badgeSelf = "이 기기"
+    override val navToolbox = "도구함"
+    override val toolboxToolTotp = "인증 코드"
+    override val toolboxToolClipboard = "클립보드"
+    override val totpTitle = "인증 코드"
+    override val totpSearchPlaceholder = "서비스, 계정 또는 메모 검색..."
+    override val totpScanAdd = "QR 스캔"
+    override val totpAddManual = "직접 입력"
+    override val totpEditTitle = "항목 편집"
+    override val totpDeleteTitle = "항목 삭제"
+    override val totpDeleteDesc = "삭제하면 모든 내 기기에서도 함께 제거됩니다. 되돌릴 수 없습니다."
+    override val totpEmptyTitle = "등록된 인증 코드가 없습니다"
+    override val totpEmptyDesc = "오른쪽 상단에서 QR 코드를 스캔하거나 Base32 키를 직접 입력하세요. 내 기기 간 자동으로 암호화 동기화됩니다."
+    override val totpNoMatch = "일치하는 항목이 없습니다"
+    override val totpMaskShow = "코드 표시"
+    override val totpMaskHide = "코드 숨기기"
+    override val totpCopied = "복사됨"
+    override val totpToastCopied = "복사되었습니다 (클립보드 동기화 제외)"
+    override val totpToastAdded = "인증 코드가 추가되었습니다"
+    override val totpToastUpdated = "인증 코드가 업데이트되었습니다"
+    override val totpToastDeleted = "인증 코드가 삭제되었습니다"
+    override val totpToastSynced = "내 기기에 동기화를 요청했습니다"
+    override val totpNextPrefix = "다음"
+    override val totpPin = "고정"
+    override val totpUnpin = "고정 해제"
+    override val totpEdit = "편집"
+    override val totpSave = "저장"
+    override val totpSyncTitle = "동기화된 기기"
+    override val totpSyncDesc = "인증된 내 기기 간에만 종단간 암호화로 자동 양방향 동기화됩니다."
+    override val totpSyncNone = "다른 인증된 내 기기가 없습니다. 기기 탭에서 페어링하세요."
+    override val totpSyncNow = "지금 동기화"
+    override val totpSyncBadge: (Int) -> String = { n -> if (n <= 0) "이 기기만" else "동기화 ${n}대" }
+    override val totpOnline = "온라인"
+    override val totpOffline = "오프라인"
+    override val totpFieldIssuer = "서비스 / 발급자"
+    override val totpFieldIssuerHint = "예: GitHub, Cloudflare"
+    override val totpFieldAccount = "계정 / 이메일"
+    override val totpFieldAccountHint = "예: alice@example.com"
+    override val totpFieldSecret = "시크릿 (Base32 / otpauth://)"
+    override val totpFieldSecretHint = "Base32 키 입력 또는 otpauth:// 붙여넣기"
+    override val totpFieldNote = "메모 (선택)"
+    override val totpFieldNoteHint = "예: 운영 환경"
+    override val totpFieldAlgorithm = "알고리즘"
+    override val totpFieldDigits = "자릿수"
+    override val totpFieldPeriod = "주기"
+    override val totpPreviewTitle = "인증 코드 추가 확인"
+    override val totpPreviewSubtitle = "정보와 실시간 코드를 확인한 후 저장하세요"
+    override val totpDuplicateWarn: (String) -> String = { label -> "동일한 키의 항목이 이미 있습니다: $label" }
+    override val totpDuplicateReplace = "기존 항목 업데이트"
+    override val totpDuplicateKeepBoth = "새로 추가"
+    override val totpScannerTitle = "2FA QR 코드 스캔"
+    override val totpScannerHint = "인증 QR 코드를 프레임 안에 맞춰 주세요"
+    override val totpScannerAlbum = "앨범에서 선택"
+    override val totpScannerManual = "키 직접 입력"
+    override val totpScannerTorch = "손전등"
+    override val totpScannerPermTitle = "카메라 권한 필요"
+    override val totpScannerPermDesc = "QR 코드를 스캔하려면 카메라 권한을 허용하거나 앨범 선택 / 직접 입력을 사용하세요."
+    override val totpScannerPermGrant = "카메라 권한 허용"
+    override val totpScannerNoQr = "선택한 이미지에서 QR 코드를 찾지 못했습니다"
+    override val totpScannerMigrationUnsupported = "일괄 마이그레이션 QR(otpauth-migration)은 아직 지원하지 않습니다."
+    override val totpScannerHotpUnsupported = "카운터 기반 HOTP는 지원하지 않습니다. TOTP만 지원됩니다."
+    override val totpScannerInvalidQr = "유효한 otpauth://totp QR 코드가 아닙니다"
+    override val actionUpgradeSelf = "내 기기로 승격"
+    override val actionAcceptUpgrade = "수락"
+    override val actionDeclineUpgrade = "거절"
+    override val selfUpgradeIncomingTitle = "내 기기로 승격 요청"
+    override val selfUpgradeIncomingDesc = "이미 페어링된 기기입니다. 수락하면 Self 클러스터에 추가되어 클립보드와 TOTP가 자동 동기화됩니다."
+    override val selfUpgradeOutgoingTitle = "상대 기기 승인 대기 중"
+    override val selfUpgradeOutgoingDesc = "승격 요청을 보냈습니다. 상대 기기의 기기 화면에서 수락을 눌러 주세요(PIN 불필요)."
+    override val selfUpgradeBadgeReq = "승격 요청"
+    override val selfUpgradeBadgeWait = "대기 중"
+    override val toastSelfUpgradeSent = "승격 요청을 보냈습니다. 승인을 기다리는 중입니다"
+    override val toastSelfUpgradeDeclined = "승격 요청이 취소·거절되었거나 만료되었습니다"
+    override val toastSelfUpgradeRequested = "내 기기 승격 요청이 도착했습니다"
+    override val toastSelfUpgradeSuccess = "내 기기(Self 클러스터)로 승격되었습니다"
 }
 
 val LocalBlinkStrings = staticCompositionLocalOf { blinkStringsFor(BlinkLocale.ZH_CN) }

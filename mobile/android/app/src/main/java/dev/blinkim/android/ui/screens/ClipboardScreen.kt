@@ -59,6 +59,7 @@ fun ClipboardScreen(
     onPushClipboard: () -> Unit,
     onCopyText: (String) -> Unit,
     onForwardToChat: (String) -> Unit,
+    embedded: Boolean = false,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -80,13 +81,15 @@ fun ClipboardScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        GlassHeader(
-            title = strings.clipTitle,
-            badgeText = strings.clipClusterBadge,
-            actionIcon = BlinkIcons.ClipboardPaste,
-            actionContentDescription = strings.actionPushClip,
-            onActionClick = onPushClipboard,
-        )
+        if (!embedded) {
+            GlassHeader(
+                title = strings.clipTitle,
+                badgeText = strings.clipClusterBadge,
+                actionIcon = BlinkIcons.ClipboardPaste,
+                actionContentDescription = strings.actionPushClip,
+                onActionClick = onPushClipboard,
+            )
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

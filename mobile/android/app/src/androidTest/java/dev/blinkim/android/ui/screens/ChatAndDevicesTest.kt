@@ -58,6 +58,7 @@ class ChatAndDevicesTest {
                 onRefresh = {}, onSearchQueryChange = {}, onConnectManual = {},
                 onOpenDirectChat = {}, onStartPairing = {}, onRemoveDevice = { removed.add(it) },
                 onConfirmPairing = { _, _, _ -> }, onDismissPairing = {},
+                onRequestSelfUpgrade = {}, onRespondSelfUpgrade = { _, _ -> }, onCancelSelfUpgrade = {},
             )
         }
         val button = compose.onNodeWithContentDescription("删除设备 · ABCD-0002")

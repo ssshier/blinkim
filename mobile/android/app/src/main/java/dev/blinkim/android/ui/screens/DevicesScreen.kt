@@ -1,5 +1,6 @@
 package dev.blinkim.android.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,9 +47,11 @@ import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.IncomingPairingPrompt
 import dev.blinkim.android.OutgoingPairingState
+import dev.blinkim.android.SelfUpgradePrompt
 import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.components.DeviceIconBadge
 import dev.blinkim.android.ui.components.GlassCard
+import dev.blinkim.android.ui.components.GlassCircleIconButton
 import dev.blinkim.android.ui.components.GlassDialog
 import dev.blinkim.android.ui.components.GlassDialogSection
 import dev.blinkim.android.ui.components.GlassHeader
@@ -73,6 +76,9 @@ fun DevicesScreen(
     onRemoveDevice: (ByteArray) -> Unit,
     onConfirmPairing: (ByteArray, String, Boolean) -> Unit,
     onDismissPairing: () -> Unit,
+    onRequestSelfUpgrade: (FfiDeviceInfo) -> Unit,
+    onRespondSelfUpgrade: (ByteArray, Boolean) -> Unit,
+    onCancelSelfUpgrade: (ByteArray) -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -132,6 +138,25 @@ fun DevicesScreen(
                             onConfirmPairing(incoming.deviceId, pin, markAsSelf)
                         },
                         onDismiss = onDismissPairing,
+                    )
+                }
+            }
+
+            state.outgoingSelfUpgrade?.let { outgoing ->
+                item(key = "outgoing_self_upgrade") {
+                    OutgoingSelfUpgradeGlassCard(
+                        prompt = outgoing,
+                        onCancel = { onCancelSelfUpgrade(outgoing.deviceId) },
+                    )
+                }
+            }
+
+            state.incomingSelfUpgrade?.let { incoming ->
+                item(key = "incoming_self_upgrade") {
+                    IncomingSelfUpgradeGlassCard(
+                        prompt = incoming,
+                        onAccept = { onRespondSelfUpgrade(incoming.deviceId, true) },
+                        onDecline = { onRespondSelfUpgrade(incoming.deviceId, false) },
                     )
                 }
             }
@@ -198,8 +223,11 @@ fun DevicesScreen(
                 items(filteredDevices, key = { it.deviceId.toHexPrefix(it.deviceId.size) }) { dev ->
                     DeviceGlassCard(
                         device = dev,
+                        isUpgradeOutgoing = state.outgoingSelfUpgrade?.deviceId?.contentEquals(dev.deviceId) == true,
+                        isUpgradeIncoming = state.incomingSelfUpgrade?.deviceId?.contentEquals(dev.deviceId) == true,
                         onOpenDirectChat = { onOpenDirectChat(dev.deviceId) },
                         onStartPairing = { onStartPairing(dev) },
+                        onRequestSelfUpgrade = { onRequestSelfUpgrade(dev) },
                         onRemove = { removalTarget = dev },
                     )
                 }
@@ -477,10 +505,157 @@ private fun IncomingPairingGlassCard(
 }
 
 @Composable
+private fun OutgoingSelfUpgradeGlassCard(
+    prompt: SelfUpgradePrompt,
+    onCancel: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        contentPadding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StatusBadgePill(
+                text = strings.selfUpgradeBadgeWait,
+                containerColor = palette.purple.copy(alpha = 0.16f),
+                contentColor = palette.purple,
+                icon = BlinkIcons.ShieldCheck,
+            )
+            GlassCircleIconButton(
+                onClick = onCancel,
+                icon = BlinkIcons.X,
+                contentDescription = strings.actionCancel,
+                size = 30.dp,
+                iconSize = 15.dp,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = strings.selfUpgradeOutgoingTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "${prompt.nickname} (${prompt.shortFingerprint})",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = palette.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = strings.selfUpgradeOutgoingDesc,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun IncomingSelfUpgradeGlassCard(
+    prompt: SelfUpgradePrompt,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        contentPadding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StatusBadgePill(
+                text = strings.selfUpgradeBadgeReq,
+                containerColor = palette.purple.copy(alpha = 0.16f),
+                contentColor = palette.purple,
+                icon = BlinkIcons.ShieldCheck,
+            )
+            GlassCircleIconButton(
+                onClick = onDecline,
+                icon = BlinkIcons.X,
+                contentDescription = strings.actionDeclineUpgrade,
+                size = 30.dp,
+                iconSize = 15.dp,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = strings.selfUpgradeIncomingTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "${prompt.nickname} (${prompt.shortFingerprint})",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = palette.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = strings.selfUpgradeIncomingDesc,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = onDecline,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, palette.outlineVariant),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = palette.onSurfaceVariant,
+                ),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(strings.actionDeclineUpgrade, maxLines = 1, fontSize = 12.5.sp)
+            }
+            Button(
+                onClick = onAccept,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.purple,
+                    contentColor = palette.onPrimary,
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = BlinkIcons.ShieldCheck,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.size(6.dp))
+                Text(strings.actionAcceptUpgrade, maxLines = 1, fontSize = 12.5.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun DeviceGlassCard(
     device: FfiDeviceInfo,
+    isUpgradeOutgoing: Boolean,
+    isUpgradeIncoming: Boolean,
     onOpenDirectChat: () -> Unit,
     onStartPairing: () -> Unit,
+    onRequestSelfUpgrade: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
@@ -589,20 +764,56 @@ private fun DeviceGlassCard(
                 Spacer(Modifier.size(6.dp))
                 Text(strings.actionOpenChat, fontSize = 12.5.sp)
             }
-            OutlinedButton(
-                onClick = onStartPairing,
-                shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(
-                    imageVector = BlinkIcons.KeyRound,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.size(6.dp))
-                Text(strings.actionStartPair, fontSize = 12.5.sp, color = palette.primary)
+            when (device.trustLevel.toInt()) {
+                0 -> OutlinedButton(
+                    onClick = onStartPairing,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = BlinkIcons.KeyRound,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    Text(strings.actionStartPair, fontSize = 12.5.sp, color = palette.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                1 -> {
+                    val canUpgrade = device.online && !isUpgradeOutgoing && !isUpgradeIncoming
+                    val accent = if (canUpgrade) palette.purple else palette.onSurfaceVariant.copy(alpha = 0.5f)
+                    OutlinedButton(
+                        onClick = onRequestSelfUpgrade,
+                        enabled = canUpgrade,
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            1.dp,
+                            if (canUpgrade) palette.purple.copy(alpha = 0.48f) else palette.outlineVariant,
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = palette.purple,
+                            disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1.25f),
+                    ) {
+                        Icon(
+                            imageVector = BlinkIcons.ShieldCheck,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.size(5.dp))
+                        Text(
+                            text = if (isUpgradeOutgoing) strings.selfUpgradeBadgeWait else strings.actionUpgradeSelf,
+                            fontSize = 12.5.sp,
+                            color = accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
             IconButton(onClick = onRemove) {
                 Icon(

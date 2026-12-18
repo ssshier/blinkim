@@ -82,13 +82,14 @@ import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.i18n.blinkStringsFor
 import dev.blinkim.android.ui.screens.ChatDetailScreen
 import dev.blinkim.android.ui.screens.ChatListScreen
-import dev.blinkim.android.ui.screens.ClipboardScreen
 import dev.blinkim.android.ui.screens.ConversationPickerDialog
 import dev.blinkim.android.ui.screens.DeleteConversationDialog
 import dev.blinkim.android.ui.screens.GroupInviteDialog
 import dev.blinkim.android.ui.screens.GroupMembersDialog
 import dev.blinkim.android.ui.screens.DevicesScreen
 import dev.blinkim.android.ui.screens.SettingsScreen
+import dev.blinkim.android.ui.screens.ToolboxScreen
+import dev.blinkim.android.ui.screens.TotpScannerOverlay
 import dev.blinkim.android.ui.theme.BlinkTheme
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import kotlinx.coroutines.delay
@@ -99,7 +100,7 @@ import uniffi.blink_ffi.FfiConversationSummary
 private enum class BlinkTab {
     CHATS,
     DEVICES,
-    CLIPBOARD,
+    TOOLBOX,
     SETTINGS,
 }
 
@@ -165,6 +166,8 @@ private fun BlinkRootApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val saveableStateHolder = rememberSaveableStateHolder()
     var currentTab by rememberSaveable { mutableStateOf(BlinkTab.CHATS) }
+    var showTotpScanner by rememberSaveable { mutableStateOf(false) }
+    var showTotpManualAdd by rememberSaveable { mutableStateOf(false) }
     var renderedDetailState by remember { mutableStateOf<BlinkUiState?>(null) }
     var renderedAlert by remember { mutableStateOf<InAppMessageAlert?>(null) }
 
@@ -310,6 +313,7 @@ private fun BlinkRootApp(
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     vm.onAppLifecycle(FfiAppLifecycleState.FOREGROUND)
+                    vm.refreshTotpCodes()
                     if (vm.uiState.value.keepAliveEnabled) {
                         BlinkKeepAliveService.start(context)
                     }
@@ -330,14 +334,18 @@ private fun BlinkRootApp(
     }
 
     LaunchedEffect(state.activeConvId) {
-        if (state.activeConvId != null && currentTab != BlinkTab.CHATS) {
-            currentTab = BlinkTab.CHATS
+        if (state.activeConvId != null) {
+            showTotpScanner = false
+            if (currentTab != BlinkTab.CHATS) {
+                currentTab = BlinkTab.CHATS
+            }
         }
     }
 
-    // Automatically bring user to Devices tab if an incoming SPAKE2 request arrives while not in a chat
-    LaunchedEffect(state.incomingPairing) {
-        if (state.incomingPairing != null && state.activeConvId == null) {
+    // Automatically bring user to Devices tab if an incoming pairing or self-upgrade request arrives while not in a chat
+    LaunchedEffect(state.incomingPairing, state.incomingSelfUpgrade) {
+        if ((state.incomingPairing != null || state.incomingSelfUpgrade != null) && state.activeConvId == null) {
+            showTotpScanner = false
             currentTab = BlinkTab.DEVICES
         }
     }
@@ -357,9 +365,9 @@ private fun BlinkRootApp(
                 badgeCount = state.onlinePeerCount,
             ),
             NavBarItemSpec(
-                id = BlinkTab.CLIPBOARD.name,
-                label = strings.navClipboard,
-                icon = BlinkIcons.Clipboard,
+                id = BlinkTab.TOOLBOX.name,
+                label = strings.navToolbox,
+                icon = BlinkIcons.LayoutGrid,
             ),
             NavBarItemSpec(
                 id = BlinkTab.SETTINGS.name,
@@ -447,15 +455,44 @@ private fun BlinkRootApp(
                                             vm.confirmPairing(devId, pin, markAsSelf)
                                         },
                                         onDismissPairing = { vm.dismissPairingDialogs() },
+                                        onRequestSelfUpgrade = { vm.requestSelfUpgrade(it) },
+                                        onRespondSelfUpgrade = { devId, accept ->
+                                            vm.respondSelfUpgrade(devId, accept)
+                                        },
+                                        onCancelSelfUpgrade = { vm.cancelSelfUpgrade(it) },
                                     )
-                                    BlinkTab.CLIPBOARD -> ClipboardScreen(
+                                    BlinkTab.TOOLBOX -> ToolboxScreen(
                                         state = state,
-                                        onSearchQueryChange = { vm.updateClipSearchQuery(it) },
-                                        onFilterChange = { vm.setClipFilter(it) },
-                                        onToggleAutoSync = { vm.setAutoClipboardSync(it) },
+                                        isTotpVisible = currentTab == BlinkTab.TOOLBOX && state.activeConvId == null && !showTotpScanner,
+                                        onSelectTool = { vm.setActiveToolboxTool(it) },
+                                        onOpenScanner = { showTotpScanner = true },
+                                        onRequestManualAdd = { showTotpManualAdd = true },
+                                        showManualAddDialog = showTotpManualAdd,
+                                        onDismissManualAdd = { showTotpManualAdd = false },
+                                        onTotpSearchChange = { vm.updateTotpSearchQuery(it) },
+                                        onToggleTotpMask = { vm.toggleTotpMask() },
+                                        onRefreshTotpCodes = { vm.refreshTotpCodes() },
+                                        onCopyTotpCode = { _, code -> vm.copyTotpCode(code) },
+                                        onTogglePinTotp = { id, pinned -> vm.togglePinTotp(id, pinned) },
+                                        onAddTotpManual = { issuer, account, secretOrUri, algorithm, digits, period, note ->
+                                            vm.addTotpManual(issuer, account, secretOrUri, algorithm, digits, period, note)
+                                        },
+                                        onConfirmTotpPreview = { issuer, account, note, replaceDuplicate ->
+                                            vm.confirmTotpPreview(issuer, account, note, replaceDuplicate)
+                                        },
+                                        onRefreshTotpPreview = { vm.refreshTotpPreview() },
+                                        onDismissTotpPreview = { vm.dismissTotpPreview() },
+                                        onUpdateTotpEntry = { id, issuer, account, note, pinned ->
+                                            vm.updateTotpEntry(id, issuer, account, note, pinned)
+                                        },
+                                        onDeleteTotpEntry = { vm.deleteTotpEntry(it) },
+                                        onSyncTotpNow = { vm.syncTotpVaultNow() },
+                                        onClipSearchChange = { vm.updateClipSearchQuery(it) },
+                                        onClipFilterChange = { vm.setClipFilter(it) },
+                                        onToggleAutoClipSync = { vm.setAutoClipboardSync(it) },
                                         onPushClipboard = { vm.pushClipboardToActiveChat() },
-                                        onCopyText = { vm.copyToSystemClipboard(it) },
-                                        onForwardToChat = { vm.forwardClipboardToChat(it) },
+                                        onCopyClipText = { vm.copyToSystemClipboard(it) },
+                                        onForwardClipToChat = { vm.forwardClipboardToChat(it) },
                                     )
                                     BlinkTab.SETTINGS -> SettingsScreen(
                                         state = state,
@@ -546,6 +583,31 @@ private fun BlinkRootApp(
                                 )
                             }
                         }
+                    }
+
+                    BackHandler(enabled = showTotpScanner) {
+                        showTotpScanner = false
+                    }
+
+                    AnimatedVisibility(
+                        visible = showTotpScanner,
+                        enter = fadeIn(animationSpec = tween(durationMillis = 160)),
+                        exit = fadeOut(animationSpec = tween(durationMillis = 140)),
+                    ) {
+                        TotpScannerOverlay(
+                            onScannedUri = { raw ->
+                                val err = vm.previewTotpUri(raw)
+                                if (err == null) {
+                                    showTotpScanner = false
+                                }
+                                err
+                            },
+                            onManualEntry = {
+                                showTotpScanner = false
+                                showTotpManualAdd = true
+                            },
+                            onDismiss = { showTotpScanner = false },
+                        )
                     }
                 }
             }

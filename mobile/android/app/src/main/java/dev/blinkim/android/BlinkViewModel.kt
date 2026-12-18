@@ -37,6 +37,8 @@ import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMessageView
 import uniffi.blink_ffi.FfiSearchHit
+import uniffi.blink_ffi.FfiTotpCodeView
+import uniffi.blink_ffi.FfiTotpParsedPreview
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,6 +55,13 @@ internal object ConversationType {
 
 enum class ChatFilter { ALL, UNREAD, GROUPS, SELF_DEVICES }
 enum class ClipboardFilter { ALL, TEXT, FILES }
+enum class ToolboxTool { TOTP, CLIPBOARD }
+
+data class PendingTotpPreview(
+    val uri: String,
+    val preview: FfiTotpParsedPreview,
+    val fetchedAtSec: Long,
+)
 
 data class IncomingPairingPrompt(
     val deviceId: ByteArray,
@@ -64,6 +73,12 @@ data class OutgoingPairingState(
     val deviceId: ByteArray,
     val nickname: String,
     val pin: String,
+)
+
+data class SelfUpgradePrompt(
+    val deviceId: ByteArray,
+    val shortFingerprint: String,
+    val nickname: String,
 )
 
 data class ReadyFile(val key: String, val messageId: String, val name: String, val source: File)
@@ -105,6 +120,14 @@ data class BlinkUiState(
     val deviceSearchQuery: String = "",
     val incomingPairing: IncomingPairingPrompt? = null,
     val outgoingPairing: OutgoingPairingState? = null,
+    val incomingSelfUpgrade: SelfUpgradePrompt? = null,
+    val outgoingSelfUpgrade: SelfUpgradePrompt? = null,
+    val activeToolboxTool: ToolboxTool = ToolboxTool.TOTP,
+    val totpCodes: List<FfiTotpCodeView> = emptyList(),
+    val totpFetchedAtSec: Long = 0L,
+    val totpSearchQuery: String = "",
+    val totpMasked: Boolean = false,
+    val totpPendingPreview: PendingTotpPreview? = null,
     val clipboardItems: List<FfiClipboardItemRecord> = emptyList(),
     val clipSearchQuery: String = "",
     val clipFilter: ClipboardFilter = ClipboardFilter.ALL,
@@ -164,6 +187,11 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(
         BlinkUiState(
             drafts = loadStoredDrafts(),
+            activeToolboxTool = parseStoredEnum(
+                uiPrefs.getString(KEY_ACTIVE_TOOLBOX_TOOL, null),
+                enumValues(),
+                ToolboxTool.TOTP,
+            ),
             autoClipboardSync = uiPrefs.getBoolean(KEY_AUTO_CLIPBOARD_SYNC, false),
             keepAliveEnabled = uiPrefs.getBoolean(KEY_KEEP_ALIVE, false),
             themeMode = parseStoredEnum(uiPrefs.getString(KEY_THEME_MODE, null), enumValues(), ThemeMode.SYSTEM),
@@ -267,6 +295,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                 refreshConversations()
                 refreshDevices()
                 refreshClipboard()
+                refreshTotpCodesSync(engine)
                 val pending = pendingNotificationConvId
                 if (pending != null) {
                     pendingNotificationConvId = null
@@ -315,7 +344,10 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         is FfiBlinkEvent.PairingFailed,
         is FfiBlinkEvent.DeviceVerified,
         is FfiBlinkEvent.TransferProgress,
-        is FfiBlinkEvent.TypingIndicator -> false
+        is FfiBlinkEvent.TypingIndicator,
+        is FfiBlinkEvent.TotpVaultUpdated,
+        is FfiBlinkEvent.SelfUpgradeRequested,
+        is FfiBlinkEvent.SelfUpgradeDeclined -> false
     }
 
     private fun accumulateRefreshEvent(event: FfiBlinkEvent, batch: EventRefreshBatch<FfiMessageView>) {
@@ -422,13 +454,54 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
-            is FfiBlinkEvent.DeviceVerified -> {
+            is FfiBlinkEvent.SelfUpgradeRequested -> {
                 refreshDevices()
+                val peerName = _uiState.value.devices
+                    .firstOrNull { it.deviceId.contentEquals(event.deviceId) }
+                    ?.nickname?.ifBlank { null } ?: event.shortFingerprint
                 _uiState.update {
                     it.copy(
-                        incomingPairing = null,
-                        outgoingPairing = null,
-                        toastMessage = strings().toastPairVerified,
+                        incomingSelfUpgrade = SelfUpgradePrompt(
+                            deviceId = event.deviceId,
+                            shortFingerprint = event.shortFingerprint,
+                            nickname = peerName,
+                        ),
+                        toastMessage = strings().toastSelfUpgradeRequested,
+                    )
+                }
+            }
+            is FfiBlinkEvent.SelfUpgradeDeclined -> {
+                refreshDevices()
+                _uiState.update { state ->
+                    val hadMatch = state.incomingSelfUpgrade?.deviceId?.contentEquals(event.deviceId) == true ||
+                        state.outgoingSelfUpgrade?.deviceId?.contentEquals(event.deviceId) == true
+                    state.copy(
+                        incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        toastMessage = if (hadMatch) strings().toastSelfUpgradeDeclined else state.toastMessage,
+                    )
+                }
+            }
+            is FfiBlinkEvent.DeviceVerified -> {
+                refreshDevices()
+                refreshConversations()
+                if (event.trustLevel.toInt() == 2) {
+                    refreshTotpCodes()
+                }
+                _uiState.update { state ->
+                    val wasSelfUpgrade = state.incomingSelfUpgrade?.deviceId?.contentEquals(event.deviceId) == true ||
+                        state.outgoingSelfUpgrade?.deviceId?.contentEquals(event.deviceId) == true
+                    val toast = if (wasSelfUpgrade && event.trustLevel.toInt() == 2) {
+                        strings().toastSelfUpgradeSuccess
+                    } else {
+                        strings().toastPairVerified
+                    }
+                    state.copy(
+                        incomingPairing = state.incomingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingPairing = state.outgoingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        toastMessage = toast,
                     )
                 }
             }
@@ -488,6 +561,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+            is FfiBlinkEvent.TotpVaultUpdated -> refreshTotpCodes()
             else -> Unit
         }
     }
@@ -592,6 +666,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             refreshConversations()
             refreshDevices()
             refreshClipboard()
+            client?.let { refreshTotpCodesSync(it) }
             _uiState.value.activeConvId?.let { refreshMessages(it) }
         }
     }
@@ -657,6 +732,211 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val engine = client ?: return
         runCatching { engine.listClipboardItems(50u) }.onSuccess { list ->
             _uiState.update { it.copy(clipboardItems = list) }
+        }
+    }
+
+    private fun refreshTotpCodesSync(engine: FfiBlinkClient) {
+        val nowSec = System.currentTimeMillis() / 1000L
+        runCatching { engine.listTotpCodes(nowSec.toULong()) }.onSuccess { list ->
+            _uiState.update { it.copy(totpCodes = list, totpFetchedAtSec = nowSec) }
+        }
+    }
+
+    fun refreshTotpCodes() {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            refreshTotpCodesSync(engine)
+        }
+    }
+
+    fun setActiveToolboxTool(tool: ToolboxTool) {
+        _uiState.update { it.copy(activeToolboxTool = tool) }
+        uiPrefs.edit().putString(KEY_ACTIVE_TOOLBOX_TOOL, tool.name).apply()
+        if (tool == ToolboxTool.TOTP) {
+            refreshTotpCodes()
+        }
+    }
+
+    fun updateTotpSearchQuery(query: String) {
+        _uiState.update { it.copy(totpSearchQuery = query) }
+    }
+
+    fun toggleTotpMask() {
+        _uiState.update { it.copy(totpMasked = !it.totpMasked) }
+    }
+
+    fun previewTotpUri(rawUri: String): String? {
+        val engine = client ?: return strings().totpScannerInvalidQr
+        val uri = rawUri.trim()
+        val nowSec = System.currentTimeMillis() / 1000L
+        return runCatching { engine.previewTotpUri(uri, nowSec.toULong()) }
+            .fold(
+                onSuccess = { preview ->
+                    _uiState.update {
+                        it.copy(totpPendingPreview = PendingTotpPreview(uri, preview, nowSec))
+                    }
+                    null
+                },
+                onFailure = { err ->
+                    val msg = err.message.orEmpty()
+                    when {
+                        msg.contains("otpauth-migration", ignoreCase = true) ->
+                            strings().totpScannerMigrationUnsupported
+                        msg.contains("HOTP", ignoreCase = true) ->
+                            strings().totpScannerHotpUnsupported
+                        else -> strings().totpScannerInvalidQr
+                    }
+                },
+            )
+    }
+
+    fun refreshTotpPreview() {
+        val engine = client ?: return
+        val pending = _uiState.value.totpPendingPreview ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val nowSec = System.currentTimeMillis() / 1000L
+            runCatching { engine.previewTotpUri(pending.uri, nowSec.toULong()) }.onSuccess { preview ->
+                _uiState.update { current ->
+                    if (current.totpPendingPreview?.uri == pending.uri) {
+                        current.copy(totpPendingPreview = PendingTotpPreview(pending.uri, preview, nowSec))
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissTotpPreview() {
+        _uiState.update { it.copy(totpPendingPreview = null) }
+    }
+
+    fun confirmTotpPreview(issuer: String, account: String, note: String, replaceDuplicate: Boolean) {
+        val engine = client ?: return
+        val pending = _uiState.value.totpPendingPreview ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val dupId = pending.preview.duplicateEntryId
+            val res = runCatching {
+                if (replaceDuplicate && dupId != null) {
+                    val existingPinned = _uiState.value.totpCodes
+                        .firstOrNull { it.id.contentEquals(dupId) }?.pinned ?: false
+                    engine.updateTotpEntry(dupId, issuer.trim(), account.trim(), note.trim(), existingPinned)
+                    true
+                } else {
+                    engine.addTotpFromUri(
+                        pending.uri,
+                        issuer.trim().ifEmpty { null },
+                        account.trim().ifEmpty { null },
+                        note.trim(),
+                    )
+                    false
+                }
+            }
+            res.onSuccess { updated ->
+                _uiState.update { it.copy(totpPendingPreview = null) }
+                refreshTotpCodesSync(engine)
+                showToast(if (updated) strings().totpToastUpdated else strings().totpToastAdded)
+            }.onFailure { err ->
+                showToast(err.message ?: strings().totpScannerInvalidQr)
+            }
+        }
+    }
+
+    fun addTotpManual(
+        issuer: String,
+        account: String,
+        secretOrUri: String,
+        algorithm: UByte,
+        digits: UByte,
+        period: UInt,
+        note: String,
+    ) {
+        val engine = client ?: return
+        val trimmed = secretOrUri.trim()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                if (trimmed.startsWith("otpauth://", ignoreCase = true)) {
+                    engine.addTotpFromUri(
+                        trimmed,
+                        issuer.trim().ifEmpty { null },
+                        account.trim().ifEmpty { null },
+                        note.trim(),
+                    )
+                } else {
+                    engine.addTotpManual(
+                        issuer.trim(),
+                        account.trim(),
+                        trimmed,
+                        algorithm,
+                        digits,
+                        period,
+                        note.trim(),
+                    )
+                }
+            }.onSuccess {
+                refreshTotpCodesSync(engine)
+                showToast(strings().totpToastAdded)
+            }.onFailure { err ->
+                showToast(err.message ?: strings().totpScannerInvalidQr)
+            }
+        }
+    }
+
+    fun updateTotpEntry(id: ByteArray, issuer: String, account: String, note: String, pinned: Boolean) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.updateTotpEntry(id, issuer.trim(), account.trim(), note.trim(), pinned) }
+                .onSuccess {
+                    refreshTotpCodesSync(engine)
+                    showToast(strings().totpToastUpdated)
+                }
+                .onFailure { err -> showToast(err.message ?: "Update failed") }
+        }
+    }
+
+    fun togglePinTotp(id: ByteArray, pinned: Boolean) {
+        val engine = client ?: return
+        val entry = _uiState.value.totpCodes.firstOrNull { it.id.contentEquals(id) } ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.updateTotpEntry(entry.id, entry.issuer, entry.account, entry.note, pinned) }
+                .onSuccess { refreshTotpCodesSync(engine) }
+                .onFailure { err -> showToast(err.message ?: "Update failed") }
+        }
+    }
+
+    fun deleteTotpEntry(id: ByteArray) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.deleteTotpEntry(id) }
+                .onSuccess {
+                    refreshTotpCodesSync(engine)
+                    showToast(strings().totpToastDeleted)
+                }
+                .onFailure { err -> showToast(err.message ?: "Delete failed") }
+        }
+    }
+
+    fun copyTotpCode(code: String) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                // Suppress clipboard anti-loop before writing so OTP codes never sync to ClipboardHub.
+                engine.suppressClipboardSyncText(code)
+                adapters.writeSensitiveClipboardText(code)
+            }.onSuccess {
+                showToast(strings().totpToastCopied)
+            }.onFailure { err ->
+                showToast(err.message ?: "Copy failed")
+            }
+        }
+    }
+
+    fun syncTotpVaultNow() {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.syncTotpVaultNow() }
+                .onSuccess { showToast(strings().totpToastSynced) }
+                .onFailure { err -> showToast(err.message ?: "Sync failed") }
         }
     }
 
@@ -1279,6 +1559,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                             devices = state.devices.filterNot { it.deviceId.contentEquals(deviceId) },
                             incomingPairing = state.incomingPairing?.takeUnless { it.deviceId.contentEquals(deviceId) },
                             outgoingPairing = state.outgoingPairing?.takeUnless { it.deviceId.contentEquals(deviceId) },
+                            incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(deviceId) },
+                            outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(deviceId) },
                             toastMessage = strings().toastDeviceRemoved,
                         )
                     }
@@ -1331,6 +1613,61 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { client?.cancelPairing(id) }
         }
         _uiState.update { it.copy(incomingPairing = null, outgoingPairing = null) }
+    }
+
+    fun requestSelfUpgrade(device: FfiDeviceInfo) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val prev = _uiState.value.outgoingSelfUpgrade?.deviceId
+            if (prev != null && !prev.contentEquals(device.deviceId)) {
+                runCatching { engine.cancelSelfUpgrade(prev) }
+            }
+            runCatching { engine.requestSelfUpgrade(device.deviceId) }
+                .onSuccess {
+                    _uiState.update { state ->
+                        val hadIncoming = state.incomingSelfUpgrade?.deviceId?.contentEquals(device.deviceId) == true
+                        state.copy(
+                            incomingSelfUpgrade = if (hadIncoming) null else state.incomingSelfUpgrade,
+                            outgoingSelfUpgrade = if (hadIncoming) null else SelfUpgradePrompt(
+                                deviceId = device.deviceId,
+                                shortFingerprint = device.shortFingerprint,
+                                nickname = device.nickname.ifBlank { device.shortFingerprint },
+                            ),
+                            toastMessage = strings().toastSelfUpgradeSent,
+                        )
+                    }
+                }
+                .onFailure { err -> showToast(err.message ?: strings().toastSelfUpgradeDeclined) }
+        }
+    }
+
+    fun respondSelfUpgrade(deviceId: ByteArray, accept: Boolean) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.respondSelfUpgrade(deviceId, accept) }
+                .onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(deviceId) },
+                            toastMessage = if (!accept) strings().toastSelfUpgradeDeclined else state.toastMessage,
+                        )
+                    }
+                }
+                .onFailure { err -> showToast(err.message ?: strings().toastSelfUpgradeDeclined) }
+        }
+    }
+
+    fun cancelSelfUpgrade(deviceId: ByteArray) {
+        val engine = client
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine?.cancelSelfUpgrade(deviceId) }
+        }
+        _uiState.update { state ->
+            state.copy(
+                incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(deviceId) },
+                outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(deviceId) },
+            )
+        }
     }
 
     fun setAutoClipboardSync(enabled: Boolean) {
@@ -1465,6 +1802,15 @@ fun formatTimestamp(rawTs: ULong): String {
     return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
 }
 
+fun formatTotpCode(code: String): String {
+    val clean = code.trim()
+    return when (clean.length) {
+        6 -> "${clean.substring(0, 3)} ${clean.substring(3)}"
+        8 -> "${clean.substring(0, 4)} ${clean.substring(4)}"
+        else -> clean.chunked(3).joinToString(" ")
+    }
+}
+
 private const val TRANSFER_CHUNK_BYTES = 512L * 1024L
 private const val MAX_CACHED_CONVERSATIONS = 16
 private val MSG_TYPE_SYSTEM: UByte = 4u
@@ -1474,6 +1820,7 @@ internal const val KEY_ACCENT = "accent"
 internal const val KEY_LOCALE = "locale"
 internal const val KEY_KEEP_ALIVE = "keep_alive_enabled"
 internal const val KEY_AUTO_CLIPBOARD_SYNC = "auto_clipboard_sync"
+internal const val KEY_ACTIVE_TOOLBOX_TOOL = "active_toolbox_tool"
 internal const val REFRESH_COALESCE_WINDOW_MS = 80L
 private const val MAX_EVENT_BATCH_SIZE = 128
 internal const val SEARCH_DEBOUNCE_MS = 220L

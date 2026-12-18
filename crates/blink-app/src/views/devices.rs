@@ -36,6 +36,14 @@ impl BlinkApp {
         let trust_self = self.i18n.t("trust-self");
         let trust_unverified = self.i18n.t("trust-unverified");
         let action_start_pair = self.i18n.t("action-start-pair");
+        let action_upgrade_self = self.i18n.t("action-upgrade-self");
+        let action_accept_upgrade = self.i18n.t("action-accept-upgrade");
+        let action_decline_upgrade = self.i18n.t("action-decline-upgrade");
+        let self_upgrade_incoming_title = self.i18n.t("self-upgrade-incoming-title");
+        let self_upgrade_incoming_desc = self.i18n.t("self-upgrade-incoming-desc");
+        let self_upgrade_outgoing_title = self.i18n.t("self-upgrade-outgoing-title");
+        let self_upgrade_outgoing_desc = self.i18n.t("self-upgrade-outgoing-desc");
+        let self_upgrade_badge_wait = self.i18n.t("self-upgrade-badge-wait");
         let action_open_chat = self.i18n.t("action-open-chat");
         let action_delete_device = self.i18n.t("action-delete-device");
         let action_cancel = self.i18n.t("action-cancel");
@@ -176,6 +184,93 @@ impl BlinkApp {
                     });
             }
 
+            if let Some(target) = self.outgoing_self_upgrade {
+                let peer_label = self
+                    .discovered_devices
+                    .iter()
+                    .find(|d| d.device_id == target)
+                    .map(|d| d.nickname.clone())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| target.short_fingerprint());
+                ui.row()
+                    .w_fill()
+                    .p(16)
+                    .gap(16)
+                    .items_center()
+                    .rounded(18)
+                    .bg_gradient(pal.glass_gradient())
+                    .border(1, pal.purple)
+                    .shadow(18, 4, pal.glass_shadow)
+                    .children(|ui| {
+                        ui.column().fill().gap(4).children(|ui| {
+                            ui.row().gap(8).items_center().children(|ui| {
+                                icons::show(ui, BlinkIcon::ShieldCheck, pal.purple);
+                                ui.text(&self_upgrade_outgoing_title).font_semibold();
+                                ui.text(&peer_label)
+                                    .text_size(12)
+                                    .font_semibold()
+                                    .text_color(pal.on_surface);
+                                ui.text(target.short_fingerprint())
+                                    .mono()
+                                    .text_size(12)
+                                    .text_color(pal.on_surface_variant);
+                            });
+                            ui.text(&self_upgrade_outgoing_desc)
+                                .text_size(12)
+                                .text_color(pal.on_surface_variant);
+                        });
+                        if ui.button(&action_cancel).ghost().clicked() {
+                            act.cancel_self_upgrade = Some(target);
+                        }
+                    });
+            }
+
+            if let Some(target) = self.incoming_self_upgrade {
+                let peer_label = self
+                    .discovered_devices
+                    .iter()
+                    .find(|d| d.device_id == target)
+                    .map(|d| d.nickname.clone())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| target.short_fingerprint());
+                ui.row()
+                    .w_fill()
+                    .p(16)
+                    .gap(16)
+                    .items_center()
+                    .rounded(18)
+                    .bg_gradient(pal.glass_gradient())
+                    .border(1, pal.purple)
+                    .shadow(18, 4, pal.glass_shadow)
+                    .children(|ui| {
+                        ui.column().fill().gap(4).children(|ui| {
+                            ui.row().gap(8).items_center().children(|ui| {
+                                icons::show(ui, BlinkIcon::ShieldCheck, pal.purple);
+                                ui.text(&self_upgrade_incoming_title).font_semibold();
+                                ui.text(&peer_label)
+                                    .text_size(12)
+                                    .font_semibold()
+                                    .text_color(pal.on_surface);
+                                ui.text(target.short_fingerprint())
+                                    .mono()
+                                    .text_size(12)
+                                    .text_color(pal.on_surface_variant);
+                            });
+                            ui.text(&self_upgrade_incoming_desc)
+                                .text_size(12)
+                                .text_color(pal.on_surface_variant);
+                        });
+                        ui.row().gap(8).children(|ui| {
+                            if ui.button(&action_decline_upgrade).outline().clicked() {
+                                act.respond_self_upgrade = Some((target, false));
+                            }
+                            if ui.button(&action_accept_upgrade).primary().clicked() {
+                                act.respond_self_upgrade = Some((target, true));
+                            }
+                        });
+                    });
+            }
+
             if self.discovered_devices.is_empty() {
                 ui.column()
                     .w_fill()
@@ -261,8 +356,32 @@ impl BlinkApp {
                                     .text_color(pal.on_surface_variant);
                             });
 
-                            if ui.button(&action_start_pair).outline().clicked() {
-                                act.start_pair_peer = Some(dev.device_id);
+                            match dev.trust_level {
+                                TrustLevel::Unverified => {
+                                    if ui.button(&action_start_pair).outline().clicked() {
+                                        act.start_pair_peer = Some(dev.device_id);
+                                    }
+                                }
+                                TrustLevel::Verified => {
+                                    let is_outgoing =
+                                        self.outgoing_self_upgrade == Some(dev.device_id);
+                                    let is_incoming =
+                                        self.incoming_self_upgrade == Some(dev.device_id);
+                                    let label = if is_outgoing {
+                                        &self_upgrade_badge_wait
+                                    } else {
+                                        &action_upgrade_self
+                                    };
+                                    if ui
+                                        .button(label)
+                                        .outline()
+                                        .disabled(!dev.online || is_outgoing || is_incoming)
+                                        .clicked()
+                                    {
+                                        act.request_self_upgrade = Some(dev.device_id);
+                                    }
+                                }
+                                TrustLevel::SelfCluster => {}
                             }
                             if ui.button(&action_open_chat).primary().clicked() {
                                 act.open_peer_chat = Some(dev.device_id);

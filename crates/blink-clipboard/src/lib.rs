@@ -18,6 +18,7 @@ struct RingEntry {
     blake3_hash: [u8; 32],
     origin_device: DeviceId,
     timestamp_ms: u64,
+    suppressed: bool,
 }
 
 /// Prevents clipboard broadcast storms across synced devices by tracking
@@ -37,6 +38,15 @@ impl ClipboardAntiLoopGuard {
 
     /// Record a remote write applied to the local OS clipboard.
     pub fn record_remote_write(&self, hash: [u8; 32], origin_device: DeviceId) {
+        self.push_entry(hash, origin_device, false);
+    }
+
+    /// Record a local sensitive write (e.g. a copied TOTP code) that must never auto-sync.
+    pub fn record_suppressed(&self, hash: [u8; 32]) {
+        self.push_entry(hash, self.local_device, true);
+    }
+
+    fn push_entry(&self, hash: [u8; 32], origin_device: DeviceId, suppressed: bool) {
         let mut ring = self.ring.lock();
         if ring.len() >= RING_BUFFER_CAPACITY {
             ring.pop_front();
@@ -45,15 +55,16 @@ impl ClipboardAntiLoopGuard {
             blake3_hash: hash,
             origin_device,
             timestamp_ms: current_wall_ms(),
+            suppressed,
         });
     }
 
     /// Returns `true` if the observed OS clipboard hash came from a remote write
-    /// and must be ignored to avoid a feedback loop.
+    /// or a suppressed local sensitive copy and must be ignored.
     pub fn should_ignore_local_event(&self, hash: &[u8; 32]) -> bool {
         let ring = self.ring.lock();
         ring.iter()
-            .any(|e| &e.blake3_hash == hash && e.origin_device != self.local_device)
+            .any(|e| &e.blake3_hash == hash && (e.suppressed || e.origin_device != self.local_device))
     }
 
     pub fn len(&self) -> usize {

@@ -4,7 +4,8 @@ use blink_core::{
     current_wall_ms, BlinkError, BlinkResult, BlobRecord, ClipboardContentType,
     ClipboardItemRecord, ConversationId, ConversationSummary, ConversationType, DeliveryState,
     DeviceId, DeviceInfo, HlcTimestamp, MemberRole, MessageBody, MessageId, MessageView, MsgType,
-    PlatformOs, SearchHit, TrustLevel, MAX_RETAINED_GROUP_EPOCHS,
+    PlatformOs, SearchHit, TotpEntry, TotpEntryPayload, TotpVersionDigest, TrustLevel,
+    MAX_RETAINED_GROUP_EPOCHS,
 };
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -127,6 +128,14 @@ CREATE TABLE IF NOT EXISTS clipboard_items (
     preview_text    TEXT NOT NULL,
     blob_hash       BLOB,
     created_at      INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS totp_entries (
+    entry_id        BLOB PRIMARY KEY,
+    updated_hlc     INTEGER NOT NULL,
+    updated_by      BLOB NOT NULL,
+    deleted         INTEGER NOT NULL DEFAULT 0,
+    sealed_payload  TEXT NOT NULL
 );
 
 DROP TABLE IF EXISTS messages_fts;
@@ -1553,6 +1562,169 @@ impl BlinkStore {
         }
         Ok(out)
     }
+
+    fn require_encrypted_totp(&self) -> BlinkResult<()> {
+        if !self.is_encrypted() {
+            return Err(BlinkError::Crypto(
+                "totp vault requires encrypted storage".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn decode_totp_row(
+        &self,
+        id_bytes: Vec<u8>,
+        updated_hlc: i64,
+        updated_by_bytes: Vec<u8>,
+        deleted: i64,
+        sealed: String,
+    ) -> BlinkResult<TotpEntry> {
+        if !sealed.starts_with(ENC_PREFIX) {
+            return Err(BlinkError::Crypto("unsealed totp entry".into()));
+        }
+        let id: [u8; 16] = id_bytes
+            .try_into()
+            .map_err(|_| BlinkError::Storage("invalid totp entry_id length".into()))?;
+        let updated_by = DeviceId::from_slice(&updated_by_bytes)
+            .map_err(|_| BlinkError::Storage("invalid totp updated_by length".into()))?;
+        let plain = self.open_text(&sealed);
+        let payload: TotpEntryPayload = serde_json::from_str(&plain)
+            .map_err(|_| BlinkError::Crypto("cannot decrypt totp entry".into()))?;
+        Ok(TotpEntry {
+            id,
+            payload,
+            updated_at: HlcTimestamp(updated_hlc as u64),
+            updated_by,
+            deleted: deleted != 0,
+        })
+    }
+
+    /// Insert or replace a TOTP entry using LWW ordering `(updated_hlc, updated_by)`.
+    /// Returns `true` if the local row was inserted or updated.
+    pub fn upsert_totp_entry(&self, entry: &TotpEntry) -> BlinkResult<bool> {
+        self.require_encrypted_totp()?;
+        let json = serde_json::to_string(&entry.payload)
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let sealed = self.seal_text(&json)?;
+        let mut conn = self.conn.lock();
+        let tx = conn
+            .transaction()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let existing: Option<(i64, Vec<u8>)> = tx
+            .query_row(
+                "SELECT updated_hlc, updated_by FROM totp_entries WHERE entry_id = ?1",
+                params![entry.id.as_slice()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        if let Some((cur_hlc, cur_by)) = existing {
+            let incoming_key = (entry.updated_at.as_u64(), entry.updated_by.as_bytes().as_slice());
+            let existing_key = (cur_hlc as u64, cur_by.as_slice());
+            if incoming_key <= existing_key {
+                return Ok(false);
+            }
+        }
+        tx.execute(
+            "INSERT INTO totp_entries (entry_id, updated_hlc, updated_by, deleted, sealed_payload)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(entry_id) DO UPDATE SET
+               updated_hlc = excluded.updated_hlc,
+               updated_by = excluded.updated_by,
+               deleted = excluded.deleted,
+               sealed_payload = excluded.sealed_payload",
+            params![
+                entry.id.as_slice(),
+                entry.updated_at.as_u64() as i64,
+                entry.updated_by.as_bytes().as_slice(),
+                if entry.deleted { 1i64 } else { 0i64 },
+                sealed,
+            ],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        tx.commit()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(true)
+    }
+
+    pub fn get_totp_entry(&self, id: [u8; 16]) -> BlinkResult<Option<TotpEntry>> {
+        self.require_encrypted_totp()?;
+        let conn = self.conn.lock();
+        let row: Option<(Vec<u8>, i64, Vec<u8>, i64, String)> = conn
+            .query_row(
+                "SELECT entry_id, updated_hlc, updated_by, deleted, sealed_payload
+                 FROM totp_entries WHERE entry_id = ?1",
+                params![id.as_slice()],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .optional()
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        row.map(|(a, b, c, d, e)| self.decode_totp_row(a, b, c, d, e))
+            .transpose()
+    }
+
+    pub fn list_totp_entries(&self, include_deleted: bool) -> BlinkResult<Vec<TotpEntry>> {
+        self.require_encrypted_totp()?;
+        let conn = self.conn.lock();
+        let sql = if include_deleted {
+            "SELECT entry_id, updated_hlc, updated_by, deleted, sealed_payload FROM totp_entries"
+        } else {
+            "SELECT entry_id, updated_hlc, updated_by, deleted, sealed_payload FROM totp_entries WHERE deleted = 0"
+        };
+        let mut stmt = conn
+            .prepare(sql)
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, Vec<u8>>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, Vec<u8>>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, String>(4)?,
+                ))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (a, b, c, d, e) = r.map_err(|e| BlinkError::Storage(e.to_string()))?;
+            out.push(self.decode_totp_row(a, b, c, d, e)?);
+        }
+        Ok(out)
+    }
+
+    pub fn list_totp_versions(&self) -> BlinkResult<Vec<TotpVersionDigest>> {
+        self.require_encrypted_totp()?;
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare("SELECT entry_id, updated_hlc, updated_by FROM totp_entries")
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, Vec<u8>>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, Vec<u8>>(2)?,
+                ))
+            })
+            .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (id_bytes, hlc, by_bytes) = r.map_err(|e| BlinkError::Storage(e.to_string()))?;
+            let entry_id: [u8; 16] = id_bytes
+                .try_into()
+                .map_err(|_| BlinkError::Storage("invalid totp entry_id length".into()))?;
+            let updated_by = DeviceId::from_slice(&by_bytes)
+                .map_err(|_| BlinkError::Storage("invalid totp updated_by length".into()))?;
+            out.push(TotpVersionDigest {
+                entry_id,
+                updated_hlc: HlcTimestamp(hlc as u64),
+                updated_by,
+            });
+        }
+        Ok(out)
+    }
 }
 
 #[cfg(test)]
@@ -1817,6 +1989,90 @@ mod tests {
         assert!(store.pending_group_keys_for(peer).unwrap().is_empty());
 
         drop(store);
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(tmp.with_extension("db-wal"));
+        let _ = std::fs::remove_file(tmp.with_extension("db-shm"));
+    }
+
+    #[test]
+    fn totp_store_fail_closed_encrypted_and_lww() {
+        let dev_a = DeviceId::from_ed25519_pub(&[1u8; 32]);
+        let dev_b = DeviceId::from_ed25519_pub(&[2u8; 32]);
+        let entry_id = [0x42u8; 16];
+        let entry_v1 = TotpEntry {
+            id: entry_id,
+            payload: TotpEntryPayload {
+                issuer: "SecretIssuer".into(),
+                account: "alice@acme.test".into(),
+                secret: b"SUPER_SECRET_BYTES".to_vec(),
+                algorithm: blink_core::TotpAlgorithm::Sha1,
+                digits: 6,
+                period: 30,
+                note: "work".into(),
+                pinned: false,
+                sort_order: 0,
+                created_at_ms: 1000,
+            },
+            updated_at: HlcTimestamp::new(1000, 0),
+            updated_by: dev_a,
+            deleted: false,
+        };
+
+        // Unencrypted store refuses all TOTP operations.
+        let plain_store = BlinkStore::open_in_memory().unwrap();
+        assert!(plain_store.upsert_totp_entry(&entry_v1).is_err());
+        assert!(plain_store.list_totp_entries(true).is_err());
+        assert!(plain_store.list_totp_versions().is_err());
+
+        // Encrypted store seals payload (secret & issuer not stored in plaintext).
+        let store = BlinkStore::open_in_memory_with_key([7u8; 32]).unwrap();
+        assert!(store.upsert_totp_entry(&entry_v1).unwrap());
+        let raw_sealed: String = store
+            .conn
+            .lock()
+            .query_row(
+                "SELECT sealed_payload FROM totp_entries WHERE entry_id = ?1",
+                params![entry_id.as_slice()],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(raw_sealed.starts_with(ENC_PREFIX));
+        assert!(!raw_sealed.contains("SecretIssuer"));
+        assert!(!raw_sealed.contains("alice@acme.test"));
+
+        // Older or equal version is ignored; strictly newer version wins (including DeviceId tie-break).
+        assert!(!store.upsert_totp_entry(&entry_v1).unwrap());
+        let mut stale = entry_v1.clone();
+        stale.updated_at = HlcTimestamp::new(999, 0);
+        assert!(!store.upsert_totp_entry(&stale).unwrap());
+
+        let mut tie_winner = entry_v1.clone();
+        tie_winner.updated_by = dev_a.max(dev_b);
+        if tie_winner.updated_by != entry_v1.updated_by {
+            tie_winner.payload.issuer = "TieWinner".into();
+            assert!(store.upsert_totp_entry(&tie_winner).unwrap());
+        }
+
+        // Tombstone hides entry when include_deleted = false, remains visible for sync digests.
+        let mut tomb = entry_v1.clone();
+        tomb.updated_at = HlcTimestamp::new(2000, 0);
+        tomb.deleted = true;
+        tomb.payload.secret.clear();
+        assert!(store.upsert_totp_entry(&tomb).unwrap());
+        assert!(store.list_totp_entries(false).unwrap().is_empty());
+        assert_eq!(store.list_totp_entries(true).unwrap().len(), 1);
+        assert_eq!(store.list_totp_versions().unwrap().len(), 1);
+
+        // Wrong key cannot read existing file-backed TOTP entry.
+        let tmp = std::env::temp_dir().join(format!("blink_totp_{}_{}.db", std::process::id(), current_wall_ms()));
+        {
+            let s1 = BlinkStore::open_with_key(&tmp, [9u8; 32]).unwrap();
+            s1.upsert_totp_entry(&entry_v1).unwrap();
+        }
+        {
+            let s2 = BlinkStore::open_with_key(&tmp, [10u8; 32]).unwrap();
+            assert!(s2.get_totp_entry(entry_id).is_err());
+        }
         let _ = std::fs::remove_file(&tmp);
         let _ = std::fs::remove_file(tmp.with_extension("db-wal"));
         let _ = std::fs::remove_file(tmp.with_extension("db-shm"));

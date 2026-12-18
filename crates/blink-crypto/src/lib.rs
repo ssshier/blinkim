@@ -17,6 +17,8 @@ use std::collections::HashMap;
 use std::io::Read;
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret};
 
+pub mod totp;
+
 pub const DEFAULT_CHUNK_SIZE: usize = 512 * 1024; // 512 KiB
 
 /// Serializable key bundle stored inside the OS credential manager / Keystore.

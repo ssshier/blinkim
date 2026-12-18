@@ -3,8 +3,9 @@
 use crate::icons::BlinkIcon;
 use crate::theme::DshAccent;
 use blink_core::{
-    BlinkEvent, BlinkResult, BlobRecord, ClipboardItemRecord, ConversationId, ConversationSummary,
-    DeviceId, DeviceInfo, MessageBody, MessageId, MessageView, PlatformOs,
+    current_wall_ms, BlinkEvent, BlinkResult, BlobRecord, ClipboardItemRecord, ConversationId,
+    ConversationSummary, DeviceId, DeviceInfo, MessageBody, MessageId, MessageView, PlatformOs,
+    TotpCodeView,
 };
 use blink_i18n::{I18n, Locale};
 use blink_sdk::{BlinkClient, BlinkConfig, DesktopAdapters, MemoryAdapters, PlatformAdapters};
@@ -17,6 +18,7 @@ pub enum NavView {
     Chat,
     Devices,
     Clipboard,
+    Totp,
     Settings,
 }
 
@@ -134,6 +136,9 @@ pub(crate) struct UiActions {
     pub start_pair_peer: Option<DeviceId>,
     pub confirm_pair: Option<(DeviceId, bool)>,
     pub cancel_pair: bool,
+    pub request_self_upgrade: Option<DeviceId>,
+    pub respond_self_upgrade: Option<(DeviceId, bool)>,
+    pub cancel_self_upgrade: Option<DeviceId>,
     pub trigger_send: bool,
     pub request_clip_confirmation: bool,
     pub send_clip: Option<ConversationId>,
@@ -162,6 +167,12 @@ pub(crate) struct UiActions {
     pub open_image_preview: Option<ImagePreviewState>,
     pub copy_image_blob: Option<[u8; 32]>,
     pub download_clip_image: Option<(DeviceId, [u8; 32])>,
+    pub copy_totp_code: Option<([u8; 16], String)>,
+    pub toggle_pin_totp: Option<([u8; 16], bool)>,
+    pub open_totp_add: bool,
+    pub open_totp_edit: Option<[u8; 16]>,
+    pub open_totp_delete: Option<([u8; 16], String)>,
+    pub sync_totp_now: bool,
 }
 
 pub struct BlinkApp {
@@ -198,6 +209,8 @@ pub struct BlinkApp {
     pub pairing_target: Option<DeviceId>,
     pub pairing_pin_display: String,
     pub pairing_pin_input: String,
+    pub incoming_self_upgrade: Option<DeviceId>,
+    pub outgoing_self_upgrade: Option<DeviceId>,
     /// Pending notice. Consume it once so even identical notices restart the timer.
     pub toast_msg: Option<String>,
     pub(crate) active_toast: Option<(String, Instant)>,
@@ -221,6 +234,20 @@ pub struct BlinkApp {
     pub(crate) waker_started: bool,
     pub(crate) conv_scroll: std::collections::HashMap<ConversationId, SavedScroll>,
     pub(crate) scroll_to_bottom_conv: Option<ConversationId>,
+    pub(crate) totp_codes: Vec<TotpCodeView>,
+    pub(crate) totp_last_tick_sec: u64,
+    pub(crate) totp_search_query: String,
+    pub(crate) totp_masked: bool,
+    pub(crate) totp_copied_id: Option<([u8; 16], Instant)>,
+    pub(crate) totp_edit_id: Option<[u8; 16]>,
+    pub(crate) totp_form_issuer: String,
+    pub(crate) totp_form_account: String,
+    pub(crate) totp_form_secret: String,
+    pub(crate) totp_form_note: String,
+    pub(crate) totp_form_algorithm: u8,
+    pub(crate) totp_form_digits: u8,
+    pub(crate) totp_form_period: u32,
+    pub(crate) totp_delete_target: Option<([u8; 16], String)>,
     #[cfg(test)]
     pub(crate) last_chat_scroll: Option<cpui::ScrollMetrics>,
 }
@@ -293,6 +320,8 @@ impl BlinkApp {
             pairing_target: None,
             pairing_pin_display: String::new(),
             pairing_pin_input: String::new(),
+            incoming_self_upgrade: None,
+            outgoing_self_upgrade: None,
             toast_msg: None,
             active_toast: None,
             image_cache: std::collections::HashMap::new(),
@@ -314,6 +343,20 @@ impl BlinkApp {
             waker_started: false,
             conv_scroll: std::collections::HashMap::new(),
             scroll_to_bottom_conv: None,
+            totp_codes: Vec::new(),
+            totp_last_tick_sec: 0,
+            totp_search_query: String::new(),
+            totp_masked: false,
+            totp_copied_id: None,
+            totp_edit_id: None,
+            totp_form_issuer: String::new(),
+            totp_form_account: String::new(),
+            totp_form_secret: String::new(),
+            totp_form_note: String::new(),
+            totp_form_algorithm: 0,
+            totp_form_digits: 6,
+            totp_form_period: 30,
+            totp_delete_target: None,
             #[cfg(test)]
             last_chat_scroll: None,
         };
@@ -347,7 +390,13 @@ impl BlinkApp {
                         BlinkEvent::DeviceOffline(_) => {
                             need_devices = true;
                         }
-                        BlinkEvent::DeviceRemoved(_) => {
+                        BlinkEvent::DeviceRemoved(device_id) => {
+                            if self.incoming_self_upgrade == Some(device_id) {
+                                self.incoming_self_upgrade = None;
+                            }
+                            if self.outgoing_self_upgrade == Some(device_id) {
+                                self.outgoing_self_upgrade = None;
+                            }
                             need_devices = true;
                             need_convs = true;
                         }
@@ -370,6 +419,26 @@ impl BlinkApp {
                                 self.toast_msg = Some(self.i18n.t("toast-pair-failed"));
                             }
                         }
+                        BlinkEvent::SelfUpgradeRequested { device_id } => {
+                            need_devices = true;
+                            self.incoming_self_upgrade = Some(device_id);
+                            self.toast_msg = Some(self.i18n.t("toast-self-upgrade-requested"));
+                        }
+                        BlinkEvent::SelfUpgradeDeclined { device_id } => {
+                            need_devices = true;
+                            let mut cleared = false;
+                            if self.incoming_self_upgrade == Some(device_id) {
+                                self.incoming_self_upgrade = None;
+                                cleared = true;
+                            }
+                            if self.outgoing_self_upgrade == Some(device_id) {
+                                self.outgoing_self_upgrade = None;
+                                cleared = true;
+                            }
+                            if cleared {
+                                self.toast_msg = Some(self.i18n.t("toast-self-upgrade-declined"));
+                            }
+                        }
                         BlinkEvent::DeviceVerified {
                             device_id,
                             trust_level,
@@ -377,6 +446,17 @@ impl BlinkApp {
                             need_devices = true;
                             need_convs = true;
                             need_msgs = true;
+                            let was_upgrade = self.incoming_self_upgrade == Some(device_id)
+                                || self.outgoing_self_upgrade == Some(device_id);
+                            if self.incoming_self_upgrade == Some(device_id) {
+                                self.incoming_self_upgrade = None;
+                            }
+                            if self.outgoing_self_upgrade == Some(device_id) {
+                                self.outgoing_self_upgrade = None;
+                            }
+                            if trust_level == blink_core::TrustLevel::SelfCluster {
+                                self.refresh_totp();
+                            }
                             if self.pairing_target == Some(device_id) {
                                 self.pairing_target = None;
                                 self.pairing_pin_display.clear();
@@ -395,6 +475,10 @@ impl BlinkApp {
                                     }
                                     _ => self.i18n.t("toast-pair-trusted"),
                                 });
+                            } else if was_upgrade
+                                && trust_level == blink_core::TrustLevel::SelfCluster
+                            {
+                                self.toast_msg = Some(self.i18n.t("toast-self-upgrade-success"));
                             }
                         }
                         BlinkEvent::ConversationUpdated(_) => {
@@ -490,6 +574,9 @@ impl BlinkApp {
                         BlinkEvent::ClipboardSynced(_) => {
                             need_clipboard = true;
                         }
+                        BlinkEvent::TotpVaultUpdated => {
+                            self.refresh_totp();
+                        }
                         BlinkEvent::TransferProgress {
                             blake3_hash,
                             received_chunks,
@@ -522,6 +609,7 @@ impl BlinkApp {
                     need_devices = true;
                     need_blobs = true;
                     need_clipboard = true;
+                    self.refresh_totp();
                 }
                 Err(TryRecvError::Empty | TryRecvError::Closed) => break,
             }
@@ -552,6 +640,13 @@ impl BlinkApp {
 
     pub fn refresh(&mut self) {
         self.refresh_scoped(true, true, true, true, true);
+        self.refresh_totp();
+    }
+
+    pub(crate) fn refresh_totp(&mut self) {
+        let now_sec = current_wall_ms() / 1000;
+        self.totp_codes = self.client.list_totp_codes(now_sec);
+        self.totp_last_tick_sec = now_sec;
     }
 
     fn refresh_scoped(
@@ -1669,5 +1764,13 @@ mod preview_tests {
         }
         let gif_bmp = decode_bitmap_from_bytes(&gif_buf).expect("decode gif");
         assert_eq!(gif_bmp.size(), (4, 3));
+    }
+}
+
+pub(crate) fn format_totp_code(code: &str) -> String {
+    match code.len() {
+        6 => format!("{} {}", &code[..3], &code[3..]),
+        8 => format!("{} {}", &code[..4], &code[4..]),
+        _ => code.to_string(),
     }
 }

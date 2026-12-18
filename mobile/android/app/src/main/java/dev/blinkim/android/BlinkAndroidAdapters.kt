@@ -1,6 +1,7 @@
 package dev.blinkim.android
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.ConnectivityManager
@@ -8,7 +9,9 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
+import android.os.PersistableBundle
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -134,6 +137,21 @@ class BlinkAndroidAdapters(private val context: Context) : FfiPlatformAdapters {
         runOnMainBlocking(Unit) {
             val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("BlinkIM", text))
+        }
+    }
+
+    fun writeSensitiveClipboardText(text: String) {
+        runOnMainBlocking(Unit) {
+            val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                ?: return@runOnMainBlocking
+            val clip = ClipData.newPlainText("BlinkIM TOTP", text).apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    description.extras = PersistableBundle().apply {
+                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                    }
+                }
+            }
+            cm.setPrimaryClip(clip)
         }
     }
 
