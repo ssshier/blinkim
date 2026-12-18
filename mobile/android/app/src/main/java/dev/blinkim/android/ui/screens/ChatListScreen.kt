@@ -3,6 +3,7 @@ package dev.blinkim.android.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,21 +22,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,10 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -60,10 +65,17 @@ import dev.blinkim.android.ChatFilter
 import dev.blinkim.android.formatHlcTime
 import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.components.CountBadge
+import dev.blinkim.android.ui.components.DeviceIconBadge
+import dev.blinkim.android.ui.components.GlassDialog
+import dev.blinkim.android.ui.components.GlassDialogSection
 import dev.blinkim.android.ui.components.GlassFilterChip
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
+import dev.blinkim.android.ui.components.GlassTextField
 import dev.blinkim.android.ui.components.PresenceDot
+import dev.blinkim.android.ui.components.SelectionCheckIndicator
+import dev.blinkim.android.ui.components.deviceOsIcon
+import dev.blinkim.android.ui.components.subtleBorder
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -493,55 +505,98 @@ private fun NewChatOrConnectDialog(
     var manualAddr by remember { mutableStateOf("") }
     val selectedPeers = remember { mutableStateListOf<ByteArray>() }
 
-    AlertDialog(
+    val fieldBg = if (palette.isDark) palette.surface else palette.surfaceHigh
+    val disabledBg = palette.surfaceHighest.copy(alpha = 0.65f)
+    val disabledFg = palette.onSurfaceVariant.copy(alpha = 0.55f)
+    val visibleDevices = remember(state.devices) { state.devices.take(5) }
+
+    GlassDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.surfaceHigh,
-        title = {
-            Text(
-                text = strings.dialogNewTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.onSurface,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        title = strings.dialogNewTitle,
+        showCloseButton = true,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogSection(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = strings.dialogGroupLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.primary,
                 )
-                OutlinedTextField(
+                GlassTextField(
                     value = groupTitle,
                     onValueChange = { groupTitle = it },
-                    placeholder = { Text(strings.dialogGroupPlaceholder) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = strings.dialogGroupPlaceholder,
+                    leadingIcon = BlinkIcons.Users,
+                    containerColor = fieldBg,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 )
-                if (state.devices.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        state.devices.take(5).forEach { dev ->
+                if (visibleDevices.isNotEmpty()) {
+                    val listShape = RoundedCornerShape(12.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(listShape)
+                            .background(fieldBg)
+                            .border(0.5.dp, palette.subtleBorder(), listShape),
+                    ) {
+                        visibleDevices.forEachIndexed { index, dev ->
                             val checked = selectedPeers.any { it.contentEquals(dev.deviceId) }
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = { isChecked ->
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (checked) palette.primaryContainer.copy(alpha = if (palette.isDark) 0.28f else 0.45f)
+                                        else Color.Transparent,
+                                    )
+                                    .toggleable(checked, role = Role.Checkbox) { isChecked ->
                                         if (isChecked) {
-                                            selectedPeers.add(dev.deviceId)
+                                            if (selectedPeers.none { it.contentEquals(dev.deviceId) }) {
+                                                selectedPeers.add(dev.deviceId)
+                                            }
                                         } else {
                                             selectedPeers.removeAll { it.contentEquals(dev.deviceId) }
                                         }
-                                    },
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                DeviceIconBadge(
+                                    icon = deviceOsIcon(dev.osName),
+                                    size = 32.dp,
+                                    iconSize = 16.dp,
+                                    containerColor = if (checked) palette.primaryContainer else palette.surfaceContainer,
+                                    contentColor = if (checked) palette.onPrimaryContainer else palette.onSurfaceVariant,
                                 )
-                                Text(
-                                    text = "${dev.nickname.ifBlank { dev.shortFingerprint }} (${dev.shortFingerprint})",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = dev.nickname.ifBlank { dev.shortFingerprint },
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = palette.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = dev.shortFingerprint,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = palette.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                SelectionCheckIndicator(checked = checked)
+                            }
+                            if (index < visibleDevices.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 52.dp, end = 10.dp),
+                                    thickness = 0.5.dp,
+                                    color = palette.outlineVariant,
                                 )
                             }
                         }
@@ -550,49 +605,69 @@ private fun NewChatOrConnectDialog(
                 Button(
                     onClick = { onCreateGroup(groupTitle, selectedPeers.toList()) },
                     enabled = groupTitle.isNotBlank(),
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,
                         contentColor = palette.onPrimary,
+                        disabledContainerColor = disabledBg,
+                        disabledContentColor = disabledFg,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
                 ) {
-                    Text(strings.actionCreateGroup)
+                    Text(
+                        text = strings.actionCreateGroup,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
+            }
 
-                Spacer(Modifier.height(2.dp))
-
+            GlassDialogSection(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = strings.dialogManualLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.primary,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                GlassTextField(
+                    value = manualAddr,
+                    onValueChange = { manualAddr = it },
+                    placeholder = "192.168.1.20:45800",
+                    leadingIcon = BlinkIcons.Globe,
+                    containerColor = fieldBg,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (manualAddr.isNotBlank()) onConnectManual(manualAddr)
+                        },
+                    ),
+                )
+                Button(
+                    onClick = { onConnectManual(manualAddr) },
+                    enabled = manualAddr.isNotBlank(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primaryContainer,
+                        contentColor = palette.onPrimaryContainer,
+                        disabledContainerColor = disabledBg,
+                        disabledContentColor = disabledFg,
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
                 ) {
-                    OutlinedTextField(
-                        value = manualAddr,
-                        onValueChange = { manualAddr = it },
-                        placeholder = { Text("192.168.1.20:45800") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = strings.actionConnect,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    OutlinedButton(
-                        onClick = { onConnectManual(manualAddr) },
-                        enabled = manualAddr.isNotBlank(),
-                        shape = CircleShape,
-                    ) {
-                        Text(strings.actionConnect)
-                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(strings.actionClose, color = palette.primary)
-            }
-        },
-    )
+        }
+    }
 }

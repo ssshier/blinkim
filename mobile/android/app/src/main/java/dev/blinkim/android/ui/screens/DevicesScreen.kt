@@ -17,7 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,9 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,11 +47,16 @@ import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.IncomingPairingPrompt
 import dev.blinkim.android.OutgoingPairingState
 import dev.blinkim.android.toHexPrefix
+import dev.blinkim.android.ui.components.DeviceIconBadge
 import dev.blinkim.android.ui.components.GlassCard
+import dev.blinkim.android.ui.components.GlassDialog
+import dev.blinkim.android.ui.components.GlassDialogSection
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
+import dev.blinkim.android.ui.components.GlassTextField
 import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.components.deviceOsIcon
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -201,84 +208,115 @@ fun DevicesScreen(
     }
 
     removalTarget?.let { target ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { removalTarget = null },
-            containerColor = palette.surfaceHigh,
-            title = { Text(strings.actionRemoveDevice, color = palette.onSurface) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = target.nickname.ifBlank { target.shortFingerprint },
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(target.shortFingerprint, fontFamily = FontFamily.Monospace, color = palette.primary)
-                    Text(strings.removeDeviceInfo, color = palette.onSurfaceVariant)
+            title = strings.actionRemoveDevice,
+            footer = {
+                TextButton(
+                    onClick = { removalTarget = null },
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
                 }
-            },
-            confirmButton = {
                 Button(
                     onClick = {
                         removalTarget = null
                         onRemoveDevice(target.deviceId)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.error),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 ) { Text(strings.actionRemoveDevice) }
             },
-            dismissButton = {
-                TextButton(onClick = { removalTarget = null }) {
-                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+        ) {
+            GlassDialogSection(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    DeviceIconBadge(
+                        icon = deviceOsIcon(target.osName),
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = target.nickname.ifBlank { target.shortFingerprint },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = target.shortFingerprint,
+                            fontSize = 11.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = palette.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            },
-        )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = strings.removeDeviceInfo,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant,
+            )
+        }
     }
 
     if (showManualDialog) {
         var manualIp by remember { mutableStateOf("") }
-        AlertDialog(
+        val submitManual = {
+            if (manualIp.isNotBlank()) {
+                onConnectManual(manualIp)
+                showManualDialog = false
+            }
+        }
+        GlassDialog(
             onDismissRequest = { showManualDialog = false },
-            containerColor = palette.surfaceHigh,
-            title = {
-                Text(
-                    text = strings.manualConnectTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.onSurface,
-                )
-            },
-            text = {
-                OutlinedTextField(
-                    value = manualIp,
-                    onValueChange = { manualIp = it },
-                    placeholder = { Text("192.168.1.20:45800") },
-                    singleLine = true,
+            title = strings.manualConnectTitle,
+            footer = {
+                TextButton(
+                    onClick = { showManualDialog = false },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
+                ) {
+                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                }
                 Button(
-                    onClick = {
-                        onConnectManual(manualIp)
-                        showManualDialog = false
-                    },
+                    onClick = submitManual,
                     enabled = manualIp.isNotBlank(),
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,
                         contentColor = palette.onPrimary,
+                        disabledContainerColor = palette.surfaceContainer,
+                        disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
                     ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 ) {
                     Text(strings.actionQuicConnect)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showManualDialog = false }) {
-                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
-                }
-            },
-        )
+        ) {
+            GlassTextField(
+                value = manualIp,
+                onValueChange = { manualIp = it },
+                placeholder = "192.168.1.20:45800",
+                leadingIcon = BlinkIcons.Globe,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { submitManual() }),
+            )
+        }
     }
 }
 
@@ -454,15 +492,7 @@ private fun DeviceGlassCard(
         else -> Triple(strings.trustUnverified, palette.warning.copy(alpha = 0.15f), palette.warning)
     }
 
-    val osIcon: ImageVector = remember(device.osName) {
-        val os = device.osName.lowercase()
-        when {
-            os.contains("mac") || os.contains("darwin") -> BlinkIcons.Laptop
-            os.contains("android") || os.contains("ios") -> BlinkIcons.Smartphone
-            os.contains("win") || os.contains("linux") -> BlinkIcons.Monitor
-            else -> BlinkIcons.MonitorSmartphone
-        }
-    }
+    val osIcon = remember(device.osName) { deviceOsIcon(device.osName) }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),

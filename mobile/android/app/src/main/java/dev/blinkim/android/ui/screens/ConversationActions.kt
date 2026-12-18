@@ -3,6 +3,7 @@ package dev.blinkim.android.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -10,8 +11,9 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -26,12 +29,21 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.blinkim.android.ConversationType
 import dev.blinkim.android.groupInviteCandidates
 import dev.blinkim.android.toHexPrefix
+import dev.blinkim.android.ui.components.DeviceIconBadge
+import dev.blinkim.android.ui.components.GlassDialog
+import dev.blinkim.android.ui.components.GlassDialogSection
+import dev.blinkim.android.ui.components.SelectionCheckIndicator
+import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.components.deviceOsIcon
+import dev.blinkim.android.ui.components.subtleBorder
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -65,54 +77,121 @@ internal fun GroupInviteDialog(
         if (members != null) selected = selection
     }
 
-    AlertDialog(
+    val candidateIds = remember(candidates) { candidates.keys.toList() }
+
+    GlassDialog(
         onDismissRequest = onCancel,
-        containerColor = palette.surfaceHigh,
-        title = { Text(strings.inviteDevices, style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(group.title, color = palette.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                when {
-                    members == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    candidates.isEmpty() -> Text(strings.noInviteDevices, color = palette.onSurfaceVariant)
-                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
-                        items(candidates.keys.toList(), key = { it }) { id ->
-                            val device = candidates.getValue(id)
-                            val checked = id in selection
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .toggleable(checked, role = Role.Checkbox) { pick ->
-                                        selected = if (pick) selected + id else selected - id
-                                    }
-                                    .padding(vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Column(Modifier.weight(1f)) {
+        title = strings.inviteDevices,
+        subtitle = {
+            Text(
+                text = group.title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        showCloseButton = true,
+        footer = {
+            TextButton(
+                onClick = onCancel,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(strings.actionCancel, color = palette.onSurfaceVariant)
+            }
+            Button(
+                enabled = selection.isNotEmpty(),
+                onClick = { onConfirm(selection) },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                    disabledContainerColor = palette.surfaceContainer,
+                    disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            ) {
+                Text(if (selection.isEmpty()) strings.confirmInvite else "${strings.confirmInvite} (${selection.size})")
+            }
+        },
+    ) {
+        when {
+            members == null -> GlassDialogSection(contentPadding = PaddingValues(16.dp)) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                    color = palette.primary,
+                    trackColor = palette.surfaceContainer,
+                )
+            }
+            candidateIds.isEmpty() -> GlassDialogSection(contentPadding = PaddingValues(16.dp)) {
+                Text(
+                    text = strings.noInviteDevices,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurfaceVariant,
+                )
+            }
+            else -> GlassDialogSection(contentPadding = PaddingValues(0.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                    itemsIndexed(candidateIds, key = { _, id -> id }) { index, id ->
+                        val device = candidates.getValue(id)
+                        val checked = id in selection
+                        val meta = listOf(
+                            device.osName,
+                            device.shortFingerprint.takeIf { device.nickname.isNotBlank() },
+                        ).filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (checked) palette.primaryContainer.copy(alpha = if (palette.isDark) 0.28f else 0.45f)
+                                    else Color.Transparent,
+                                )
+                                .toggleable(checked, role = Role.Checkbox) { pick ->
+                                    selected = if (pick) selected + id else selected - id
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DeviceIconBadge(
+                                icon = deviceOsIcon(device.osName),
+                                size = 34.dp,
+                                iconSize = 17.dp,
+                                containerColor = if (checked) palette.primaryContainer else palette.surfaceContainer,
+                                contentColor = if (checked) palette.onPrimaryContainer else palette.onSurfaceVariant,
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = device.nickname.ifBlank { device.shortFingerprint },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = palette.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (meta.isNotBlank()) {
                                     Text(
-                                        device.nickname.ifBlank { device.shortFingerprint },
-                                        color = palette.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        listOf(device.osName, device.shortFingerprint.takeIf { device.nickname.isNotBlank() })
-                                            .filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
-                                        style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant,
+                                        text = meta,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                Checkbox(checked = checked, onCheckedChange = null)
                             }
+                            SelectionCheckIndicator(checked = checked)
+                        }
+                        if (index < candidateIds.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 56.dp, end = 12.dp),
+                                thickness = 0.5.dp,
+                                color = palette.outlineVariant,
+                            )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(enabled = selection.isNotEmpty(), onClick = { onConfirm(selection) }) {
-                Text(if (selection.isEmpty()) strings.confirmInvite else "${strings.confirmInvite} (${selection.size})")
-            }
-        },
-        dismissButton = { TextButton(onClick = onCancel) { Text(strings.actionCancel) } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -256,29 +335,63 @@ internal fun DeleteConversationDialog(
 ) {
     val strings = LocalBlinkStrings.current
     val palette = LocalBlinkPalette.current
-    AlertDialog(
+    val icon = when (conversation.convType) {
+        ConversationType.SELF_CLUSTER -> BlinkIcons.Bookmark
+        ConversationType.GROUP -> BlinkIcons.Users
+        else -> BlinkIcons.User
+    }
+    GlassDialog(
         onDismissRequest = onCancel,
-        containerColor = palette.surfaceHigh,
-        title = { Text(strings.actionDeleteConversation, color = palette.onSurface) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    conversation.title, color = palette.onSurface, fontWeight = FontWeight.SemiBold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                Text(strings.deleteConversationInfo, color = palette.onSurfaceVariant)
+        title = strings.actionDeleteConversation,
+        footer = {
+            TextButton(
+                onClick = onCancel,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(strings.actionCancel, color = palette.onSurfaceVariant)
             }
-        },
-        confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = palette.error, contentColor = MaterialTheme.colorScheme.onError),
-            ) { Text(strings.actionDelete) }
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            ) {
+                Text(strings.actionDelete)
+            }
         },
-        dismissButton = {
-            TextButton(onClick = onCancel) { Text(strings.actionCancel, color = palette.onSurfaceVariant) }
-        },
-    )
+    ) {
+        GlassDialogSection(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                DeviceIconBadge(
+                    icon = icon,
+                    size = 34.dp,
+                    iconSize = 17.dp,
+                    containerColor = if (conversation.convType == ConversationType.GROUP) palette.purple.copy(alpha = 0.16f) else palette.primaryContainer,
+                    contentColor = if (conversation.convType == ConversationType.GROUP) palette.purple else palette.onPrimaryContainer,
+                )
+                Text(
+                    text = conversation.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = strings.deleteConversationInfo,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable
@@ -289,17 +402,17 @@ internal fun ConversationPickerDialog(
     onSelect: (ByteArray) -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
-    val strings = LocalBlinkStrings.current
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.surfaceHigh,
-        title = { Text(title, style = MaterialTheme.typography.titleMedium, color = palette.onSurface) },
-        text = {
+        title = title,
+        showCloseButton = true,
+    ) {
+        GlassDialogSection(contentPadding = PaddingValues(0.dp)) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
             ) {
-                items(conversations, key = { it.convId.toHexPrefix(it.convId.size) }) { conv ->
+                itemsIndexed(conversations, key = { _, it -> it.convId.toHexPrefix(it.convId.size) }) { index, conv ->
+                    val isGroup = conv.convType == ConversationType.GROUP
                     val icon = when (conv.convType) {
                         ConversationType.SELF_CLUSTER -> BlinkIcons.Bookmark
                         ConversationType.GROUP -> BlinkIcons.Users
@@ -308,16 +421,22 @@ internal fun ConversationPickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onSelect(conv.convId) }
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(icon, null, tint = palette.primary, modifier = Modifier.size(20.dp))
+                        DeviceIconBadge(
+                            icon = icon,
+                            size = 34.dp,
+                            iconSize = 17.dp,
+                            containerColor = if (isGroup) palette.purple.copy(alpha = 0.16f) else palette.primaryContainer,
+                            contentColor = if (isGroup) palette.purple else palette.onPrimaryContainer,
+                        )
                         Text(
                             text = conv.title,
                             modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
                             color = palette.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -326,15 +445,21 @@ internal fun ConversationPickerDialog(
                             Icon(BlinkIcons.Pin, null, tint = palette.onSurfaceVariant, modifier = Modifier.size(14.dp))
                         }
                     }
+                    if (index < conversations.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 56.dp, end = 12.dp),
+                            thickness = 0.5.dp,
+                            color = palette.outlineVariant,
+                        )
+                    }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.actionCancel, color = palette.onSurfaceVariant) }
-        },
-    )
+        }
+    }
 }
+
+private fun formatMemberFingerprint(memberId: ByteArray): String =
+    memberId.toHexPrefix(4).uppercase().chunked(4).joinToString("-")
 
 @Composable
 internal fun GroupMembersDialog(
@@ -342,6 +467,7 @@ internal fun GroupMembersDialog(
     devices: List<FfiDeviceInfo>,
     selfId: ByteArray,
     selfName: String,
+    selfFingerprint: String = "",
     loadMembers: suspend (ByteArray) -> List<ByteArray>?,
     onDismiss: () -> Unit,
     onInvite: () -> Unit,
@@ -360,121 +486,232 @@ internal fun GroupMembersDialog(
     }
 
     if (confirmLeave) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { confirmLeave = false },
-            containerColor = palette.surfaceHigh,
-            title = { Text(strings.actionLeaveGroup, color = palette.onSurface) },
-            text = { Text(strings.confirmLeaveGroupInfo, color = palette.onSurfaceVariant) },
-            confirmButton = {
+            title = strings.actionLeaveGroup,
+            footer = {
+                TextButton(
+                    onClick = { confirmLeave = false },
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                }
                 Button(
                     onClick = {
                         confirmLeave = false
                         onDismiss()
                         onLeaveGroup()
                     },
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
-                ) { Text(strings.actionLeaveGroup) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) {
-                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                ) {
+                    Text(strings.actionLeaveGroup)
                 }
             },
-        )
+        ) {
+            Text(
+                text = strings.confirmLeaveGroupInfo,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant,
+            )
+        }
         return
     }
 
-    AlertDialog(
+    val destructiveTint = palette.error.copy(alpha = if (palette.isDark) 0.16f else 0.09f)
+
+    GlassDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.surfaceHigh,
-        title = { Text(strings.dialogGroupMembersTitle, style = MaterialTheme.typography.titleMedium, color = palette.onSurface) },
-        text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        title = strings.dialogGroupMembersTitle,
+        subtitle = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(
-                    text = "${group.title} · Epoch ${group.currentEpoch}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.primary,
+                    text = group.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                val list = members
-                if (list == null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                } else {
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
-                        items(list, key = { it.toHexPrefix(it.size) }) { memberId ->
-                            val isSelf = memberId.contentEquals(selfId)
-                            val device = devices.firstOrNull { it.deviceId.contentEquals(memberId) }
-                            val label = if (isSelf) {
-                                selfName.ifBlank { strings.badgeSelf }
-                            } else {
-                                device?.nickname?.ifBlank { device.shortFingerprint } ?: memberId.toHexPrefix(6).uppercase()
+                StatusBadgePill(
+                    text = "Epoch ${group.currentEpoch}",
+                    containerColor = palette.primaryContainer,
+                    contentColor = palette.onPrimaryContainer,
+                )
+            }
+        },
+        showCloseButton = true,
+    ) {
+        val list = members
+        if (list == null) {
+            GlassDialogSection(contentPadding = PaddingValues(16.dp)) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                    color = palette.primary,
+                    trackColor = palette.surfaceContainer,
+                )
+            }
+        } else {
+            GlassDialogSection(contentPadding = PaddingValues(0.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
+                    itemsIndexed(list, key = { _, it -> it.toHexPrefix(it.size) }) { index, memberId ->
+                        val isSelf = memberId.contentEquals(selfId)
+                        val device = devices.firstOrNull { it.deviceId.contentEquals(memberId) }
+                        val label = if (isSelf) {
+                            selfName.ifBlank { strings.badgeSelf }
+                        } else {
+                            device?.nickname?.ifBlank { device.shortFingerprint } ?: formatMemberFingerprint(memberId)
+                        }
+                        val fingerprint = if (isSelf) {
+                            selfFingerprint.takeIf { it.isNotBlank() && it != "----" } ?: formatMemberFingerprint(memberId)
+                        } else {
+                            device?.shortFingerprint ?: formatMemberFingerprint(memberId)
+                        }
+                        val icon = if (isSelf) {
+                            BlinkIcons.Smartphone
+                        } else {
+                            device?.let { deviceOsIcon(it.osName) } ?: BlinkIcons.MonitorSmartphone
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DeviceIconBadge(
+                                icon = icon,
+                                size = 36.dp,
+                                iconSize = 18.dp,
+                                containerColor = if (isSelf) palette.primaryContainer else palette.surfaceContainer,
+                                contentColor = if (isSelf) palette.onPrimaryContainer else palette.onSurfaceVariant,
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = palette.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = fingerprint,
+                                    fontSize = 11.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = palette.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(BlinkIcons.User, null, tint = palette.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(label, color = palette.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (isSelf) {
+                                StatusBadgePill(
+                                    text = strings.badgeSelf,
+                                    containerColor = palette.primaryContainer,
+                                    contentColor = palette.onPrimaryContainer,
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(destructiveTint)
+                                        .clickable(role = Role.Button) {
+                                            members = list.filterNot { it.contentEquals(memberId) }
+                                            onRemoveMember(memberId)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
                                     Text(
-                                        device?.shortFingerprint ?: memberId.toHexPrefix(6).uppercase(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = palette.onSurfaceVariant,
+                                        text = strings.actionRemoveMember,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.error,
+                                        maxLines = 1,
                                     )
-                                }
-                                if (isSelf) {
-                                    Text(strings.badgeSelf, style = MaterialTheme.typography.labelSmall, color = palette.primary)
-                                } else {
-                                    TextButton(onClick = {
-                                        members = list.filterNot { it.contentEquals(memberId) }
-                                        onRemoveMember(memberId)
-                                    }) {
-                                        Text(strings.actionRemoveMember, color = palette.error)
-                                    }
                                 }
                             }
                         }
+                        if (index < list.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 58.dp, end = 12.dp),
+                                thickness = 0.5.dp,
+                                color = palette.outlineVariant,
+                            )
+                        }
                     }
                 }
-                HorizontalDivider(color = palette.outlineVariant)
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onInvite()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(BlinkIcons.UserPlus, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.inviteDevices)
-                }
-                OutlinedButton(
-                    onClick = onRotateKey,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(BlinkIcons.RefreshCw, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.actionRotateKey)
-                }
-                OutlinedButton(
-                    onClick = { confirmLeave = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
-                ) {
-                    Icon(BlinkIcons.ArrowLeft, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.actionLeaveGroup)
-                }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.actionCancel, color = palette.onSurfaceVariant) }
-        },
-    )
+        }
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    onDismiss()
+                    onInvite()
+                },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            ) {
+                Icon(BlinkIcons.UserPlus, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = strings.inviteDevices,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Button(
+                onClick = onRotateKey,
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.surfaceContainer,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.75.dp, palette.subtleBorder()),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            ) {
+                Icon(BlinkIcons.RefreshCw, null, tint = palette.primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = strings.actionRotateKey,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Button(
+                onClick = { confirmLeave = true },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = destructiveTint,
+                    contentColor = palette.error,
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            ) {
+                Icon(BlinkIcons.ArrowLeft, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = strings.actionLeaveGroup,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }

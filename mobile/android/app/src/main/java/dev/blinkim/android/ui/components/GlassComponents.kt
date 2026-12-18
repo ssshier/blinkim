@@ -9,13 +9,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,11 +31,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +68,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.blinkim.android.formatBadgeCount
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
@@ -238,22 +245,15 @@ fun GlassHeader(
             }
 
             if (actionIcon != null && onActionClick != null) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(palette.primaryContainer.copy(alpha = 0.85f))
-                        .border(0.5.dp, palette.glassBorder, CircleShape)
-                        .clickable(onClick = onActionClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = actionIcon,
-                        contentDescription = actionContentDescription,
-                        tint = palette.primary,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
+                GlassCircleIconButton(
+                    onClick = onActionClick,
+                    icon = actionIcon,
+                    contentDescription = actionContentDescription,
+                    size = 36.dp,
+                    iconSize = 19.dp,
+                    containerColor = palette.primaryContainer.copy(alpha = 0.85f),
+                    contentColor = palette.primary,
+                )
             }
         }
         Box(
@@ -313,17 +313,16 @@ fun GlassSearchBar(
             )
         }
         if (query.isNotEmpty()) {
-            IconButton(
+            GlassCircleIconButton(
                 onClick = { onQueryChange("") },
-                modifier = Modifier.size(24.dp),
-            ) {
-                Icon(
-                    imageVector = BlinkIcons.X,
-                    contentDescription = null,
-                    tint = palette.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+                icon = BlinkIcons.X,
+                contentDescription = null,
+                size = 24.dp,
+                iconSize = 14.dp,
+                containerColor = Color.Transparent,
+                contentColor = palette.onSurfaceVariant,
+                borderColor = Color.Transparent,
+            )
         }
     }
 }
@@ -607,5 +606,313 @@ fun StatusBadgePill(
             color = contentColor,
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * Soft hairline border that stays visible in light mode (where [DshPalette.glassBorder] is transparent).
+ */
+internal fun DshPalette.subtleBorder(): Color = if (isDark) glassBorder else outlineVariant
+
+/**
+ * Maps a peer OS string to a matching BlinkIM vector glyph.
+ */
+fun deviceOsIcon(osName: String): ImageVector {
+    val os = osName.lowercase()
+    return when {
+        os.contains("mac") || os.contains("darwin") -> BlinkIcons.Laptop
+        os.contains("android") || os.contains("ios") -> BlinkIcons.Smartphone
+        os.contains("win") || os.contains("linux") -> BlinkIcons.Monitor
+        else -> BlinkIcons.MonitorSmartphone
+    }
+}
+
+/**
+ * Exact-size circular icon button that avoids Material 3 IconButton's 48dp minimum-size layout bleed.
+ */
+@Composable
+fun GlassCircleIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
+    iconSize: Dp = 18.dp,
+    enabled: Boolean = true,
+    containerColor: Color = LocalBlinkPalette.current.surfaceContainer.copy(alpha = 0.85f),
+    contentColor: Color = LocalBlinkPalette.current.onSurface,
+    borderColor: Color = LocalBlinkPalette.current.subtleBorder(),
+) {
+    val borderMod = if (borderColor.alpha > 0f) {
+        Modifier.border(0.5.dp, borderColor, CircleShape)
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(containerColor)
+            .then(borderMod)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = contentColor,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * Circular device/entity icon badge shared across dialogs and pickers.
+ */
+@Composable
+fun DeviceIconBadge(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    size: Dp = 34.dp,
+    iconSize: Dp = 17.dp,
+    containerColor: Color = LocalBlinkPalette.current.surfaceContainer,
+    contentColor: Color = LocalBlinkPalette.current.onSurfaceVariant,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * Compact themed selection checkmark for rows using `Modifier.toggleable`.
+ */
+@Composable
+fun SelectionCheckIndicator(
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalBlinkPalette.current
+    val shape = RoundedCornerShape(6.dp)
+    val bg by animateColorAsState(
+        targetValue = if (checked) palette.primary else Color.Transparent,
+        label = "select_check_bg",
+    )
+    val border by animateColorAsState(
+        targetValue = if (checked) palette.primary else palette.onSurfaceVariant.copy(alpha = 0.38f),
+        label = "select_check_border",
+    )
+    Box(
+        modifier = modifier
+            .size(20.dp)
+            .clip(shape)
+            .background(bg)
+            .border(1.5.dp, border, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = BlinkIcons.Check,
+                contentDescription = null,
+                tint = palette.onPrimary,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Dsh-styled text field aligned with [GlassSearchBar] with non-wrapping single-line placeholder.
+ */
+@Composable
+fun GlassTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    containerColor: Color = LocalBlinkPalette.current.surfaceContainer,
+    textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    singleLine: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val palette = LocalBlinkPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val borderColor by animateColorAsState(
+        targetValue = if (focused) palette.primary else palette.subtleBorder(),
+        label = "glass_field_border",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (focused) palette.primary else palette.onSurfaceVariant.copy(alpha = 0.8f),
+        label = "glass_field_icon",
+    )
+    val shape = RoundedCornerShape(12.dp)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(shape)
+            .background(containerColor)
+            .border(if (focused) 1.25.dp else 0.75.dp, borderColor, shape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = textStyle,
+                    color = palette.onSurfaceVariant.copy(alpha = 0.65f),
+                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = singleLine,
+                interactionSource = interactionSource,
+                textStyle = textStyle.copy(color = palette.onSurface),
+                cursorBrush = SolidColor(palette.primary),
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/**
+ * Soft grouped panel used inside [GlassDialog] to separate sections and member lists.
+ */
+@Composable
+fun GlassDialogSection(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 16.dp,
+    contentPadding: PaddingValues = PaddingValues(12.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val shape = RoundedCornerShape(cornerRadius)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.surfaceLow)
+            .border(0.75.dp, palette.subtleBorder(), shape)
+            .padding(contentPadding),
+        verticalArrangement = verticalArrangement,
+        content = content,
+    )
+}
+
+/**
+ * Unified Dsh-themed modal dialog with balanced width, optional close button, and compact footer.
+ */
+@Composable
+fun GlassDialog(
+    onDismissRequest: () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: (@Composable () -> Unit)? = null,
+    showCloseButton: Boolean = false,
+    footer: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    val shape = RoundedCornerShape(24.dp)
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .widthIn(max = 420.dp)
+                .shadow(
+                    elevation = if (palette.isDark) 20.dp else 14.dp,
+                    shape = shape,
+                    ambientColor = palette.glassShadow,
+                    spotColor = palette.glassShadow,
+                )
+                .clip(shape)
+                .background(palette.surfaceHigh)
+                .border(0.75.dp, palette.subtleBorder(), shape)
+                .padding(20.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = if (subtitle == null) Alignment.CenterVertically else Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 16.5.sp,
+                            lineHeight = 22.sp,
+                        ),
+                        color = palette.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    subtitle?.invoke()
+                }
+                if (showCloseButton) {
+                    GlassCircleIconButton(
+                        onClick = onDismissRequest,
+                        icon = BlinkIcons.X,
+                        contentDescription = strings.actionClose,
+                        size = 32.dp,
+                        iconSize = 16.dp,
+                        containerColor = palette.surfaceContainer.copy(alpha = 0.9f),
+                        contentColor = palette.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            content()
+            if (footer != null) {
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = footer,
+                )
+            }
+        }
     }
 }

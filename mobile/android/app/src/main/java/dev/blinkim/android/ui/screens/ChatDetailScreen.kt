@@ -3,6 +3,7 @@ package dev.blinkim.android.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -108,8 +109,10 @@ import dev.blinkim.android.formatSpeed
 import dev.blinkim.android.toHexPrefix
 import kotlin.math.ceil
 import dev.blinkim.android.ui.components.GlassCard
+import dev.blinkim.android.ui.components.GlassCircleIconButton
 import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.components.subtleBorder
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.DshPalette
@@ -249,21 +252,20 @@ fun ChatDetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                    .padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(
+                GlassCircleIconButton(
                     onClick = onBack,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = BlinkIcons.ArrowLeft,
-                        contentDescription = null,
-                        tint = palette.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                    icon = BlinkIcons.ArrowLeft,
+                    contentDescription = null,
+                    size = 36.dp,
+                    iconSize = 20.dp,
+                    containerColor = Color.Transparent,
+                    contentColor = palette.onSurface,
+                    borderColor = Color.Transparent,
+                )
 
                 // 36dp peer avatar with online indicator
                 Box(modifier = Modifier.size(36.dp)) {
@@ -317,6 +319,7 @@ fun ChatDetailScreen(
                             color = palette.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Icon(
                             imageVector = BlinkIcons.ShieldCheck,
@@ -335,40 +338,35 @@ fun ChatDetailScreen(
                     )
                 }
 
-                IconButton(
+                GlassCircleIconButton(
                     onClick = {
                         searchOpen = !searchOpen
                         if (!searchOpen) searchQuery = ""
                     },
-                    modifier = Modifier.size(36.dp)
-                        .background(
-                            if (searchOpen) palette.primaryContainer else palette.surfaceContainer.copy(alpha = 0.85f),
-                            CircleShape,
-                        )
-                        .border(0.5.dp, palette.glassBorder, CircleShape),
-                ) {
-                    Icon(
-                        BlinkIcons.Search,
-                        strings.searchInChatPlaceholder,
-                        tint = palette.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                    icon = BlinkIcons.Search,
+                    contentDescription = strings.searchInChatPlaceholder,
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                    containerColor = if (searchOpen) palette.primaryContainer else palette.surfaceContainer.copy(alpha = 0.85f),
+                    contentColor = if (searchOpen) palette.onPrimaryContainer else palette.primary,
+                )
 
                 Box {
-                    IconButton(
+                    GlassCircleIconButton(
                         onClick = { showActions = true },
-                        modifier = Modifier.size(36.dp)
-                            .background(palette.surfaceContainer.copy(alpha = 0.85f), CircleShape)
-                            .border(0.5.dp, palette.glassBorder, CircleShape),
-                    ) {
-                        Icon(BlinkIcons.Ellipsis, strings.conversationActions, tint = palette.primary)
-                    }
+                        icon = BlinkIcons.Ellipsis,
+                        contentDescription = strings.conversationActions,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        containerColor = if (showActions) palette.primaryContainer else palette.surfaceContainer.copy(alpha = 0.85f),
+                        contentColor = if (showActions) palette.onPrimaryContainer else palette.primary,
+                    )
                     DropdownMenu(
                         expanded = showActions,
                         onDismissRequest = { showActions = false },
                         shape = RoundedCornerShape(16.dp),
                         containerColor = palette.surfaceHigh,
+                        border = BorderStroke(0.5.dp, palette.subtleBorder()),
                     ) {
                         if (isGroup) {
                             DropdownMenuItem(
@@ -436,11 +434,12 @@ fun ChatDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 10.dp, bottom = 10.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                        .height(40.dp)
+                        .clip(CircleShape)
                         .background(palette.surfaceContainer.copy(alpha = 0.9f))
-                        .border(0.5.dp, palette.glassBorder, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .border(0.5.dp, palette.subtleBorder(), CircleShape)
+                        .padding(start = 12.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -483,50 +482,52 @@ fun ChatDetailScreen(
                         )
                     }
                     val hasMatches = matchIndices.isNotEmpty()
-                    IconButton(
-                        onClick = {
-                            if (hasMatches) {
-                                matchCursor = if (matchCursor > 0) matchCursor - 1 else matchIndices.lastIndex
-                            }
-                        },
-                        enabled = hasMatches,
-                        modifier = Modifier.size(28.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Icon(
-                            BlinkIcons.ArrowUp,
+                        GlassCircleIconButton(
+                            onClick = {
+                                if (hasMatches) {
+                                    matchCursor = if (matchCursor > 0) matchCursor - 1 else matchIndices.lastIndex
+                                }
+                            },
+                            icon = BlinkIcons.ArrowUp,
                             contentDescription = null,
-                            tint = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.size(16.dp),
+                            enabled = hasMatches,
+                            size = 28.dp,
+                            iconSize = 15.dp,
+                            containerColor = Color.Transparent,
+                            contentColor = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
+                            borderColor = Color.Transparent,
                         )
-                    }
-                    IconButton(
-                        onClick = {
-                            if (hasMatches) {
-                                matchCursor = if (matchCursor < matchIndices.lastIndex) matchCursor + 1 else 0
-                            }
-                        },
-                        enabled = hasMatches,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            BlinkIcons.ArrowDown,
+                        GlassCircleIconButton(
+                            onClick = {
+                                if (hasMatches) {
+                                    matchCursor = if (matchCursor < matchIndices.lastIndex) matchCursor + 1 else 0
+                                }
+                            },
+                            icon = BlinkIcons.ArrowDown,
                             contentDescription = null,
-                            tint = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.size(16.dp),
+                            enabled = hasMatches,
+                            size = 28.dp,
+                            iconSize = 15.dp,
+                            containerColor = Color.Transparent,
+                            contentColor = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
+                            borderColor = Color.Transparent,
                         )
-                    }
-                    IconButton(
-                        onClick = {
-                            searchOpen = false
-                            searchQuery = ""
-                        },
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            BlinkIcons.X,
+                        GlassCircleIconButton(
+                            onClick = {
+                                searchOpen = false
+                                searchQuery = ""
+                            },
+                            icon = BlinkIcons.X,
                             contentDescription = null,
-                            tint = palette.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
+                            size = 28.dp,
+                            iconSize = 15.dp,
+                            containerColor = Color.Transparent,
+                            contentColor = palette.onSurfaceVariant,
+                            borderColor = Color.Transparent,
                         )
                     }
                 }

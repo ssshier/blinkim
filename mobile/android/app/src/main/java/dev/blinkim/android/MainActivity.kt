@@ -259,6 +259,7 @@ private fun BlinkRootApp(
             devices = state.devices,
             selfId = state.selfDeviceId,
             selfName = state.deviceName,
+            selfFingerprint = state.selfFingerprint,
             loadMembers = vm::loadGroupMembers,
             onDismiss = { showGroupMembers = false },
             onInvite = { showGroupInvite = true },
