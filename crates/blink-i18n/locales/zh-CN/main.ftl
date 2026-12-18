@@ -282,3 +282,5 @@ toast-self-upgrade-sent = 已发送升级请求，等待对方同意
 toast-self-upgrade-declined = 升级请求已取消、被拒绝或已过期
 toast-self-upgrade-requested = 收到升级为我的设备请求，请前往设备页确认
 toast-self-upgrade-success = 已升级为我的设备并加入设备簇
+toast-self-cluster-auto-linked = 已通过 { $voucher } 自动关联我的设备 { $device }
+toast-self-cluster-revoked = 已同步移出我的设备 { $device }（由 { $voucher } 操作）

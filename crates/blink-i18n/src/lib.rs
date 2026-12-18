@@ -81,6 +81,7 @@ impl I18n {
         };
         let langid: LanguageIdentifier = locale.tag().parse().expect("valid langid");
         let mut bundle = FluentBundle::new(vec![langid]);
+        bundle.set_use_isolating(false);
         let res = FluentResource::try_new(source.to_string()).expect("valid FTL resource");
         bundle.add_resource(res).expect("add FTL resource");
         Self { locale, bundle }
@@ -92,6 +93,14 @@ impl I18n {
 
     pub fn t(&self, key: &str) -> String {
         self.t_args(key, None)
+    }
+
+    pub fn t_vars(&self, key: &str, vars: &[(&str, &str)]) -> String {
+        let mut args = FluentArgs::new();
+        for (k, v) in vars {
+            args.set(*k, *v);
+        }
+        self.t_args(key, Some(&args))
     }
 
     pub fn t_args(&self, key: &str, args: Option<&FluentArgs<'_>>) -> String {

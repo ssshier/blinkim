@@ -439,6 +439,57 @@ impl BlinkApp {
                                 self.toast_msg = Some(self.i18n.t("toast-self-upgrade-declined"));
                             }
                         }
+                        BlinkEvent::SelfClusterAutoLinked {
+                            device_id,
+                            device_name,
+                            via_device_id: _,
+                            via_device_name,
+                        } => {
+                            need_devices = true;
+                            need_convs = true;
+                            need_msgs = true;
+                            if self.pairing_target == Some(device_id) {
+                                self.pairing_target = None;
+                                self.pairing_pin_display.clear();
+                                self.pairing_pin_input.clear();
+                            }
+                            if self.incoming_self_upgrade == Some(device_id) {
+                                self.incoming_self_upgrade = None;
+                            }
+                            if self.outgoing_self_upgrade == Some(device_id) {
+                                self.outgoing_self_upgrade = None;
+                            }
+                            self.refresh_totp();
+                            self.toast_msg = Some(self.i18n.t_vars(
+                                "toast-self-cluster-auto-linked",
+                                &[("voucher", &via_device_name), ("device", &device_name)],
+                            ));
+                        }
+                        BlinkEvent::SelfClusterMemberRevoked {
+                            device_id,
+                            device_name,
+                            via_device_id: _,
+                            via_device_name,
+                        } => {
+                            need_devices = true;
+                            need_convs = true;
+                            need_msgs = true;
+                            if self.pairing_target == Some(device_id) {
+                                self.pairing_target = None;
+                                self.pairing_pin_display.clear();
+                                self.pairing_pin_input.clear();
+                            }
+                            if self.incoming_self_upgrade == Some(device_id) {
+                                self.incoming_self_upgrade = None;
+                            }
+                            if self.outgoing_self_upgrade == Some(device_id) {
+                                self.outgoing_self_upgrade = None;
+                            }
+                            self.toast_msg = Some(self.i18n.t_vars(
+                                "toast-self-cluster-revoked",
+                                &[("voucher", &via_device_name), ("device", &device_name)],
+                            ));
+                        }
                         BlinkEvent::DeviceVerified {
                             device_id,
                             trust_level,

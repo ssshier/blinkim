@@ -3540,6 +3540,22 @@ sealed class FfiBlinkEvent {
         companion object
     }
     
+    data class SelfClusterAutoLinked(
+        val `deviceId`: kotlin.ByteArray, 
+        val `deviceName`: kotlin.String, 
+        val `viaDeviceId`: kotlin.ByteArray, 
+        val `viaDeviceName`: kotlin.String) : FfiBlinkEvent() {
+        companion object
+    }
+    
+    data class SelfClusterMemberRevoked(
+        val `deviceId`: kotlin.ByteArray, 
+        val `deviceName`: kotlin.String, 
+        val `viaDeviceId`: kotlin.ByteArray, 
+        val `viaDeviceName`: kotlin.String) : FfiBlinkEvent() {
+        companion object
+    }
+    
 
     
     companion object
@@ -3609,6 +3625,18 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 )
             16 -> FfiBlinkEvent.SelfUpgradeDeclined(
                 FfiConverterByteArray.read(buf),
+                )
+            17 -> FfiBlinkEvent.SelfClusterAutoLinked(
+                FfiConverterByteArray.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterByteArray.read(buf),
+                FfiConverterString.read(buf),
+                )
+            18 -> FfiBlinkEvent.SelfClusterMemberRevoked(
+                FfiConverterByteArray.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterByteArray.read(buf),
+                FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
@@ -3739,6 +3767,26 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 + FfiConverterByteArray.allocationSize(value.`deviceId`)
             )
         }
+        is FfiBlinkEvent.SelfClusterAutoLinked -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`deviceId`)
+                + FfiConverterString.allocationSize(value.`deviceName`)
+                + FfiConverterByteArray.allocationSize(value.`viaDeviceId`)
+                + FfiConverterString.allocationSize(value.`viaDeviceName`)
+            )
+        }
+        is FfiBlinkEvent.SelfClusterMemberRevoked -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`deviceId`)
+                + FfiConverterString.allocationSize(value.`deviceName`)
+                + FfiConverterByteArray.allocationSize(value.`viaDeviceId`)
+                + FfiConverterString.allocationSize(value.`viaDeviceName`)
+            )
+        }
     }
 
     override fun write(value: FfiBlinkEvent, buf: ByteBuffer) {
@@ -3833,6 +3881,22 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
             is FfiBlinkEvent.SelfUpgradeDeclined -> {
                 buf.putInt(16)
                 FfiConverterByteArray.write(value.`deviceId`, buf)
+                Unit
+            }
+            is FfiBlinkEvent.SelfClusterAutoLinked -> {
+                buf.putInt(17)
+                FfiConverterByteArray.write(value.`deviceId`, buf)
+                FfiConverterString.write(value.`deviceName`, buf)
+                FfiConverterByteArray.write(value.`viaDeviceId`, buf)
+                FfiConverterString.write(value.`viaDeviceName`, buf)
+                Unit
+            }
+            is FfiBlinkEvent.SelfClusterMemberRevoked -> {
+                buf.putInt(18)
+                FfiConverterByteArray.write(value.`deviceId`, buf)
+                FfiConverterString.write(value.`deviceName`, buf)
+                FfiConverterByteArray.write(value.`viaDeviceId`, buf)
+                FfiConverterString.write(value.`viaDeviceName`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

@@ -282,3 +282,5 @@ toast-self-upgrade-sent = 昇格リクエストを送信しました。承認を
 toast-self-upgrade-declined = 昇格リクエストはキャンセル・拒否または期限切れになりました
 toast-self-upgrade-requested = 自分のデバイスへの昇格リクエストが届きました。デバイス画面で確認してください
 toast-self-upgrade-success = 自分のデバイス（Self クラスター）に昇格しました
+toast-self-cluster-auto-linked = { $voucher } 経由で自分のデバイス { $device } を自動連携しました
+toast-self-cluster-revoked = 自分のデバイス { $device } を同期削除しました（{ $voucher } による操作）

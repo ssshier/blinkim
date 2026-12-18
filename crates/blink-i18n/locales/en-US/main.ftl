@@ -282,3 +282,5 @@ toast-self-upgrade-sent = Upgrade request sent; waiting for approval
 toast-self-upgrade-declined = Upgrade request was canceled, declined, or expired
 toast-self-upgrade-requested = Upgrade request received; confirm on the Devices page
 toast-self-upgrade-success = Upgraded to My Device (Self Cluster)
+toast-self-cluster-auto-linked = Auto-linked My Device { $device } via { $voucher }
+toast-self-cluster-revoked = Removed My Device { $device } (by { $voucher })

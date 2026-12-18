@@ -2510,6 +2510,10 @@ public enum FfiBlinkEvent {
     )
     case selfUpgradeDeclined(deviceId: Data
     )
+    case selfClusterAutoLinked(deviceId: Data, deviceName: String, viaDeviceId: Data, viaDeviceName: String
+    )
+    case selfClusterMemberRevoked(deviceId: Data, deviceName: String, viaDeviceId: Data, viaDeviceName: String
+    )
 }
 
 
@@ -2568,6 +2572,12 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         )
         
         case 16: return .selfUpgradeDeclined(deviceId: try FfiConverterData.read(from: &buf)
+        )
+        
+        case 17: return .selfClusterAutoLinked(deviceId: try FfiConverterData.read(from: &buf), deviceName: try FfiConverterString.read(from: &buf), viaDeviceId: try FfiConverterData.read(from: &buf), viaDeviceName: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 18: return .selfClusterMemberRevoked(deviceId: try FfiConverterData.read(from: &buf), deviceName: try FfiConverterString.read(from: &buf), viaDeviceId: try FfiConverterData.read(from: &buf), viaDeviceName: try FfiConverterString.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -2668,6 +2678,22 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         case let .selfUpgradeDeclined(deviceId):
             writeInt(&buf, Int32(16))
             FfiConverterData.write(deviceId, into: &buf)
+            
+        
+        case let .selfClusterAutoLinked(deviceId,deviceName,viaDeviceId,viaDeviceName):
+            writeInt(&buf, Int32(17))
+            FfiConverterData.write(deviceId, into: &buf)
+            FfiConverterString.write(deviceName, into: &buf)
+            FfiConverterData.write(viaDeviceId, into: &buf)
+            FfiConverterString.write(viaDeviceName, into: &buf)
+            
+        
+        case let .selfClusterMemberRevoked(deviceId,deviceName,viaDeviceId,viaDeviceName):
+            writeInt(&buf, Int32(18))
+            FfiConverterData.write(deviceId, into: &buf)
+            FfiConverterString.write(deviceName, into: &buf)
+            FfiConverterData.write(viaDeviceId, into: &buf)
+            FfiConverterString.write(viaDeviceName, into: &buf)
             
         }
     }

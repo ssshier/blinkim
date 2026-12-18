@@ -247,6 +247,18 @@ pub enum FfiBlinkEvent {
     SelfUpgradeDeclined {
         device_id: Vec<u8>,
     },
+    SelfClusterAutoLinked {
+        device_id: Vec<u8>,
+        device_name: String,
+        via_device_id: Vec<u8>,
+        via_device_name: String,
+    },
+    SelfClusterMemberRevoked {
+        device_id: Vec<u8>,
+        device_name: String,
+        via_device_id: Vec<u8>,
+        via_device_name: String,
+    },
 }
 
 #[uniffi::export(callback_interface)]
@@ -543,6 +555,28 @@ impl BlinkEventListener for ListenerBridge {
             },
             BlinkEvent::SelfUpgradeDeclined { device_id } => FfiBlinkEvent::SelfUpgradeDeclined {
                 device_id: device_id.as_bytes().to_vec(),
+            },
+            BlinkEvent::SelfClusterAutoLinked {
+                device_id,
+                device_name,
+                via_device_id,
+                via_device_name,
+            } => FfiBlinkEvent::SelfClusterAutoLinked {
+                device_id: device_id.as_bytes().to_vec(),
+                device_name,
+                via_device_id: via_device_id.as_bytes().to_vec(),
+                via_device_name,
+            },
+            BlinkEvent::SelfClusterMemberRevoked {
+                device_id,
+                device_name,
+                via_device_id,
+                via_device_name,
+            } => FfiBlinkEvent::SelfClusterMemberRevoked {
+                device_id: device_id.as_bytes().to_vec(),
+                device_name,
+                via_device_id: via_device_id.as_bytes().to_vec(),
+                via_device_name,
             },
             BlinkEvent::DeviceRemoved(_)
             | BlinkEvent::ConversationDeleted(_) => return,

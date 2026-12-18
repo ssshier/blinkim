@@ -324,7 +324,7 @@ impl BlinkClient {
         views
     }
 
-    fn self_cluster_peers(&self) -> Vec<DeviceInfo> {
+    pub(super) fn self_cluster_peers(&self) -> Vec<DeviceInfo> {
         let self_id = self.self_device_id();
         let mut map: HashMap<DeviceId, DeviceInfo> = HashMap::new();
         if let Ok(devs) = self.store.list_devices() {
@@ -367,7 +367,7 @@ impl BlinkClient {
         true
     }
 
-    fn resolve_peer_socket_addr(&self, peer: &DeviceInfo) -> Option<SocketAddr> {
+    pub(super) fn resolve_peer_socket_addr(&self, peer: &DeviceInfo) -> Option<SocketAddr> {
         if let Some(addr) = self.net.peer_addr(peer.device_id) {
             return Some(addr);
         }
@@ -494,7 +494,7 @@ impl BlinkClient {
         }
     }
 
-    fn verify_self_cluster_sender(&self, sender_id: DeviceId, recipient_id: DeviceId) -> Option<DeviceInfo> {
+    pub(super) fn verify_self_cluster_sender(&self, sender_id: DeviceId, recipient_id: DeviceId) -> Option<DeviceInfo> {
         let self_id = self.self_device_id();
         if recipient_id != self_id || sender_id == self_id {
             return None;

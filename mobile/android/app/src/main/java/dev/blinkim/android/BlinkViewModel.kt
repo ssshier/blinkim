@@ -347,7 +347,9 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         is FfiBlinkEvent.TypingIndicator,
         is FfiBlinkEvent.TotpVaultUpdated,
         is FfiBlinkEvent.SelfUpgradeRequested,
-        is FfiBlinkEvent.SelfUpgradeDeclined -> false
+        is FfiBlinkEvent.SelfUpgradeDeclined,
+        is FfiBlinkEvent.SelfClusterAutoLinked,
+        is FfiBlinkEvent.SelfClusterMemberRevoked -> false
     }
 
     private fun accumulateRefreshEvent(event: FfiBlinkEvent, batch: EventRefreshBatch<FfiMessageView>) {
@@ -479,6 +481,39 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                         incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
                         outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
                         toastMessage = if (hadMatch) strings().toastSelfUpgradeDeclined else state.toastMessage,
+                    )
+                }
+            }
+            is FfiBlinkEvent.SelfClusterAutoLinked -> {
+                refreshDevices()
+                refreshConversations()
+                refreshTotpCodes()
+                val toast = strings().toastSelfClusterAutoLinked
+                    .replace("{voucher}", event.viaDeviceName)
+                    .replace("{device}", event.deviceName)
+                _uiState.update { state ->
+                    state.copy(
+                        incomingPairing = state.incomingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingPairing = state.outgoingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        toastMessage = toast,
+                    )
+                }
+            }
+            is FfiBlinkEvent.SelfClusterMemberRevoked -> {
+                refreshDevices()
+                refreshConversations()
+                val toast = strings().toastSelfClusterRevoked
+                    .replace("{voucher}", event.viaDeviceName)
+                    .replace("{device}", event.deviceName)
+                _uiState.update { state ->
+                    state.copy(
+                        incomingPairing = state.incomingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingPairing = state.outgoingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        toastMessage = toast,
                     )
                 }
             }

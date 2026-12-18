@@ -294,6 +294,8 @@ interface BlinkStrings {
     val toastSelfUpgradeDeclined: String
     val toastSelfUpgradeRequested: String
     val toastSelfUpgradeSuccess: String
+    val toastSelfClusterAutoLinked: String
+    val toastSelfClusterRevoked: String
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing
@@ -578,6 +580,8 @@ private object ZhCnStrings : BlinkStrings {
     override val toastSelfUpgradeDeclined = "升级请求已取消、被拒绝或已过期"
     override val toastSelfUpgradeRequested = "收到升级为我的设备请求"
     override val toastSelfUpgradeSuccess = "已升级为我的设备并加入设备簇"
+    override val toastSelfClusterAutoLinked = "已通过 {voucher} 自动关联我的设备 {device}"
+    override val toastSelfClusterRevoked = "已同步移出我的设备 {device}（由 {voucher} 操作）"
 }
 
 private object EnUsStrings : BlinkStrings {
@@ -847,6 +851,8 @@ private object EnUsStrings : BlinkStrings {
     override val toastSelfUpgradeDeclined = "Upgrade request was canceled, declined, or expired"
     override val toastSelfUpgradeRequested = "Upgrade to My Device request received"
     override val toastSelfUpgradeSuccess = "Upgraded to My Device (Self Cluster)"
+    override val toastSelfClusterAutoLinked = "Auto-linked My Device {device} via {voucher}"
+    override val toastSelfClusterRevoked = "Removed My Device {device} (by {voucher})"
 }
 
 private object JaJpStrings : BlinkStrings {
@@ -1116,6 +1122,8 @@ private object JaJpStrings : BlinkStrings {
     override val toastSelfUpgradeDeclined = "昇格リクエストはキャンセル・拒否または期限切れになりました"
     override val toastSelfUpgradeRequested = "自分のデバイスへの昇格リクエストが届きました"
     override val toastSelfUpgradeSuccess = "自分のデバイス（Self クラスター）に昇格しました"
+    override val toastSelfClusterAutoLinked = "{voucher} 経由で自分のデバイス {device} を自動連携しました"
+    override val toastSelfClusterRevoked = "自分のデバイス {device} を同期削除しました（{voucher} による操作）"
 }
 
 private object KoKrStrings : BlinkStrings {
@@ -1385,6 +1393,8 @@ private object KoKrStrings : BlinkStrings {
     override val toastSelfUpgradeDeclined = "승격 요청이 취소·거절되었거나 만료되었습니다"
     override val toastSelfUpgradeRequested = "내 기기 승격 요청이 도착했습니다"
     override val toastSelfUpgradeSuccess = "내 기기(Self 클러스터)로 승격되었습니다"
+    override val toastSelfClusterAutoLinked = "{voucher}을(를) 통해 내 기기 {device}이(가) 자동 연결되었습니다"
+    override val toastSelfClusterRevoked = "내 기기 {device}이(가) 동기화 제거되었습니다 ({voucher}에서 실행)"
 }
 
 val LocalBlinkStrings = staticCompositionLocalOf { blinkStringsFor(BlinkLocale.ZH_CN) }

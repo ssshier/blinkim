@@ -282,3 +282,5 @@ toast-self-upgrade-sent = 승격 요청을 보냈습니다. 승인을 기다리�
 toast-self-upgrade-declined = 승격 요청이 취소·거절되었거나 만료되었습니다
 toast-self-upgrade-requested = 내 기기 승격 요청이 도착했습니다. 기기 화면에서 확인하세요
 toast-self-upgrade-success = 내 기기(Self 클러스터)로 승격되었습니다
+toast-self-cluster-auto-linked = { $voucher }을(를) 통해 내 기기 { $device }이(가) 자동 연결되었습니다
+toast-self-cluster-revoked = 내 기기 { $device }이(가) 동기화 제거되었습니다 ({ $voucher }에서 실행)

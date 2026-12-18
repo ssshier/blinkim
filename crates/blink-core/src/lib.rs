@@ -12,6 +12,8 @@ use uuid::Uuid;
 pub const PROTOCOL_VERSION: u16 = 1;
 /// Maximum number of historical group epoch keys retained per group (bounds memory & limits forward-secrecy window).
 pub const MAX_RETAINED_GROUP_EPOCHS: usize = 16;
+/// Maximum number of `SelfCluster` roster entries (active + tombstones) exchanged in one sync frame.
+pub const MAX_SELF_CLUSTER_ROSTER_ENTRIES: usize = 128;
 pub const MDNS_SERVICE_TYPE: &str = "_blinkim._udp.local.";
 pub const DEFAULT_AUTO_DOWNLOAD_LIMIT: u64 = 5 * 1024 * 1024; // 5 MiB
 pub const CLIPBOARD_INLINE_LIMIT: u64 = 10 * 1024 * 1024; // 10 MiB
@@ -732,6 +734,22 @@ pub struct TotpVersionDigest {
 }
 
 /// Wire protocol frames multiplexed over QUIC Control stream.
+/// Membership record exchanged between `SelfCluster` peers for automatic pairwise linking and
+/// HLC-ordered revocation tombstones (prevents removed devices from resurrecting on reconnect).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SelfClusterRosterEntry {
+    pub device_id: DeviceId,
+    pub nickname: String,
+    pub ed25519_pub: [u8; 32],
+    pub x25519_pub: [u8; 32],
+    pub os: PlatformOs,
+    pub last_ip: Option<String>,
+    pub port: u16,
+    pub updated_hlc: HlcTimestamp,
+    pub revoked: bool,
+    pub actor_device_id: DeviceId,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum ControlFrame {
     Heartbeat {
@@ -884,6 +902,14 @@ pub enum ControlFrame {
         accepted: bool,
         signature: Vec<u8>,
     },
+    /// Appended at end to preserve bincode discriminants: signed `SelfCluster` membership & revocation sync.
+    SelfClusterRoster {
+        from_device: DeviceId,
+        to_device: DeviceId,
+        want_reply: bool,
+        entries: Vec<SelfClusterRosterEntry>,
+        signature: Vec<u8>,
+    },
 }
 
 /// Signed & encrypted message envelope transmitted over Message/Clipboard stream.
@@ -978,6 +1004,18 @@ pub enum BlinkEvent {
     },
     SelfUpgradeDeclined {
         device_id: DeviceId,
+    },
+    SelfClusterAutoLinked {
+        device_id: DeviceId,
+        device_name: String,
+        via_device_id: DeviceId,
+        via_device_name: String,
+    },
+    SelfClusterMemberRevoked {
+        device_id: DeviceId,
+        device_name: String,
+        via_device_id: DeviceId,
+        via_device_name: String,
     },
 }
 
