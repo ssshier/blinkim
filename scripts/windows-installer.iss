@@ -34,11 +34,16 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "{#AppExe}"; DestDir: "{app}"; DestName: "BlinkIM.exe"; Flags: ignoreversion
+Source: "..\assets\blinkim-windows.ico"; DestDir: "{app}"; DestName: "BlinkIM.ico"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\BlinkIM"; Filename: "{app}\BlinkIM.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\BlinkIM"; Filename: "{app}\BlinkIM.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\BlinkIM"; Filename: "{app}\BlinkIM.exe"; WorkingDir: "{app}"; AppUserModelID: "dev.blinkim.windows"
+Name: "{autodesktop}\BlinkIM"; Filename: "{app}\BlinkIM.exe"; WorkingDir: "{app}"; AppUserModelID: "dev.blinkim.windows"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\dev.blinkim.windows"; ValueType: string; ValueName: "DisplayName"; ValueData: "BlinkIM"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\dev.blinkim.windows"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\BlinkIM.ico"
 
 [Run]
 Filename: "{app}\BlinkIM.exe"; Description: "Launch BlinkIM"; Flags: nowait postinstall skipifsilent

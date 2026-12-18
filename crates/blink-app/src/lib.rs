@@ -25,18 +25,39 @@ use theme::{dsh_theme, DshPalette};
 impl App for BlinkApp {
     fn update(&mut self, app: &mut AppControl<'_>) {
         self.ensure_event_waker(app.waker());
+        let open_conv = if self.prefs_file.is_some() {
+            desktop_os::take_pending_open_conversation()
+        } else {
+            None
+        };
+        let should_present = app.reopened() || open_conv.is_some();
         if app.windows().is_empty() {
             self.window_focused = false;
             self.drain_events();
-            if app.reopened() {
+            if let Some(conv_id) = open_conv {
+                self.open_conversation_from_notification(conv_id);
+            }
+            if should_present {
+                if open_conv.is_some() {
+                    desktop_os::activate_app();
+                }
                 app.open_window(Window::named("main"), self.window_options());
             } else if !(cfg!(target_os = "macos") && self.close_to_background) {
                 app.quit();
             }
-        } else if app.reopened() {
-            if let Some(&w) = app.windows().first() {
-                app.show_window(w);
-                app.focus_window(w);
+        } else {
+            if let Some(conv_id) = open_conv {
+                self.drain_events();
+                self.open_conversation_from_notification(conv_id);
+            }
+            if should_present {
+                if let Some(&w) = app.windows().first() {
+                    if open_conv.is_some() {
+                        desktop_os::activate_app();
+                    }
+                    app.show_window(w);
+                    app.focus_window(w);
+                }
             }
         }
     }
@@ -799,6 +820,9 @@ impl BlinkApp {
         if let Some(enabled) = act.set_notifications {
             self.notifications_enabled = enabled;
             self.save_prefs();
+            if enabled && self.prefs_file.is_some() {
+                desktop_os::request_notification_permission();
+            }
         }
         if let Some(enabled) = act.set_close_to_bg {
             self.close_to_background = enabled;
@@ -872,6 +896,7 @@ fn application_icon() -> &'static cpui::Bitmap {
 
 pub fn run_desktop_app(config: BlinkConfig) -> BlinkResult<()> {
     let app = BlinkApp::initialize(config)?;
+    desktop_os::init_notifications(app.notifications_enabled && app.prefs_file.is_some());
     let opts = app.window_options();
     cpui::run(opts, app).map_err(|e| BlinkError::Internal(format!("cpui run failed: {e}")))
 }

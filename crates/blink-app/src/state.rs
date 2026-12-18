@@ -632,7 +632,7 @@ impl BlinkApp {
                 .unwrap_or(false);
             if !muted {
                 let title = self.notification_title_for(conv_id, sender_id);
-                crate::desktop_os::send_os_notification(&title, &body);
+                crate::desktop_os::send_os_notification(conv_id, &title, &body);
             }
         }
         dirty
@@ -730,6 +730,19 @@ impl BlinkApp {
         self.composer_text = self.drafts.get(&conv_id).cloned().unwrap_or_default();
         self.reply_to = None;
         self.pending_clip = None;
+    }
+
+    pub(crate) fn open_conversation_from_notification(&mut self, conv_id: ConversationId) {
+        self.nav = NavView::Chat;
+        self.preview_image = None;
+        self.forward_msg_id = None;
+        self.pending_attention = false;
+        self.select_conversation(conv_id);
+        self.scroll_to_bottom_conv = Some(conv_id);
+        self.refresh_scoped(true, true, false, false, false);
+        if self.prefs_file.is_some() {
+            crate::desktop_os::clear_conversation_notifications(conv_id);
+        }
     }
 
     pub(crate) fn sync_active_draft(&mut self) {
@@ -859,6 +872,9 @@ impl BlinkApp {
             .unwrap_or(conv.last_msg_hlc);
         if self.client.mark_read(cid, up_to_hlc).is_ok() {
             conv.unread_count = 0;
+            if self.prefs_file.is_some() {
+                crate::desktop_os::clear_conversation_notifications(cid);
+            }
         }
     }
 
@@ -868,6 +884,9 @@ impl BlinkApp {
             return;
         }
         self.waker_started = true;
+        if self.prefs_file.is_some() {
+            crate::desktop_os::register_notification_waker(waker.clone());
+        }
         let mut rx = self.client.subscribe_channel();
         std::thread::Builder::new()
             .name("blink-ui-waker".into())

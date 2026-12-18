@@ -600,13 +600,18 @@ dependencies = [
  "blink-core",
  "blink-i18n",
  "blink-sdk",
+ "block2",
  "cpui",
  "gif",
  "image",
+ "objc2 0.5.3",
+ "objc2-foundation 0.2.2",
+ "objc2-user-notifications",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
+ "windows",
 ]
 
 [[package]]
