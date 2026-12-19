@@ -135,6 +135,7 @@ fun ChatDetailScreen(
     onSendText: (String) -> Unit,
     onSendFile: (Uri) -> Unit,
     onDownloadFile: (FfiMessageView) -> Unit,
+    onCancelDownload: (ByteArray) -> Unit = {},
     onOpenLocation: (Uri) -> Unit,
     onPushClipboard: () -> Unit,
     onCopyText: (String) -> Unit,
@@ -789,6 +790,7 @@ fun ChatDetailScreen(
                                     mentionNames = mentionNames,
                                     isGroup = isGroup,
                                     onDownload = { onDownloadFile(msg) },
+                                    onCancelDownload = msg.file?.blake3Hash?.let { hash -> { onCancelDownload(hash) } },
                                     onOpenFolder = fileFolder?.let { folder -> { onOpenLocation(folder) } },
                                     onReact = { emoji -> onReact(msg.msgId, emoji) },
                                 )
@@ -1871,6 +1873,7 @@ private fun FileActionCircle(
     isSaved: Boolean,
     palette: DshPalette,
     onClick: (() -> Unit)?,
+    cancelContentDescription: String? = null,
 ) {
     Box(
         modifier = Modifier
@@ -1878,7 +1881,7 @@ private fun FileActionCircle(
             .clip(CircleShape)
             .background(palette.primary)
             .then(
-                if (!isTransferring && onClick != null) Modifier.clickable(onClick = onClick)
+                if (onClick != null) Modifier.clickable(onClick = onClick)
                 else Modifier
             ),
         contentAlignment = Alignment.Center,
@@ -1910,18 +1913,26 @@ private fun FileActionCircle(
                     )
                 }
                 Icon(
-                    imageVector = BlinkIcons.Download,
-                    contentDescription = null,
+                    imageVector = if (onClick != null) BlinkIcons.X else BlinkIcons.Download,
+                    contentDescription = if (onClick != null) cancelContentDescription else null,
                     tint = palette.onPrimary,
                     modifier = Modifier.size(15.dp),
                 )
             } else {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(26.dp),
                     color = palette.onPrimary,
                     trackColor = palette.onPrimary.copy(alpha = 0.28f),
                     strokeWidth = 2.dp,
                 )
+                if (onClick != null) {
+                    Icon(
+                        imageVector = BlinkIcons.X,
+                        contentDescription = cancelContentDescription,
+                        tint = palette.onPrimary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
             }
         } else {
             Icon(
@@ -2027,6 +2038,7 @@ internal fun MessageBubbleRow(
     mentionNames: List<String> = emptyList(),
     isGroup: Boolean = false,
     onDownload: (() -> Unit)? = null,
+    onCancelDownload: (() -> Unit)? = null,
     onOpenFolder: (() -> Unit)? = null,
     onReact: ((String) -> Unit)? = null,
 ) {
@@ -2182,7 +2194,8 @@ internal fun MessageBubbleRow(
                         val isTransferring = file != null && (downloading || (pct != null && !isSaved))
                         val progressFraction = pct?.let { it / 100f }
                         val circleAction: (() -> Unit)? = when {
-                            file == null || isTransferring -> null
+                            file == null -> null
+                            isTransferring -> onCancelDownload
                             isSaved && onOpenFolder != null -> onOpenFolder
                             !isSaved && onDownload != null -> onDownload
                             else -> onTapMessage
@@ -2298,6 +2311,7 @@ internal fun MessageBubbleRow(
                                         isSaved = isSaved,
                                         palette = palette,
                                         onClick = circleAction,
+                                        cancelContentDescription = strings.actionCancelDownload,
                                     )
                                 }
                             }

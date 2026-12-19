@@ -518,6 +518,8 @@ private fun BlinkRootApp(
                                             vm.copyToSystemClipboard(state.selfFingerprint, isFingerprint = true)
                                         },
                                         onToggleKeepAlive = { vm.setKeepAliveEnabled(it) },
+                                        onRefreshStorageStats = vm::refreshStorageStats,
+                                        onCleanCache = vm::cleanBlobCache,
                                     )
                                 }
                             }
@@ -572,6 +574,7 @@ private fun BlinkRootApp(
                                     onSendText = { vm.sendText(it) },
                                     onSendFile = { vm.sendPickedFile(it) },
                                     onDownloadFile = vm::downloadFile,
+                                    onCancelDownload = vm::cancelDownload,
                                     onOpenLocation = { folder ->
                                         val viewIntent = Intent(Intent.ACTION_VIEW)
                                             .setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)

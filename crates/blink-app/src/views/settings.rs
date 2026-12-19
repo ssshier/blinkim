@@ -1,7 +1,7 @@
 //! VIEW 4: 系统设置 (2-Pane Floating Mist Glass)
 
 use crate::icons::{self, BlinkIcon};
-use crate::state::{BlinkApp, SettingsTab, UiActions};
+use crate::state::{format_bytes, BlinkApp, SettingsTab, UiActions};
 use crate::theme::{DshAccent, DshPalette};
 use blink_i18n::Locale;
 use cpui::{CursorIcon, Ui};
@@ -382,10 +382,24 @@ impl BlinkApp {
                     let quic_port = self.i18n.t("settings-quic-port");
                     let storage_label = self.i18n.t("settings-storage");
                     let encrypted_ok = self.i18n.t("state-encrypted-ok");
+                    let storage_cache_title = self.i18n.t("settings-storage-cache");
+                    let storage_managed_label = self.i18n.t("settings-storage-managed");
+                    let storage_orphans_label = self.i18n.t("settings-storage-orphans");
+                    let storage_external_label = self.i18n.t("settings-storage-external");
+                    let clean_cache_label = self.i18n.t("action-clean-cache");
                     let data_dir_label = self.i18n.t("settings-data-dir");
                     let open_dir_label = self.i18n.t("action-open-dir");
                     let data_dir_path = self.client.data_dir();
                     let data_dir_display = data_dir_path.to_string_lossy().to_string();
+                    let stale_stats = self
+                        .storage_stats_refreshed_at
+                        .map(|t| t.elapsed() >= std::time::Duration::from_secs(3))
+                        .unwrap_or(true);
+                    if stale_stats {
+                        self.storage_stats = self.client.blob_storage_stats().ok();
+                        self.storage_stats_refreshed_at = Some(std::time::Instant::now());
+                    }
+                    let stats = self.storage_stats.clone().unwrap_or_default();
 
                     ui.column().gap(4).children(|ui| {
                         ui.text(&cat_transport).text_size(20).font_semibold();
@@ -569,6 +583,39 @@ impl BlinkApp {
                                     ui.text(format!("● {encrypted_ok}"))
                                         .text_size(12)
                                         .text_color(pal.success);
+                                });
+
+                            ui.row()
+                                .w_fill()
+                                .px(14)
+                                .py(12)
+                                .gap(10)
+                                .items_center()
+                                .rounded(14)
+                                .bg(pal.surface_low)
+                                .border(1, pal.outline_variant)
+                                .children(|ui| {
+                                    ui.column().fill().gap(3).children(|ui| {
+                                        ui.text(&storage_cache_title).text_size(13).font_semibold();
+                                        ui.text(format!(
+                                            "{storage_managed_label}: {} ({}) · {storage_orphans_label}: {} · {storage_external_label}: {}",
+                                            format_bytes(stats.managed_bytes),
+                                            stats.managed_blobs,
+                                            format_bytes(stats.orphan_managed_bytes),
+                                            format_bytes(stats.external_bytes),
+                                        ))
+                                        .text_size(11.5)
+                                        .text_color(pal.on_surface_variant);
+                                    });
+                                    if ui
+                                        .button(&clean_cache_label)
+                                        .icon(&icons::bmp(BlinkIcon::Trash2, pal.on_surface))
+                                        .small()
+                                        .outline()
+                                        .clicked()
+                                    {
+                                        act.run_blob_gc = true;
+                                    }
                                 });
 
                             ui.row()

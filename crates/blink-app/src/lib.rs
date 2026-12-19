@@ -19,7 +19,7 @@ use blink_i18n::{I18n, Locale};
 use blink_sdk::BlinkConfig;
 use cpui::{App, AppControl, Attention, Options, Shortcut, Ui, Window};
 use icons::BlinkIcon;
-use state::{open_in_file_manager, read_system_clipboard_files, UiActions};
+use state::{format_bytes, open_in_file_manager, read_system_clipboard_files, UiActions};
 use theme::{dsh_theme, DshPalette};
 
 impl App for BlinkApp {
@@ -854,6 +854,39 @@ impl BlinkApp {
                 }
                 Err(e) => {
                     self.toast_msg = Some(format!("Download failed: {e}"));
+                }
+            }
+        }
+        if let Some(hash) = act.cancel_download {
+            let _ = self.client.cancel_download(hash, true);
+            self.active_downloads.remove(&hash);
+            self.transfer_stats.remove(&hash);
+            self.blob_cache.remove(&hash);
+            self.toast_msg = Some(self.i18n.t("toast-download-cancelled"));
+            self.refresh();
+        }
+        if act.run_blob_gc {
+            match self.client.run_blob_gc(0, 0) {
+                Ok(report) => {
+                    self.blob_cache.clear();
+                    self.storage_stats = self.client.blob_storage_stats().ok();
+                    self.storage_stats_refreshed_at = Some(std::time::Instant::now());
+                    let removed = report.removed_orphan_blobs
+                        + report.evicted_quota_blobs
+                        + report.removed_part_files
+                        + report.removed_thumb_files;
+                    if report.freed_bytes > 0 || removed > 0 {
+                        self.toast_msg = Some(format!(
+                            "{} {}",
+                            self.i18n.t("toast-cache-cleaned"),
+                            format_bytes(report.freed_bytes),
+                        ));
+                    } else {
+                        self.toast_msg = Some(self.i18n.t("toast-cache-nothing"));
+                    }
+                }
+                Err(e) => {
+                    self.toast_msg = Some(format!("GC failed: {e}"));
                 }
             }
         }

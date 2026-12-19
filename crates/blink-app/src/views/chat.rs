@@ -356,6 +356,7 @@ impl BlinkApp {
         let empty_chat = self.i18n.t("empty-chat");
         let action_open_file = self.i18n.t("action-open-file");
         let action_download_file = self.i18n.t("action-download-file");
+        let action_cancel_download = self.i18n.t("action-cancel-download");
         let action_copy_image = self.i18n.t("action-copy-image");
         let clip_snapshot = self.i18n.t("clip-snapshot");
         let action_write_clip = self.i18n.t("action-write-clip-short");
@@ -1284,6 +1285,18 @@ impl BlinkApp {
                                                                                 .tabular_nums(true)
                                                                                 .text_color(pal.accent_blue);
                                                                         }
+                                                                        let cancel_resp = ui
+                                                                            .text(&action_cancel_download)
+                                                                            .text_size(11.5)
+                                                                            .font_medium()
+                                                                            .text_color(pal.error)
+                                                                            .response();
+                                                                        if cancel_resp.hovered() {
+                                                                            ui.set_cursor(CursorIcon::Pointer);
+                                                                        }
+                                                                        if cancel_resp.clicked() {
+                                                                            act.cancel_download = Some(download_args.1);
+                                                                        }
                                                                     } else {
                                                                         ui.text(size_label)
                                                                             .text_size(11.5)
@@ -1327,6 +1340,7 @@ impl BlinkApp {
                                                         download_args,
                                                         &action_open_file,
                                                         &action_download_file,
+                                                        &action_cancel_download,
                                                         act,
                                                     );
                                                 },
@@ -2659,15 +2673,17 @@ fn render_file_action_circle(
     download_args: &(DeviceId, [u8; 32], String, u64, u32, [u8; 32]),
     action_open_file: &str,
     action_download_file: &str,
+    action_cancel_download: &str,
     act: &mut UiActions,
 ) {
     if is_transferring {
-        ui.stack()
+        let (_, resp) = ui
+            .stack()
             .w(36)
             .h(36)
             .rounded_full()
             .bg(pal.primary)
-            .children(|ui| {
+            .children_with_response(|ui| {
                 let fg = pal.on_primary;
                 ui.canvas(36, 36).pointer_events_none().paint(move |p| {
                     p.circle((18.0, 18.0), 13.5, 2.0, fg.alpha(0.28));
@@ -2685,18 +2701,16 @@ fn render_file_action_circle(
                     .items_center()
                     .justify_center()
                     .children(|ui| {
-                        icons::draw(
-                            ui,
-                            if progress_frac.is_some() {
-                                BlinkIcon::Download
-                            } else {
-                                BlinkIcon::LoaderCircle
-                            },
-                            14.0,
-                            pal.on_primary,
-                        );
+                        icons::draw(ui, BlinkIcon::X, 14.0, pal.on_primary);
                     });
             });
+        ui.tooltip_with(&resp, action_cancel_download);
+        if resp.hovered() {
+            ui.set_cursor(CursorIcon::Pointer);
+        }
+        if resp.clicked() {
+            act.cancel_download = Some(download_args.1);
+        }
         return;
     }
     let icon = if local_ready.is_some() {

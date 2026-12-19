@@ -19,15 +19,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
+import dev.blinkim.android.formatStorageBytes
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.StatusBadgePill
@@ -62,9 +66,15 @@ fun SettingsScreen(
     onToggleAutoClipboard: (Boolean) -> Unit,
     onCopyFingerprint: () -> Unit,
     onToggleKeepAlive: (Boolean) -> Unit = {},
+    onRefreshStorageStats: () -> Unit = {},
+    onCleanCache: () -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
+
+    LaunchedEffect(Unit) {
+        onRefreshStorageStats()
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         GlassHeader(
@@ -540,6 +550,62 @@ fun SettingsScreen(
                             contentColor = palette.success,
                             icon = BlinkIcons.Lock,
                         )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        color = palette.outlineVariant,
+                    )
+
+                    // Managed Blob Cache Stats & Manual Cleanup
+                    val stats = state.storageStats
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = strings.settingsStorageCache,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.onSurface,
+                            )
+                            val summary = if (stats != null) {
+                                "${strings.settingsStorageManaged}: ${formatStorageBytes(stats.managedBytes)} (${stats.managedBlobs}) · " +
+                                    "${strings.settingsStorageOrphans}: ${formatStorageBytes(stats.orphanManagedBytes)} · " +
+                                    "${strings.settingsStorageExternal}: ${formatStorageBytes(stats.externalBytes)}"
+                            } else {
+                                "—"
+                            }
+                            Text(
+                                text = summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onCleanCache,
+                            enabled = !state.isCleaningCache,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            if (state.isCleaningCache) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = palette.primary,
+                                )
+                            } else {
+                                Text(
+                                    text = strings.actionCleanCache,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.onSurface,
+                                )
+                            }
+                        }
                     }
                 }
             }

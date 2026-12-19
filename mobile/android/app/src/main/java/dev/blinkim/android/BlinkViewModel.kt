@@ -32,6 +32,7 @@ import uniffi.blink_ffi.FfiBlinkClient
 import uniffi.blink_ffi.FfiBlinkConfig
 import uniffi.blink_ffi.FfiBlinkEvent
 import uniffi.blink_ffi.FfiBlinkEventListener
+import uniffi.blink_ffi.FfiBlobStorageStats
 import uniffi.blink_ffi.FfiClipboardItemRecord
 import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiDeviceInfo
@@ -140,6 +141,8 @@ data class BlinkUiState(
     val transferSpeed: Map<String, Long> = emptyMap(),
     val autoClipboardSync: Boolean = false,
     val keepAliveEnabled: Boolean = false,
+    val storageStats: FfiBlobStorageStats? = null,
+    val isCleaningCache: Boolean = false,
     val pendingShare: PendingShare? = null,
     val forwardMessageId: ByteArray? = null,
     val typingConvKeys: Set<String> = emptySet(),
@@ -170,6 +173,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val draftPrefs = application.getSharedPreferences(PREFS_DRAFTS, Context.MODE_PRIVATE)
     private var client: FfiBlinkClient? = null
     private var searchJob: Job? = null
+    private val downloadJobsLock = Any()
+    private val downloadJobs = mutableMapOf<String, Job>()
     private val transferSamples = mutableMapOf<String, Pair<Int, Long>>()
     private val eventQueue = Channel<FfiBlinkEvent>(capacity = Channel.UNLIMITED)
     private val openRequestSeq = AtomicLong(0L)
@@ -1394,7 +1399,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val key = file.blake3Hash.toHexPrefix(32)
         if (message.isRecalled || key in _uiState.value.downloading) return
         _uiState.update { it.copy(downloading = it.downloading + key) }
-        viewModelScope.launch(Dispatchers.IO) {
+        val job = viewModelScope.launch(Dispatchers.IO) {
             try {
                 // Small attachments may already be transferring automatically. Join
                 // that transfer before requesting missing chunks from the sender.
@@ -1438,6 +1443,64 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 showToast(strings().downloadFailed)
+            } finally {
+                synchronized(downloadJobsLock) { downloadJobs.remove(key) }
+            }
+        }
+        synchronized(downloadJobsLock) { downloadJobs[key] = job }
+    }
+
+    fun cancelDownload(blake3Hash: ByteArray) {
+        val engine = client ?: return
+        val key = blake3Hash.toHexPrefix(32)
+        synchronized(downloadJobsLock) { downloadJobs.remove(key) }?.cancel()
+        synchronized(transferSamples) { transferSamples.remove(key) }
+        _uiState.update {
+            it.copy(
+                downloading = it.downloading - key,
+                transferProgress = it.transferProgress - key,
+                transferSpeed = it.transferSpeed - key,
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.cancelDownload(blake3Hash, true) }
+            _uiState.value.activeConvId?.let { refreshMessages(it, markRead = isForeground) }
+            showToast(strings().toastDownloadCancelled)
+        }
+    }
+
+    fun refreshStorageStats() {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.blobStorageStats() }.onSuccess { stats ->
+                _uiState.update { it.copy(storageStats = stats) }
+            }
+        }
+    }
+
+    fun cleanBlobCache() {
+        val engine = client ?: return
+        if (_uiState.value.isCleaningCache) return
+        _uiState.update { it.copy(isCleaningCache = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val report = engine.runBlobGc(0uL, 0uL)
+                val stats = runCatching { engine.blobStorageStats() }.getOrNull()
+                _uiState.update {
+                    it.copy(
+                        storageStats = stats ?: it.storageStats,
+                        isCleaningCache = false,
+                    )
+                }
+                val msg = if (report.freedBytes > 0uL) {
+                    "${strings().toastCacheCleaned} ${formatStorageBytes(report.freedBytes)}"
+                } else {
+                    strings().toastCacheNothing
+                }
+                showToast(msg)
+            } catch (err: Exception) {
+                _uiState.update { it.copy(isCleaningCache = false) }
+                showToast(err.message ?: "Cleanup failed")
             }
         }
     }
@@ -2106,6 +2169,8 @@ fun formatBytes(bytes: ULong): String {
         else -> "${bytes} B"
     }
 }
+
+internal fun formatStorageBytes(bytes: ULong): String = formatBytes(bytes)
 
 fun formatSpeed(bytesPerSec: Long): String {
     val b = bytesPerSec.coerceAtLeast(0L).toDouble()

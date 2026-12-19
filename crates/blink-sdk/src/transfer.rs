@@ -25,6 +25,10 @@ use tokio::sync::{mpsc, Notify};
 
 pub(crate) const MAX_OPEN_SEND_FILES: usize = 8;
 pub(crate) const ORPHAN_PART_MAX_AGE_SECS: u64 = 24 * 60 * 60;
+/// Default managed blob cache quota enforced by automatic startup GC (1 GiB).
+pub const DEFAULT_MANAGED_BLOB_QUOTA_BYTES: u64 = 1024 * 1024 * 1024;
+/// Default minimum age before unreferenced managed blobs are automatically removed (24h).
+pub const DEFAULT_ORPHAN_MIN_AGE_SECS: u64 = ORPHAN_PART_MAX_AGE_SECS;
 
 const CHUNK_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const DOWNLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(30);

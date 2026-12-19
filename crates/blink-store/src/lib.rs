@@ -24,6 +24,8 @@ const SEAL_TAG_CHACHA20: u8 = 0x01;
 const SEAL_NONCE_LEN: usize = 12;
 const SEAL_TAG_LEN: usize = 16;
 const ASYNC_FTS_THRESHOLD: i64 = 5_000;
+/// Maximum number of clipboard history rows retained locally.
+pub const MAX_CLIPBOARD_ITEMS: usize = 500;
 
 /// Metadata for a managed blob candidate returned to GC routines.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2175,7 +2177,27 @@ impl BlinkStore {
             ],
         )
         .map_err(|e| BlinkError::Storage(e.to_string()))?;
+        let _ = Self::prune_clipboard_items_locked(&conn, MAX_CLIPBOARD_ITEMS);
         Ok(())
+    }
+
+    /// Retain only the newest `keep_latest` clipboard history entries, returning the number deleted.
+    pub fn prune_clipboard_items(&self, keep_latest: usize) -> BlinkResult<usize> {
+        let conn = self.conn.lock();
+        Self::prune_clipboard_items_locked(&conn, keep_latest)
+    }
+
+    fn prune_clipboard_items_locked(conn: &Connection, keep_latest: usize) -> BlinkResult<usize> {
+        conn.execute(
+            "DELETE FROM clipboard_items
+             WHERE rowid IN (
+                 SELECT rowid FROM clipboard_items
+                 ORDER BY created_at DESC, rowid DESC
+                 LIMIT -1 OFFSET ?1
+             )",
+            params![keep_latest as i64],
+        )
+        .map_err(|e| BlinkError::Storage(e.to_string()))
     }
 
     fn decode_message(&self, row: &rusqlite::Row<'_>) -> rusqlite::Result<MessageView> {
@@ -3539,5 +3561,57 @@ mod tests {
             .unwrap();
         assert_eq!(rx_cnt, 0);
         assert_eq!(store.list_unreferenced_managed_blobs(u64::MAX / 2).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn clipboard_items_auto_prunes_oldest_and_releases_blob_refs() {
+        let store = BlinkStore::open_in_memory_with_key([7u8; 32]).unwrap();
+        let dev = DeviceId([1u8; 32]);
+        let old_blob = [0xAA; 32];
+        store
+            .upsert_blob_with_managed(
+                &BlobRecord {
+                    blake3_hash: old_blob,
+                    file_name: "old-clip.png".into(),
+                    size_bytes: 1024,
+                    mime_type: "image/png".into(),
+                    local_path: Some("/tmp/old-clip.png".into()),
+                    received_chunks: 1,
+                    total_chunks: 1,
+                },
+                true,
+            )
+            .unwrap();
+
+        // Insert MAX_CLIPBOARD_ITEMS + 5 items; item 0 references old_blob.
+        for i in 0..(MAX_CLIPBOARD_ITEMS + 5) {
+            let mut item_id = [0u8; 16];
+            item_id[..8].copy_from_slice(&(i as u64).to_le_bytes());
+            store
+                .insert_clipboard_item(&ClipboardItemRecord {
+                    item_id,
+                    blake3_hash: [i as u8; 32],
+                    source_device: dev,
+                    content_type: ClipboardContentType::Image,
+                    preview_text: format!("clip-{i}"),
+                    blob_hash: if i == 0 { Some(old_blob) } else { None },
+                    created_at: 1000 + i as u64,
+                })
+                .unwrap();
+        }
+
+        let items = store.list_clipboard_items((MAX_CLIPBOARD_ITEMS + 20) as u32).unwrap();
+        assert_eq!(items.len(), MAX_CLIPBOARD_ITEMS);
+        assert_eq!(items[0].created_at, 1000 + (MAX_CLIPBOARD_ITEMS + 4) as u64);
+        assert_eq!(items.last().unwrap().created_at, 1005);
+        // Item 0 was pruned, so old_blob is now unreferenced and eligible for GC.
+        let orphans = store.list_unreferenced_managed_blobs(u64::MAX / 2).unwrap();
+        assert_eq!(orphans.len(), 1);
+        assert_eq!(orphans[0].blake3_hash, old_blob);
+
+        // Manual tighter pruning also works.
+        let pruned = store.prune_clipboard_items(10).unwrap();
+        assert_eq!(pruned, MAX_CLIPBOARD_ITEMS - 10);
+        assert_eq!(store.list_clipboard_items(100).unwrap().len(), 10);
     }
 }

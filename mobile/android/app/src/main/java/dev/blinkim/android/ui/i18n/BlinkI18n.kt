@@ -164,6 +164,15 @@ interface BlinkStrings {
     val settingsAutoDl: String
     val settingsQuicPort: String
     val settingsStorage: String
+    val settingsStorageCache: String
+    val settingsStorageManaged: String
+    val settingsStorageOrphans: String
+    val settingsStorageExternal: String
+    val actionCleanCache: String
+    val toastCacheCleaned: String
+    val toastCacheNothing: String
+    val actionCancelDownload: String
+    val toastDownloadCancelled: String
     val stateEncryptedOk: String
     val mdnsActive: String
 
@@ -453,6 +462,15 @@ private object ZhCnStrings : BlinkStrings {
     override val settingsAutoDl = "静默自动下载阈值"
     override val settingsQuicPort = "QUIC 监听端口 (mDNS)"
     override val settingsStorage = "本地加密存储 (SQLite WAL + ChaCha20-Poly1305)"
+    override val settingsStorageCache = "缓存与附件空间"
+    override val settingsStorageManaged = "托管缓存"
+    override val settingsStorageOrphans = "可清理冗余"
+    override val settingsStorageExternal = "已下载文件"
+    override val actionCleanCache = "一键清理缓存"
+    override val toastCacheCleaned = "已清理缓存，释放"
+    override val toastCacheNothing = "暂无可清理的冗余缓存"
+    override val actionCancelDownload = "取消下载"
+    override val toastDownloadCancelled = "已取消下载"
     override val stateEncryptedOk = "已加密"
     override val mdnsActive = "mDNS 局域网发现运行中"
 
@@ -725,6 +743,15 @@ private object EnUsStrings : BlinkStrings {
     override val settingsAutoDl = "Silent Auto-Download Threshold"
     override val settingsQuicPort = "QUIC Listen Port (mDNS)"
     override val settingsStorage = "Encrypted Storage (SQLite WAL + ChaCha20-Poly1305)"
+    override val settingsStorageCache = "Cache & Attachment Storage"
+    override val settingsStorageManaged = "Managed cache"
+    override val settingsStorageOrphans = "Reclaimable"
+    override val settingsStorageExternal = "Downloaded files"
+    override val actionCleanCache = "Clean Cache"
+    override val toastCacheCleaned = "Cache cleaned, freed"
+    override val toastCacheNothing = "No reclaimable cache to clean"
+    override val actionCancelDownload = "Cancel download"
+    override val toastDownloadCancelled = "Download cancelled"
     override val stateEncryptedOk = "Encrypted"
     override val mdnsActive = "mDNS LAN Discovery Active"
 
@@ -997,6 +1024,15 @@ private object JaJpStrings : BlinkStrings {
     override val settingsAutoDl = "自動受信ファイル上限"
     override val settingsQuicPort = "QUIC 待受ポート (mDNS)"
     override val settingsStorage = "ローカル暗号化保存 (SQLite WAL + ChaCha20-Poly1305)"
+    override val settingsStorageCache = "キャッシュと添付ファイル容量"
+    override val settingsStorageManaged = "管理キャッシュ"
+    override val settingsStorageOrphans = "削除可能"
+    override val settingsStorageExternal = "ダウンロード済み"
+    override val actionCleanCache = "キャッシュを削除"
+    override val toastCacheCleaned = "キャッシュを削除しました · 解放"
+    override val toastCacheNothing = "削除可能なキャッシュはありません"
+    override val actionCancelDownload = "キャンセル"
+    override val toastDownloadCancelled = "ダウンロードをキャンセルしました"
     override val stateEncryptedOk = "暗号化正常"
     override val mdnsActive = "mDNS LAN 検出稼働中"
 
@@ -1269,6 +1305,15 @@ private object KoKrStrings : BlinkStrings {
     override val settingsAutoDl = "자동 수신 파일 크기 제한"
     override val settingsQuicPort = "QUIC 수신 포트 (mDNS)"
     override val settingsStorage = "로컬 암호화 저장소 (SQLite WAL + ChaCha20-Poly1305)"
+    override val settingsStorageCache = "캐시 및 첨부 파일 저장공간"
+    override val settingsStorageManaged = "관리 캐시"
+    override val settingsStorageOrphans = "정리 가능"
+    override val settingsStorageExternal = "다운로드된 파일"
+    override val actionCleanCache = "캐시 정리"
+    override val toastCacheCleaned = "캐시 정리 완료, 확보됨"
+    override val toastCacheNothing = "정리할 캐시가 없습니다"
+    override val actionCancelDownload = "다운로드 취소"
+    override val toastDownloadCancelled = "다운로드가 취소되었습니다"
     override val stateEncryptedOk = "암호화 정상"
     override val mdnsActive = "mDNS LAN 검색 활성"
 

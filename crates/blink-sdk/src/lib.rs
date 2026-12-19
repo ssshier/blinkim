@@ -36,6 +36,7 @@ use std::time::{Duration, Instant};
 use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
 use tokio::sync::{broadcast, mpsc, Semaphore};
 use transfer::{ActiveDownload, MAX_OPEN_SEND_FILES};
+pub use transfer::{DEFAULT_MANAGED_BLOB_QUOTA_BYTES, DEFAULT_ORPHAN_MIN_AGE_SECS};
 
 pub(crate) const MAX_CONCURRENT_CHUNK_REQUESTS: usize = 16;
 const MAX_CONCURRENT_BLOB_TASKS: usize = 8;
@@ -805,7 +806,10 @@ impl BlinkClient {
                     return;
                 }
                 let _ = tokio::task::spawn_blocking(move || {
-                    let _ = c.cleanup_orphan_part_files(transfer::ORPHAN_PART_MAX_AGE_SECS);
+                    let _ = c.run_blob_gc(
+                        transfer::DEFAULT_MANAGED_BLOB_QUOTA_BYTES,
+                        transfer::DEFAULT_ORPHAN_MIN_AGE_SECS,
+                    );
                 })
                 .await;
             });
