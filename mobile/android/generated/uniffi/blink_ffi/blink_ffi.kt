@@ -911,6 +911,24 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -954,7 +972,11 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing_qr(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_quick_drop(`ptr`: Pointer,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_confirm_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`pin`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -965,6 +987,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_group(`ptr`: Pointer,`title`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(`ptr`: Pointer,`addrOverride`: RustBuffer.ByValue,`allowSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_default_quick_drop_dir(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_delete_conversation(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1002,6 +1026,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_messages(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`beforeHlc`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_quick_drop_sessions(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_totp_codes(`ptr`: Pointer,`nowSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_local_port(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1018,6 +1044,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_remove_device(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1032,6 +1060,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(`ptr`: Pointer,`peerId`: RustBuffer.ByValue,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_respond_quick_drop(`ptr`: Pointer,`sessionId`: RustBuffer.ByValue,`accept`: Byte,`saveDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_respond_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`accept`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_rotate_group_key(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1046,6 +1076,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_file(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`filePath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_quick_drop(`ptr`: Pointer,`targetDeviceId`: RustBuffer.ByValue,`paths`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_text(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,`replyTo`: RustBuffer.ByValue,`mentions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_typing(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`isTyping`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1056,6 +1088,10 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(`ptr`: Pointer,`policy`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(`ptr`: Pointer,`dir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1202,7 +1238,11 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_quick_drop(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing(
     ): Short
@@ -1213,6 +1253,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_group(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_default_quick_drop_dir(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation(
     ): Short
@@ -1250,6 +1292,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_messages(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_quick_drop_sessions(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_totp_codes(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_local_port(
@@ -1266,6 +1310,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device(
@@ -1279,6 +1325,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_self_upgrade(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_quick_drop(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_self_upgrade(
     ): Short
@@ -1294,6 +1342,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_file(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_quick_drop(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_typing(
@@ -1303,6 +1353,10 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_conversation_pinned(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown(
     ): Short
@@ -1371,7 +1425,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr() != 32501.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_quick_drop() != 31225.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade() != 6199.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history() != 59226.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing() != 33908.toShort()) {
@@ -1387,6 +1447,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr() != 26130.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_default_quick_drop_dir() != 63015.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation() != 33305.toShort()) {
@@ -1443,6 +1506,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_list_messages() != 60727.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_list_quick_drop_sessions() != 30081.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_list_totp_codes() != 61528.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1467,6 +1533,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard() != 57702.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 8623.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message() != 15526.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1486,6 +1555,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync() != 44089.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_quick_drop() != 18101.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_self_upgrade() != 4751.toShort()) {
@@ -1509,6 +1581,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_send_file() != 7717.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_send_quick_drop() != 49114.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text() != 21073.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1522,6 +1597,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name() != 48803.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy() != 37115.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir() != 44041.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown() != 48477.toShort()) {
@@ -2004,7 +2085,11 @@ public interface FfiBlinkClientInterface {
     
     fun `cancelPairingQr`()
     
+    fun `cancelQuickDrop`(`sessionId`: kotlin.ByteArray)
+    
     fun `cancelSelfUpgrade`(`deviceId`: kotlin.ByteArray)
+    
+    fun `clearQuickDropHistory`()
     
     fun `confirmPairing`(`deviceId`: kotlin.ByteArray, `pin`: kotlin.String, `markAsSelf`: kotlin.Boolean)
     
@@ -2015,6 +2100,8 @@ public interface FfiBlinkClientInterface {
     fun `createGroup`(`title`: kotlin.String, `memberIds`: List<kotlin.ByteArray>): FfiConversationSummary
     
     fun `createPairingQr`(`addrOverride`: kotlin.String?, `allowSelf`: kotlin.Boolean): kotlin.String
+    
+    fun `defaultQuickDropDir`(): kotlin.String
     
     fun `deleteConversation`(`convId`: kotlin.ByteArray)
     
@@ -2052,6 +2139,8 @@ public interface FfiBlinkClientInterface {
     
     fun `listMessages`(`convId`: kotlin.ByteArray, `beforeHlc`: kotlin.ULong?, `limit`: kotlin.UInt): List<FfiMessageView>
     
+    fun `listQuickDropSessions`(): List<FfiQuickDropSessionView>
+    
     fun `listTotpCodes`(`nowSecs`: kotlin.ULong): List<FfiTotpCodeView>
     
     fun `localPort`(): kotlin.UShort
@@ -2068,6 +2157,8 @@ public interface FfiBlinkClientInterface {
     
     fun `pushClipboard`(`convId`: kotlin.ByteArray): FfiMessageView
     
+    fun `quickDropReceivePolicy`(): kotlin.UByte
+    
     fun `recallMessage`(`msgId`: kotlin.ByteArray)
     
     fun `removeDevice`(`deviceId`: kotlin.ByteArray)
@@ -2081,6 +2172,8 @@ public interface FfiBlinkClientInterface {
     fun `requestSelfUpgrade`(`deviceId`: kotlin.ByteArray)
     
     fun `requestSync`(`peerId`: kotlin.ByteArray, `convId`: kotlin.ByteArray)
+    
+    fun `respondQuickDrop`(`sessionId`: kotlin.ByteArray, `accept`: kotlin.Boolean, `saveDir`: kotlin.String?): FfiQuickDropSessionView
     
     fun `respondSelfUpgrade`(`deviceId`: kotlin.ByteArray, `accept`: kotlin.Boolean)
     
@@ -2096,6 +2189,8 @@ public interface FfiBlinkClientInterface {
     
     fun `sendFile`(`convId`: kotlin.ByteArray, `filePath`: kotlin.String): FfiMessageView
     
+    fun `sendQuickDrop`(`targetDeviceId`: kotlin.ByteArray, `paths`: List<kotlin.String>): FfiQuickDropSessionView
+    
     fun `sendText`(`convId`: kotlin.ByteArray, `text`: kotlin.String, `replyTo`: kotlin.ByteArray?, `mentions`: List<kotlin.ByteArray>): FfiMessageView
     
     fun `sendTyping`(`convId`: kotlin.ByteArray, `isTyping`: kotlin.Boolean)
@@ -2105,6 +2200,10 @@ public interface FfiBlinkClientInterface {
     fun `setConversationPinned`(`convId`: kotlin.ByteArray, `pinned`: kotlin.Boolean): FfiConversationSummary
     
     fun `setDeviceName`(`name`: kotlin.String?): kotlin.String
+    
+    fun `setQuickDropReceivePolicy`(`policy`: kotlin.UByte)
+    
+    fun `setQuickDropSaveDir`(`dir`: kotlin.String?)
     
     fun `shutdown`()
     
@@ -2304,12 +2403,35 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
+    @Throws(FfiBlinkException::class)override fun `cancelQuickDrop`(`sessionId`: kotlin.ByteArray)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_quick_drop(
+        it, FfiConverterByteArray.lower(`sessionId`),_status)
+}
+    }
+    
+    
+
+    
     @Throws(FfiBlinkException::class)override fun `cancelSelfUpgrade`(`deviceId`: kotlin.ByteArray)
         = 
     callWithPointer {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(
         it, FfiConverterByteArray.lower(`deviceId`),_status)
+}
+    }
+    
+    
+
+    override fun `clearQuickDropHistory`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(
+        it, _status)
 }
     }
     
@@ -2372,6 +2494,18 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(
         it, FfiConverterOptionalString.lower(`addrOverride`),FfiConverterBoolean.lower(`allowSelf`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `defaultQuickDropDir`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_default_quick_drop_dir(
+        it, _status)
 }
     }
     )
@@ -2607,6 +2741,18 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     
 
+    override fun `listQuickDropSessions`(): List<FfiQuickDropSessionView> {
+            return FfiConverterSequenceTypeFfiQuickDropSessionView.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_list_quick_drop_sessions(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
     override fun `listTotpCodes`(`nowSecs`: kotlin.ULong): List<FfiTotpCodeView> {
             return FfiConverterSequenceTypeFfiTotpCodeView.lift(
     callWithPointer {
@@ -2704,6 +2850,18 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     
 
+    override fun `quickDropReceivePolicy`(): kotlin.UByte {
+            return FfiConverterUByte.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
     
     @Throws(FfiBlinkException::class)override fun `recallMessage`(`msgId`: kotlin.ByteArray)
         = 
@@ -2788,6 +2946,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
 }
     }
     
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `respondQuickDrop`(`sessionId`: kotlin.ByteArray, `accept`: kotlin.Boolean, `saveDir`: kotlin.String?): FfiQuickDropSessionView {
+            return FfiConverterTypeFfiQuickDropSessionView.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_respond_quick_drop(
+        it, FfiConverterByteArray.lower(`sessionId`),FfiConverterBoolean.lower(`accept`),FfiConverterOptionalString.lower(`saveDir`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -2879,6 +3050,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
+    @Throws(FfiBlinkException::class)override fun `sendQuickDrop`(`targetDeviceId`: kotlin.ByteArray, `paths`: List<kotlin.String>): FfiQuickDropSessionView {
+            return FfiConverterTypeFfiQuickDropSessionView.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_send_quick_drop(
+        it, FfiConverterByteArray.lower(`targetDeviceId`),FfiConverterSequenceString.lower(`paths`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiBlinkException::class)override fun `sendText`(`convId`: kotlin.ByteArray, `text`: kotlin.String, `replyTo`: kotlin.ByteArray?, `mentions`: List<kotlin.ByteArray>): FfiMessageView {
             return FfiConverterTypeFfiMessageView.lift(
     callWithPointer {
@@ -2938,6 +3122,29 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     )
     }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `setQuickDropReceivePolicy`(`policy`: kotlin.UByte)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(
+        it, FfiConverterUByte.lower(`policy`),_status)
+}
+    }
+    
+    
+
+    override fun `setQuickDropSaveDir`(`dir`: kotlin.String?)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(
+        it, FfiConverterOptionalString.lower(`dir`),_status)
+}
+    }
+    
     
 
     override fun `shutdown`()
@@ -3543,6 +3750,138 @@ public object FfiConverterTypeFfiMessageView: FfiConverterRustBuffer<FfiMessageV
 
 
 
+data class FfiQuickDropFileMeta (
+    var `transferId`: kotlin.ByteArray, 
+    var `relativePath`: kotlin.String, 
+    var `sizeBytes`: kotlin.ULong, 
+    var `mimeType`: kotlin.String, 
+    var `totalChunks`: kotlin.UInt, 
+    var `blake3Verified`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiQuickDropFileMeta: FfiConverterRustBuffer<FfiQuickDropFileMeta> {
+    override fun read(buf: ByteBuffer): FfiQuickDropFileMeta {
+        return FfiQuickDropFileMeta(
+            FfiConverterByteArray.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiQuickDropFileMeta) = (
+            FfiConverterByteArray.allocationSize(value.`transferId`) +
+            FfiConverterString.allocationSize(value.`relativePath`) +
+            FfiConverterULong.allocationSize(value.`sizeBytes`) +
+            FfiConverterString.allocationSize(value.`mimeType`) +
+            FfiConverterUInt.allocationSize(value.`totalChunks`) +
+            FfiConverterBoolean.allocationSize(value.`blake3Verified`)
+    )
+
+    override fun write(value: FfiQuickDropFileMeta, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`transferId`, buf)
+            FfiConverterString.write(value.`relativePath`, buf)
+            FfiConverterULong.write(value.`sizeBytes`, buf)
+            FfiConverterString.write(value.`mimeType`, buf)
+            FfiConverterUInt.write(value.`totalChunks`, buf)
+            FfiConverterBoolean.write(value.`blake3Verified`, buf)
+    }
+}
+
+
+
+data class FfiQuickDropSessionView (
+    var `sessionId`: kotlin.ByteArray, 
+    var `peerId`: kotlin.ByteArray, 
+    var `peerName`: kotlin.String, 
+    var `peerTrust`: kotlin.UByte, 
+    var `direction`: kotlin.UByte, 
+    var `status`: kotlin.UByte, 
+    var `files`: List<FfiQuickDropFileMeta>, 
+    var `totalBytes`: kotlin.ULong, 
+    var `transferredBytes`: kotlin.ULong, 
+    var `completedFiles`: kotlin.UInt, 
+    var `saveDir`: kotlin.String?, 
+    var `savedPaths`: List<kotlin.String>, 
+    var `error`: kotlin.String?, 
+    var `createdAtMs`: kotlin.ULong, 
+    var `updatedAtMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiQuickDropSessionView: FfiConverterRustBuffer<FfiQuickDropSessionView> {
+    override fun read(buf: ByteBuffer): FfiQuickDropSessionView {
+        return FfiQuickDropSessionView(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterSequenceTypeFfiQuickDropFileMeta.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiQuickDropSessionView) = (
+            FfiConverterByteArray.allocationSize(value.`sessionId`) +
+            FfiConverterByteArray.allocationSize(value.`peerId`) +
+            FfiConverterString.allocationSize(value.`peerName`) +
+            FfiConverterUByte.allocationSize(value.`peerTrust`) +
+            FfiConverterUByte.allocationSize(value.`direction`) +
+            FfiConverterUByte.allocationSize(value.`status`) +
+            FfiConverterSequenceTypeFfiQuickDropFileMeta.allocationSize(value.`files`) +
+            FfiConverterULong.allocationSize(value.`totalBytes`) +
+            FfiConverterULong.allocationSize(value.`transferredBytes`) +
+            FfiConverterUInt.allocationSize(value.`completedFiles`) +
+            FfiConverterOptionalString.allocationSize(value.`saveDir`) +
+            FfiConverterSequenceString.allocationSize(value.`savedPaths`) +
+            FfiConverterOptionalString.allocationSize(value.`error`) +
+            FfiConverterULong.allocationSize(value.`createdAtMs`) +
+            FfiConverterULong.allocationSize(value.`updatedAtMs`)
+    )
+
+    override fun write(value: FfiQuickDropSessionView, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`sessionId`, buf)
+            FfiConverterByteArray.write(value.`peerId`, buf)
+            FfiConverterString.write(value.`peerName`, buf)
+            FfiConverterUByte.write(value.`peerTrust`, buf)
+            FfiConverterUByte.write(value.`direction`, buf)
+            FfiConverterUByte.write(value.`status`, buf)
+            FfiConverterSequenceTypeFfiQuickDropFileMeta.write(value.`files`, buf)
+            FfiConverterULong.write(value.`totalBytes`, buf)
+            FfiConverterULong.write(value.`transferredBytes`, buf)
+            FfiConverterUInt.write(value.`completedFiles`, buf)
+            FfiConverterOptionalString.write(value.`saveDir`, buf)
+            FfiConverterSequenceString.write(value.`savedPaths`, buf)
+            FfiConverterOptionalString.write(value.`error`, buf)
+            FfiConverterULong.write(value.`createdAtMs`, buf)
+            FfiConverterULong.write(value.`updatedAtMs`, buf)
+    }
+}
+
+
+
 data class FfiSearchHit (
     var `msgId`: kotlin.ByteArray, 
     var `convId`: kotlin.ByteArray, 
@@ -3954,6 +4293,16 @@ sealed class FfiBlinkEvent {
         companion object
     }
     
+    data class QuickDropOffered(
+        val `session`: FfiQuickDropSessionView) : FfiBlinkEvent() {
+        companion object
+    }
+    
+    data class QuickDropUpdated(
+        val `session`: FfiQuickDropSessionView) : FfiBlinkEvent() {
+        companion object
+    }
+    
 
     
     companion object
@@ -4035,6 +4384,12 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 FfiConverterString.read(buf),
                 FfiConverterByteArray.read(buf),
                 FfiConverterString.read(buf),
+                )
+            19 -> FfiBlinkEvent.QuickDropOffered(
+                FfiConverterTypeFfiQuickDropSessionView.read(buf),
+                )
+            20 -> FfiBlinkEvent.QuickDropUpdated(
+                FfiConverterTypeFfiQuickDropSessionView.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
@@ -4185,6 +4540,20 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 + FfiConverterString.allocationSize(value.`viaDeviceName`)
             )
         }
+        is FfiBlinkEvent.QuickDropOffered -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiQuickDropSessionView.allocationSize(value.`session`)
+            )
+        }
+        is FfiBlinkEvent.QuickDropUpdated -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiQuickDropSessionView.allocationSize(value.`session`)
+            )
+        }
     }
 
     override fun write(value: FfiBlinkEvent, buf: ByteBuffer) {
@@ -4295,6 +4664,16 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 FfiConverterString.write(value.`deviceName`, buf)
                 FfiConverterByteArray.write(value.`viaDeviceId`, buf)
                 FfiConverterString.write(value.`viaDeviceName`, buf)
+                Unit
+            }
+            is FfiBlinkEvent.QuickDropOffered -> {
+                buf.putInt(19)
+                FfiConverterTypeFfiQuickDropSessionView.write(value.`session`, buf)
+                Unit
+            }
+            is FfiBlinkEvent.QuickDropUpdated -> {
+                buf.putInt(20)
+                FfiConverterTypeFfiQuickDropSessionView.write(value.`session`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -4850,6 +5229,62 @@ public object FfiConverterSequenceTypeFfiMessageView: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiMessageView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiQuickDropFileMeta: FfiConverterRustBuffer<List<FfiQuickDropFileMeta>> {
+    override fun read(buf: ByteBuffer): List<FfiQuickDropFileMeta> {
+        val len = buf.getInt()
+        return List<FfiQuickDropFileMeta>(len) {
+            FfiConverterTypeFfiQuickDropFileMeta.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiQuickDropFileMeta>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiQuickDropFileMeta.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiQuickDropFileMeta>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiQuickDropFileMeta.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiQuickDropSessionView: FfiConverterRustBuffer<List<FfiQuickDropSessionView>> {
+    override fun read(buf: ByteBuffer): List<FfiQuickDropSessionView> {
+        val len = buf.getInt()
+        return List<FfiQuickDropSessionView>(len) {
+            FfiConverterTypeFfiQuickDropSessionView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiQuickDropSessionView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiQuickDropSessionView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiQuickDropSessionView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiQuickDropSessionView.write(it, buf)
         }
     }
 }

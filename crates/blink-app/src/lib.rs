@@ -83,10 +83,25 @@ impl App for BlinkApp {
 
         let open_palette = ui.shortcut_pressed(Shortcut::command('k'));
 
+        // Drain async Quick Drop send results
+        while let Ok(res) = self.quick_drop_result_rx.try_recv() {
+            self.refresh_quick_drop();
+            if let Err(err) = res {
+                self.toast_msg = Some(err);
+            }
+        }
+
         // Native drag-and-drop file transfer onto the workspace
         let dropped: Vec<std::path::PathBuf> = ui.dropped_files().to_vec();
         if !dropped.is_empty() {
-            if let Some(cid) = self.active_conv {
+            if self.nav == NavView::QuickDrop {
+                let self_id = self.client.self_device_id();
+                if let Some(target) = self.resolve_quick_drop_target(self_id) {
+                    self.spawn_send_quick_drop(target, dropped);
+                } else {
+                    self.toast_msg = Some(self.i18n.t("qd-select-device-first"));
+                }
+            } else if let Some(cid) = self.active_conv {
                 for p in dropped {
                     self.spawn_send_file(cid, p);
                 }
@@ -291,6 +306,7 @@ impl App for BlinkApp {
                                     (NavView::Chat, BlinkIcon::MessageSquare, "nav-messages"),
                                     (NavView::Devices, BlinkIcon::Wifi, "nav-devices"),
                                     (NavView::Clipboard, BlinkIcon::Clipboard, "nav-clipboard"),
+                                    (NavView::QuickDrop, BlinkIcon::Forward, "nav-quick-drop"),
                                     (NavView::Totp, BlinkIcon::KeyRound, "nav-totp"),
                                 ];
                                 for (view, icon, tip_key) in nav_items {
@@ -358,6 +374,9 @@ impl App for BlinkApp {
                         }
                         NavView::Clipboard => {
                             self.render_clipboard_hub(ui, pal, &mut act);
+                        }
+                        NavView::QuickDrop => {
+                            self.render_quick_drop_view(ui, pal, self_id, files_hovering, &mut act);
                         }
                         NavView::Totp => {
                             self.render_totp_view(ui, pal, &mut act);

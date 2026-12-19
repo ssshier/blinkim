@@ -183,4 +183,63 @@ class BlinkViewModelHelpersTest {
         assertTrue(matrix.modules.any { it })
         assertTrue(matrix.modules.any { !it })
     }
+
+    @Test
+    fun sortQuickDropOnlinePeersPinsSelfClusterAndFiltersOfflineAndSelf() {
+        val selfId = byteArrayOf(1, 1, 1, 1)
+        fun dev(id: Byte, name: String, trust: UByte, online: Boolean) = uniffi.blink_ffi.FfiDeviceInfo(
+            deviceId = byteArrayOf(id, id, id, id),
+            directChatId = byteArrayOf(id),
+            shortFingerprint = "FP$id",
+            nickname = name,
+            trustLevel = trust,
+            osName = "macos",
+            lastIp = "192.168.1.10",
+            port = 4433u,
+            online = online,
+        )
+        val sorted = sortQuickDropOnlinePeers(
+            listOf(
+                dev(1, "Me", 2u, true),
+                dev(2, "Guest", 0u, true),
+                dev(3, "OfflineSelf", 2u, false),
+                dev(4, "Friend", 1u, true),
+                dev(5, "MyMac", 2u, true),
+            ),
+            selfId,
+        )
+        assertEquals(listOf("MyMac", "Friend", "Guest"), sorted.map { it.nickname })
+    }
+
+    @Test
+    fun summarizeQuickDropFilesHandlesEmptySingleAndMultiple() {
+        fun file(path: String) = uniffi.blink_ffi.FfiQuickDropFileMeta(
+            transferId = ByteArray(32),
+            relativePath = path,
+            sizeBytes = 1024u,
+            mimeType = "application/octet-stream",
+            totalChunks = 1u,
+            blake3Verified = true,
+        )
+        fun session(files: List<uniffi.blink_ffi.FfiQuickDropFileMeta>) = uniffi.blink_ffi.FfiQuickDropSessionView(
+            sessionId = ByteArray(16),
+            peerId = ByteArray(32),
+            peerName = "Mac",
+            peerTrust = 2u,
+            direction = 0u,
+            status = 1u,
+            files = files,
+            totalBytes = 1024u,
+            transferredBytes = 0u,
+            completedFiles = 0u,
+            saveDir = null,
+            savedPaths = emptyList(),
+            error = null,
+            createdAtMs = 0u,
+            updatedAtMs = 0u,
+        )
+        assertEquals("", summarizeQuickDropFiles(session(emptyList()), "0 个文件"))
+        assertEquals("a.pdf", summarizeQuickDropFiles(session(listOf(file("a.pdf"))), "1 个文件"))
+        assertEquals("a.pdf · 2 个文件", summarizeQuickDropFiles(session(listOf(file("a.pdf"), file("b.png"))), "2 个文件"))
+    }
 }

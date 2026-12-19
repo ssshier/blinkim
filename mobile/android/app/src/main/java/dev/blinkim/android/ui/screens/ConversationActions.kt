@@ -400,13 +400,64 @@ internal fun ConversationPickerDialog(
     conversations: List<FfiConversationSummary>,
     onDismiss: () -> Unit,
     onSelect: (ByteArray) -> Unit,
+    quickDropDevices: List<uniffi.blink_ffi.FfiDeviceInfo> = emptyList(),
+    onSelectQuickDrop: ((ByteArray) -> Unit)? = null,
 ) {
     val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
     GlassDialog(
         onDismissRequest = onDismiss,
         title = title,
         showCloseButton = true,
     ) {
+        if (quickDropDevices.isNotEmpty() && onSelectQuickDrop != null) {
+            Text(
+                text = strings.qdShareViaQuickDrop,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.primary,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+            GlassDialogSection(contentPadding = PaddingValues(0.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                ) {
+                    itemsIndexed(quickDropDevices, key = { _, d -> "qd-${d.deviceId.toHexPrefix(d.deviceId.size)}" }) { index, dev ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectQuickDrop(dev.deviceId) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DeviceIconBadge(
+                                icon = BlinkIcons.Forward,
+                                size = 34.dp,
+                                iconSize = 17.dp,
+                                containerColor = palette.primaryContainer,
+                                contentColor = palette.onPrimaryContainer,
+                            )
+                            Text(
+                                text = dev.nickname,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (index < quickDropDevices.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 56.dp, end = 12.dp),
+                                thickness = 0.5.dp,
+                                color = palette.outlineVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         GlassDialogSection(contentPadding = PaddingValues(0.dp)) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),

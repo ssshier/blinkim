@@ -292,11 +292,18 @@ private fun BlinkRootApp(
         )
     }
     if (state.pendingShare != null && state.isReady) {
+        val qdPeers = remember(state.devices, state.selfDeviceId, state.pendingShare) {
+            if (state.pendingShare.uris.isNotEmpty()) {
+                sortQuickDropOnlinePeers(state.devices, state.selfDeviceId)
+            } else emptyList()
+        }
         ConversationPickerDialog(
             title = strings.dialogShareTitle,
             conversations = state.conversations,
             onDismiss = { vm.dismissIncomingShare() },
             onSelect = { targetId -> vm.confirmIncomingShare(targetId) },
+            quickDropDevices = qdPeers,
+            onSelectQuickDrop = if (qdPeers.isNotEmpty()) { devId -> vm.confirmIncomingShareViaQuickDrop(devId) } else null,
         )
     }
 
@@ -592,6 +599,13 @@ private fun BlinkRootApp(
                                     onPushClipboard = { vm.pushClipboardToActiveChat() },
                                     onCopyClipText = { vm.copyToSystemClipboard(it) },
                                     onForwardClipToChat = { vm.forwardClipboardToChat(it) },
+                                    onQdSelectTarget = { vm.selectQuickDropTarget(it) },
+                                    onQdSetPolicy = { vm.setQuickDropPolicy(it) },
+                                    onQdSendFiles = { devId, uris -> vm.sendQuickDropUris(devId, uris) },
+                                    onQdSendFolder = { devId, tree -> vm.sendQuickDropFolder(devId, tree) },
+                                    onQdRespondOffer = { sid, accept -> vm.respondQuickDrop(sid, accept) },
+                                    onQdCancelSession = { sid -> vm.cancelQuickDrop(sid) },
+                                    onQdClearHistory = { vm.clearQuickDropHistory() },
                                 )
                             }
                         }

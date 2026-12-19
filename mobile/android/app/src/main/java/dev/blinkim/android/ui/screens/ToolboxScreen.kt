@@ -82,6 +82,18 @@ data class ToolboxToolDescriptor(
 object ToolboxRegistry {
     val tools: List<ToolboxToolDescriptor> = listOf(
         ToolboxToolDescriptor(
+            id = ToolboxTool.QUICK_DROP,
+            category = ToolboxCategory.SECURITY_SYNC,
+            icon = BlinkIcons.Forward,
+            accentColor = { it.primary },
+            requiresSecureFlag = false,
+            title = { it.toolboxToolQuickDrop },
+            description = { it.toolboxQuickDropDesc },
+            badgeText = { state, _ -> state.onlinePeerCount.takeIf { it > 0 }?.toString() },
+            isBadgeActive = { state -> state.onlinePeerCount > 0 },
+            summaryText = { state, strings -> strings.toolboxQuickDropSummary(state.onlinePeerCount) },
+        ),
+        ToolboxToolDescriptor(
             id = ToolboxTool.TOTP,
             category = ToolboxCategory.SECURITY_SYNC,
             icon = BlinkIcons.KeyRound,
@@ -394,8 +406,26 @@ fun ToolboxDetailScreen(
     onPushClipboard: () -> Unit,
     onCopyClipText: (String) -> Unit,
     onForwardClipToChat: (String) -> Unit,
+    onQdSelectTarget: (ByteArray) -> Unit,
+    onQdSetPolicy: (UByte) -> Unit,
+    onQdSendFiles: (ByteArray, List<Uri>) -> Unit,
+    onQdSendFolder: (ByteArray, Uri) -> Unit,
+    onQdRespondOffer: (ByteArray, Boolean) -> Unit,
+    onQdCancelSession: (ByteArray) -> Unit,
+    onQdClearHistory: () -> Unit,
 ) {
     when (tool) {
+        ToolboxTool.QUICK_DROP -> QuickDropScreen(
+            state = state,
+            onBack = onBack,
+            onSelectTarget = onQdSelectTarget,
+            onSetPolicy = onQdSetPolicy,
+            onSendFiles = onQdSendFiles,
+            onSendFolder = onQdSendFolder,
+            onRespondOffer = onQdRespondOffer,
+            onCancelSession = onQdCancelSession,
+            onClearHistory = onQdClearHistory,
+        )
         ToolboxTool.TOTP -> TotpScreen(
             state = state,
             isVisible = isTotpVisible,

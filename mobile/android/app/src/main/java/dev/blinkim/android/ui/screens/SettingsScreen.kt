@@ -1,5 +1,6 @@
 package dev.blinkim.android.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -590,6 +591,11 @@ fun SettingsScreen(
                             onClick = onCleanCache,
                             enabled = !state.isCleaningCache,
                             shape = CircleShape,
+                            border = BorderStroke(1.dp, palette.outlineVariant),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = palette.surfaceLow,
+                                contentColor = palette.onSurface,
+                            ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
                             if (state.isCleaningCache) {

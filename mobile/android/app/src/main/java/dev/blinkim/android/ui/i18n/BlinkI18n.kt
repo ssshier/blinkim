@@ -234,13 +234,55 @@ interface BlinkStrings {
     val navToolbox: String
     val toolboxTitle: String
     val toolboxCategorySecuritySync: String
+    val toolboxToolQuickDrop: String
     val toolboxToolTotp: String
     val toolboxToolClipboard: String
+    val toolboxQuickDropDesc: String
+    val toolboxQuickDropSummary: (Int) -> String
     val toolboxTotpDesc: String
     val toolboxTotpSummary: (Int) -> String
     val toolboxClipboardDesc: String
     val toolboxClipboardSummary: (Int, Boolean) -> String
     val toolboxAutoOn: String
+    val qdTitle: String
+    val qdSubtitle: String
+    val qdOnlineDevices: String
+    val qdNoOnlineDevices: String
+    val qdNoOnlineDesc: String
+    val qdSelfBadge: String
+    val qdVerifiedBadge: String
+    val qdUnverifiedBadge: String
+    val qdPolicyLabel: String
+    val qdPolicyAutoSelf: String
+    val qdPolicyAutoAll: String
+    val qdPolicyAlwaysAsk: String
+    val qdPickFiles: String
+    val qdPickPhotos: String
+    val qdPickFolder: String
+    val qdSelectDeviceFirst: String
+    val qdIncomingTitle: String
+    val qdIncomingFrom: (String) -> String
+    val qdAccept: String
+    val qdDecline: String
+    val qdCancel: String
+    val qdClearHistory: String
+    val qdSessionsTitle: String
+    val qdSessionsEmpty: String
+    val qdSavedToDownloads: String
+    val qdStatusPending: String
+    val qdStatusTransferring: String
+    val qdStatusCompleted: String
+    val qdStatusDeclined: String
+    val qdStatusCancelled: String
+    val qdStatusFailed: String
+    val qdDirSending: String
+    val qdDirReceiving: String
+    val qdDirSent: String
+    val qdDirReceived: String
+    val qdSentToast: String
+    val qdReceivedToast: (String) -> String
+    val qdFilesCount: (Int) -> String
+    val qdShareViaQuickDrop: String
     val totpTitle: String
     val totpSearchPlaceholder: String
     val totpScanAdd: String
@@ -573,8 +615,11 @@ private object ZhCnStrings : BlinkStrings {
     override val navToolbox = "工具箱"
     override val toolboxTitle = "工具箱"
     override val toolboxCategorySecuritySync = "安全与同步"
+    override val toolboxToolQuickDrop = "局域网快传"
     override val toolboxToolTotp = "动态口令"
     override val toolboxToolClipboard = "剪贴板"
+    override val toolboxQuickDropDesc = "免进会话直传文件与文件夹，零聊天记录占用"
+    override val toolboxQuickDropSummary: (Int) -> String = { n -> if (n <= 0) "暂无在线设备" else "$n 台设备在线" }
     override val toolboxTotpDesc = "端到端加密两步验证，仅在我的设备间同步"
     override val toolboxTotpSummary: (Int) -> String = { n -> if (n <= 0) "点击添加验证器" else "$n 个验证器" }
     override val toolboxClipboardDesc = "Self 簇跨设备剪贴板历史与快捷转发"
@@ -583,6 +628,45 @@ private object ZhCnStrings : BlinkStrings {
         if (n <= 0) mode else "$mode · $n 条"
     }
     override val toolboxAutoOn = "自动"
+    override val qdTitle = "局域网快传"
+    override val qdSubtitle = "免进会话直传，不占聊天记录"
+    override val qdOnlineDevices = "在线设备"
+    override val qdNoOnlineDevices = "暂无在线设备"
+    override val qdNoOnlineDesc = "请确保对方设备与本机在同一局域网内并已打开 BlinkIM"
+    override val qdSelfBadge = "我的设备"
+    override val qdVerifiedBadge = "已验证"
+    override val qdUnverifiedBadge = "未配对"
+    override val qdPolicyLabel = "接收策略"
+    override val qdPolicyAutoSelf = "我的设备自动"
+    override val qdPolicyAutoAll = "全部自动"
+    override val qdPolicyAlwaysAsk = "每次询问"
+    override val qdPickFiles = "选文件"
+    override val qdPickPhotos = "选照片"
+    override val qdPickFolder = "选文件夹"
+    override val qdSelectDeviceFirst = "请先选择一个在线目标设备"
+    override val qdIncomingTitle = "收到快传请求"
+    override val qdIncomingFrom: (String) -> String = { name -> "来自 $name" }
+    override val qdAccept = "接收"
+    override val qdDecline = "拒绝"
+    override val qdCancel = "取消"
+    override val qdClearHistory = "清空"
+    override val qdSessionsTitle = "传输记录"
+    override val qdSessionsEmpty = "暂无传输记录，选择设备并挑选文件即可开始"
+    override val qdSavedToDownloads = "已保存到 Download/BlinkIM"
+    override val qdStatusPending = "等待确认"
+    override val qdStatusTransferring = "传输中"
+    override val qdStatusCompleted = "已完成"
+    override val qdStatusDeclined = "已拒绝"
+    override val qdStatusCancelled = "已取消"
+    override val qdStatusFailed = "失败"
+    override val qdDirSending = "发送至"
+    override val qdDirReceiving = "接收自"
+    override val qdDirSent = "已发送至"
+    override val qdDirReceived = "已接收自"
+    override val qdSentToast = "已发起局域网快传"
+    override val qdReceivedToast: (String) -> String = { name -> "收到来自 $name 的快传请求" }
+    override val qdFilesCount: (Int) -> String = { n -> "$n 个文件" }
+    override val qdShareViaQuickDrop = "局域网快传（直传，不占聊天存储）"
     override val totpTitle = "动态口令"
     override val totpSearchPlaceholder = "搜索服务名、账号或备注..."
     override val totpScanAdd = "扫码添加"
@@ -900,8 +984,17 @@ private object EnUsStrings : BlinkStrings {
     override val navToolbox = "Toolbox"
     override val toolboxTitle = "Toolbox"
     override val toolboxCategorySecuritySync = "Security & Sync"
+    override val toolboxToolQuickDrop = "Quick Drop"
     override val toolboxToolTotp = "Authenticator"
     override val toolboxToolClipboard = "Clipboard"
+    override val toolboxQuickDropDesc = "Direct LAN file & folder transfer with zero IM storage"
+    override val toolboxQuickDropSummary: (Int) -> String = { n ->
+        when {
+            n <= 0 -> "No online devices"
+            n == 1 -> "1 device online"
+            else -> "$n devices online"
+        }
+    }
     override val toolboxTotpDesc = "E2EE 2FA codes synced across My Devices"
     override val toolboxTotpSummary: (Int) -> String = { n ->
         when {
@@ -916,6 +1009,45 @@ private object EnUsStrings : BlinkStrings {
         if (n <= 0) mode else "$mode · $n"
     }
     override val toolboxAutoOn = "Auto"
+    override val qdTitle = "Quick Drop"
+    override val qdSubtitle = "Direct LAN file & folder transfer without IM storage overhead"
+    override val qdOnlineDevices = "Online Devices"
+    override val qdNoOnlineDevices = "No online devices"
+    override val qdNoOnlineDesc = "Make sure the peer is on the same LAN with BlinkIM open"
+    override val qdSelfBadge = "My Device"
+    override val qdVerifiedBadge = "Verified"
+    override val qdUnverifiedBadge = "Unpaired"
+    override val qdPolicyLabel = "Receive Policy"
+    override val qdPolicyAutoSelf = "Auto My Devices"
+    override val qdPolicyAutoAll = "Auto All"
+    override val qdPolicyAlwaysAsk = "Always Ask"
+    override val qdPickFiles = "Files"
+    override val qdPickPhotos = "Photos"
+    override val qdPickFolder = "Folder"
+    override val qdSelectDeviceFirst = "Select an online target device first"
+    override val qdIncomingTitle = "Incoming Quick Drop"
+    override val qdIncomingFrom: (String) -> String = { name -> "From $name" }
+    override val qdAccept = "Accept"
+    override val qdDecline = "Decline"
+    override val qdCancel = "Cancel"
+    override val qdClearHistory = "Clear"
+    override val qdSessionsTitle = "Transfers"
+    override val qdSessionsEmpty = "No transfers yet. Pick a device and choose files to send."
+    override val qdSavedToDownloads = "Saved to Download/BlinkIM"
+    override val qdStatusPending = "Waiting"
+    override val qdStatusTransferring = "Transferring"
+    override val qdStatusCompleted = "Completed"
+    override val qdStatusDeclined = "Declined"
+    override val qdStatusCancelled = "Cancelled"
+    override val qdStatusFailed = "Failed"
+    override val qdDirSending = "Sending to"
+    override val qdDirReceiving = "Receiving from"
+    override val qdDirSent = "Sent to"
+    override val qdDirReceived = "Received from"
+    override val qdSentToast = "Quick Drop started"
+    override val qdReceivedToast: (String) -> String = { name -> "Incoming Quick Drop from $name" }
+    override val qdFilesCount: (Int) -> String = { n -> "$n files" }
+    override val qdShareViaQuickDrop = "Quick Drop (Direct, zero IM storage)"
     override val totpTitle = "Authenticator"
     override val totpSearchPlaceholder = "Search issuer, account, or note..."
     override val totpScanAdd = "Scan QR"
@@ -1233,8 +1365,11 @@ private object JaJpStrings : BlinkStrings {
     override val navToolbox = "ツール"
     override val toolboxTitle = "ツールボックス"
     override val toolboxCategorySecuritySync = "セキュリティと同期"
+    override val toolboxToolQuickDrop = "クイック転送"
     override val toolboxToolTotp = "認証コード"
     override val toolboxToolClipboard = "クリップボード"
+    override val toolboxQuickDropDesc = "チャット履歴を残さず LAN 内でファイル・フォルダを直接送信"
+    override val toolboxQuickDropSummary: (Int) -> String = { n -> if (n <= 0) "オンラインなし" else "${n} 台オンライン" }
     override val toolboxTotpDesc = "マイデバイス間で暗号化同期する二段階認証"
     override val toolboxTotpSummary: (Int) -> String = { n -> if (n <= 0) "タップして追加" else "${n} 件登録済み" }
     override val toolboxClipboardDesc = "Self クラスター間のクリップボード履歴と転送"
@@ -1243,6 +1378,45 @@ private object JaJpStrings : BlinkStrings {
         if (n <= 0) mode else "$mode · ${n}件"
     }
     override val toolboxAutoOn = "自動"
+    override val qdTitle = "クイック転送"
+    override val qdSubtitle = "チャット履歴を残さず LAN 内で直接送信"
+    override val qdOnlineDevices = "オンラインデバイス"
+    override val qdNoOnlineDevices = "オンラインのデバイスがありません"
+    override val qdNoOnlineDesc = "同じ LAN 上で BlinkIM が起動していることを確認してください"
+    override val qdSelfBadge = "自分のデバイス"
+    override val qdVerifiedBadge = "認証済み"
+    override val qdUnverifiedBadge = "未ペアリング"
+    override val qdPolicyLabel = "受信ポリシー"
+    override val qdPolicyAutoSelf = "自分のみ自動"
+    override val qdPolicyAutoAll = "すべて自動"
+    override val qdPolicyAlwaysAsk = "毎回確認"
+    override val qdPickFiles = "ファイル"
+    override val qdPickPhotos = "写真"
+    override val qdPickFolder = "フォルダ"
+    override val qdSelectDeviceFirst = "送信先のオンラインデバイスを選択してください"
+    override val qdIncomingTitle = "クイック転送を受信"
+    override val qdIncomingFrom: (String) -> String = { name -> "$name から" }
+    override val qdAccept = "受信"
+    override val qdDecline = "拒否"
+    override val qdCancel = "キャンセル"
+    override val qdClearHistory = "クリア"
+    override val qdSessionsTitle = "転送履歴"
+    override val qdSessionsEmpty = "転送履歴はまだありません"
+    override val qdSavedToDownloads = "Download/BlinkIM に保存済み"
+    override val qdStatusPending = "確認待ち"
+    override val qdStatusTransferring = "転送中"
+    override val qdStatusCompleted = "完了"
+    override val qdStatusDeclined = "拒否済み"
+    override val qdStatusCancelled = "キャンセル済み"
+    override val qdStatusFailed = "失敗"
+    override val qdDirSending = "送信先"
+    override val qdDirReceiving = "受信元"
+    override val qdDirSent = "送信済み"
+    override val qdDirReceived = "受信済み"
+    override val qdSentToast = "クイック転送を開始しました"
+    override val qdReceivedToast: (String) -> String = { name -> "$name からファイルが届きました" }
+    override val qdFilesCount: (Int) -> String = { n -> "${n} 件のファイル" }
+    override val qdShareViaQuickDrop = "クイック転送（直接送信・履歴なし）"
     override val totpTitle = "認証コード"
     override val totpSearchPlaceholder = "サービス名・アカウント・メモを検索..."
     override val totpScanAdd = "QR スキャン"
@@ -1560,8 +1734,11 @@ private object KoKrStrings : BlinkStrings {
     override val navToolbox = "도구함"
     override val toolboxTitle = "도구함"
     override val toolboxCategorySecuritySync = "보안 및 동기화"
+    override val toolboxToolQuickDrop = "퀵 드롭"
     override val toolboxToolTotp = "인증 코드"
     override val toolboxToolClipboard = "클립보드"
+    override val toolboxQuickDropDesc = "채팅 기록 없이 LAN에서 파일과 폴더를 직접 전송"
+    override val toolboxQuickDropSummary: (Int) -> String = { n -> if (n <= 0) "온라인 기기 없음" else "${n}대 온라인" }
     override val toolboxTotpDesc = "내 기기 간 암호화 동기화 2단계 인증"
     override val toolboxTotpSummary: (Int) -> String = { n -> if (n <= 0) "탭하여 추가" else "${n}개 등록됨" }
     override val toolboxClipboardDesc = "Self 클러스터 기기 간 클립보드 기록 및 전달"
@@ -1570,6 +1747,45 @@ private object KoKrStrings : BlinkStrings {
         if (n <= 0) mode else "$mode · ${n}개"
     }
     override val toolboxAutoOn = "자동"
+    override val qdTitle = "퀵 드롭"
+    override val qdSubtitle = "채팅 기록 없이 LAN에서 파일과 폴더를 직접 전송"
+    override val qdOnlineDevices = "온라인 기기"
+    override val qdNoOnlineDevices = "온라인 기기가 없습니다"
+    override val qdNoOnlineDesc = "상대 기기가 같은 LAN에서 BlinkIM을 실행 중인지 확인하세요"
+    override val qdSelfBadge = "내 기기"
+    override val qdVerifiedBadge = "인증됨"
+    override val qdUnverifiedBadge = "미연결"
+    override val qdPolicyLabel = "수신 정책"
+    override val qdPolicyAutoSelf = "내 기기 자동"
+    override val qdPolicyAutoAll = "모두 자동"
+    override val qdPolicyAlwaysAsk = "매번 확인"
+    override val qdPickFiles = "파일"
+    override val qdPickPhotos = "사진"
+    override val qdPickFolder = "폴더"
+    override val qdSelectDeviceFirst = "먼저 온라인 대상 기기를 선택하세요"
+    override val qdIncomingTitle = "퀵 드롭 요청 수신"
+    override val qdIncomingFrom: (String) -> String = { name -> "보낸 기기: $name" }
+    override val qdAccept = "수락"
+    override val qdDecline = "거절"
+    override val qdCancel = "취소"
+    override val qdClearHistory = "지우기"
+    override val qdSessionsTitle = "전송 기록"
+    override val qdSessionsEmpty = "아직 전송 기록이 없습니다"
+    override val qdSavedToDownloads = "Download/BlinkIM에 저장됨"
+    override val qdStatusPending = "대기 중"
+    override val qdStatusTransferring = "전송 중"
+    override val qdStatusCompleted = "완료됨"
+    override val qdStatusDeclined = "거절됨"
+    override val qdStatusCancelled = "취소됨"
+    override val qdStatusFailed = "실패"
+    override val qdDirSending = "보내는 대상"
+    override val qdDirReceiving = "받는 대상"
+    override val qdDirSent = "전송 완료"
+    override val qdDirReceived = "수신 완료"
+    override val qdSentToast = "퀵 드롭 전송을 시작했습니다"
+    override val qdReceivedToast: (String) -> String = { name -> "${name}에서 퀵 드롭 요청이 도착했습니다" }
+    override val qdFilesCount: (Int) -> String = { n -> "파일 ${n}개" }
+    override val qdShareViaQuickDrop = "퀵 드롭 (직접 전송, 채팅 용량 0)"
     override val totpTitle = "인증 코드"
     override val totpSearchPlaceholder = "서비스, 계정 또는 메모 검색..."
     override val totpScanAdd = "QR 스캔"

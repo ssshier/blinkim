@@ -348,6 +348,7 @@ fun BlinkTheme(
                 onSurface = palette.onSurface,
                 surfaceVariant = palette.surfaceContainer,
                 onSurfaceVariant = palette.onSurfaceVariant,
+                outline = Color(0xFFFFFFFF).copy(alpha = 0.12f),
                 outlineVariant = palette.outlineVariant,
                 error = palette.error,
             )
@@ -363,6 +364,7 @@ fun BlinkTheme(
                 onSurface = palette.onSurface,
                 surfaceVariant = palette.surfaceContainer,
                 onSurfaceVariant = palette.onSurfaceVariant,
+                outline = Color(0xFF1E232E).copy(alpha = 0.10f),
                 outlineVariant = palette.outlineVariant,
                 error = palette.error,
             )

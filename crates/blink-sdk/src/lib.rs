@@ -3,12 +3,18 @@
 //! BLAKE3 chunked file transfer with bounded concurrency & bitmap resume, signed control frames,
 //! two-way SPAKE2 device pairing, and anti-loop background clipboard sync.
 
+mod quick_drop;
 mod self_cluster;
 mod totp;
 mod transfer;
 
 pub use blink_core::{
-    BlobGcReport, BlobStorageStats, PairingQrPayload, TotpImportReport, DEFAULT_CHUNK_SIZE,
+    BlobGcReport, BlobStorageStats, PairingQrPayload, QuickDropDirection, QuickDropFileMeta,
+    QuickDropReceivePolicy, QuickDropSessionView, QuickDropStatus, TotpImportReport,
+    DEFAULT_CHUNK_SIZE,
+};
+pub use quick_drop::{
+    sanitize_quick_drop_rel_path, QUICK_DROP_MAX_HISTORY, QUICK_DROP_PREHASH_LIMIT_BYTES,
 };
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -502,6 +508,7 @@ pub struct BlinkClient {
     totp_cache: RwLock<HashMap<[u8; 16], blink_core::TotpEntry>>,
     totp_sync_cooldown: Mutex<HashMap<DeviceId, Instant>>,
     roster_sync_cooldown: Mutex<HashMap<DeviceId, Instant>>,
+    quick_drop: Mutex<quick_drop::QuickDropState>,
     lifecycle: RwLock<AppLifecycleState>,
     auto_clipboard_sync: Arc<AtomicBool>,
     shutdown_flag: Arc<AtomicBool>,
@@ -642,6 +649,7 @@ impl BlinkClient {
             totp_cache: RwLock::new(totp_cache),
             totp_sync_cooldown: Mutex::new(HashMap::new()),
             roster_sync_cooldown: Mutex::new(HashMap::new()),
+            quick_drop: Mutex::new(quick_drop::QuickDropState::default()),
             lifecycle: RwLock::new(AppLifecycleState::Foreground),
             auto_clipboard_sync,
             shutdown_flag,
@@ -3986,6 +3994,46 @@ impl BlinkClient {
                         signature,
                     )
                     .await;
+                }
+                ControlFrame::QuickDropOffer {
+                    session_id,
+                    sender_id,
+                    sender_name,
+                    files,
+                    total_bytes,
+                    signature,
+                } => {
+                    self.handle_quick_drop_offer(
+                        peer_addr,
+                        session_id,
+                        sender_id,
+                        sender_name,
+                        files,
+                        total_bytes,
+                        signature,
+                    );
+                }
+                ControlFrame::QuickDropResponse {
+                    session_id,
+                    responder_id,
+                    accepted,
+                    signature,
+                } => {
+                    self.handle_quick_drop_response(session_id, responder_id, accepted, signature);
+                }
+                ControlFrame::QuickDropCancel {
+                    session_id,
+                    sender_id,
+                    signature,
+                } => {
+                    self.handle_quick_drop_cancel(session_id, sender_id, signature);
+                }
+                ControlFrame::QuickDropComplete {
+                    session_id,
+                    receiver_id,
+                    signature,
+                } => {
+                    self.handle_quick_drop_complete(session_id, receiver_id, signature);
                 }
             },
             NetInbound::Message {

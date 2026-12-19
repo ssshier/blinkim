@@ -580,7 +580,11 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func cancelPairingQr() 
     
+    func cancelQuickDrop(sessionId: Data) throws 
+    
     func cancelSelfUpgrade(deviceId: Data) throws 
+    
+    func clearQuickDropHistory() 
     
     func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool) throws 
     
@@ -591,6 +595,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func createGroup(title: String, memberIds: [Data]) throws  -> FfiConversationSummary
     
     func createPairingQr(addrOverride: String?, allowSelf: Bool) throws  -> String
+    
+    func defaultQuickDropDir()  -> String
     
     func deleteConversation(convId: Data) throws 
     
@@ -628,6 +634,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func listMessages(convId: Data, beforeHlc: UInt64?, limit: UInt32) throws  -> [FfiMessageView]
     
+    func listQuickDropSessions()  -> [FfiQuickDropSessionView]
+    
     func listTotpCodes(nowSecs: UInt64)  -> [FfiTotpCodeView]
     
     func localPort()  -> UInt16
@@ -644,6 +652,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func pushClipboard(convId: Data) throws  -> FfiMessageView
     
+    func quickDropReceivePolicy()  -> UInt8
+    
     func recallMessage(msgId: Data) throws 
     
     func removeDevice(deviceId: Data) throws 
@@ -657,6 +667,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func requestSelfUpgrade(deviceId: Data) throws 
     
     func requestSync(peerId: Data, convId: Data) throws 
+    
+    func respondQuickDrop(sessionId: Data, accept: Bool, saveDir: String?) throws  -> FfiQuickDropSessionView
     
     func respondSelfUpgrade(deviceId: Data, accept: Bool) throws 
     
@@ -672,6 +684,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func sendFile(convId: Data, filePath: String) throws  -> FfiMessageView
     
+    func sendQuickDrop(targetDeviceId: Data, paths: [String]) throws  -> FfiQuickDropSessionView
+    
     func sendText(convId: Data, text: String, replyTo: Data?, mentions: [Data]) throws  -> FfiMessageView
     
     func sendTyping(convId: Data, isTyping: Bool) throws 
@@ -681,6 +695,10 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func setConversationPinned(convId: Data, pinned: Bool) throws  -> FfiConversationSummary
     
     func setDeviceName(name: String?) throws  -> String
+    
+    func setQuickDropReceivePolicy(policy: UInt8) throws 
+    
+    func setQuickDropSaveDir(dir: String?) 
     
     func shutdown() 
     
@@ -826,9 +844,22 @@ open func cancelPairingQr() {try! rustCall() {
 }
 }
     
+open func cancelQuickDrop(sessionId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_quick_drop(self.uniffiClonePointer(),
+        FfiConverterData.lower(sessionId),$0
+    )
+}
+}
+    
 open func cancelSelfUpgrade(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
+    )
+}
+}
+    
+open func clearQuickDropHistory() {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(self.uniffiClonePointer(),$0
     )
 }
 }
@@ -872,6 +903,13 @@ open func createPairingQr(addrOverride: String?, allowSelf: Bool)throws  -> Stri
     uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(self.uniffiClonePointer(),
         FfiConverterOptionString.lower(addrOverride),
         FfiConverterBool.lower(allowSelf),$0
+    )
+})
+}
+    
+open func defaultQuickDropDir() -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_default_quick_drop_dir(self.uniffiClonePointer(),$0
     )
 })
 }
@@ -1019,6 +1057,13 @@ open func listMessages(convId: Data, beforeHlc: UInt64?, limit: UInt32)throws  -
 })
 }
     
+open func listQuickDropSessions() -> [FfiQuickDropSessionView] {
+    return try!  FfiConverterSequenceTypeFfiQuickDropSessionView.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_list_quick_drop_sessions(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
 open func listTotpCodes(nowSecs: UInt64) -> [FfiTotpCodeView] {
     return try!  FfiConverterSequenceTypeFfiTotpCodeView.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_totp_codes(self.uniffiClonePointer(),
@@ -1076,6 +1121,13 @@ open func pushClipboard(convId: Data)throws  -> FfiMessageView {
     return try  FfiConverterTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),$0
+    )
+})
+}
+    
+open func quickDropReceivePolicy() -> UInt8 {
+    return try!  FfiConverterUInt8.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(self.uniffiClonePointer(),$0
     )
 })
 }
@@ -1139,6 +1191,16 @@ open func requestSync(peerId: Data, convId: Data)throws  {try rustCallWithError(
 }
 }
     
+open func respondQuickDrop(sessionId: Data, accept: Bool, saveDir: String?)throws  -> FfiQuickDropSessionView {
+    return try  FfiConverterTypeFfiQuickDropSessionView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_respond_quick_drop(self.uniffiClonePointer(),
+        FfiConverterData.lower(sessionId),
+        FfiConverterBool.lower(accept),
+        FfiConverterOptionString.lower(saveDir),$0
+    )
+})
+}
+    
 open func respondSelfUpgrade(deviceId: Data, accept: Bool)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_respond_self_upgrade(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),
@@ -1196,6 +1258,15 @@ open func sendFile(convId: Data, filePath: String)throws  -> FfiMessageView {
 })
 }
     
+open func sendQuickDrop(targetDeviceId: Data, paths: [String])throws  -> FfiQuickDropSessionView {
+    return try  FfiConverterTypeFfiQuickDropSessionView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_send_quick_drop(self.uniffiClonePointer(),
+        FfiConverterData.lower(targetDeviceId),
+        FfiConverterSequenceString.lower(paths),$0
+    )
+})
+}
+    
 open func sendText(convId: Data, text: String, replyTo: Data?, mentions: [Data])throws  -> FfiMessageView {
     return try  FfiConverterTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_send_text(self.uniffiClonePointer(),
@@ -1237,6 +1308,20 @@ open func setDeviceName(name: String?)throws  -> String {
         FfiConverterOptionString.lower(name),$0
     )
 })
+}
+    
+open func setQuickDropReceivePolicy(policy: UInt8)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(self.uniffiClonePointer(),
+        FfiConverterUInt8.lower(policy),$0
+    )
+}
+}
+    
+open func setQuickDropSaveDir(dir: String?) {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(self.uniffiClonePointer(),
+        FfiConverterOptionString.lower(dir),$0
+    )
+}
 }
     
 open func shutdown() {try! rustCall() {
@@ -2307,6 +2392,274 @@ public func FfiConverterTypeFfiMessageView_lower(_ value: FfiMessageView) -> Rus
 }
 
 
+public struct FfiQuickDropFileMeta {
+    public var transferId: Data
+    public var relativePath: String
+    public var sizeBytes: UInt64
+    public var mimeType: String
+    public var totalChunks: UInt32
+    public var blake3Verified: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(transferId: Data, relativePath: String, sizeBytes: UInt64, mimeType: String, totalChunks: UInt32, blake3Verified: Bool) {
+        self.transferId = transferId
+        self.relativePath = relativePath
+        self.sizeBytes = sizeBytes
+        self.mimeType = mimeType
+        self.totalChunks = totalChunks
+        self.blake3Verified = blake3Verified
+    }
+}
+
+
+
+extension FfiQuickDropFileMeta: Equatable, Hashable {
+    public static func ==(lhs: FfiQuickDropFileMeta, rhs: FfiQuickDropFileMeta) -> Bool {
+        if lhs.transferId != rhs.transferId {
+            return false
+        }
+        if lhs.relativePath != rhs.relativePath {
+            return false
+        }
+        if lhs.sizeBytes != rhs.sizeBytes {
+            return false
+        }
+        if lhs.mimeType != rhs.mimeType {
+            return false
+        }
+        if lhs.totalChunks != rhs.totalChunks {
+            return false
+        }
+        if lhs.blake3Verified != rhs.blake3Verified {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(transferId)
+        hasher.combine(relativePath)
+        hasher.combine(sizeBytes)
+        hasher.combine(mimeType)
+        hasher.combine(totalChunks)
+        hasher.combine(blake3Verified)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiQuickDropFileMeta: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiQuickDropFileMeta {
+        return
+            try FfiQuickDropFileMeta(
+                transferId: FfiConverterData.read(from: &buf), 
+                relativePath: FfiConverterString.read(from: &buf), 
+                sizeBytes: FfiConverterUInt64.read(from: &buf), 
+                mimeType: FfiConverterString.read(from: &buf), 
+                totalChunks: FfiConverterUInt32.read(from: &buf), 
+                blake3Verified: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiQuickDropFileMeta, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.transferId, into: &buf)
+        FfiConverterString.write(value.relativePath, into: &buf)
+        FfiConverterUInt64.write(value.sizeBytes, into: &buf)
+        FfiConverterString.write(value.mimeType, into: &buf)
+        FfiConverterUInt32.write(value.totalChunks, into: &buf)
+        FfiConverterBool.write(value.blake3Verified, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropFileMeta_lift(_ buf: RustBuffer) throws -> FfiQuickDropFileMeta {
+    return try FfiConverterTypeFfiQuickDropFileMeta.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropFileMeta_lower(_ value: FfiQuickDropFileMeta) -> RustBuffer {
+    return FfiConverterTypeFfiQuickDropFileMeta.lower(value)
+}
+
+
+public struct FfiQuickDropSessionView {
+    public var sessionId: Data
+    public var peerId: Data
+    public var peerName: String
+    public var peerTrust: UInt8
+    public var direction: UInt8
+    public var status: UInt8
+    public var files: [FfiQuickDropFileMeta]
+    public var totalBytes: UInt64
+    public var transferredBytes: UInt64
+    public var completedFiles: UInt32
+    public var saveDir: String?
+    public var savedPaths: [String]
+    public var error: String?
+    public var createdAtMs: UInt64
+    public var updatedAtMs: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sessionId: Data, peerId: Data, peerName: String, peerTrust: UInt8, direction: UInt8, status: UInt8, files: [FfiQuickDropFileMeta], totalBytes: UInt64, transferredBytes: UInt64, completedFiles: UInt32, saveDir: String?, savedPaths: [String], error: String?, createdAtMs: UInt64, updatedAtMs: UInt64) {
+        self.sessionId = sessionId
+        self.peerId = peerId
+        self.peerName = peerName
+        self.peerTrust = peerTrust
+        self.direction = direction
+        self.status = status
+        self.files = files
+        self.totalBytes = totalBytes
+        self.transferredBytes = transferredBytes
+        self.completedFiles = completedFiles
+        self.saveDir = saveDir
+        self.savedPaths = savedPaths
+        self.error = error
+        self.createdAtMs = createdAtMs
+        self.updatedAtMs = updatedAtMs
+    }
+}
+
+
+
+extension FfiQuickDropSessionView: Equatable, Hashable {
+    public static func ==(lhs: FfiQuickDropSessionView, rhs: FfiQuickDropSessionView) -> Bool {
+        if lhs.sessionId != rhs.sessionId {
+            return false
+        }
+        if lhs.peerId != rhs.peerId {
+            return false
+        }
+        if lhs.peerName != rhs.peerName {
+            return false
+        }
+        if lhs.peerTrust != rhs.peerTrust {
+            return false
+        }
+        if lhs.direction != rhs.direction {
+            return false
+        }
+        if lhs.status != rhs.status {
+            return false
+        }
+        if lhs.files != rhs.files {
+            return false
+        }
+        if lhs.totalBytes != rhs.totalBytes {
+            return false
+        }
+        if lhs.transferredBytes != rhs.transferredBytes {
+            return false
+        }
+        if lhs.completedFiles != rhs.completedFiles {
+            return false
+        }
+        if lhs.saveDir != rhs.saveDir {
+            return false
+        }
+        if lhs.savedPaths != rhs.savedPaths {
+            return false
+        }
+        if lhs.error != rhs.error {
+            return false
+        }
+        if lhs.createdAtMs != rhs.createdAtMs {
+            return false
+        }
+        if lhs.updatedAtMs != rhs.updatedAtMs {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(sessionId)
+        hasher.combine(peerId)
+        hasher.combine(peerName)
+        hasher.combine(peerTrust)
+        hasher.combine(direction)
+        hasher.combine(status)
+        hasher.combine(files)
+        hasher.combine(totalBytes)
+        hasher.combine(transferredBytes)
+        hasher.combine(completedFiles)
+        hasher.combine(saveDir)
+        hasher.combine(savedPaths)
+        hasher.combine(error)
+        hasher.combine(createdAtMs)
+        hasher.combine(updatedAtMs)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiQuickDropSessionView: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiQuickDropSessionView {
+        return
+            try FfiQuickDropSessionView(
+                sessionId: FfiConverterData.read(from: &buf), 
+                peerId: FfiConverterData.read(from: &buf), 
+                peerName: FfiConverterString.read(from: &buf), 
+                peerTrust: FfiConverterUInt8.read(from: &buf), 
+                direction: FfiConverterUInt8.read(from: &buf), 
+                status: FfiConverterUInt8.read(from: &buf), 
+                files: FfiConverterSequenceTypeFfiQuickDropFileMeta.read(from: &buf), 
+                totalBytes: FfiConverterUInt64.read(from: &buf), 
+                transferredBytes: FfiConverterUInt64.read(from: &buf), 
+                completedFiles: FfiConverterUInt32.read(from: &buf), 
+                saveDir: FfiConverterOptionString.read(from: &buf), 
+                savedPaths: FfiConverterSequenceString.read(from: &buf), 
+                error: FfiConverterOptionString.read(from: &buf), 
+                createdAtMs: FfiConverterUInt64.read(from: &buf), 
+                updatedAtMs: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiQuickDropSessionView, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.sessionId, into: &buf)
+        FfiConverterData.write(value.peerId, into: &buf)
+        FfiConverterString.write(value.peerName, into: &buf)
+        FfiConverterUInt8.write(value.peerTrust, into: &buf)
+        FfiConverterUInt8.write(value.direction, into: &buf)
+        FfiConverterUInt8.write(value.status, into: &buf)
+        FfiConverterSequenceTypeFfiQuickDropFileMeta.write(value.files, into: &buf)
+        FfiConverterUInt64.write(value.totalBytes, into: &buf)
+        FfiConverterUInt64.write(value.transferredBytes, into: &buf)
+        FfiConverterUInt32.write(value.completedFiles, into: &buf)
+        FfiConverterOptionString.write(value.saveDir, into: &buf)
+        FfiConverterSequenceString.write(value.savedPaths, into: &buf)
+        FfiConverterOptionString.write(value.error, into: &buf)
+        FfiConverterUInt64.write(value.createdAtMs, into: &buf)
+        FfiConverterUInt64.write(value.updatedAtMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropSessionView_lift(_ buf: RustBuffer) throws -> FfiQuickDropSessionView {
+    return try FfiConverterTypeFfiQuickDropSessionView.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropSessionView_lower(_ value: FfiQuickDropSessionView) -> RustBuffer {
+    return FfiConverterTypeFfiQuickDropSessionView.lower(value)
+}
+
+
 public struct FfiSearchHit {
     public var msgId: Data
     public var convId: Data
@@ -2904,6 +3257,10 @@ public enum FfiBlinkEvent {
     )
     case selfClusterMemberRevoked(deviceId: Data, deviceName: String, viaDeviceId: Data, viaDeviceName: String
     )
+    case quickDropOffered(session: FfiQuickDropSessionView
+    )
+    case quickDropUpdated(session: FfiQuickDropSessionView
+    )
 }
 
 
@@ -2968,6 +3325,12 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         )
         
         case 18: return .selfClusterMemberRevoked(deviceId: try FfiConverterData.read(from: &buf), deviceName: try FfiConverterString.read(from: &buf), viaDeviceId: try FfiConverterData.read(from: &buf), viaDeviceName: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 19: return .quickDropOffered(session: try FfiConverterTypeFfiQuickDropSessionView.read(from: &buf)
+        )
+        
+        case 20: return .quickDropUpdated(session: try FfiConverterTypeFfiQuickDropSessionView.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -3084,6 +3447,16 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
             FfiConverterString.write(deviceName, into: &buf)
             FfiConverterData.write(viaDeviceId, into: &buf)
             FfiConverterString.write(viaDeviceName, into: &buf)
+            
+        
+        case let .quickDropOffered(session):
+            writeInt(&buf, Int32(19))
+            FfiConverterTypeFfiQuickDropSessionView.write(session, into: &buf)
+            
+        
+        case let .quickDropUpdated(session):
+            writeInt(&buf, Int32(20))
+            FfiConverterTypeFfiQuickDropSessionView.write(session, into: &buf)
             
         }
     }
@@ -3689,6 +4062,56 @@ fileprivate struct FfiConverterSequenceTypeFfiMessageView: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFfiQuickDropFileMeta: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiQuickDropFileMeta]
+
+    public static func write(_ value: [FfiQuickDropFileMeta], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiQuickDropFileMeta.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiQuickDropFileMeta] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiQuickDropFileMeta]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiQuickDropFileMeta.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFfiQuickDropSessionView: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiQuickDropSessionView]
+
+    public static func write(_ value: [FfiQuickDropSessionView], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiQuickDropSessionView.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiQuickDropSessionView] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiQuickDropSessionView]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiQuickDropSessionView.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFfiSearchHit: FfiConverterRustBuffer {
     typealias SwiftType = [FfiSearchHit]
 
@@ -3775,7 +4198,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr() != 32501) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_quick_drop() != 31225) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade() != 6199) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history() != 59226) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing() != 33908) {
@@ -3791,6 +4220,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr() != 26130) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_default_quick_drop_dir() != 63015) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation() != 33305) {
@@ -3847,6 +4279,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_list_messages() != 60727) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_list_quick_drop_sessions() != 30081) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_list_totp_codes() != 61528) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3871,6 +4306,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard() != 57702) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 8623) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message() != 15526) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3890,6 +4328,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync() != 44089) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_quick_drop() != 18101) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_self_upgrade() != 4751) {
@@ -3913,6 +4354,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_send_file() != 7717) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_send_quick_drop() != 49114) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text() != 21073) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3926,6 +4370,12 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name() != 48803) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy() != 37115) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir() != 44041) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown() != 48477) {

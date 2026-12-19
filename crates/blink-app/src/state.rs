@@ -29,6 +29,7 @@ pub enum NavView {
     Chat,
     Devices,
     Clipboard,
+    QuickDrop,
     Totp,
     Settings,
 }
@@ -292,6 +293,10 @@ pub struct BlinkApp {
     pub(crate) totp_backup_passphrase_confirm: String,
     pub(crate) totp_backup_include_identity: bool,
     pub(crate) totp_backup_uri_input: String,
+    pub(crate) quick_drop_target: Option<DeviceId>,
+    pub(crate) quick_drop_sessions: Vec<blink_core::QuickDropSessionView>,
+    pub(crate) quick_drop_result_tx: std_mpsc::Sender<Result<(), String>>,
+    pub(crate) quick_drop_result_rx: std_mpsc::Receiver<Result<(), String>>,
     #[cfg(test)]
     pub(crate) last_chat_scroll: Option<cpui::ScrollMetrics>,
 }
@@ -332,6 +337,7 @@ impl BlinkApp {
             .unwrap_or_default();
         let (image_decode_tx, image_decode_rx) = std_mpsc::channel();
         let (send_result_tx, send_result_rx) = std_mpsc::channel();
+        let (quick_drop_result_tx, quick_drop_result_rx) = std_mpsc::channel();
         let mut app = Self {
             device_name_input: client.device_name(),
             client,
@@ -431,12 +437,17 @@ impl BlinkApp {
             totp_backup_passphrase_confirm: String::new(),
             totp_backup_include_identity: false,
             totp_backup_uri_input: String::new(),
+            quick_drop_target: None,
+            quick_drop_sessions: Vec::new(),
+            quick_drop_result_tx,
+            quick_drop_result_rx,
             #[cfg(test)]
             last_chat_scroll: None,
         };
         // Conversations were already loaded above; skip duplicating the initial query.
         app.refresh_scoped(false, true, true, true, true);
         app.refresh_totp();
+        app.refresh_quick_drop();
         Ok(app)
     }
 
@@ -786,6 +797,16 @@ impl BlinkApp {
                                 }
                             }
                         }
+                        BlinkEvent::QuickDropOffered(session) => {
+                            self.refresh_quick_drop();
+                            self.toast_msg = Some(self.i18n.t_vars(
+                                "qd-received-toast",
+                                &[("name", session.peer_name.as_str())],
+                            ));
+                        }
+                        BlinkEvent::QuickDropUpdated(_) => {
+                            self.refresh_quick_drop();
+                        }
                     }
                 }
                 Err(TryRecvError::Lagged(_)) => {
@@ -796,6 +817,7 @@ impl BlinkApp {
                     need_blobs = true;
                     need_clipboard = true;
                     self.refresh_totp();
+                    self.refresh_quick_drop();
                 }
                 Err(TryRecvError::Empty | TryRecvError::Closed) => break,
             }
@@ -827,12 +849,56 @@ impl BlinkApp {
     pub fn refresh(&mut self) {
         self.refresh_scoped(true, true, true, true, true);
         self.refresh_totp();
+        self.refresh_quick_drop();
     }
 
     pub(crate) fn refresh_totp(&mut self) {
         let now_sec = current_wall_ms() / 1000;
         self.totp_codes = self.client.list_totp_codes(now_sec);
         self.totp_last_tick_sec = now_sec;
+    }
+
+    pub(crate) fn refresh_quick_drop(&mut self) {
+        self.quick_drop_sessions = self.client.list_quick_drop_sessions();
+    }
+
+    pub(crate) fn resolve_quick_drop_target(&mut self, self_id: DeviceId) -> Option<DeviceId> {
+        let peers = crate::views::quick_drop::sorted_online_quick_drop_peers(
+            &self.discovered_devices,
+            self_id,
+        );
+        if let Some(sel) = self.quick_drop_target {
+            if peers.iter().any(|d| d.device_id == sel) {
+                return Some(sel);
+            }
+        }
+        let first = peers.first().map(|d| d.device_id);
+        self.quick_drop_target = first;
+        first
+    }
+
+    pub(crate) fn spawn_send_quick_drop(&mut self, target: DeviceId, paths: Vec<PathBuf>) {
+        if paths.is_empty() {
+            return;
+        }
+        let path_strings: Vec<String> = paths
+            .into_iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        let client = self.client.clone();
+        let tx = self.quick_drop_result_tx.clone();
+        let waker = self.ui_waker.clone();
+        self.toast_msg = Some(self.i18n.t("qd-sent-toast"));
+        std::thread::spawn(move || {
+            let res = client
+                .send_quick_drop(target, path_strings)
+                .map(|_| ())
+                .map_err(|e| e.to_string());
+            let _ = tx.send(res);
+            if let Some(w) = waker {
+                w.wake();
+            }
+        });
     }
 
     fn refresh_scoped(

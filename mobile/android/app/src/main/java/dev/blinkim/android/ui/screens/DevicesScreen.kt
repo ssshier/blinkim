@@ -583,7 +583,15 @@ private fun OutgoingPairingGlassCard(
             )
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onJoinSelf, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = onJoinSelf,
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, palette.purple.copy(alpha = 0.28f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = palette.purple.copy(alpha = 0.06f),
+                contentColor = palette.purple,
+            ),
+        ) {
             Text(strings.actionJoinSelf, color = palette.purple)
         }
     }
@@ -663,6 +671,16 @@ private fun IncomingPairingGlassCard(
                 onClick = { onConfirm(pinInput, true) },
                 enabled = pinInput.length == 6,
                 shape = CircleShape,
+                border = BorderStroke(
+                    1.dp,
+                    if (pinInput.length == 6) palette.purple.copy(alpha = 0.28f) else palette.outlineVariant,
+                ),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.purple.copy(alpha = 0.06f),
+                    contentColor = palette.purple,
+                    disabledContainerColor = palette.surfaceLow,
+                    disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.45f),
+                ),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(strings.actionJoinSelf, maxLines = 1, fontSize = 12.5.sp, color = palette.purple)
@@ -924,6 +942,11 @@ private fun DeviceGlassCard(
             OutlinedButton(
                 onClick = onOpenDirectChat,
                 shape = CircleShape,
+                border = BorderStroke(1.dp, palette.outlineVariant),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.surfaceLow,
+                    contentColor = palette.primary,
+                ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Icon(
@@ -939,6 +962,11 @@ private fun DeviceGlassCard(
                 0 -> OutlinedButton(
                     onClick = onStartPairing,
                     shape = CircleShape,
+                    border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.24f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = palette.primary.copy(alpha = 0.06f),
+                        contentColor = palette.primary,
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Icon(
@@ -959,7 +987,7 @@ private fun DeviceGlassCard(
                         shape = CircleShape,
                         border = BorderStroke(
                             1.dp,
-                            if (canUpgrade) palette.purple.copy(alpha = 0.48f) else palette.outlineVariant,
+                            if (canUpgrade) palette.purple.copy(alpha = 0.28f) else palette.outlineVariant,
                         ),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = palette.purple,

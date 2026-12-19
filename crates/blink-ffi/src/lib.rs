@@ -3,7 +3,8 @@
 
 use blink_core::{
     AppLifecycleState, BlinkEvent, BlobGcReport, BlobStorageStats, ConversationId, DeviceId,
-    HlcTimestamp, MessageId, TotpAlgorithm, TotpCodeView, TotpImportReport, TotpParsedPreview,
+    HlcTimestamp, MessageId, QuickDropFileMeta, QuickDropReceivePolicy, QuickDropSessionView,
+    TotpAlgorithm, TotpCodeView, TotpImportReport, TotpParsedPreview,
 };
 use blink_sdk::{BlinkClient, BlinkConfig, BlinkEventListener, PlatformAdapters};
 use std::path::PathBuf;
@@ -223,6 +224,81 @@ fn parse_totp_id(bytes: &[u8]) -> Result<[u8; 16], FfiBlinkError> {
     })
 }
 
+fn parse_quick_drop_session_id(bytes: &[u8]) -> Result<[u8; 16], FfiBlinkError> {
+    bytes.try_into().map_err(|_| FfiBlinkError::Failure {
+        reason: "invalid Quick Drop session id length".to_string(),
+    })
+}
+
+fn parse_quick_drop_policy(value: u8) -> Result<QuickDropReceivePolicy, FfiBlinkError> {
+    match value {
+        0..=2 => Ok(QuickDropReceivePolicy::from_u8(value)),
+        _ => Err(FfiBlinkError::Failure {
+            reason: format!("invalid Quick Drop receive policy: {value}"),
+        }),
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiQuickDropFileMeta {
+    pub transfer_id: Vec<u8>,
+    pub relative_path: String,
+    pub size_bytes: u64,
+    pub mime_type: String,
+    pub total_chunks: u32,
+    pub blake3_verified: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiQuickDropSessionView {
+    pub session_id: Vec<u8>,
+    pub peer_id: Vec<u8>,
+    pub peer_name: String,
+    pub peer_trust: u8,
+    pub direction: u8,
+    pub status: u8,
+    pub files: Vec<FfiQuickDropFileMeta>,
+    pub total_bytes: u64,
+    pub transferred_bytes: u64,
+    pub completed_files: u32,
+    pub save_dir: Option<String>,
+    pub saved_paths: Vec<String>,
+    pub error: Option<String>,
+    pub created_at_ms: u64,
+    pub updated_at_ms: u64,
+}
+
+fn map_quick_drop_file(f: &QuickDropFileMeta) -> FfiQuickDropFileMeta {
+    FfiQuickDropFileMeta {
+        transfer_id: f.transfer_id.to_vec(),
+        relative_path: f.relative_path.clone(),
+        size_bytes: f.size_bytes,
+        mime_type: f.mime_type.clone(),
+        total_chunks: f.total_chunks,
+        blake3_verified: f.blake3_verified,
+    }
+}
+
+fn map_quick_drop_session(s: &QuickDropSessionView) -> FfiQuickDropSessionView {
+    FfiQuickDropSessionView {
+        session_id: s.session_id.to_vec(),
+        peer_id: s.peer_id.as_bytes().to_vec(),
+        peer_name: s.peer_name.clone(),
+        peer_trust: s.peer_trust as u8,
+        direction: s.direction as u8,
+        status: s.status as u8,
+        files: s.files.iter().map(map_quick_drop_file).collect(),
+        total_bytes: s.total_bytes,
+        transferred_bytes: s.transferred_bytes,
+        completed_files: s.completed_files,
+        save_dir: s.save_dir.clone(),
+        saved_paths: s.saved_paths.clone(),
+        error: s.error.clone(),
+        created_at_ms: s.created_at_ms,
+        updated_at_ms: s.updated_at_ms,
+    }
+}
+
 #[derive(Clone, Debug, uniffi::Enum)]
 pub enum FfiBlinkEvent {
     DeviceOffline {
@@ -295,6 +371,12 @@ pub enum FfiBlinkEvent {
         device_name: String,
         via_device_id: Vec<u8>,
         via_device_name: String,
+    },
+    QuickDropOffered {
+        session: FfiQuickDropSessionView,
+    },
+    QuickDropUpdated {
+        session: FfiQuickDropSessionView,
     },
 }
 
@@ -658,6 +740,12 @@ impl BlinkEventListener for ListenerBridge {
                 device_name,
                 via_device_id: via_device_id.as_bytes().to_vec(),
                 via_device_name,
+            },
+            BlinkEvent::QuickDropOffered(session) => FfiBlinkEvent::QuickDropOffered {
+                session: map_quick_drop_session(&session),
+            },
+            BlinkEvent::QuickDropUpdated(session) => FfiBlinkEvent::QuickDropUpdated {
+                session: map_quick_drop_session(&session),
             },
             BlinkEvent::DeviceRemoved(_)
             | BlinkEvent::ConversationDeleted(_) => return,
@@ -1259,6 +1347,67 @@ impl FfiBlinkClient {
     ) -> Result<Vec<u8>, FfiBlinkError> {
         let device_id = self.inner.connect_and_pair_via_uri(&uri, mark_as_self)?;
         Ok(device_id.as_bytes().to_vec())
+    }
+
+    pub fn send_quick_drop(
+        &self,
+        target_device_id: Vec<u8>,
+        paths: Vec<String>,
+    ) -> Result<FfiQuickDropSessionView, FfiBlinkError> {
+        let peer = DeviceId::from_slice(&target_device_id)?;
+        let session = self.inner.send_quick_drop(peer, paths)?;
+        Ok(map_quick_drop_session(&session))
+    }
+
+    pub fn respond_quick_drop(
+        &self,
+        session_id: Vec<u8>,
+        accept: bool,
+        save_dir: Option<String>,
+    ) -> Result<FfiQuickDropSessionView, FfiBlinkError> {
+        let sid = parse_quick_drop_session_id(&session_id)?;
+        let session = self
+            .inner
+            .respond_quick_drop(sid, accept, save_dir.map(PathBuf::from))?;
+        Ok(map_quick_drop_session(&session))
+    }
+
+    pub fn cancel_quick_drop(&self, session_id: Vec<u8>) -> Result<(), FfiBlinkError> {
+        let sid = parse_quick_drop_session_id(&session_id)?;
+        Ok(self.inner.cancel_quick_drop(sid)?)
+    }
+
+    pub fn list_quick_drop_sessions(&self) -> Vec<FfiQuickDropSessionView> {
+        self.inner
+            .list_quick_drop_sessions()
+            .iter()
+            .map(map_quick_drop_session)
+            .collect()
+    }
+
+    pub fn clear_quick_drop_history(&self) {
+        self.inner.clear_quick_drop_history();
+    }
+
+    pub fn quick_drop_receive_policy(&self) -> u8 {
+        self.inner.quick_drop_receive_policy() as u8
+    }
+
+    pub fn set_quick_drop_receive_policy(&self, policy: u8) -> Result<(), FfiBlinkError> {
+        self.inner
+            .set_quick_drop_receive_policy(parse_quick_drop_policy(policy)?);
+        Ok(())
+    }
+
+    pub fn default_quick_drop_dir(&self) -> String {
+        self.inner
+            .default_quick_drop_dir()
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    pub fn set_quick_drop_save_dir(&self, dir: Option<String>) {
+        self.inner.set_quick_drop_save_dir(dir.map(PathBuf::from));
     }
 
     pub fn subscribe_events(&self, listener: Box<dyn FfiBlinkEventListener>) {

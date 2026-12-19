@@ -39,6 +39,12 @@ const AEAD_TAG_LEN: usize = 16;
 const SEND_PIPELINE_DEPTH: usize = 4;
 const CANCEL_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct QuickDropDownloadMeta {
+    pub(crate) session_id: [u8; 16],
+    pub(crate) verify_blake3: bool,
+}
+
 pub(crate) struct ActiveDownload {
     pub(crate) dest_path: PathBuf,
     pub(crate) part_path: PathBuf,
@@ -46,6 +52,7 @@ pub(crate) struct ActiveDownload {
     pub(crate) file_key: [u8; 32],
     pub(crate) cipher: Arc<FileChunkCipher>,
     pub(crate) is_managed: bool,
+    pub(crate) quick_drop: Option<QuickDropDownloadMeta>,
     pub(crate) file_name: String,
     pub(crate) mime_type: String,
     pub(crate) size_bytes: u64,
@@ -285,10 +292,12 @@ struct VerifyJob {
     dest_path: PathBuf,
     file_name: String,
     mime_type: String,
+    expected_size: Option<u64>,
     total_chunks: u32,
     sender_id: DeviceId,
     auto_write_clipboard: bool,
     is_managed: bool,
+    quick_drop: Option<QuickDropDownloadMeta>,
 }
 
 impl BlinkClient {
@@ -409,6 +418,7 @@ impl BlinkClient {
                         file_key,
                         cipher: Arc::new(FileChunkCipher::new(file_key, blake3_hash)),
                         is_managed: false,
+                        quick_drop: None,
                         file_name: file_name.clone(),
                         mime_type: mime_type.clone(),
                         size_bytes,
@@ -538,6 +548,7 @@ impl BlinkClient {
                         file_key,
                         cipher: Arc::new(FileChunkCipher::new(file_key, blake3_hash)),
                         is_managed: true,
+                        quick_drop: None,
                         file_name: file_name.clone(),
                         mime_type: "image/png".into(),
                         size_bytes: 0,
@@ -583,6 +594,85 @@ impl BlinkClient {
         Ok(dest_path)
     }
 
+    /// Start a Quick Drop file download using the shared chunked QUIC engine without touching
+    /// `blobs/` or SQLite `blobs` / `messages` tables.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn start_quick_drop_file_download(
+        &self,
+        session_id: [u8; 16],
+        peer_id: DeviceId,
+        transfer_id: [u8; 32],
+        dest_path: PathBuf,
+        file_name: String,
+        mime_type: String,
+        size_bytes: u64,
+        total_chunks: u32,
+        file_key: [u8; 32],
+        verify_blake3: bool,
+    ) -> BlinkResult<()> {
+        let expected_chunks = u32::try_from(size_bytes.div_ceil(DEFAULT_CHUNK_SIZE as u64).max(1))
+            .map_err(|_| BlinkError::InvalidArgument("file too large".into()))?;
+        if total_chunks != expected_chunks {
+            return Err(BlinkError::InvalidArgument(format!(
+                "invalid quick drop chunk count: expected {expected_chunks}, got {total_chunks}"
+            )));
+        }
+        if self.net.peer_addr(peer_id).is_none() {
+            return Err(BlinkError::Network("peer address unknown".into()));
+        }
+        let part_path = part_path_for(&dest_path);
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(&part_path)
+            .map_err(|e| BlinkError::Storage(format!("open quick drop part file failed: {e}")))?;
+        file.set_len(size_bytes)
+            .map_err(|e| BlinkError::Storage(format!("allocate quick drop part file failed: {e}")))?;
+
+        let now = Instant::now();
+        let notify = Arc::new(Notify::new());
+        {
+            let mut downloads = self.active_downloads.lock();
+            downloads.insert(
+                transfer_id,
+                ActiveDownload {
+                    dest_path,
+                    part_path,
+                    part_file: Some(Arc::new(file)),
+                    file_key,
+                    cipher: Arc::new(FileChunkCipher::new(file_key, transfer_id)),
+                    is_managed: false,
+                    quick_drop: Some(QuickDropDownloadMeta {
+                        session_id,
+                        verify_blake3,
+                    }),
+                    file_name,
+                    mime_type,
+                    size_bytes,
+                    expected_size: Some(size_bytes),
+                    total_chunks,
+                    known_total: true,
+                    received_bitmap: vec![0u8; bitmap_byte_len(total_chunks)],
+                    received_count: 0,
+                    in_flight: HashMap::new(),
+                    next_scan_idx: 0,
+                    notify: notify.clone(),
+                    scheduler_running: true,
+                    verifying: false,
+                    sender_id: peer_id,
+                    auto_write_clipboard: false,
+                    last_progress_emit: None,
+                    last_bitmap_persist: now,
+                    last_progress_at: now,
+                },
+            );
+        }
+        self.spawn_download_scheduler(transfer_id, notify);
+        Ok(())
+    }
+
     /// Cancel an active blob download. When `keep_partial` is `true`, the `.blinkpart` file and
     /// received-chunk bitmap are preserved for later resume; otherwise both are discarded.
     /// Returns `true` if an in-flight download was found and cancelled.
@@ -592,7 +682,9 @@ impl BlinkClient {
             // Release file handle before unlinking so Windows does not reject deletion.
             dl.part_file = None;
             dl.notify.notify_one();
-            if keep_partial {
+            if dl.quick_drop.is_some() {
+                let _ = std::fs::remove_file(&dl.part_path);
+            } else if keep_partial {
                 if dl.known_total && dl.received_count > 0 && dl.received_count < dl.total_chunks {
                     let _ = self
                         .store
@@ -798,6 +890,7 @@ impl BlinkClient {
                 let mut peer_id_opt = None;
                 let mut file_key = [0u8; 32];
                 let mut timed_out_bitmap: Option<(Vec<u8>, u32, u32)> = None;
+                let mut timed_out_quick_drop: Option<(QuickDropDownloadMeta, PathBuf)> = None;
                 let mut done = false;
                 {
                     let mut downloads = c.active_downloads.lock();
@@ -808,7 +901,10 @@ impl BlinkClient {
                         dl.scheduler_running = false;
                         done = true;
                     } else if now.duration_since(dl.last_progress_at) >= DOWNLOAD_IDLE_TIMEOUT {
-                        if dl.known_total {
+                        if let Some(qd) = dl.quick_drop {
+                            dl.part_file = None;
+                            timed_out_quick_drop = Some((qd, dl.part_path.clone()));
+                        } else if dl.known_total {
                             timed_out_bitmap = Some((
                                 dl.received_bitmap.clone(),
                                 dl.received_count,
@@ -870,6 +966,11 @@ impl BlinkClient {
                             done = true;
                         }
                     }
+                }
+                if let Some((qd, part_path)) = timed_out_quick_drop {
+                    let _ = std::fs::remove_file(&part_path);
+                    c.on_quick_drop_file_finished(qd.session_id, blake3_hash, false);
+                    break;
                 }
                 if let Some((bitmap, received_count, total_chunks)) = timed_out_bitmap {
                     if received_count > 0 && received_count < total_chunks {
@@ -968,21 +1069,27 @@ impl BlinkClient {
                 return;
             }
         }
-        let known_peer = self.discovered.read().contains_key(&requester_id)
-            || self.store.get_device(requester_id).ok().flatten().is_some();
-        if !known_peer {
+        let (quick_drop_sid, local_path, size_bytes, total_chunks) = if let Some((sid, path, sz, tc)) =
+            self.find_quick_drop_send_source(requester_id, &blake3_hash, &file_key)
+        {
+            (Some(sid), path, sz, tc)
+        } else {
+            let known_peer = self.discovered.read().contains_key(&requester_id)
+                || self.store.get_device(requester_id).ok().flatten().is_some();
+            if !known_peer {
+                return;
+            }
+            let Some(blob) = self.store.find_blob(&blake3_hash).ok().flatten() else {
+                return;
+            };
+            let Some(lp) = blob.local_path else {
+                return;
+            };
+            (None, lp, blob.size_bytes, blob.total_chunks)
+        };
+        if total_chunks == 0 {
             return;
         }
-        let Some(blob) = self.store.find_blob(&blake3_hash).ok().flatten() else {
-            return;
-        };
-        if blob.total_chunks == 0 {
-            return;
-        }
-        let Some(local_path) = blob.local_path else {
-            return;
-        };
-        let total_chunks = blob.total_chunks;
         chunk_indices.truncate(MAX_REQUEST_CHUNKS_PER_FRAME);
         chunk_indices.retain(|&idx| idx < total_chunks);
         if chunk_indices.is_empty() {
@@ -1003,7 +1110,7 @@ impl BlinkClient {
                 .metadata()
                 .ok()
                 .map(|m| m.len())
-                .unwrap_or(blob.size_bytes);
+                .unwrap_or(size_bytes);
             for chunk_index in chunk_indices {
                 if client.shutdown_flag.load(Ordering::Relaxed)
                     || client.is_send_cancelled(requester_id, blake3_hash, started_at)
@@ -1038,6 +1145,7 @@ impl BlinkClient {
             {
                 break;
             }
+            let plain_len = ciphertext.len().saturating_sub(AEAD_TAG_LEN) as u64;
             if self
                 .net
                 .send_raw_chunk(
@@ -1052,6 +1160,9 @@ impl BlinkClient {
                 .is_err()
             {
                 break;
+            }
+            if let Some(sid) = quick_drop_sid {
+                self.on_quick_drop_chunk_sent(sid, blake3_hash, chunk_index, plain_len);
             }
         }
         drop(rx);
@@ -1133,27 +1244,29 @@ impl BlinkClient {
                     (dl.cipher.clone(), part_file, dl.expected_size)
                 };
 
-                let Ok(true) = tokio::task::spawn_blocking(move || {
+                let Ok(Some(plain_len)) = tokio::task::spawn_blocking(move || {
                     if cipher
                         .decrypt_chunk_in_place(chunk_index, &nonce, &mut ciphertext)
                         .is_err()
                     {
-                        return false;
+                        return None;
                     }
                     if ciphertext.len() > DEFAULT_CHUNK_SIZE {
-                        return false;
+                        return None;
                     }
                     let Some(offset) =
                         (chunk_index as u64).checked_mul(DEFAULT_CHUNK_SIZE as u64)
                     else {
-                        return false;
+                        return None;
                     };
                     if let Some(max_size) = expected_size {
                         if offset.saturating_add(ciphertext.len() as u64) > max_size {
-                            return false;
+                            return None;
                         }
                     }
-                    write_chunk_at(&part_file, offset, &ciphertext).is_ok()
+                    write_chunk_at(&part_file, offset, &ciphertext)
+                        .ok()
+                        .map(|()| ciphertext.len() as u64)
                 })
                 .await
                 else {
@@ -1162,6 +1275,7 @@ impl BlinkClient {
 
                 let mut progress_record: Option<(BlobRecord, bool)> = None;
                 let mut bitmap_to_persist: Option<Vec<u8>> = None;
+                let mut quick_drop_progress: Option<([u8; 16], u64)> = None;
                 let mut verify_job: Option<VerifyJob> = None;
                 let notify = {
                     let mut downloads = self.active_downloads.lock();
@@ -1201,41 +1315,52 @@ impl BlinkClient {
                             dest_path: dl.dest_path.clone(),
                             file_name: dl.file_name.clone(),
                             mime_type: dl.mime_type.clone(),
+                            expected_size: dl.expected_size,
                             total_chunks: dl.total_chunks,
                             sender_id: dl.sender_id,
                             auto_write_clipboard: dl.auto_write_clipboard,
                             is_managed: dl.is_managed,
+                            quick_drop: dl.quick_drop,
                         });
                     } else if inserted {
-                        let should_emit = dl
-                            .last_progress_emit
-                            .is_none_or(|t| t.elapsed() >= TRANSFER_PROGRESS_MIN_INTERVAL);
-                        if should_emit {
-                            dl.last_progress_emit = Some(Instant::now());
-                            progress_record = Some((
-                                BlobRecord {
-                                    blake3_hash,
-                                    file_name: dl.file_name.clone(),
-                                    size_bytes: dl.size_bytes,
-                                    mime_type: dl.mime_type.clone(),
-                                    local_path: Some(dl.dest_path.to_string_lossy().to_string()),
-                                    received_chunks: dl.received_count,
-                                    total_chunks: dl.total_chunks,
-                                },
-                                dl.is_managed,
-                            ));
-                        }
-                        if dl.known_total
-                            && dl.last_bitmap_persist.elapsed() >= BITMAP_PERSIST_INTERVAL
-                        {
-                            dl.last_bitmap_persist = Instant::now();
-                            bitmap_to_persist = Some(dl.received_bitmap.clone());
+                        if let Some(qd) = dl.quick_drop {
+                            quick_drop_progress = Some((qd.session_id, plain_len));
+                        } else {
+                            let should_emit = dl
+                                .last_progress_emit
+                                .is_none_or(|t| t.elapsed() >= TRANSFER_PROGRESS_MIN_INTERVAL);
+                            if should_emit {
+                                dl.last_progress_emit = Some(Instant::now());
+                                progress_record = Some((
+                                    BlobRecord {
+                                        blake3_hash,
+                                        file_name: dl.file_name.clone(),
+                                        size_bytes: dl.size_bytes,
+                                        mime_type: dl.mime_type.clone(),
+                                        local_path: Some(
+                                            dl.dest_path.to_string_lossy().to_string(),
+                                        ),
+                                        received_chunks: dl.received_count,
+                                        total_chunks: dl.total_chunks,
+                                    },
+                                    dl.is_managed,
+                                ));
+                            }
+                            if dl.known_total
+                                && dl.last_bitmap_persist.elapsed() >= BITMAP_PERSIST_INTERVAL
+                            {
+                                dl.last_bitmap_persist = Instant::now();
+                                bitmap_to_persist = Some(dl.received_bitmap.clone());
+                            }
                         }
                     }
                     dl.notify.clone()
                 };
                 notify.notify_one();
 
+                if let Some((sid, bytes_delta)) = quick_drop_progress {
+                    self.on_quick_drop_download_progress(sid, blake3_hash, bytes_delta);
+                }
                 if let Some((rec, is_managed)) = progress_record {
                     let received_chunks = rec.received_chunks;
                     let total = rec.total_chunks;
@@ -1252,15 +1377,27 @@ impl BlinkClient {
                 if let Some(job) = verify_job {
                     let part_for_io = job.part_path.clone();
                     let dest_for_io = job.dest_path.clone();
+                    let verify_blake3 = job.quick_drop.map_or(true, |qd| qd.verify_blake3);
+                    let expected_size = job.expected_size;
                     let finalized = tokio::task::spawn_blocking(move || {
-                        let (actual_hash, actual_size, _) = {
-                            let file = File::open(&part_for_io).ok()?;
-                            hash_stream(file, DEFAULT_CHUNK_SIZE).ok()?
+                        let actual_size = if verify_blake3 {
+                            let (actual_hash, sz, _) = {
+                                let file = File::open(&part_for_io).ok()?;
+                                hash_stream(file, DEFAULT_CHUNK_SIZE).ok()?
+                            };
+                            if actual_hash != blake3_hash {
+                                let _ = std::fs::remove_file(&part_for_io);
+                                return None;
+                            }
+                            sz
+                        } else {
+                            let sz = std::fs::metadata(&part_for_io).ok()?.len();
+                            if expected_size.is_some_and(|exp| sz != exp) {
+                                let _ = std::fs::remove_file(&part_for_io);
+                                return None;
+                            }
+                            sz
                         };
-                        if actual_hash != blake3_hash {
-                            let _ = std::fs::remove_file(&part_for_io);
-                            return None;
-                        }
                         if rename_replacing(&part_for_io, &dest_for_io).is_err() {
                             let _ = std::fs::remove_file(&part_for_io);
                             return None;
@@ -1279,7 +1416,13 @@ impl BlinkClient {
                         return;
                     }
 
-                    if let Some(actual_size) = finalized {
+                    if let Some(qd) = job.quick_drop {
+                        self.on_quick_drop_file_finished(
+                            qd.session_id,
+                            blake3_hash,
+                            finalized.is_some(),
+                        );
+                    } else if let Some(actual_size) = finalized {
                         let _ = self.store.upsert_blob_with_managed(
                             &BlobRecord {
                                 blake3_hash,
