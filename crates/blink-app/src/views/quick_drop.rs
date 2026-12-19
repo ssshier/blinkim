@@ -2,7 +2,7 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{format_bytes, BlinkApp, UiActions};
-use crate::theme::DshPalette;
+use crate::theme::{tonal_pill_button, DshPalette};
 use blink_core::{
     DeviceId, DeviceInfo, PlatformOs, QuickDropDirection, QuickDropReceivePolicy,
     QuickDropSessionView, QuickDropStatus, TrustLevel,
@@ -343,7 +343,14 @@ impl BlinkApp {
                                 .font_semibold()
                                 .text_color(pal.on_surface_variant);
                             ui.spacer();
-                            if ui.button(&qd_open_save_dir).small().outline().clicked() {
+                            if tonal_pill_button(
+                                ui,
+                                &qd_open_save_dir,
+                                None,
+                                pal,
+                                Some(pal.primary),
+                                false,
+                            ) {
                                 act.open_path = Some(save_dir.clone());
                             }
                         });

@@ -2,7 +2,10 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{fit_image_size, parse_totp_batch_uris, BlinkApp, UiActions};
-use crate::theme::DshPalette;
+use crate::theme::{
+    check_circle, destructive_pill_button, primary_pill_button, segmented_option,
+    tonal_pill_button, DshPalette,
+};
 use blink_core::{ConversationType, DeviceId};
 use cpui::{FileDialog, FileDialogOutcome, Shortcut, Ui};
 
@@ -51,47 +54,36 @@ impl BlinkApp {
                                     .text_size(11)
                                     .text_color(pal.on_surface_variant);
                             } else {
-                                ui.column().w_fill().gap(4).children(|ui| {
+                                let dark = pal.is_dark();
+                                ui.column().w_fill().gap(6).children(|ui| {
                                     for dev in &self.discovered_devices {
                                         let picked =
                                             self.new_group_selected.contains(&dev.device_id);
                                         let row_bg = if picked {
-                                            pal.primary_container
+                                            pal.tint_soft(dark)
                                         } else {
-                                            pal.surface
+                                            pal.surface_high
                                         };
                                         let border_col = if picked {
-                                            pal.primary
+                                            pal.tint_border(dark)
                                         } else {
-                                            pal.outline_variant
+                                            pal.subtle_border(dark)
                                         };
                                         let (_, resp) = ui
                                             .row()
                                             .w_fill()
-                                            .px(10)
-                                            .py(7)
-                                            .gap(8)
+                                            .px(12)
+                                            .py(8)
+                                            .gap(10)
                                             .items_center()
-                                            .rounded(10)
+                                            .rounded(12)
                                             .bg(row_bg)
-                                            .border(1, border_col)
+                                            .border(if picked { 1.0 } else { 0.5 }, border_col)
                                             .children_with_response(|ui| {
-                                                icons::show(
-                                                    ui,
-                                                    if picked {
-                                                        BlinkIcon::SquareCheck
-                                                    } else {
-                                                        BlinkIcon::User
-                                                    },
-                                                    if picked {
-                                                        pal.primary
-                                                    } else {
-                                                        pal.on_surface_variant
-                                                    },
-                                                );
+                                                check_circle(ui, picked, pal);
                                                 ui.text(&dev.nickname)
                                                     .truncate()
-                                                    .text_size(12)
+                                                    .text_size(12.5)
                                                     .font_semibold();
                                                 ui.spacer();
                                                 ui.text(dev.device_id.short_fingerprint())
@@ -114,7 +106,15 @@ impl BlinkApp {
                             }
                             ui.row().w_fill().children(|ui| {
                                 ui.spacer();
-                                if ui.button(&action_create_group).primary().clicked() {
+                                let can_create = !self.new_group_title.trim().is_empty();
+                                if primary_pill_button(
+                                    ui,
+                                    &action_create_group,
+                                    None,
+                                    pal,
+                                    can_create,
+                                    false,
+                                ) {
                                     let title = self.new_group_title.trim().to_string();
                                     if !title.is_empty() {
                                         let peer_ids: Vec<DeviceId> =
@@ -148,7 +148,14 @@ impl BlinkApp {
                                         .placeholder("192.168.1.24:4433")
                                         .w_fill();
                                 });
-                                if ui.button(&action_quic_connect).outline().clicked() {
+                                if tonal_pill_button(
+                                    ui,
+                                    &action_quic_connect,
+                                    None,
+                                    pal,
+                                    Some(pal.primary),
+                                    false,
+                                ) {
                                     act.connect_manual = true;
                                     ui.close_dialog("new_chat_dialog");
                                 }
@@ -187,43 +194,32 @@ impl BlinkApp {
                             .text_size(12)
                             .text_color(pal.on_surface_variant);
                     } else {
+                        let dark = pal.is_dark();
                         ui.column().w_fill().gap(6).children(|ui| {
                             for dev in &candidates {
                                 let picked = self.invite_group_selected.contains(&dev.device_id);
                                 let row_bg = if picked {
-                                    pal.primary_container
+                                    pal.tint_soft(dark)
                                 } else {
-                                    pal.surface_container
+                                    pal.surface_high
                                 };
                                 let border_col = if picked {
-                                    pal.primary
+                                    pal.tint_border(dark)
                                 } else {
-                                    pal.outline_variant
+                                    pal.subtle_border(dark)
                                 };
                                 let (_, resp) = ui
                                     .row()
                                     .w_fill()
                                     .px(12)
                                     .py(8)
-                                    .gap(8)
+                                    .gap(10)
                                     .items_center()
-                                    .rounded(10)
+                                    .rounded(12)
                                     .bg(row_bg)
-                                    .border(1, border_col)
+                                    .border(if picked { 1.0 } else { 0.5 }, border_col)
                                     .children_with_response(|ui| {
-                                        icons::show(
-                                            ui,
-                                            if picked {
-                                                BlinkIcon::SquareCheck
-                                            } else {
-                                                BlinkIcon::User
-                                            },
-                                            if picked {
-                                                pal.primary
-                                            } else {
-                                                pal.on_surface_variant
-                                            },
-                                        );
+                                        check_circle(ui, picked, pal);
                                         ui.text(&dev.nickname)
                                             .truncate()
                                             .text_size(13)
@@ -582,52 +578,85 @@ impl BlinkApp {
                             .placeholder(&ph_secret)
                             .w_fill();
 
-                        ui.row().w_fill().items_center().gap(6).children(|ui| {
+                        let dark = pal.is_dark();
+                        ui.row().w_fill().items_center().gap(8).children(|ui| {
                             ui.text(&lbl_alg)
                                 .text_size(11)
                                 .text_color(pal.on_surface_variant);
-                            for (val, name) in [(0u8, "SHA-1"), (1u8, "SHA-256"), (2u8, "SHA-512")] {
-                                let b = if self.totp_form_algorithm == val {
-                                    ui.button(name).small().primary()
-                                } else {
-                                    ui.button(name).small().outline()
-                                };
-                                if b.clicked() {
-                                    self.totp_form_algorithm = val;
-                                }
-                            }
+                            ui.row()
+                                .fill()
+                                .p(3)
+                                .gap(3)
+                                .rounded(11)
+                                .bg(pal.control_track(dark))
+                                .border(0.5, pal.subtle_border(dark))
+                                .children(|ui| {
+                                    for (val, name) in
+                                        [(0u8, "SHA-1"), (1u8, "SHA-256"), (2u8, "SHA-512")]
+                                    {
+                                        if segmented_option(
+                                            ui,
+                                            name,
+                                            self.totp_form_algorithm == val,
+                                            pal,
+                                        ) {
+                                            self.totp_form_algorithm = val;
+                                        }
+                                    }
+                                });
                         });
 
-                        ui.row().w_fill().items_center().gap(6).children(|ui| {
-                            ui.text(&lbl_digits)
-                                .text_size(11)
-                                .text_color(pal.on_surface_variant);
-                            for d in [6u8, 8u8] {
-                                let label = format!("{d}");
-                                let b = if self.totp_form_digits == d {
-                                    ui.button(&label).small().primary()
-                                } else {
-                                    ui.button(&label).small().outline()
-                                };
-                                if b.clicked() {
-                                    self.totp_form_digits = d;
-                                }
-                            }
-                            ui.spacer();
-                            ui.text(&lbl_period)
-                                .text_size(11)
-                                .text_color(pal.on_surface_variant);
-                            for p in [30u32, 60u32] {
-                                let label = format!("{p}s");
-                                let b = if self.totp_form_period == p {
-                                    ui.button(&label).small().primary()
-                                } else {
-                                    ui.button(&label).small().outline()
-                                };
-                                if b.clicked() {
-                                    self.totp_form_period = p;
-                                }
-                            }
+                        ui.row().w_fill().items_center().gap(10).children(|ui| {
+                            ui.row().fill().items_center().gap(6).children(|ui| {
+                                ui.text(&lbl_digits)
+                                    .text_size(11)
+                                    .text_color(pal.on_surface_variant);
+                                ui.row()
+                                    .fill()
+                                    .p(3)
+                                    .gap(3)
+                                    .rounded(11)
+                                    .bg(pal.control_track(dark))
+                                    .border(0.5, pal.subtle_border(dark))
+                                    .children(|ui| {
+                                        for d in [6u8, 8u8] {
+                                            let label = format!("{d}");
+                                            if segmented_option(
+                                                ui,
+                                                &label,
+                                                self.totp_form_digits == d,
+                                                pal,
+                                            ) {
+                                                self.totp_form_digits = d;
+                                            }
+                                        }
+                                    });
+                            });
+                            ui.row().fill().items_center().gap(6).children(|ui| {
+                                ui.text(&lbl_period)
+                                    .text_size(11)
+                                    .text_color(pal.on_surface_variant);
+                                ui.row()
+                                    .fill()
+                                    .p(3)
+                                    .gap(3)
+                                    .rounded(11)
+                                    .bg(pal.control_track(dark))
+                                    .border(0.5, pal.subtle_border(dark))
+                                    .children(|ui| {
+                                        for p in [30u32, 60u32] {
+                                            let label = format!("{p}s");
+                                            if segmented_option(
+                                                ui,
+                                                &label,
+                                                self.totp_form_period == p,
+                                                pal,
+                                            ) {
+                                                self.totp_form_period = p;
+                                            }
+                                        }
+                                    });
+                            });
                         });
                     }
 
@@ -639,14 +668,16 @@ impl BlinkApp {
                         .w_fill();
                         });
 
-                    ui.row().w_fill().gap(8).children(|ui| {
-                        ui.spacer();
-                        if ui.button(&action_cancel).ghost().clicked() {
-                            self.totp_form_secret.clear();
-                            self.totp_edit_id = None;
-                            ui.close_dialog("totp_form_dialog");
-                        }
-                        if ui.button(&lbl_save).primary().clicked() {
+                    ui.row().w_fill().gap(10).children(|ui| {
+                        ui.column().fill().children(|ui| {
+                            if tonal_pill_button(ui, &action_cancel, None, pal, None, true) {
+                                self.totp_form_secret.clear();
+                                self.totp_edit_id = None;
+                                ui.close_dialog("totp_form_dialog");
+                            }
+                        });
+                        ui.column().fill().children(|ui| {
+                        if primary_pill_button(ui, &lbl_save, None, pal, true, true) {
                             let res = if let Some(edit_id) = self.totp_edit_id {
                                 let pinned = self
                                     .totp_codes
@@ -707,6 +738,7 @@ impl BlinkApp {
                                 }
                             }
                         }
+                        });
                     });
                 });
             });
@@ -730,24 +762,28 @@ impl BlinkApp {
                     ui.text(&totp_del_desc)
                         .text_size(12)
                         .text_color(pal.on_surface_variant);
-                    ui.row().w_fill().gap(8).children(|ui| {
-                        ui.spacer();
-                        if ui.button(&action_cancel).ghost().clicked() {
-                            self.totp_delete_target = None;
-                            ui.close_dialog("totp_delete_dialog");
-                        }
-                        if ui.button(&lbl_delete).danger().clicked() {
-                            if let Some((id, _)) = self.totp_delete_target.take() {
-                                match self.client.delete_totp_entry(id) {
-                                    Ok(_) => {
-                                        self.refresh_totp();
-                                        self.toast_msg = Some(self.i18n.t("totp-toast-deleted"));
-                                    }
-                                    Err(e) => self.toast_msg = Some(e.to_string()),
-                                }
+                    ui.row().w_fill().gap(10).children(|ui| {
+                        ui.column().fill().children(|ui| {
+                            if tonal_pill_button(ui, &action_cancel, None, pal, None, true) {
+                                self.totp_delete_target = None;
+                                ui.close_dialog("totp_delete_dialog");
                             }
-                            ui.close_dialog("totp_delete_dialog");
-                        }
+                        });
+                        ui.column().fill().children(|ui| {
+                            if destructive_pill_button(ui, &lbl_delete, None, pal, true) {
+                                if let Some((id, _)) = self.totp_delete_target.take() {
+                                    match self.client.delete_totp_entry(id) {
+                                        Ok(_) => {
+                                            self.refresh_totp();
+                                            self.toast_msg =
+                                                Some(self.i18n.t("totp-toast-deleted"));
+                                        }
+                                        Err(e) => self.toast_msg = Some(e.to_string()),
+                                    }
+                                }
+                                ui.close_dialog("totp_delete_dialog");
+                            }
+                        });
                     });
                 });
             });
@@ -819,42 +855,31 @@ impl BlinkApp {
                             });
                     }
 
+                    let dark = pal.is_dark();
                     let (_, self_resp) = ui
                         .row()
                         .w_fill()
                         .px(12)
-                        .py(8)
-                        .gap(8)
+                        .py(9)
+                        .gap(10)
                         .items_center()
-                        .rounded(10)
+                        .rounded(12)
                         .bg(if self.pairing_qr_allow_self {
-                            pal.primary_container
+                            pal.tint_soft(dark)
                         } else {
-                            pal.surface_container
+                            pal.surface_high
                         })
                         .border(
-                            1,
+                            if self.pairing_qr_allow_self { 1.0 } else { 0.5 },
                             if self.pairing_qr_allow_self {
-                                pal.primary
+                                pal.tint_border(dark)
                             } else {
-                                pal.outline_variant
+                                pal.subtle_border(dark)
                             },
                         )
                         .children_with_response(|ui| {
-                            icons::show(
-                                ui,
-                                if self.pairing_qr_allow_self {
-                                    BlinkIcon::SquareCheck
-                                } else {
-                                    BlinkIcon::User
-                                },
-                                if self.pairing_qr_allow_self {
-                                    pal.primary
-                                } else {
-                                    pal.on_surface_variant
-                                },
-                            );
-                            ui.text(&pair_qr_allow_self).text_size(12).font_semibold();
+                            check_circle(ui, self.pairing_qr_allow_self, pal);
+                            ui.text(&pair_qr_allow_self).text_size(12.5).font_semibold();
                         });
                     if self_resp.hovered() {
                         ui.set_cursor(cpui::CursorIcon::Pointer);
@@ -865,29 +890,31 @@ impl BlinkApp {
                     }
 
                     ui.row().w_fill().gap(8).items_center().children(|ui| {
-                        if ui
-                            .button(&pair_qr_refresh)
-                            .icon(&icons::bmp(BlinkIcon::RefreshCw, pal.on_surface))
-                            .small()
-                            .outline()
-                            .clicked()
-                        {
+                        if tonal_pill_button(
+                            ui,
+                            &pair_qr_refresh,
+                            Some(BlinkIcon::RefreshCw),
+                            pal,
+                            Some(pal.primary),
+                            false,
+                        ) {
                             self.regenerate_pairing_qr();
                         }
-                        if ui
-                            .button(&pair_qr_copy_uri)
-                            .icon(&icons::bmp(BlinkIcon::Copy, pal.on_surface))
-                            .small()
-                            .outline()
-                            .clicked()
-                        {
+                        if primary_pill_button(
+                            ui,
+                            &pair_qr_copy_uri,
+                            Some(BlinkIcon::Copy),
+                            pal,
+                            self.pairing_qr_uri.is_some(),
+                            false,
+                        ) {
                             if let Some(ref uri) = self.pairing_qr_uri {
                                 let _ = self.client.write_clipboard_text(uri);
                                 self.toast_msg = Some(pair_qr_uri_copied.clone());
                             }
                         }
                         ui.spacer();
-                        if ui.button(&action_close).small().ghost().clicked() {
+                        if tonal_pill_button(ui, &action_close, None, pal, None, false) {
                             self.clear_pairing_qr();
                             ui.close_dialog("pairing_qr_dialog");
                         }
@@ -975,29 +1002,33 @@ impl BlinkApp {
             .title(&backup_title)
             .children(|ui| {
                 ui.column().w_fill().gap(12).children(|ui| {
-                    ui.row().w_fill().gap(6).children(|ui| {
-                        for (idx, label) in [
-                            (0u8, &tab_export),
-                            (1u8, &tab_import),
-                            (2u8, &tab_migrate),
-                        ] {
-                            let b = if self.totp_backup_tab == idx {
-                                ui.button(label).small().primary()
-                            } else {
-                                ui.button(label).small().outline()
-                            };
-                            if b.clicked() {
-                                self.totp_backup_tab = idx;
+                    let dark = pal.is_dark();
+                    ui.row()
+                        .w_fill()
+                        .p(3)
+                        .gap(3)
+                        .rounded(12)
+                        .bg(pal.control_track(dark))
+                        .border(0.5, pal.subtle_border(dark))
+                        .children(|ui| {
+                            for (idx, label) in [
+                                (0u8, &tab_export),
+                                (1u8, &tab_import),
+                                (2u8, &tab_migrate),
+                            ] {
+                                if segmented_option(ui, label, self.totp_backup_tab == idx, pal) {
+                                    self.totp_backup_tab = idx;
+                                }
                             }
-                        }
-                    });
+                        });
 
                     ui.column()
                         .w_fill()
-                        .p(12)
+                        .p(14)
                         .gap(10)
-                        .rounded(12)
-                        .bg(pal.surface_container)
+                        .rounded(16)
+                        .bg(pal.surface_high)
+                        .border(0.5, pal.subtle_border(dark))
                         .children(|ui| match self.totp_backup_tab {
                             0 => {
                                 ui.text(&export_desc)
@@ -1013,37 +1044,29 @@ impl BlinkApp {
                                     .row()
                                     .w_fill()
                                     .px(10)
-                                    .py(7)
-                                    .gap(8)
+                                    .py(8)
+                                    .gap(10)
                                     .items_center()
-                                    .rounded(10)
+                                    .rounded(12)
                                     .bg(if self.totp_backup_include_identity {
-                                        pal.primary_container
+                                        pal.tint_soft(dark)
                                     } else {
-                                        pal.surface
+                                        pal.surface_low
                                     })
                                     .border(
-                                        1,
                                         if self.totp_backup_include_identity {
-                                            pal.primary
+                                            1.0
                                         } else {
-                                            pal.outline_variant
+                                            0.5
+                                        },
+                                        if self.totp_backup_include_identity {
+                                            pal.tint_border(dark)
+                                        } else {
+                                            pal.subtle_border(dark)
                                         },
                                     )
                                     .children_with_response(|ui| {
-                                        icons::show(
-                                            ui,
-                                            if self.totp_backup_include_identity {
-                                                BlinkIcon::SquareCheck
-                                            } else {
-                                                BlinkIcon::KeyRound
-                                            },
-                                            if self.totp_backup_include_identity {
-                                                pal.primary
-                                            } else {
-                                                pal.on_surface_variant
-                                            },
-                                        );
+                                        check_circle(ui, self.totp_backup_include_identity, pal);
                                         ui.text(&lbl_include_id).text_size(12);
                                     });
                                 if id_resp.hovered() {
@@ -1200,7 +1223,7 @@ impl BlinkApp {
 
                     ui.row().w_fill().children(|ui| {
                         ui.spacer();
-                        if ui.button(&action_close).small().ghost().clicked() {
+                        if tonal_pill_button(ui, &action_close, None, pal, None, false) {
                             self.totp_backup_passphrase.clear();
                             self.totp_backup_passphrase_confirm.clear();
                             ui.close_dialog("totp_backup_dialog");

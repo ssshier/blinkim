@@ -2,7 +2,7 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{format_bytes, BlinkApp, SettingsTab, UiActions};
-use crate::theme::{DshAccent, DshPalette};
+use crate::theme::{tonal_pill_button, DshAccent, DshPalette};
 use blink_i18n::Locale;
 use cpui::{CursorIcon, Ui};
 
@@ -226,15 +226,16 @@ impl BlinkApp {
                                         for &acc in row_accents {
                                             let selected = self.accent == acc;
                                             let label = self.i18n.t(acc.i18n_key());
+                                            let dark = pal.is_dark();
                                             let row_bg = if selected {
-                                                pal.primary_container
+                                                pal.tint_soft(dark)
                                             } else {
                                                 pal.surface_low
                                             };
                                             let border_col = if selected {
-                                                pal.primary
+                                                pal.tint_border(dark)
                                             } else {
-                                                pal.outline_variant
+                                                pal.subtle_border(dark)
                                             };
                                             let (_, resp) = ui
                                                 .row()
@@ -301,15 +302,16 @@ impl BlinkApp {
                                 ui.row().w_fill().gap(10).children(|ui| {
                                     for &loc in pair {
                                         let active = self.i18n.locale() == loc;
+                                        let dark = pal.is_dark();
                                         let card_bg = if active {
-                                            pal.primary_container
+                                            pal.tint_soft(dark)
                                         } else {
                                             pal.surface_low
                                         };
                                         let border_col = if active {
-                                            pal.primary
+                                            pal.tint_border(dark)
                                         } else {
-                                            pal.outline_variant
+                                            pal.subtle_border(dark)
                                         };
                                         let (_, resp) = ui
                                             .row()
@@ -723,13 +725,14 @@ impl BlinkApp {
                                             .text_color(pal.on_surface);
                                     });
                                     ui.spacer();
-                                    if ui
-                                        .button(&action_copy_fp)
-                                        .icon(&icons::bmp(BlinkIcon::Copy, pal.on_surface))
-                                        .small()
-                                        .outline()
-                                        .clicked()
-                                    {
+                                    if tonal_pill_button(
+                                        ui,
+                                        &action_copy_fp,
+                                        Some(BlinkIcon::Copy),
+                                        pal,
+                                        Some(pal.primary),
+                                        false,
+                                    ) {
                                         act.copy_text = Some(self_fp.to_string());
                                     }
                                 });
@@ -748,7 +751,7 @@ impl BlinkApp {
                                     ui.text("_blinkim._udp v0.2 · Noise_IK + SPAKE2")
                                         .mono()
                                         .text_size(12)
-                                        .text_color(pal.purple);
+                                        .text_color(pal.primary);
                                 });
                         });
                 }

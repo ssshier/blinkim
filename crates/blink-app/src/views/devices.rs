@@ -2,7 +2,7 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{os_icon, BlinkApp, UiActions};
-use crate::theme::DshPalette;
+use crate::theme::{primary_pill_button, status_badge, tonal_pill_button, DshPalette};
 use blink_core::TrustLevel;
 use cpui::Ui;
 
@@ -104,7 +104,14 @@ impl BlinkApp {
                     ui.text_input(&mut self.manual_peer_addr)
                         .placeholder(&pair_qr_manual_ph)
                         .w_fill();
-                    if ui.button(&action_quic_connect).w_fill().outline().clicked() {
+                    if tonal_pill_button(
+                        ui,
+                        &action_quic_connect,
+                        None,
+                        pal,
+                        Some(pal.primary),
+                        true,
+                    ) {
                         act.connect_manual = true;
                     }
                 });
@@ -124,7 +131,7 @@ impl BlinkApp {
                         ui.text("_blinkim._udp v0.2")
                             .mono()
                             .text_size(11)
-                            .text_color(pal.purple);
+                            .text_color(pal.primary);
                     });
             });
 
@@ -137,7 +144,14 @@ impl BlinkApp {
                         .text_color(pal.on_surface_variant);
                 });
                 ui.spacer();
-                if ui.button(&action_refresh).outline().clicked() {
+                if tonal_pill_button(
+                    ui,
+                    &action_refresh,
+                    Some(BlinkIcon::RefreshCw),
+                    pal,
+                    None,
+                    false,
+                ) {
                     self.refresh();
                 }
             });
@@ -212,12 +226,12 @@ impl BlinkApp {
                     .items_center()
                     .rounded(18)
                     .bg_gradient(pal.glass_gradient())
-                    .border(1, pal.purple)
+                    .border(1, pal.tint_border(pal.is_dark()))
                     .shadow(18, 4, pal.glass_shadow)
                     .children(|ui| {
                         ui.column().fill().gap(4).children(|ui| {
                             ui.row().gap(8).items_center().children(|ui| {
-                                icons::show(ui, BlinkIcon::ShieldCheck, pal.purple);
+                                icons::show(ui, BlinkIcon::ShieldCheck, pal.primary);
                                 ui.text(&self_upgrade_outgoing_title).font_semibold();
                                 ui.text(&peer_label)
                                     .text_size(12)
@@ -253,12 +267,12 @@ impl BlinkApp {
                     .items_center()
                     .rounded(18)
                     .bg_gradient(pal.glass_gradient())
-                    .border(1, pal.purple)
+                    .border(1, pal.tint_border(pal.is_dark()))
                     .shadow(18, 4, pal.glass_shadow)
                     .children(|ui| {
                         ui.column().fill().gap(4).children(|ui| {
                             ui.row().gap(8).items_center().children(|ui| {
-                                icons::show(ui, BlinkIcon::ShieldCheck, pal.purple);
+                                icons::show(ui, BlinkIcon::ShieldCheck, pal.primary);
                                 ui.text(&self_upgrade_incoming_title).font_semibold();
                                 ui.text(&peer_label)
                                     .text_size(12)
@@ -274,10 +288,24 @@ impl BlinkApp {
                                 .text_color(pal.on_surface_variant);
                         });
                         ui.row().gap(8).children(|ui| {
-                            if ui.button(&action_decline_upgrade).outline().clicked() {
+                            if tonal_pill_button(
+                                ui,
+                                &action_decline_upgrade,
+                                None,
+                                pal,
+                                None,
+                                false,
+                            ) {
                                 act.respond_self_upgrade = Some((target, false));
                             }
-                            if ui.button(&action_accept_upgrade).primary().clicked() {
+                            if primary_pill_button(
+                                ui,
+                                &action_accept_upgrade,
+                                None,
+                                pal,
+                                true,
+                                false,
+                            ) {
                                 act.respond_self_upgrade = Some((target, true));
                             }
                         });
@@ -330,21 +358,31 @@ impl BlinkApp {
                                         .mono()
                                         .text_size(12)
                                         .text_color(pal.on_surface_variant);
+                                    let dark = pal.is_dark();
                                     match dev.trust_level {
                                         TrustLevel::Verified => {
-                                            ui.text(format!("● {trust_verified}"))
-                                                .text_size(11)
-                                                .text_color(pal.success);
+                                            status_badge(
+                                                ui,
+                                                &trust_verified,
+                                                pal.success,
+                                                pal.badge_bg(pal.success, dark),
+                                            );
                                         }
                                         TrustLevel::SelfCluster => {
-                                            ui.text(format!("● {trust_self}"))
-                                                .text_size(11)
-                                                .text_color(pal.success);
+                                            status_badge(
+                                                ui,
+                                                &trust_self,
+                                                pal.success,
+                                                pal.badge_bg(pal.success, dark),
+                                            );
                                         }
                                         TrustLevel::Unverified => {
-                                            ui.text(format!("● {trust_unverified}"))
-                                                .text_size(11)
-                                                .text_color(pal.warning);
+                                            status_badge(
+                                                ui,
+                                                &trust_unverified,
+                                                pal.warning,
+                                                pal.badge_bg(pal.warning, dark),
+                                            );
                                         }
                                     }
                                 });
@@ -377,7 +415,14 @@ impl BlinkApp {
 
                             match dev.trust_level {
                                 TrustLevel::Unverified => {
-                                    if ui.button(&action_start_pair).outline().clicked() {
+                                    if tonal_pill_button(
+                                        ui,
+                                        &action_start_pair,
+                                        Some(BlinkIcon::KeyRound),
+                                        pal,
+                                        Some(pal.primary),
+                                        false,
+                                    ) {
                                         act.start_pair_peer = Some(dev.device_id);
                                     }
                                 }
@@ -391,18 +436,31 @@ impl BlinkApp {
                                     } else {
                                         &action_upgrade_self
                                     };
-                                    if ui
-                                        .button(label)
-                                        .outline()
-                                        .disabled(!dev.online || is_outgoing || is_incoming)
-                                        .clicked()
+                                    let can_upgrade =
+                                        dev.online && !is_outgoing && !is_incoming;
+                                    if can_upgrade
+                                        && tonal_pill_button(
+                                            ui,
+                                            label,
+                                            None,
+                                            pal,
+                                            Some(pal.primary),
+                                            false,
+                                        )
                                     {
                                         act.request_self_upgrade = Some(dev.device_id);
                                     }
                                 }
                                 TrustLevel::SelfCluster => {}
                             }
-                            if ui.button(&action_open_chat).primary().clicked() {
+                            if primary_pill_button(
+                                ui,
+                                &action_open_chat,
+                                None,
+                                pal,
+                                true,
+                                false,
+                            ) {
                                 act.open_peer_chat = Some(dev.device_id);
                             }
                             if ui

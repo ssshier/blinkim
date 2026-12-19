@@ -301,7 +301,8 @@ impl App for BlinkApp {
                                         .tooltip(avatar_tip);
                                 });
 
-                            ui.column().gap(10).items_center().children(|ui| {
+                            let dark = pal.is_dark();
+                            ui.column().gap(8).items_center().children(|ui| {
                                 let nav_items = [
                                     (NavView::Chat, BlinkIcon::MessageSquare, "nav-messages"),
                                     (NavView::Devices, BlinkIcon::Wifi, "nav-devices"),
@@ -312,20 +313,38 @@ impl App for BlinkApp {
                                 for (view, icon, tip_key) in nav_items {
                                     let active = self.nav == view;
                                     let tip = self.i18n.t(tip_key);
-                                    let btn = if active {
-                                        ui.button("")
-                                            .icon(&icons::bmp(icon, pal.on_primary))
-                                            .icon_only()
-                                            .primary()
-                                            .tooltip(tip)
+                                    let bg = if active {
+                                        pal.tint_soft(dark)
                                     } else {
-                                        ui.button("")
-                                            .icon(&icons::bmp(icon, pal.on_surface))
-                                            .icon_only()
-                                            .ghost()
-                                            .tooltip(tip)
+                                        pal.surface.alpha(0.0)
                                     };
-                                    if btn.clicked() {
+                                    let fg = if active {
+                                        pal.primary
+                                    } else {
+                                        pal.on_surface_variant
+                                    };
+                                    let hover_bg = if active {
+                                        pal.tint_soft(dark)
+                                    } else {
+                                        pal.control_track(dark)
+                                    };
+                                    let (_, resp) = ui
+                                        .row()
+                                        .w(40)
+                                        .h(40)
+                                        .rounded(12)
+                                        .bg(bg)
+                                        .items_center()
+                                        .justify_center()
+                                        .hover(|s| s.bg(hover_bg))
+                                        .children_with_response(|ui| {
+                                            icons::draw(ui, icon, 19.0, fg);
+                                        });
+                                    if resp.hovered() {
+                                        ui.set_cursor(cpui::CursorIcon::Pointer);
+                                        ui.tooltip(&resp, tip);
+                                    }
+                                    if resp.clicked() {
                                         self.nav = view;
                                         self.refresh();
                                     }
@@ -336,20 +355,38 @@ impl App for BlinkApp {
 
                             let settings_active = self.nav == NavView::Settings;
                             let settings_tip = self.i18n.t("nav-settings");
-                            let set_btn = if settings_active {
-                                ui.button("")
-                                    .icon(&icons::bmp(BlinkIcon::Settings, pal.on_primary))
-                                    .icon_only()
-                                    .primary()
-                                    .tooltip(settings_tip)
+                            let s_bg = if settings_active {
+                                pal.tint_soft(dark)
                             } else {
-                                ui.button("")
-                                    .icon(&icons::bmp(BlinkIcon::Settings, pal.on_surface))
-                                    .icon_only()
-                                    .ghost()
-                                    .tooltip(settings_tip)
+                                pal.surface.alpha(0.0)
                             };
-                            if set_btn.clicked() {
+                            let s_fg = if settings_active {
+                                pal.primary
+                            } else {
+                                pal.on_surface_variant
+                            };
+                            let s_hover = if settings_active {
+                                pal.tint_soft(dark)
+                            } else {
+                                pal.control_track(dark)
+                            };
+                            let (_, s_resp) = ui
+                                .row()
+                                .w(40)
+                                .h(40)
+                                .rounded(12)
+                                .bg(s_bg)
+                                .items_center()
+                                .justify_center()
+                                .hover(|s| s.bg(s_hover))
+                                .children_with_response(|ui| {
+                                    icons::draw(ui, BlinkIcon::Settings, 19.0, s_fg);
+                                });
+                            if s_resp.hovered() {
+                                ui.set_cursor(cpui::CursorIcon::Pointer);
+                                ui.tooltip(&s_resp, settings_tip);
+                            }
+                            if s_resp.clicked() {
                                 self.nav = NavView::Settings;
                             }
                         });

@@ -1,6 +1,6 @@
 //! **BlinkIM — Floating Mist Glass** theme system & color palettes.
 
-use cpui::{Color, Gradient, Theme};
+use cpui::{Color, CursorIcon, Gradient, Theme, Ui};
 
 /// 6 套主题配色预设（雾蓝 / 黛青 / 暮紫 / 松石 / 琥珀 / 石墨）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +93,7 @@ pub(crate) struct DshPalette {
     pub surface_highest: Color,
     pub primary: Color,
     pub on_primary: Color,
+    #[allow(dead_code)]
     pub primary_container: Color,
     pub user_bubble_fg: Color,
     pub accent_blue: Color,
@@ -112,6 +113,61 @@ impl DshPalette {
 
     pub fn glass_gradient(&self) -> Gradient {
         Gradient::linear(180.0, self.glass_top, self.glass_bottom)
+    }
+
+    /// Unified soft tint fill for selected rows, icon badges, and active nav pills (60-30-10).
+    pub fn tint_soft(&self, is_dark: bool) -> Color {
+        self.primary.alpha(if is_dark { 0.18 } else { 0.10 })
+    }
+
+    /// Unified soft hairline border for selected cards and focused controls.
+    pub fn tint_border(&self, is_dark: bool) -> Color {
+        self.primary.alpha(if is_dark { 0.44 } else { 0.34 })
+    }
+
+    /// Unified neutral track fill for segmented controls, tonal pills, and secondary buttons.
+    pub fn control_track(&self, is_dark: bool) -> Color {
+        if is_dark {
+            self.surface_container.alpha(0.72)
+        } else {
+            Color::hex(0x1E232E).alpha(0.055)
+        }
+    }
+
+    /// Soft tinted background for semantic status badges and icon circles.
+    pub fn badge_bg(&self, color: Color, is_dark: bool) -> Color {
+        color.alpha(if is_dark { 0.18 } else { 0.11 })
+    }
+
+    /// Subtle hairline border visible in both light and dark modes.
+    pub fn subtle_border(&self, is_dark: bool) -> Color {
+        if is_dark {
+            self.glass_border
+        } else {
+            self.outline_variant
+        }
+    }
+
+    /// Control outline for unselected circular check indicators and handles.
+    pub fn outline(&self, is_dark: bool) -> Color {
+        if is_dark {
+            Color::hex(0xFFFFFF).alpha(0.16)
+        } else {
+            Color::hex(0x1E232E).alpha(0.16)
+        }
+    }
+
+    /// High-contrast foreground on `error` destructive pills.
+    pub fn on_error(&self, is_dark: bool) -> Color {
+        if is_dark {
+            Color::hex(0x3E1211)
+        } else {
+            Color::hex(0xFFFFFF)
+        }
+    }
+
+    pub fn is_dark(&self) -> bool {
+        self.background.r < 0.5
     }
 
     pub fn for_mode(dark: bool, accent: DshAccent) -> Self {
@@ -169,21 +225,21 @@ impl DshPalette {
                 error: Color::hex(0xE69089),
             }
         } else {
-            // Keep a faint accent tint behind the borderless light panels.
-            let background = Color::hex(0xF7F8FB);
+            // Crisp cool mist backdrop matching iOS/Android so white glass cards separate clearly.
+            let background = Color::hex(0xEBF1F8);
             Self {
-                bg_top: Color::hex(bg_top_l).mix(background, 0.72),
-                bg_bottom: Color::hex(bg_bot_l).mix(background, 0.72),
+                bg_top: Color::hex(bg_top_l).mix(background, 0.36),
+                bg_bottom: Color::hex(bg_bot_l).mix(background, 0.44),
                 background,
-                glass_top: Color::hex(0xFFFFFF),
-                glass_bottom: Color::hex(0xFCFDFE),
-                glass_border: Color::hex(0x000000).alpha(0.0),
-                glass_shadow: Color::hex(0x0B152D).alpha(0.035),
-                surface: Color::hex(0xF9FBFF),
-                surface_low: Color::hex(0xF4F7FC),
-                surface_container: Color::hex(0xEDF1F9),
+                glass_top: Color::hex(0xFFFFFF).alpha(0.96),
+                glass_bottom: Color::hex(0xF8FBFF).alpha(0.92),
+                glass_border: Color::hex(0x1E232E).alpha(0.065),
+                glass_shadow: Color::hex(0x0B152D).alpha(0.055),
+                surface: Color::hex(0xF7FAFE),
+                surface_low: Color::hex(0xF2F6FB),
+                surface_container: Color::hex(0xE9EFF7),
                 surface_high: Color::hex(0xFFFFFF),
-                surface_highest: Color::hex(0xDFE4EE),
+                surface_highest: Color::hex(0xDCE3EE),
                 primary: Color::hex(seed_l),
                 on_primary: Color::hex(0xFFFFFF),
                 primary_container: Color::hex(container_l),
@@ -191,7 +247,7 @@ impl DshPalette {
                 accent_blue: Color::hex(seed_l),
                 on_surface: Color::hex(0x1E232E),
                 on_surface_variant: Color::hex(0x4F5562),
-                outline_variant: Color::hex(0x1E232E).alpha(0.07),
+                outline_variant: Color::hex(0x1E232E).alpha(0.08),
                 success: Color::hex(0x1F7A4C),
                 warning: Color::hex(0x995300),
                 purple: Color::hex(0x6B578F),
@@ -220,14 +276,244 @@ pub(crate) fn dsh_theme(dark: bool, accent: DshAccent) -> Theme {
     t.accent_hover = p.primary;
     t.accent_active = p.primary;
     t.accent_foreground = p.on_primary;
-    t.secondary = p.surface_container;
+    t.secondary = p.control_track(dark);
     t.secondary_foreground = p.on_surface;
     t.success = p.success;
     t.warning = p.warning;
     t.danger = p.error;
     t.ring = p.primary;
-    t.radius_sm = 6.0;
+    t.radius_sm = 8.0;
     t.radius = 12.0;
-    t.radius_lg = 16.0;
+    t.radius_lg = 18.0;
     t
+}
+
+/// Circular selection indicator matching iOS `BlinkCheckCircle` and Android `SelectionCheckIndicator`.
+pub(crate) fn check_circle(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) {
+    let dark = pal.is_dark();
+    if checked {
+        ui.row()
+            .w(20)
+            .h(20)
+            .rounded_full()
+            .bg(pal.primary)
+            .items_center()
+            .justify_center()
+            .children(|ui| {
+                crate::icons::draw(ui, crate::icons::BlinkIcon::Check, 12.0, pal.on_primary);
+            });
+    } else {
+        ui.row()
+            .w(20)
+            .h(20)
+            .rounded_full()
+            .bg(pal.surface.alpha(0.0))
+            .border(1.5, pal.outline(dark))
+            .children(|_| {});
+    }
+}
+
+/// Soft neutral capsule pill button (`control_track` + subtle hairline) matching iOS `BlinkTonalButtonStyle`.
+pub(crate) fn tonal_pill_button(
+    ui: &mut Ui<'_>,
+    label: &str,
+    icon: Option<crate::icons::BlinkIcon>,
+    pal: DshPalette,
+    tint: Option<Color>,
+    full_width: bool,
+) -> bool {
+    let dark = pal.is_dark();
+    let fg = tint.unwrap_or(pal.on_surface);
+    let bg = pal.control_track(dark);
+    let hover_bg = if dark {
+        pal.surface_high.alpha(0.85)
+    } else {
+        Color::hex(0x1E232E).alpha(0.095)
+    };
+    let mut row = ui.row();
+    if full_width {
+        row = row.w_fill();
+    }
+    let (_, resp) = row
+        .h(34)
+        .px(14)
+        .gap(6)
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(bg)
+        .border(0.75, pal.subtle_border(dark))
+        .hover(|s| s.bg(hover_bg))
+        .children_with_response(|ui| {
+            if let Some(ic) = icon {
+                crate::icons::draw(ui, ic, 14.0, fg);
+            }
+            ui.text(label)
+                .text_size(12.5)
+                .font_semibold()
+                .text_color(fg);
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    resp.clicked()
+}
+
+/// Primary filled capsule pill button matching iOS `BlinkPrimaryButtonStyle`.
+pub(crate) fn primary_pill_button(
+    ui: &mut Ui<'_>,
+    label: &str,
+    icon: Option<crate::icons::BlinkIcon>,
+    pal: DshPalette,
+    enabled: bool,
+    full_width: bool,
+) -> bool {
+    let dark = pal.is_dark();
+    let fg = if enabled {
+        pal.on_primary
+    } else {
+        pal.on_surface_variant.alpha(0.5)
+    };
+    let bg = if enabled {
+        pal.primary
+    } else {
+        pal.control_track(dark)
+    };
+    let hover_bg = if enabled { pal.primary.alpha(0.88) } else { bg };
+    let mut row = ui.row();
+    if full_width {
+        row = row.w_fill();
+    }
+    let (_, resp) = row
+        .h(34)
+        .px(16)
+        .gap(6)
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(bg)
+        .hover(|s| s.bg(hover_bg))
+        .children_with_response(|ui| {
+            if let Some(ic) = icon {
+                crate::icons::draw(ui, ic, 14.0, fg);
+            }
+            ui.text(label)
+                .text_size(12.5)
+                .font_semibold()
+                .text_color(fg);
+        });
+    if enabled && resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    enabled && resp.clicked()
+}
+
+/// Destructive filled capsule pill button matching iOS `BlinkDestructiveButtonStyle`.
+pub(crate) fn destructive_pill_button(
+    ui: &mut Ui<'_>,
+    label: &str,
+    icon: Option<crate::icons::BlinkIcon>,
+    pal: DshPalette,
+    full_width: bool,
+) -> bool {
+    let dark = pal.is_dark();
+    let fg = pal.on_error(dark);
+    let mut row = ui.row();
+    if full_width {
+        row = row.w_fill();
+    }
+    let (_, resp) = row
+        .h(34)
+        .px(16)
+        .gap(6)
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(pal.error)
+        .hover(|s| s.bg(pal.error.alpha(0.88)))
+        .children_with_response(|ui| {
+            if let Some(ic) = icon {
+                crate::icons::draw(ui, ic, 14.0, fg);
+            }
+            ui.text(label)
+                .text_size(12.5)
+                .font_semibold()
+                .text_color(fg);
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    resp.clicked()
+}
+
+/// Single option pill inside a `control_track` segmented control bar.
+pub(crate) fn segmented_option(
+    ui: &mut Ui<'_>,
+    label: &str,
+    active: bool,
+    pal: DshPalette,
+) -> bool {
+    let dark = pal.is_dark();
+    let bg = if active {
+        if dark {
+            pal.surface_high
+        } else {
+            Color::hex(0xFFFFFF)
+        }
+    } else {
+        pal.surface.alpha(0.0)
+    };
+    let fg = if active {
+        pal.primary
+    } else {
+        pal.on_surface_variant
+    };
+    let border = if active {
+        pal.subtle_border(dark)
+    } else {
+        pal.surface.alpha(0.0)
+    };
+    let (_, resp) = ui
+        .row()
+        .fill()
+        .h(30)
+        .px(10)
+        .items_center()
+        .justify_center()
+        .rounded(9)
+        .bg(bg)
+        .border(0.5, border)
+        .hover(|s| {
+            s.bg(if active {
+                bg
+            } else {
+                pal.surface_high.alpha(0.45)
+            })
+        })
+        .children_with_response(|ui| {
+            ui.text(label)
+                .text_size(12.0)
+                .font_semibold()
+                .text_color(fg);
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    resp.clicked()
+}
+
+/// Borderless semantic capsule status badge matching iOS `BlinkStatusPill`.
+pub(crate) fn status_badge(ui: &mut Ui<'_>, label: &str, fg: Color, bg: Color) {
+    ui.row()
+        .px(9)
+        .py(3)
+        .rounded_full()
+        .bg(bg)
+        .items_center()
+        .children(|ui| {
+            ui.text(label)
+                .text_size(10.5)
+                .font_semibold()
+                .text_color(fg);
+        });
 }

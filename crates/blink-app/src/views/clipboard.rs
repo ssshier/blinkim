@@ -2,7 +2,7 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{fit_image_size, format_hlc_time, BlinkApp, ClipFilter, ImagePreviewState, UiActions};
-use crate::theme::DshPalette;
+use crate::theme::{primary_pill_button, tonal_pill_button, DshPalette};
 use blink_core::{ClipboardContentType, ClipboardItemRecord};
 use cpui::{CursorIcon, Ui};
 
@@ -75,14 +75,24 @@ impl BlinkApp {
                     (ClipFilter::TextCode, BlinkIcon::Code, clip_filter_text.clone()),
                     (ClipFilter::Files, BlinkIcon::File, clip_filter_files.clone()),
                 ];
+                let dark = pal.is_dark();
                 for (f, icon, label) in filters {
                     let active = self.clip_filter == f;
                     let row_bg = if active {
-                        pal.primary
+                        pal.tint_soft(dark)
                     } else {
                         pal.surface.alpha(0.0)
                     };
-                    let fg = if active { pal.on_primary } else { pal.on_surface };
+                    let fg = if active {
+                        pal.primary
+                    } else {
+                        pal.on_surface_variant
+                    };
+                    let hover_bg = if active {
+                        pal.tint_soft(dark)
+                    } else {
+                        pal.control_track(dark)
+                    };
                     let (_, resp) = ui
                         .row()
                         .w_fill()
@@ -92,6 +102,7 @@ impl BlinkApp {
                         .items_center()
                         .rounded(12)
                         .bg(row_bg)
+                        .hover(|s| s.bg(hover_bg))
                         .children_with_response(|ui| {
                             icons::show(ui, icon, fg);
                             ui.text(label).text_size(13).font_semibold().text_color(fg);
@@ -132,12 +143,14 @@ impl BlinkApp {
                         .text_color(pal.on_surface_variant);
                 });
                 ui.spacer();
-                if ui
-                    .button(&action_push_clip)
-                    .icon(&icons::bmp(BlinkIcon::Clipboard, pal.on_primary))
-                    .primary()
-                    .clicked()
-                {
+                if primary_pill_button(
+                    ui,
+                    &action_push_clip,
+                    Some(BlinkIcon::Clipboard),
+                    pal,
+                    true,
+                    false,
+                ) {
                     act.request_clip_confirmation = true;
                 }
             });
@@ -216,12 +229,14 @@ impl BlinkApp {
                                     .text_size(11)
                                     .tabular_nums(true)
                                     .text_color(pal.on_surface_variant);
-                                if ui
-                                    .button(&action_write_clip_short)
-                                    .small()
-                                    .outline()
-                                    .clicked()
-                                {
+                                if tonal_pill_button(
+                                    ui,
+                                    &action_write_clip_short,
+                                    Some(BlinkIcon::Copy),
+                                    pal,
+                                    Some(pal.primary),
+                                    false,
+                                ) {
                                     if is_img {
                                         act.copy_image_blob = Some(target_hash);
                                     } else {

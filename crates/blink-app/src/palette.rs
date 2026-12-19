@@ -106,14 +106,14 @@ impl Entry<'_> {
             }
         };
         let bg = if selected {
-            pal.primary_container
+            pal.tint_soft(pal.is_dark())
         } else {
             pal.surface.alpha(0.0)
         };
         let tint = if detail.is_some() {
             pal.primary
         } else {
-            pal.purple
+            pal.on_surface_variant
         };
         let (_, response) = ui
             .row()

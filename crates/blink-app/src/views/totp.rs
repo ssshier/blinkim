@@ -2,7 +2,7 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{format_totp_code, BlinkApp, UiActions};
-use crate::theme::DshPalette;
+use crate::theme::{tonal_pill_button, DshPalette};
 use blink_core::{TotpCodeView, TrustLevel};
 use cpui::{CursorIcon, Ui};
 use std::time::Instant;
@@ -135,14 +135,14 @@ impl BlinkApp {
                             });
                         }
 
-                        if ui
-                            .button(&sync_now)
-                            .icon(&icons::bmp(BlinkIcon::RefreshCw, pal.on_surface))
-                            .small()
-                            .outline()
-                            .w_fill()
-                            .clicked()
-                        {
+                        if tonal_pill_button(
+                            ui,
+                            &sync_now,
+                            Some(BlinkIcon::RefreshCw),
+                            pal,
+                            Some(pal.primary),
+                            true,
+                        ) {
                             act.sync_totp_now = true;
                         }
                     });
@@ -152,23 +152,18 @@ impl BlinkApp {
                 } else {
                     BlinkIcon::EyeOff
                 };
-                if ui
-                    .button(&mask_label)
-                    .icon(&icons::bmp(mask_icon, pal.on_surface))
-                    .outline()
-                    .w_fill()
-                    .clicked()
-                {
+                if tonal_pill_button(ui, &mask_label, Some(mask_icon), pal, None, true) {
                     self.totp_masked = !self.totp_masked;
                 }
 
-                if ui
-                    .button(&backup_label)
-                    .icon(&icons::bmp(BlinkIcon::Download, pal.on_surface))
-                    .outline()
-                    .w_fill()
-                    .clicked()
-                {
+                if tonal_pill_button(
+                    ui,
+                    &backup_label,
+                    Some(BlinkIcon::Download),
+                    pal,
+                    None,
+                    true,
+                ) {
                     act.open_totp_backup = true;
                 }
 
@@ -365,7 +360,7 @@ impl BlinkApp {
                                         .w(40)
                                         .h(40)
                                         .rounded(12)
-                                        .bg(pal.primary_container)
+                                        .bg(pal.tint_soft(pal.is_dark()))
                                         .items_center()
                                         .justify_center()
                                         .children(|ui| {

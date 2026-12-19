@@ -7,7 +7,7 @@ use crate::state::{
     is_image_extension, os_icon, short_initial, should_group_messages, BlinkApp, DrawerTab,
     ImagePreviewState, NavView, SavedScroll, UiActions,
 };
-use crate::theme::DshPalette;
+use crate::theme::{primary_pill_button, tonal_pill_button, DshPalette};
 use blink_core::{
     ClipboardContentType, ConversationType, DeliveryState, DeviceId, MessageBody, MessageId,
     TrustLevel,
@@ -103,7 +103,7 @@ impl BlinkApp {
                     for c in &convs {
                         let selected = self.active_conv == Some(c.conv_id);
                         let row_bg = if selected {
-                            pal.primary_container
+                            pal.tint_soft(pal.is_dark())
                         } else {
                             pal.surface.alpha(0.0)
                         };
@@ -842,7 +842,7 @@ impl BlinkApp {
                         pal.surface_high
                     };
                     let bubble_bg = if is_self {
-                        pal.primary_container
+                        pal.tint_soft(pal.is_dark())
                     } else {
                         peer_bubble_bg
                     };
@@ -2253,42 +2253,46 @@ impl BlinkApp {
                                 }
                                 if let Some(ref conv) = active_conv_info {
                                     if conv.conv_type == ConversationType::Group {
-                                        if ui
-                                            .button(&action_invite_members)
-                                            .icon(&icons::bmp(BlinkIcon::UserPlus, pal.on_primary))
-                                            .w_fill()
-                                            .primary()
-                                            .clicked()
-                                        {
+                                        if primary_pill_button(
+                                            ui,
+                                            &action_invite_members,
+                                            Some(BlinkIcon::UserPlus),
+                                            pal,
+                                            true,
+                                            true,
+                                        ) {
                                             act.open_invite_dialog = true;
                                         }
-                                        if ui
-                                            .button(&action_rotate_key)
-                                            .icon(&icons::bmp(BlinkIcon::RefreshCw, pal.on_surface))
-                                            .w_fill()
-                                            .outline()
-                                            .clicked()
-                                        {
+                                        if tonal_pill_button(
+                                            ui,
+                                            &action_rotate_key,
+                                            Some(BlinkIcon::RefreshCw),
+                                            pal,
+                                            Some(pal.primary),
+                                            true,
+                                        ) {
                                             act.rotate_group_key = Some(conv.conv_id);
                                         }
-                                        if ui
-                                            .button(&action_leave_group)
-                                            .icon(&icons::bmp(BlinkIcon::ArrowLeft, pal.error))
-                                            .w_fill()
-                                            .outline()
-                                            .clicked()
-                                        {
+                                        if tonal_pill_button(
+                                            ui,
+                                            &action_leave_group,
+                                            Some(BlinkIcon::ArrowLeft),
+                                            pal,
+                                            Some(pal.error),
+                                            true,
+                                        ) {
                                             act.leave_group = Some(conv.conv_id);
                                         }
                                     }
                                 }
-                                if ui
-                                    .button(&action_go_devices)
-                                    .icon(&icons::bmp(BlinkIcon::Shield, pal.on_surface))
-                                    .w_fill()
-                                    .outline()
-                                    .clicked()
-                                {
+                                if tonal_pill_button(
+                                    ui,
+                                    &action_go_devices,
+                                    Some(BlinkIcon::Shield),
+                                    pal,
+                                    None,
+                                    true,
+                                ) {
                                     self.nav = NavView::Devices;
                                 }
                                 if let Some(conv) = active_conv_info {
@@ -2389,7 +2393,7 @@ fn avatar_colors(
     is_group: bool,
 ) -> (Color, Color) {
     if !is_group {
-        return (pal.primary_container, pal.primary);
+        return (pal.tint_soft(pal.is_dark()), pal.primary);
     }
     let accent = sender_name_color(sender_id, pal, true, false);
     (accent.alpha(if dark_mode { 0.24 } else { 0.15 }), accent)
