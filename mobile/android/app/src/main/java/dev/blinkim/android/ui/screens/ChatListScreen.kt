@@ -521,7 +521,10 @@ private fun NewChatOrConnectDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlassDialogSection(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     text = strings.dialogGroupLabel,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -624,7 +627,12 @@ private fun NewChatOrConnectDialog(
                 }
             }
 
-            GlassDialogSection(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HorizontalDivider(color = palette.outlineVariant)
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     text = strings.dialogManualLabel,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),

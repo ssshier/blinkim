@@ -27,7 +27,7 @@ impl BlinkApp {
         pal: DshPalette,
         self_id: DeviceId,
         self_fp: &str,
-        local_addr: std::net::SocketAddr,
+        _local_addr: std::net::SocketAddr,
         files_hovering: bool,
         act: &mut UiActions,
     ) {
@@ -49,6 +49,7 @@ impl BlinkApp {
         let new_chat_tip = self.i18n.t("new-chat-tip");
         let e2ee_session = self.i18n.t("e2ee-session");
         let lan_discovered = self.i18n.t("lan-discovered");
+        let badge_self_pane = self.i18n.t("badge-self-cluster");
         let lan_online_suffix = self.i18n.t("lan-online-suffix");
         let lan_listening = self.i18n.t("lan-listening");
         let action_connect = self.i18n.t("action-connect");
@@ -137,6 +138,11 @@ impl BlinkApp {
                                 } else {
                                     pal.on_surface
                                 };
+                                let display_title = if c.conv_type == ConversationType::SelfCluster {
+                                    badge_self_pane.clone()
+                                } else {
+                                    c.title.clone()
+                                };
                                 ui.column()
                                     .w(38)
                                     .h(38)
@@ -148,7 +154,7 @@ impl BlinkApp {
                                         if c.conv_type == ConversationType::SelfCluster {
                                             icons::show(ui, BlinkIcon::Bookmark, av_fg);
                                         } else {
-                                            ui.text(short_initial(&c.title))
+                                            ui.text(short_initial(&display_title))
                                                 .text_color(av_fg)
                                                 .font_semibold();
                                         }
@@ -156,7 +162,7 @@ impl BlinkApp {
 
                                 ui.column().w_fill().min_w(0).gap(2).children(|ui| {
                                     ui.row().w_fill().items_center().gap(4).children(|ui| {
-                                        ui.text(&c.title)
+                                        ui.text(&display_title)
                                             .truncate()
                                             .font_semibold()
                                             .text_size(14)
@@ -276,7 +282,16 @@ impl BlinkApp {
                             .text_color(pal.success);
                         });
 
-                        if let Some(dev) = self.discovered_devices.iter().find(|d| d.online) {
+                        let online_devs: Vec<_> = self
+                            .discovered_devices
+                            .iter()
+                            .filter(|d| d.online)
+                            .collect();
+                        let new_unverified = online_devs
+                            .iter()
+                            .copied()
+                            .find(|d| d.trust_level == TrustLevel::Unverified);
+                        if let Some(dev) = new_unverified {
                             ui.row()
                                 .w_fill()
                                 .p(8)
@@ -292,25 +307,53 @@ impl BlinkApp {
                                             .truncate()
                                             .text_size(12)
                                             .font_semibold();
-                                        let status = match dev.trust_level {
-                                            TrustLevel::Verified | TrustLevel::SelfCluster => {
-                                                trust_verified_txt.as_str()
-                                            }
-                                            TrustLevel::Unverified => trust_unverified_txt.as_str(),
-                                        };
                                         ui.text(format!(
-                                            "{} · {status}",
+                                            "{} · {trust_unverified_txt}",
                                             dev.device_id.short_fingerprint()
                                         ))
                                         .truncate()
                                         .mono()
                                         .text_size(11)
-                                        .text_color(pal.on_surface_variant);
+                                        .text_color(pal.warning);
                                     });
                                     if ui.button(&action_connect).small().primary().clicked() {
                                         act.open_peer_chat = Some(dev.device_id);
                                     }
                                 });
+                        } else if !online_devs.is_empty() {
+                            let names = online_devs
+                                .iter()
+                                .take(2)
+                                .map(|d| d.nickname.as_str())
+                                .collect::<Vec<_>>()
+                                .join(" · ");
+                            let (_, resp) = ui
+                                .row()
+                                .w_fill()
+                                .px(10)
+                                .py(8)
+                                .gap(8)
+                                .items_center()
+                                .rounded(12)
+                                .bg(pal.surface)
+                                .border(1, pal.outline_variant)
+                                .children_with_response(|ui| {
+                                    icons::show(ui, BlinkIcon::Wifi, pal.success);
+                                    ui.text(&names)
+                                        .truncate()
+                                        .text_size(12)
+                                        .text_color(pal.on_surface_variant);
+                                    ui.spacer();
+                                    ui.text("›")
+                                        .text_size(15)
+                                        .text_color(pal.on_surface_variant);
+                                });
+                            if resp.hovered() {
+                                ui.set_cursor(CursorIcon::Pointer);
+                            }
+                            if resp.clicked() {
+                                act.open_devices_nav = true;
+                            }
                         } else {
                             ui.row()
                                 .w_fill()
@@ -380,17 +423,16 @@ impl BlinkApp {
                 .iter()
                 .find(|c| Some(c.conv_id) == self.active_conv)
                 .cloned();
-            let header_title = active_summary
-                .as_ref()
-                .map(|c| c.title.as_str())
-                .unwrap_or("BlinkIM");
+            let header_title_owned = match active_summary.as_ref() {
+                Some(c) if c.conv_type == ConversationType::SelfCluster => badge_self.clone(),
+                Some(c) => c.title.clone(),
+                None => "BlinkIM".to_string(),
+            };
+            let header_title = header_title_owned.as_str();
             let e2ee_badge = match active_summary.as_ref().map(|c| c.conv_type) {
                 Some(ConversationType::Group) => format!(
-                    "Epoch {} {badge_group}",
-                    active_summary
-                        .as_ref()
-                        .map(|c| c.current_epoch)
-                        .unwrap_or(1)
+                    "{badge_group} · {}",
+                    self.active_members.len().max(1)
                 ),
                 Some(ConversationType::SelfCluster) => badge_self.clone(),
                 Some(ConversationType::Chat) if peer_verified => trust_verified_txt.clone(),
@@ -402,7 +444,44 @@ impl BlinkApp {
             let header_sub = if is_typing_now {
                 status_typing.clone()
             } else {
-                format!("{self_fp} · QUIC :{} (0-RTT LAN)", local_addr.port())
+                match active_summary.as_ref().map(|c| c.conv_type) {
+                    Some(ConversationType::Chat) => {
+                        let peer_dev = self
+                            .discovered_devices
+                            .iter()
+                            .find(|d| d.device_id != self_id && self.active_members.contains(&d.device_id));
+                        if let Some(d) = peer_dev {
+                            let peer_fp = d.device_id.short_fingerprint();
+                            if d.online {
+                                if let Some(ip) = d.last_ip.as_deref() {
+                                    format!("{peer_fp} · {ip}:{}", d.port)
+                                } else {
+                                    format!("{peer_fp} · {}", self.i18n.t("totp-online"))
+                                }
+                            } else {
+                                format!("{peer_fp} · {}", self.i18n.t("status-offline"))
+                            }
+                        } else {
+                            self.i18n.t("e2ee-session")
+                        }
+                    }
+                    Some(ConversationType::SelfCluster) => {
+                        let synced = self
+                            .discovered_devices
+                            .iter()
+                            .filter(|d| !d.is_self && d.trust_level == TrustLevel::SelfCluster)
+                            .count();
+                        format!("{} · {synced} {lan_online_suffix}", self_fp)
+                    }
+                    Some(ConversationType::Group) => {
+                        format!(
+                            "{} · Epoch {}",
+                            self.i18n.t("e2ee-session"),
+                            active_summary.as_ref().map(|c| c.current_epoch).unwrap_or(1)
+                        )
+                    }
+                    None => self.i18n.t("e2ee-session"),
+                }
             };
 
             ui.row()
@@ -718,7 +797,7 @@ impl BlinkApp {
                     let raw_name = resolve_name(m.sender_id);
                     let (primary_label, _) = format_sender_parts(raw_name, &fp);
                     let time_str = format_hlc_time(wall_ms);
-                    let show_inner_header = !is_self && is_group_start;
+                    let show_inner_header = !is_self && is_group_start && is_group;
                     let sender_color = sender_name_color(m.sender_id, pal, is_group, is_self);
                     let (r_tl, r_tr, r_br, r_bl) =
                         bubble_corner_radii(is_self, is_group_start, is_group_end);
@@ -1955,31 +2034,6 @@ impl BlinkApp {
                             }
                         });
 
-                    ui.column()
-                        .w_fill()
-                        .p(12)
-                        .gap(4)
-                        .rounded(16)
-                        .bg(pal.surface_low)
-                        .border(1, pal.outline_variant)
-                        .children(|ui| {
-                            ui.row().w_fill().items_center().children(|ui| {
-                                ui.text(&e2ee_channel_status)
-                                    .text_size(13)
-                                    .font_semibold()
-                                    .text_color(pal.on_surface);
-                                ui.spacer();
-                                icons::show(ui, BlinkIcon::ShieldCheck, pal.success);
-                            });
-                            ui.text(format!("Ed25519 · {self_fp}"))
-                                .mono()
-                                .text_size(12)
-                                .text_color(pal.on_surface_variant);
-                            ui.text(&e2ee_channel_desc)
-                                .text_size(12)
-                                .text_color(pal.on_surface_variant);
-                        });
-
                     ui.scroll()
                         .fill()
                         .gap(8)
@@ -2105,6 +2159,30 @@ impl BlinkApp {
                                 }
                             }
                             DrawerTab::Security => {
+                                ui.column()
+                                    .w_fill()
+                                    .p(12)
+                                    .gap(4)
+                                    .rounded(14)
+                                    .bg(pal.surface_low)
+                                    .border(1, pal.outline_variant)
+                                    .children(|ui| {
+                                        ui.row().w_fill().items_center().children(|ui| {
+                                            ui.text(&e2ee_channel_status)
+                                                .text_size(13)
+                                                .font_semibold()
+                                                .text_color(pal.on_surface);
+                                            ui.spacer();
+                                            icons::show(ui, BlinkIcon::ShieldCheck, pal.success);
+                                        });
+                                        ui.text(format!("Ed25519 · {self_fp}"))
+                                            .mono()
+                                            .text_size(11)
+                                            .text_color(pal.on_surface_variant);
+                                        ui.text(&e2ee_channel_desc)
+                                            .text_size(12)
+                                            .text_color(pal.on_surface_variant);
+                                    });
                                 let action_remove_member = self.i18n.t("action-remove-member");
                                 let action_rotate_key = self.i18n.t("action-rotate-key");
                                 let action_leave_group = self.i18n.t("action-leave-group");

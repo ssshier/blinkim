@@ -423,6 +423,9 @@ impl BlinkApp {
             self.select_conversation(cid);
             self.refresh();
         }
+        if act.open_devices_nav {
+            self.nav = NavView::Devices;
+        }
         if let Some((cid, pinned)) = act.toggle_pin_conv {
             match self.client.set_conversation_pinned(cid, pinned) {
                 Ok(_) => {

@@ -16,6 +16,7 @@ impl BlinkApp {
         act: &mut UiActions,
     ) {
         let danger_fg = ui.theme().danger_foreground;
+        let _ = danger_fg;
         let devices_title = self.i18n.t("devices-title");
         let devices_subtitle = self.i18n.t("devices-subtitle");
         let self_identity = self.i18n.t("self-identity");
@@ -347,17 +348,23 @@ impl BlinkApp {
                                         }
                                     }
                                 });
+                                let os_label = match dev.os.as_str() {
+                                    "android" => "Android",
+                                    "ios" => "iOS",
+                                    "mac" | "macos" => "macOS",
+                                    "win" | "windows" => "Windows",
+                                    "linux" => "Linux",
+                                    other => other,
+                                };
                                 let addr_line = if dev.online {
                                     format!(
-                                        "{} · {}:{}",
-                                        dev.os.as_str(),
+                                        "{os_label} · {}:{}",
                                         dev.last_ip.as_deref().unwrap_or("LAN"),
                                         dev.port
                                     )
                                 } else {
                                     format!(
-                                        "{} · {}:{} · {status_offline}",
-                                        dev.os.as_str(),
+                                        "{os_label} · {}:{} · {status_offline}",
                                         dev.last_ip.as_deref().unwrap_or("LAN"),
                                         dev.port
                                     )
@@ -400,9 +407,9 @@ impl BlinkApp {
                             }
                             if ui
                                 .button("")
-                                .icon(&icons::bmp(BlinkIcon::Trash2, danger_fg))
+                                .icon(&icons::bmp(BlinkIcon::Trash2, pal.error))
                                 .icon_only()
-                                .danger()
+                                .ghost()
                                 .tooltip(&action_delete_device)
                                 .clicked()
                             {

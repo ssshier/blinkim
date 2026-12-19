@@ -2052,7 +2052,7 @@ internal fun MessageBubbleRow(
     val isClipboard = msg.msgType == 3.toUByte()
     val (primaryLabel, _) = splitSenderLabel(senderName, msg.senderFingerprint)
     val timeText = formatHlcTime(msg.hlcTs)
-    val showInnerHeader = !isSelf && showHeader
+    val showInnerHeader = !isSelf && showHeader && isGroup
     val senderColor = senderNameColor(msg.senderId, palette, isGroup = isGroup, isSelfSender = isSelf)
     val bubbleShape = groupedBubbleShape(isSelf, showHeader, isGroupEnd)
     val bubbleBg = when {

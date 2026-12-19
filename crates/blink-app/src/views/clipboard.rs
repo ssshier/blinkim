@@ -116,7 +116,7 @@ impl BlinkApp {
                             .text_size(11)
                             .text_color(pal.on_surface_variant);
                         ui.spacer();
-                        ui.text(format!("{} / 16", self.clipboard_items.len().min(16)))
+                        ui.text(format!("{}", self.clipboard_items.len()))
                             .mono()
                             .text_size(11)
                             .tabular_nums(true);
@@ -183,14 +183,22 @@ impl BlinkApp {
                     } else {
                         None
                     };
+                    let src_name = if item.source_device == self.client.self_device_id() {
+                        self.client.device_name().to_string()
+                    } else {
+                        self.discovered_devices
+                            .iter()
+                            .find(|d| d.device_id == item.source_device)
+                            .map(|d| d.nickname.clone())
+                            .unwrap_or_else(|| item.source_device.short_fingerprint())
+                    };
                     ui.column()
                         .w_fill()
-                        .p(16)
+                        .p(14)
                         .gap(10)
-                        .rounded(18)
-                        .bg_gradient(pal.glass_gradient())
-                        .border(1, pal.glass_border)
-                        .shadow(16, 4, pal.glass_shadow)
+                        .rounded(16)
+                        .bg(pal.surface_high)
+                        .border(1, pal.outline_variant)
                         .children(|ui| {
                             ui.row().w_fill().items_center().gap(8).children(|ui| {
                                 icons::show(
@@ -198,19 +206,37 @@ impl BlinkApp {
                                     if is_img { BlinkIcon::Image } else { BlinkIcon::Code },
                                     pal.on_surface_variant,
                                 );
-                                ui.text(format!(
-                                    "{clip_from_device} {}",
-                                    item.source_device.short_fingerprint()
-                                ))
-                                .mono()
-                                .text_size(12)
-                                .text_color(pal.on_surface_variant);
+                                ui.text(format!("{clip_from_device} {src_name}"))
+                                    .text_size(12)
+                                    .font_semibold()
+                                    .text_color(pal.on_surface_variant);
                                 ui.spacer();
                                 ui.text(format_hlc_time(item.created_at))
                                     .mono()
                                     .text_size(11)
                                     .tabular_nums(true)
                                     .text_color(pal.on_surface_variant);
+                                if ui
+                                    .button(&action_write_clip_short)
+                                    .small()
+                                    .outline()
+                                    .clicked()
+                                {
+                                    if is_img {
+                                        act.copy_image_blob = Some(target_hash);
+                                    } else {
+                                        act.copy_text = Some(item.preview_text.clone());
+                                    }
+                                }
+                                if !is_img
+                                    && ui
+                                        .button(&action_forward_chat)
+                                        .small()
+                                        .ghost()
+                                        .clicked()
+                                {
+                                    act.forward_clip_text = Some(item.preview_text.clone());
+                                }
                             });
 
                             if let Some(ref b) = bmp {
@@ -259,30 +285,6 @@ impl BlinkApp {
                                             .text_size(13);
                                     });
                             }
-
-                            ui.row().gap(8).children(|ui| {
-                                if ui
-                                    .button(&action_write_clip_short)
-                                    .small()
-                                    .primary()
-                                    .clicked()
-                                {
-                                    if is_img {
-                                        act.copy_image_blob = Some(target_hash);
-                                    } else {
-                                        act.copy_text = Some(item.preview_text.clone());
-                                    }
-                                }
-                                if !is_img
-                                    && ui
-                                        .button(&action_forward_chat)
-                                        .small()
-                                        .outline()
-                                        .clicked()
-                                {
-                                    act.forward_clip_text = Some(item.preview_text.clone());
-                                }
-                            });
                         });
                 }
             }

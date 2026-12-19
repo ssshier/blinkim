@@ -182,37 +182,43 @@ impl BlinkApp {
                         .shadow(18, 4, pal.glass_shadow)
                         .children(|ui| {
                             ui.text(&theme_title).text_size(14).font_semibold();
-                            ui.row().w_fill().gap(10).children(|ui| {
-                                let light_btn = if !self.dark_mode {
-                                    ui.button(&mode_light)
-                                        .icon(&icons::bmp(BlinkIcon::Sun, pal.on_primary))
-                                        .w_fill()
-                                        .primary()
-                                } else {
-                                    ui.button(&mode_light)
-                                        .icon(&icons::bmp(BlinkIcon::Sun, pal.on_surface))
-                                        .w_fill()
-                                        .outline()
-                                };
-                                if light_btn.clicked() {
-                                    act.set_dark_mode = Some(false);
-                                }
+                            ui.row()
+                                .p(4)
+                                .gap(4)
+                                .rounded(12)
+                                .bg(pal.surface_container)
+                                .border(1, pal.outline_variant)
+                                .children(|ui| {
+                                    let light_btn = if !self.dark_mode {
+                                        ui.button(&mode_light)
+                                            .icon(&icons::bmp(BlinkIcon::Sun, pal.on_primary))
+                                            .small()
+                                            .primary()
+                                    } else {
+                                        ui.button(&mode_light)
+                                            .icon(&icons::bmp(BlinkIcon::Sun, pal.on_surface))
+                                            .small()
+                                            .ghost()
+                                    };
+                                    if light_btn.clicked() {
+                                        act.set_dark_mode = Some(false);
+                                    }
 
-                                let dark_btn = if self.dark_mode {
-                                    ui.button(&mode_dark)
-                                        .icon(&icons::bmp(BlinkIcon::Moon, pal.on_primary))
-                                        .w_fill()
-                                        .primary()
-                                } else {
-                                    ui.button(&mode_dark)
-                                        .icon(&icons::bmp(BlinkIcon::Moon, pal.on_surface))
-                                        .w_fill()
-                                        .outline()
-                                };
-                                if dark_btn.clicked() {
-                                    act.set_dark_mode = Some(true);
-                                }
-                            });
+                                    let dark_btn = if self.dark_mode {
+                                        ui.button(&mode_dark)
+                                            .icon(&icons::bmp(BlinkIcon::Moon, pal.on_primary))
+                                            .small()
+                                            .primary()
+                                    } else {
+                                        ui.button(&mode_dark)
+                                            .icon(&icons::bmp(BlinkIcon::Moon, pal.on_surface))
+                                            .small()
+                                            .ghost()
+                                    };
+                                    if dark_btn.clicked() {
+                                        act.set_dark_mode = Some(true);
+                                    }
+                                });
 
                             ui.column().w_fill().gap(8).children(|ui| {
                                 for row_accents in DshAccent::ALL.chunks(3) {
@@ -707,19 +713,21 @@ impl BlinkApp {
                                 .border(1, pal.outline_variant)
                                 .children(|ui| {
                                     ui.column().fill().gap(2).children(|ui| {
-                                        ui.text(self.client.device_name())
-                                            .truncate()
-                                            .font_semibold();
+                                        ui.text(&identity_title)
+                                            .text_size(12)
+                                            .text_color(pal.on_surface_variant);
                                         ui.text(format!("Ed25519 · {self_fp}"))
                                             .mono()
                                             .text_size(12)
-                                            .text_color(pal.on_surface_variant);
+                                            .font_semibold()
+                                            .text_color(pal.on_surface);
                                     });
                                     ui.spacer();
                                     if ui
                                         .button(&action_copy_fp)
-                                        .icon(&icons::bmp(BlinkIcon::Copy, pal.on_primary))
-                                        .primary()
+                                        .icon(&icons::bmp(BlinkIcon::Copy, pal.on_surface))
+                                        .small()
+                                        .outline()
                                         .clicked()
                                     {
                                         act.copy_text = Some(self_fp.to_string());

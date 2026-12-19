@@ -840,6 +840,7 @@ private fun DeviceGlassCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
         contentPadding = 14.dp,
+        onClick = onOpenDirectChat,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -890,8 +891,15 @@ private fun DeviceGlassCard(
                     }
                 }
                 Text(
-                    text = "${device.shortFingerprint} · ${device.lastIp ?: "mDNS"}:${device.port}",
-                    fontSize = 11.5.sp,
+                    text = device.shortFingerprint,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = palette.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "${device.lastIp ?: "LAN"}:${device.port}",
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     color = palette.onSurfaceVariant,
                     maxLines = 1,
@@ -906,46 +914,41 @@ private fun DeviceGlassCard(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(
+            OutlinedButton(
                 onClick = onOpenDirectChat,
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.MessageSquare,
                     contentDescription = null,
-                    modifier = Modifier.size(15.dp),
+                    tint = palette.primary,
+                    modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.size(6.dp))
-                Text(strings.actionOpenChat, fontSize = 12.5.sp)
+                Spacer(Modifier.size(5.dp))
+                Text(strings.actionOpenChat, fontSize = 12.sp, color = palette.primary, maxLines = 1)
             }
             when (device.trustLevel.toInt()) {
                 0 -> OutlinedButton(
                     onClick = onStartPairing,
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Icon(
                         imageVector = BlinkIcons.KeyRound,
                         contentDescription = null,
                         tint = palette.primary,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                     )
-                    Spacer(Modifier.size(6.dp))
-                    Text(strings.actionStartPair, fontSize = 12.5.sp, color = palette.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.size(5.dp))
+                    Text(strings.actionStartPair, fontSize = 12.sp, color = palette.primary, maxLines = 1)
                 }
                 1 -> {
                     val canUpgrade = device.online && !isUpgradeOutgoing && !isUpgradeIncoming
@@ -962,34 +965,35 @@ private fun DeviceGlassCard(
                             contentColor = palette.purple,
                             disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
                         ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1.25f),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Icon(
                             imageVector = BlinkIcons.ShieldCheck,
                             contentDescription = null,
                             tint = accent,
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.size(5.dp))
                         Text(
                             text = if (isUpgradeOutgoing) strings.selfUpgradeBadgeWait else strings.actionUpgradeSelf,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = accent,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
-            IconButton(onClick = onRemove) {
-                Icon(
-                    imageVector = BlinkIcons.Trash2,
-                    contentDescription = "${strings.actionRemoveDevice} · ${device.shortFingerprint}",
-                    tint = palette.error,
-                    modifier = Modifier.size(21.dp),
-                )
-            }
+            Spacer(Modifier.weight(1f))
+            GlassCircleIconButton(
+                onClick = onRemove,
+                icon = BlinkIcons.Trash2,
+                contentDescription = "${strings.actionRemoveDevice} · ${device.shortFingerprint}",
+                contentColor = palette.onSurfaceVariant,
+                containerColor = palette.surfaceContainer.copy(alpha = 0.5f),
+                borderColor = androidx.compose.ui.graphics.Color.Transparent,
+                size = 32.dp,
+                iconSize = 16.dp,
+            )
         }
     }
 }

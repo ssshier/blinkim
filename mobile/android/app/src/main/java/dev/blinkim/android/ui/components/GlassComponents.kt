@@ -469,6 +469,13 @@ fun FloatingGlassNavBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.45f to palette.bgBottom.copy(alpha = 0.78f),
+                    1.0f to palette.bgBottom.copy(alpha = 0.98f),
+                )
+            )
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -478,13 +485,13 @@ fun FloatingGlassNavBar(
                 .fillMaxWidth()
                 .graphicsLayer {}
                 .shadow(
-                    elevation = if (palette.isDark) 14.dp else 5.dp,
+                    elevation = if (palette.isDark) 14.dp else 6.dp,
                     shape = CircleShape,
                     ambientColor = palette.glassShadow,
                     spotColor = palette.glassShadow,
                 )
                 .clip(CircleShape)
-                .background(palette.floatingNavBarBrush())
+                .background(palette.surfaceHigh.copy(alpha = 0.97f))
                 .border(1.dp, palette.glassBorder, CircleShape)
                 .padding(horizontal = 6.dp, vertical = 5.dp)
                 .height(48.dp),

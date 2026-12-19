@@ -2,6 +2,7 @@ package dev.blinkim.android.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -218,8 +219,18 @@ fun ClipboardScreen(
                 }
             } else {
                 items(filteredItems, key = { it.itemId.toHexPrefix(8) }) { item ->
+                    val sourceName = remember(item.sourceFingerprint, state.devices, state.selfFingerprint, state.deviceName) {
+                        if (item.sourceFingerprint == state.selfFingerprint) {
+                            state.deviceName.ifBlank { item.sourceFingerprint }
+                        } else {
+                            state.devices.firstOrNull { it.shortFingerprint == item.sourceFingerprint }?.nickname
+                                ?.takeIf { it.isNotBlank() }
+                                ?: item.sourceFingerprint
+                        }
+                    }
                     ClipboardSnapshotCard(
                         item = item,
+                        sourceLabel = sourceName,
                         onCopy = { onCopyText(item.previewText) },
                         onForward = { onForwardToChat(item.previewText) },
                     )
@@ -232,6 +243,7 @@ fun ClipboardScreen(
 @Composable
 private fun ClipboardSnapshotCard(
     item: FfiClipboardItemRecord,
+    sourceLabel: String,
     onCopy: () -> Unit,
     onForward: () -> Unit,
 ) {
@@ -243,109 +255,79 @@ private fun ClipboardSnapshotCard(
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
-        contentPadding = 14.dp,
+        contentPadding = 12.dp,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.primaryContainer),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(palette.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isFileRef) BlinkIcons.FileText else BlinkIcons.Code,
-                        contentDescription = null,
-                        tint = palette.primary,
-                        modifier = Modifier.size(16.dp),
+                Icon(
+                    imageVector = if (isFileRef) BlinkIcons.FileText else BlinkIcons.Code,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = sourceLabel,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (timeLabel.isNotEmpty()) {
+                    Text(
+                        text = timeLabel,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = palette.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = "${strings.clipFromDevice} · ${item.sourceFingerprint}",
-                    fontSize = 11.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.onSurfaceVariant,
-                )
             }
-            if (timeLabel.isNotEmpty()) {
-                Text(
-                    text = timeLabel,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = palette.onSurfaceVariant,
-                )
-            }
+            GlassCircleIconButton(
+                onClick = onCopy,
+                icon = BlinkIcons.Copy,
+                contentDescription = strings.actionWriteClip,
+                size = 32.dp,
+                iconSize = 15.dp,
+            )
+            GlassCircleIconButton(
+                onClick = onForward,
+                icon = BlinkIcons.Forward,
+                contentDescription = strings.actionForwardChat,
+                size = 32.dp,
+                iconSize = 15.dp,
+            )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(palette.surfaceContainer.copy(alpha = 0.9f))
-                .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(10.dp))
-                .padding(10.dp),
+                .background(palette.surfaceContainer.copy(alpha = 0.8f))
+                .clickable(onClick = onCopy)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
-            SelectionContainer {
-                Text(
-                    text = item.previewText,
-                    fontSize = 12.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = palette.onSurface,
-                    maxLines = 5,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = onCopy,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(
-                    imageVector = BlinkIcons.Copy,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.size(6.dp))
-                Text(strings.actionWriteClip, fontSize = 12.sp, maxLines = 1)
-            }
-            OutlinedButton(
-                onClick = onForward,
-                shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-            ) {
-                Icon(
-                    imageVector = BlinkIcons.Forward,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.size(4.dp))
-                Text(strings.actionForwardChat, fontSize = 12.sp, color = palette.primary)
-            }
+            Text(
+                text = item.previewText,
+                fontSize = 12.5.sp,
+                fontFamily = FontFamily.Monospace,
+                color = palette.onSurface,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

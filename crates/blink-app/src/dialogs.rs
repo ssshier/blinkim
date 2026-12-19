@@ -34,13 +34,10 @@ impl BlinkApp {
         ui.dialog("new_chat_dialog")
             .title(&dialog_new_title)
             .children(|ui| {
-                ui.column().w(440).gap(14).children(|ui| {
+                ui.column().w(420).gap(16).children(|ui| {
                     ui.column()
                         .w_fill()
-                        .p(12)
                         .gap(8)
-                        .rounded(12)
-                        .bg(pal.surface_container)
                         .children(|ui| {
                             ui.text(&dialog_group_label).font_semibold();
                             ui.text_input(&mut self.new_group_title)
@@ -115,37 +112,47 @@ impl BlinkApp {
                                     }
                                 });
                             }
-                            if ui.button(&action_create_group).primary().clicked() {
-                                let title = self.new_group_title.trim().to_string();
-                                if !title.is_empty() {
-                                    let peer_ids: Vec<DeviceId> =
-                                        self.new_group_selected.iter().copied().collect();
-                                    if let Ok(g) = self.client.create_group(title, peer_ids) {
-                                        act.select_conv = Some(g.conv_id);
-                                        self.new_group_title.clear();
-                                        self.new_group_selected.clear();
-                                        self.toast_msg = Some(toast_group_created.clone());
-                                        ui.close_dialog("new_chat_dialog");
+                            ui.row().w_fill().children(|ui| {
+                                ui.spacer();
+                                if ui.button(&action_create_group).primary().clicked() {
+                                    let title = self.new_group_title.trim().to_string();
+                                    if !title.is_empty() {
+                                        let peer_ids: Vec<DeviceId> =
+                                            self.new_group_selected.iter().copied().collect();
+                                        if let Ok(g) = self.client.create_group(title, peer_ids) {
+                                            act.select_conv = Some(g.conv_id);
+                                            self.new_group_title.clear();
+                                            self.new_group_selected.clear();
+                                            self.toast_msg = Some(toast_group_created.clone());
+                                            ui.close_dialog("new_chat_dialog");
+                                        }
                                     }
                                 }
-                            }
+                            });
                         });
 
                     ui.column()
                         .w_fill()
-                        .p(12)
+                        .h(1)
+                        .bg(pal.outline_variant)
+                        .children(|_| {});
+
+                    ui.column()
+                        .w_fill()
                         .gap(8)
-                        .rounded(12)
-                        .bg(pal.surface_container)
                         .children(|ui| {
                             ui.text(&dialog_manual_label).font_semibold();
-                            ui.text_input(&mut self.manual_peer_addr)
-                                .placeholder("192.168.1.24:4433")
-                                .w_fill();
-                            if ui.button(&action_quic_connect).outline().clicked() {
-                                act.connect_manual = true;
-                                ui.close_dialog("new_chat_dialog");
-                            }
+                            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                                ui.column().fill().children(|ui| {
+                                    ui.text_input(&mut self.manual_peer_addr)
+                                        .placeholder("192.168.1.24:4433")
+                                        .w_fill();
+                                });
+                                if ui.button(&action_quic_connect).outline().clicked() {
+                                    act.connect_manual = true;
+                                    ui.close_dialog("new_chat_dialog");
+                                }
+                            });
                         });
                 });
             });

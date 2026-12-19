@@ -589,8 +589,8 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = onCleanCache,
                             enabled = !state.isCleaningCache,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
                             if (state.isCleaningCache) {
                                 CircularProgressIndicator(
@@ -603,6 +603,7 @@ fun SettingsScreen(
                                     text = strings.actionCleanCache,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = palette.onSurface,
+                                    maxLines = 1,
                                 )
                             }
                         }
