@@ -233,7 +233,7 @@ private fun ToolboxFeatureCard(
                     containerColor = if (badgeActive) {
                         palette.success.copy(alpha = 0.14f)
                     } else {
-                        palette.surfaceContainer
+                        palette.controlTrack
                     },
                     contentColor = if (badgeActive) palette.success else palette.onSurfaceVariant,
                 )

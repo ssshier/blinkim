@@ -133,7 +133,7 @@ internal fun GroupInviteDialog(
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().clip(CircleShape),
                     color = palette.primary,
-                    trackColor = palette.surfaceContainer,
+                    trackColor = palette.controlTrack,
                 )
             }
             candidateIds.isEmpty() -> GlassDialogSection(contentPadding = PaddingValues(16.dp)) {
@@ -156,7 +156,7 @@ internal fun GroupInviteDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    if (checked) palette.primaryContainer.copy(alpha = if (palette.isDark) 0.28f else 0.45f)
+                                    if (checked) palette.tintSoft
                                     else Color.Transparent,
                                 )
                                 .toggleable(checked, role = Role.Checkbox) { pick ->
@@ -170,8 +170,8 @@ internal fun GroupInviteDialog(
                                 icon = deviceOsIcon(device.osName),
                                 size = 34.dp,
                                 iconSize = 17.dp,
-                                containerColor = if (checked) palette.primaryContainer else palette.surfaceContainer,
-                                contentColor = if (checked) palette.onPrimaryContainer else palette.onSurfaceVariant,
+                                containerColor = if (checked) palette.tintSoft else palette.controlTrack,
+                                contentColor = if (checked) palette.primary else palette.onSurfaceVariant,
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(
@@ -627,8 +627,8 @@ internal fun GroupMembersDialog(
                 )
                 StatusBadgePill(
                     text = "Epoch ${group.currentEpoch}",
-                    containerColor = palette.primaryContainer,
-                    contentColor = palette.onPrimaryContainer,
+                    containerColor = palette.tintSoft,
+                    contentColor = palette.primary,
                 )
             }
         },
@@ -640,7 +640,7 @@ internal fun GroupMembersDialog(
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().clip(CircleShape),
                     color = palette.primary,
-                    trackColor = palette.surfaceContainer,
+                    trackColor = palette.controlTrack,
                 )
             }
         } else {
@@ -675,8 +675,8 @@ internal fun GroupMembersDialog(
                                 icon = icon,
                                 size = 36.dp,
                                 iconSize = 18.dp,
-                                containerColor = if (isSelf) palette.primaryContainer else palette.surfaceContainer,
-                                contentColor = if (isSelf) palette.onPrimaryContainer else palette.onSurfaceVariant,
+                                containerColor = if (isSelf) palette.tintSoft else palette.controlTrack,
+                                contentColor = if (isSelf) palette.primary else palette.onSurfaceVariant,
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
@@ -762,7 +762,7 @@ internal fun GroupMembersDialog(
                 modifier = Modifier.fillMaxWidth().height(44.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.surfaceContainer,
+                    containerColor = palette.controlTrack,
                     contentColor = palette.onSurface,
                 ),
                 border = BorderStroke(0.75.dp, palette.subtleBorder()),

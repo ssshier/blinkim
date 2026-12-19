@@ -636,6 +636,95 @@ public final class BlinkViewModel: ObservableObject {
         refreshTotp()
     }
 
+    public func togglePinConversation(convId: Data, pinned: Bool) {
+        guard let engine = client else { return }
+        do {
+            _ = try engine.setConversationPinned(convId: convId, pinned: pinned)
+            conversations = (try? engine.listConversations()) ?? conversations
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
+    public func exportTotpBackupURL(passphrase: String, includeIdentity: Bool) -> URL? {
+        guard let engine = client else { return nil }
+        do {
+            let data = try engine.exportTotpBackup(passphrase: passphrase, includeIdentity: includeIdentity)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("blinkim-2fa-backup.blinkbackup")
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            showToast(error.localizedDescription)
+            return nil
+        }
+    }
+
+    public func importTotpBackupFile(url: URL, passphrase: String) {
+        guard let engine = client else { return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            let report = try engine.importTotpBackup(archive: data, passphrase: passphrase)
+            refreshTotp()
+            showToast("Imported \(report.imported) · dup \(report.skippedDuplicates) · invalid \(report.skippedInvalid)")
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
+    public func exportTotpUrisToClipboard() {
+        guard let engine = client else { return }
+        do {
+            let uris = try engine.exportTotpUris()
+            if uris.isEmpty {
+                showToast("No TOTP entries")
+                return
+            }
+            copyLocal(uris.joined(separator: "\n"))
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
+    public func importTotpBatchText(_ raw: String) {
+        guard let engine = client else { return }
+        let lines = raw
+            .split(whereSeparator: { $0.isNewline || $0.isWhitespace })
+            .map(String.init)
+            .filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return }
+        var imported: UInt32 = 0
+        var dup: UInt32 = 0
+        var invalid: UInt32 = 0
+        var plainUris: [String] = []
+        for line in lines {
+            if line.lowercased().hasPrefix("otpauth-migration://") {
+                if let r = try? engine.importGoogleAuthenticatorMigration(uri: line) {
+                    imported += r.imported
+                    dup += r.skippedDuplicates
+                    invalid += r.skippedInvalid
+                } else {
+                    invalid += 1
+                }
+            } else {
+                plainUris.append(line)
+            }
+        }
+        if !plainUris.isEmpty {
+            if let r = try? engine.importTotpUris(uris: plainUris) {
+                imported += r.imported
+                dup += r.skippedDuplicates
+                invalid += r.skippedInvalid
+            } else {
+                invalid += UInt32(plainUris.count)
+            }
+        }
+        refreshTotp()
+        showToast("Imported \(imported) · dup \(dup) · invalid \(invalid)")
+    }
+
     // MARK: - Clipboard & Settings
 
     public func setAutoClipboardSync(_ enabled: Bool) {

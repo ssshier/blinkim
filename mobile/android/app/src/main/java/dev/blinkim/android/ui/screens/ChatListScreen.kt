@@ -570,7 +570,7 @@ private fun NewChatOrConnectDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(
-                                        if (checked) palette.primaryContainer.copy(alpha = if (palette.isDark) 0.28f else 0.45f)
+                                        if (checked) palette.tintSoft
                                         else Color.Transparent,
                                     )
                                     .toggleable(checked, role = Role.Checkbox) { isChecked ->
@@ -590,8 +590,8 @@ private fun NewChatOrConnectDialog(
                                     icon = deviceOsIcon(dev.osName),
                                     size = 32.dp,
                                     iconSize = 16.dp,
-                                    containerColor = if (checked) palette.primaryContainer else palette.surfaceContainer,
-                                    contentColor = if (checked) palette.onPrimaryContainer else palette.onSurfaceVariant,
+                                    containerColor = if (checked) palette.tintSoft else palette.controlTrack,
+                                    contentColor = if (checked) palette.primary else palette.onSurfaceVariant,
                                 )
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                     Text(
@@ -677,8 +677,8 @@ private fun NewChatOrConnectDialog(
                     enabled = manualAddr.isNotBlank(),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primaryContainer,
-                        contentColor = palette.onPrimaryContainer,
+                        containerColor = palette.tintSoft,
+                        contentColor = palette.primary,
                         disabledContainerColor = disabledBg,
                         disabledContentColor = disabledFg,
                     ),

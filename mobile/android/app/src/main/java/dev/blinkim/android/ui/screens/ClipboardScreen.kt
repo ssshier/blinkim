@@ -166,7 +166,7 @@ fun ClipboardScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(palette.primaryContainer),
+                                .background(palette.tintSoft),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -268,7 +268,7 @@ private fun ClipboardSnapshotCard(
                 modifier = Modifier
                     .size(26.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(palette.primaryContainer),
+                    .background(palette.tintSoft),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -318,7 +318,7 @@ private fun ClipboardSnapshotCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(palette.surfaceContainer.copy(alpha = 0.8f))
+                .background(palette.controlTrack)
                 .clickable(onClick = onCopy)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {

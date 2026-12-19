@@ -115,7 +115,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(palette.primaryContainer),
+                                .background(palette.tintSoft),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

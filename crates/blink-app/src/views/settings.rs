@@ -4,6 +4,7 @@ use crate::icons::{self, BlinkIcon};
 use crate::state::{format_bytes, BlinkApp, SettingsTab, UiActions};
 use crate::theme::{
     primary_pill_button, segmented_option, toggle_switch, tonal_pill_button, DshAccent, DshPalette,
+    FontScale,
 };
 use blink_i18n::Locale;
 use cpui::{CursorIcon, Ui};
@@ -200,6 +201,32 @@ impl BlinkApp {
                                         act.set_dark_mode = Some(true);
                                     }
                                 });
+
+                            let scale_title = self.i18n.t("settings-text-scale-title");
+                            ui.row().w_fill().items_center().gap(12).children(|ui| {
+                                ui.text(&scale_title).text_size(13).font_medium();
+                                ui.spacer();
+                                ui.row()
+                                    .w(280)
+                                    .p(3)
+                                    .gap(3)
+                                    .rounded(12)
+                                    .bg(pal.control_track(dark))
+                                    .border(0.5, pal.subtle_border(dark))
+                                    .children(|ui| {
+                                        for scale in FontScale::ALL {
+                                            let lbl = self.i18n.t(scale.i18n_key());
+                                            if segmented_option(
+                                                ui,
+                                                &lbl,
+                                                self.font_scale == scale,
+                                                pal,
+                                            ) {
+                                                act.set_font_scale = Some(scale);
+                                            }
+                                        }
+                                    });
+                            });
 
                             ui.column().w_fill().gap(8).children(|ui| {
                                 for row_accents in DshAccent::ALL.chunks(3) {

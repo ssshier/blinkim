@@ -371,8 +371,8 @@ fun GlassFilterChip(
         if (badgeCount > 0) {
             CountBadge(
                 count = badgeCount,
-                containerColor = if (selected) palette.onPrimary.copy(alpha = 0.22f) else palette.primaryContainer,
-                contentColor = if (selected) palette.onPrimary else palette.onPrimaryContainer,
+                containerColor = if (selected) palette.onPrimary.copy(alpha = 0.22f) else palette.tintSoft,
+                contentColor = if (selected) palette.onPrimary else palette.primary,
                 size = 17.dp,
                 fontSize = 10.5.sp,
             )

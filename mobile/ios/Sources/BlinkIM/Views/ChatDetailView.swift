@@ -13,6 +13,9 @@ public struct ChatDetailView: View {
     @State private var replyTo: FfiMessageView?
     @State private var showFilePicker = false
     @State private var selectedPhoto: PhotosPickerItem?
+    @State private var searchOpen = false
+    @State private var searchQuery = ""
+    @State private var showDetailsSheet = false
 
     public init(convId: Data) {
         self.convId = convId
@@ -22,15 +25,61 @@ public struct ChatDetailView: View {
         vm.conversations.first { $0.convId == convId }
     }
 
+    private var visibleMessages: [FfiMessageView] {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard searchOpen, !q.isEmpty else { return vm.activeMessages }
+        return vm.activeMessages.filter {
+            $0.plainText.localizedCaseInsensitiveContains(q)
+                || ($0.file?.fileName.localizedCaseInsensitiveContains(q) ?? false)
+        }
+    }
+
+    private var sharedFiles: [(FfiMessageView, FfiBlobRecord)] {
+        vm.activeMessages.reversed().compactMap { msg in
+            guard !msg.isRecalled, let f = msg.file else { return nil }
+            return (msg, f)
+        }
+    }
+
+    private var isZh: Bool {
+        strings.totpTitle == "动态口令"
+    }
+
     public var body: some View {
         BlinkBackdrop {
             VStack(spacing: 0) {
+                if searchOpen {
+                    HStack(spacing: 8) {
+                        BlinkSearchField(
+                            isZh ? "搜索会话内消息或文件…" : "Search in chat…",
+                            text: $searchQuery
+                        )
+                        if !searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                            Text("\(visibleMessages.count)")
+                                .font(.system(size: BlinkType.caption, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(pal.onSurfaceVariant)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(pal.controlTrack))
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                }
+
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 8) {
-                            ForEach(vm.activeMessages, id: \.msgId) { msg in
+                            ForEach(visibleMessages, id: \.msgId) { msg in
                                 messageBubble(msg)
                                     .id(msg.msgId)
+                            }
+                            if searchOpen && !searchQuery.isEmpty && visibleMessages.isEmpty {
+                                Text(isZh ? "没有匹配的消息" : "No matching messages")
+                                    .font(.system(size: BlinkType.meta))
+                                    .foregroundStyle(pal.onSurfaceVariant)
+                                    .padding(.vertical, 28)
                             }
                             if vm.activeTypingSender != nil {
                                 HStack {
@@ -136,6 +185,27 @@ public struct ChatDetailView: View {
         .navigationTitle(conversation?.title ?? strings.chatTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        searchOpen.toggle()
+                        if !searchOpen { searchQuery = "" }
+                    }
+                } label: {
+                    Image(systemName: searchOpen ? "xmark.circle" : "magnifyingglass")
+                        .foregroundStyle(searchOpen ? pal.primary : pal.onSurface)
+                }
+                Button { showDetailsSheet = true } label: {
+                    Image(systemName: "shield.checkmark")
+                        .foregroundStyle(pal.onSurface)
+                }
+            }
+        }
+        .sheet(isPresented: $showDetailsSheet) {
+            chatDetailsSheet
+                .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $showFilePicker) {
             #if canImport(UIKit)
             BlinkDocumentPicker(types: [.item], allowsMultiple: false) { urls in
@@ -278,6 +348,75 @@ public struct ChatDetailView: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    private var chatDetailsSheet: some View {
+        BlinkSheetScaffold(
+            title: isZh ? "会话安全与文件" : "Security & Files",
+            subtitle: conversation?.title ?? strings.chatTitle
+        ) {
+            BlinkGlassCard(cornerRadius: 16, padding: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        BlinkStatusPill(
+                            isZh ? "端到端加密" : "End-to-End Encrypted",
+                            foreground: pal.success,
+                            background: pal.badgeBg(pal.success),
+                            systemImage: "lock.fill"
+                        )
+                        Spacer()
+                        if let conv = conversation {
+                            Text("Epoch \(conv.currentEpoch)")
+                                .font(.system(size: BlinkType.caption, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(pal.onSurfaceVariant)
+                        }
+                    }
+                    if let conv = conversation {
+                        Divider().overlay(pal.outlineVariant)
+                        Toggle(isOn: Binding(
+                            get: { conv.pinned },
+                            set: { vm.togglePinConversation(convId: convId, pinned: $0) }
+                        )) {
+                            Text(isZh ? "置顶此会话" : "Pin conversation")
+                                .font(.system(size: BlinkType.ui, weight: .medium))
+                                .foregroundStyle(pal.onSurface)
+                        }
+                        .tint(pal.primary)
+                    }
+                }
+            }
+
+            Text(isZh ? "共享文件 (\(sharedFiles.count))" : "Shared Files (\(sharedFiles.count))")
+                .font(.system(size: BlinkType.caption, weight: .semibold))
+                .foregroundStyle(pal.onSurfaceVariant)
+                .padding(.top, 4)
+
+            if sharedFiles.isEmpty {
+                BlinkGlassCard(cornerRadius: 16, padding: 16) {
+                    Text(isZh ? "暂无共享文件" : "No shared files yet")
+                        .font(.system(size: BlinkType.meta))
+                        .foregroundStyle(pal.onSurfaceVariant)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+            } else {
+                BlinkGlassCard(cornerRadius: 16, padding: 6) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(sharedFiles.enumerated()), id: \.element.0.msgId) { idx, pair in
+                            fileCard(msg: pair.0, file: pair.1)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                            if idx < sharedFiles.count - 1 {
+                                Divider().padding(.leading, 54).overlay(pal.outlineVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        } footer: {
+            Button(strings.actionClose) { showDetailsSheet = false }
+                .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
         }
     }
 }

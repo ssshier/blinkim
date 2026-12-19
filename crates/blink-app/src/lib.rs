@@ -12,7 +12,7 @@ mod theme;
 mod views;
 
 pub use state::{decode_thumbnail_for_bench, BlinkApp, ClipFilter, DrawerTab, NavView, SettingsTab};
-pub use theme::DshAccent;
+pub use theme::{DshAccent, FontScale};
 
 use blink_core::{BlinkError, BlinkResult};
 use blink_i18n::{I18n, Locale};
@@ -20,7 +20,7 @@ use blink_sdk::BlinkConfig;
 use cpui::{App, AppControl, Attention, Options, Shortcut, Ui, Window};
 use icons::BlinkIcon;
 use state::{format_bytes, open_in_file_manager, read_system_clipboard_files, UiActions};
-use theme::{dsh_theme, DshPalette};
+use theme::{dsh_theme_scaled, DshPalette};
 
 impl App for BlinkApp {
     fn update(&mut self, app: &mut AppControl<'_>) {
@@ -492,7 +492,7 @@ impl BlinkApp {
             .size(1240, 780)
             .min_size(860, 580)
             .locale(to_cpui_locale(self.i18n.locale()))
-            .theme(dsh_theme(self.dark_mode, self.accent));
+            .theme(dsh_theme_scaled(self.dark_mode, self.accent, self.font_scale));
         #[cfg(target_os = "windows")]
         let opts = opts.icon(application_icon().clone());
         #[cfg(target_os = "macos")]
@@ -886,14 +886,21 @@ impl BlinkApp {
         if let Some(dark) = act.set_dark_mode {
             if self.dark_mode != dark {
                 self.dark_mode = dark;
-                ui.set_theme(dsh_theme(dark, self.accent));
+                ui.set_theme(dsh_theme_scaled(dark, self.accent, self.font_scale));
                 self.save_prefs();
             }
         }
         if let Some(acc) = act.set_accent {
             if self.accent != acc {
                 self.accent = acc;
-                ui.set_theme(dsh_theme(self.dark_mode, acc));
+                ui.set_theme(dsh_theme_scaled(self.dark_mode, acc, self.font_scale));
+                self.save_prefs();
+            }
+        }
+        if let Some(scale) = act.set_font_scale {
+            if self.font_scale != scale {
+                self.font_scale = scale;
+                ui.set_theme(dsh_theme_scaled(self.dark_mode, self.accent, scale));
                 self.save_prefs();
             }
         }
@@ -1098,7 +1105,7 @@ mod tests {
         assert!(app.active_toast.is_none());
 
         let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
-        let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
+        let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
         app.toast_msg = Some("文件已发送".into());
         let out = ctx.frame(&mut target, &mut app);
         assert!(out.wake.is_some());
@@ -1153,7 +1160,7 @@ mod tests {
         app.refresh();
 
         let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
-        let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
+        let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
         settle_frames(&mut ctx, &mut target, &mut app);
 
         // 1. Initial load of a long conversation lands at bottom.

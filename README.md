@@ -2,7 +2,7 @@
 
 局域网优先（LAN-first）、本地优先（Local-first）、端到端加密（E2EE）跨平台即时通讯应用与多语言 SDK。
 
-> 详细的数据架构、加密与同步协议、分片传输引擎以及基准测试说明，请参阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+> 详细的数据架构、加密与同步协议、分片传输引擎以及基准测试说明，请参阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；跨端视觉与交互规范（PC / Android / iOS）请参阅 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)。
 
 ## 核心特性（v0.2）
 

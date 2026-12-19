@@ -2,6 +2,56 @@
 
 use cpui::{Color, CursorIcon, Gradient, Theme, Ui};
 
+/// 界面字号缩放档位（紧凑 / 标准 / 舒适），对应 `cpui::Theme::with_text_scale`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum FontScale {
+    Compact,
+    #[default]
+    Standard,
+    Comfortable,
+}
+
+impl FontScale {
+    pub const ALL: [FontScale; 3] = [
+        FontScale::Compact,
+        FontScale::Standard,
+        FontScale::Comfortable,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            FontScale::Compact => "compact",
+            FontScale::Standard => "standard",
+            FontScale::Comfortable => "comfortable",
+        }
+    }
+
+    pub fn from_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "compact" => Some(FontScale::Compact),
+            "standard" => Some(FontScale::Standard),
+            "comfortable" => Some(FontScale::Comfortable),
+            _ => None,
+        }
+    }
+
+    pub fn i18n_key(self) -> &'static str {
+        match self {
+            FontScale::Compact => "settings-text-scale-compact",
+            FontScale::Standard => "settings-text-scale-standard",
+            FontScale::Comfortable => "settings-text-scale-comfortable",
+        }
+    }
+
+    pub fn factor(self) -> f32 {
+        match self {
+            FontScale::Compact => 0.92,
+            FontScale::Standard => 1.0,
+            FontScale::Comfortable => 1.12,
+        }
+    }
+}
+
 /// 6 套主题配色预设（雾蓝 / 黛青 / 暮紫 / 松石 / 琥珀 / 石墨）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DshAccent {
@@ -248,7 +298,12 @@ impl DshPalette {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn dsh_theme(dark: bool, accent: DshAccent) -> Theme {
+    dsh_theme_scaled(dark, accent, FontScale::Standard)
+}
+
+pub(crate) fn dsh_theme_scaled(dark: bool, accent: DshAccent, scale: FontScale) -> Theme {
     let p = DshPalette::for_mode(dark, accent);
     let mut t = if dark { Theme::dark() } else { Theme::light() };
     t.background = p.background;
@@ -276,6 +331,9 @@ pub(crate) fn dsh_theme(dark: bool, accent: DshAccent) -> Theme {
     t.radius_sm = 8.0;
     t.radius = 12.0;
     t.radius_lg = 18.0;
+    if (scale.factor() - 1.0).abs() > f32::EPSILON {
+        t = t.with_text_scale(scale.factor());
+    }
     t
 }
 

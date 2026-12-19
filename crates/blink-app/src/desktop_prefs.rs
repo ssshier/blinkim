@@ -1,6 +1,6 @@
 //! Persistent desktop UI preferences and per-conversation drafts stored under `<data_dir>/desktop_prefs.json`.
 
-use crate::theme::DshAccent;
+use crate::theme::{DshAccent, FontScale};
 use blink_core::ConversationId;
 use blink_i18n::Locale;
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,7 @@ const PREFS_FILE_NAME: &str = "desktop_prefs.json";
 pub(crate) struct DesktopPrefs {
     pub dark_mode: bool,
     pub accent: String,
+    pub font_scale: String,
     pub locale: String,
     pub auto_sync_clip: bool,
     pub notifications_enabled: bool,
@@ -27,6 +28,7 @@ impl Default for DesktopPrefs {
         Self {
             dark_mode: false,
             accent: DshAccent::Mist.id().to_string(),
+            font_scale: FontScale::Standard.id().to_string(),
             locale: Locale::ZhCn.tag().to_string(),
             auto_sync_clip: false,
             notifications_enabled: true,
@@ -78,6 +80,10 @@ impl DesktopPrefs {
 
     pub(crate) fn parsed_accent(&self) -> DshAccent {
         DshAccent::from_id(&self.accent).unwrap_or(DshAccent::Mist)
+    }
+
+    pub(crate) fn parsed_font_scale(&self) -> FontScale {
+        FontScale::from_id(&self.font_scale).unwrap_or(FontScale::Standard)
     }
 
     pub(crate) fn parsed_locale(&self) -> Locale {
@@ -148,6 +154,7 @@ mod tests {
         let prefs = DesktopPrefs {
             dark_mode: true,
             accent: DshAccent::Turquoise.id().to_string(),
+            font_scale: FontScale::Comfortable.id().to_string(),
             locale: Locale::EnUs.tag().to_string(),
             auto_sync_clip: true,
             notifications_enabled: false,
@@ -159,6 +166,7 @@ mod tests {
         let loaded = DesktopPrefs::load(Some(&path));
         assert_eq!(loaded, prefs);
         assert_eq!(loaded.parsed_accent(), DshAccent::Turquoise);
+        assert_eq!(loaded.parsed_font_scale(), FontScale::Comfortable);
         assert_eq!(loaded.parsed_locale(), Locale::EnUs);
         let parsed = loaded.parsed_drafts();
         assert_eq!(parsed.len(), 1);

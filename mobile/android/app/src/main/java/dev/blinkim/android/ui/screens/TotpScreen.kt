@@ -393,13 +393,13 @@ fun TotpScreen(
                             modifier = Modifier
                                 .size(54.dp)
                                 .clip(CircleShape)
-                                .background(palette.primaryContainer),
+                                .background(palette.tintSoft),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = BlinkIcons.KeyRound,
                                 contentDescription = null,
-                                tint = palette.onPrimaryContainer,
+                                tint = palette.primary,
                                 modifier = Modifier.size(26.dp),
                             )
                         }
@@ -986,7 +986,7 @@ private fun TotpSyncDevicesDialog(
                                 size = 34.dp,
                                 iconSize = 17.dp,
                                 containerColor = if (dev.online) {
-                                    palette.primaryContainer.copy(alpha = 0.85f)
+                                    palette.tintSoft
                                 } else {
                                     palette.surfaceHigh
                                 },
@@ -1112,7 +1112,7 @@ private fun DialogActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(palette.surfaceContainer.copy(alpha = 0.85f))
+            .background(palette.controlTrack)
             .border(0.5.dp, palette.subtleBorder(), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),

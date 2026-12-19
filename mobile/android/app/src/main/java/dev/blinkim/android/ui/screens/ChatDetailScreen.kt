@@ -932,7 +932,7 @@ fun ChatDetailScreen(
                         .size(36.dp)
                         .clip(CircleShape)
                         .background(
-                            if (canSend) palette.primary else palette.surfaceContainer
+                            if (canSend) palette.primary else palette.controlTrack
                         )
                         .clickable(enabled = canSend) {
                             onSendText(inputText)
@@ -1352,7 +1352,7 @@ fun ChatDetailScreen(
                                     modifier = Modifier
                                         .size(34.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(palette.primaryContainer),
+                                        .background(palette.tintSoft),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -1515,7 +1515,7 @@ private fun avatarColors(
     palette: DshPalette,
     isGroup: Boolean,
 ): Pair<Color, Color> {
-    if (!isGroup) return palette.primaryContainer to palette.primary
+    if (!isGroup) return palette.tintSoft to palette.primary
     val accent = senderNameColor(senderId, palette, isGroup = true)
     return accent.copy(alpha = if (palette.isDark) 0.24f else 0.15f) to accent
 }
