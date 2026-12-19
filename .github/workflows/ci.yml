@@ -3,58 +3,70 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
 
 jobs:
   rust-test:
     name: Rust Check & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-test
+          cache-on-failure: true
       - name: Install Linux GUI/clipboard build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
             libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev pkg-config
-      - name: Check workspace
-        run: cargo check --workspace --all-targets
-      - name: Run workspace unit & integration tests
-        run: cargo test --workspace
+      - name: Check & test workspace (all targets)
+        run: cargo test --workspace --locked --all-targets
 
   benchmark-gate:
     name: Performance Benchmark Gate
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-bench
+          cache-on-failure: true
       - name: Install Linux build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
             libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev pkg-config
       - name: Run quick 5-layer benchmark suite
         run: |
           mkdir -p target/bench
-          ./scripts/run-benchmarks.sh --quick \
-            --json target/bench/bench.json \
-            --markdown target/bench/bench.md
-      - name: Compare against baseline (if checked in)
-        run: |
+          args=(--quick --json target/bench/bench.json --markdown target/bench/bench.md)
           if [ -f benchmarks/baseline.json ]; then
-            ./scripts/run-benchmarks.sh --quick \
-              --compare benchmarks/baseline.json \
-              --threshold 15 \
-              --markdown target/bench/compare.md
+            args+=(--compare benchmarks/baseline.json --threshold 15)
           fi
+          ./scripts/run-benchmarks.sh "${args[@]}"
       - name: Upload benchmark report
         uses: actions/upload-artifact@v4
         with:
@@ -64,15 +76,19 @@ jobs:
   android-build-and-test:
     name: Android Unit Tests & R8 Release Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Run Android unit tests
-        run: gradle -p mobile/android :app:testDebugUnitTest
-      - name: Build Android Debug & Release (R8) APKs
-        run: gradle -p mobile/android :app:assembleDebug :app:assembleRelease
+        with:
+          cache-read-only: false
+          gradle-home-cache-cleanup: true
+      - name: Run Android unit tests and build R8 Release APK
+        run: ./mobile/android/gradlew -p mobile/android --build-cache :app:testDebugUnitTest :app:assembleRelease
