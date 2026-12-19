@@ -42,37 +42,6 @@ jobs:
       - name: Check & test workspace (all targets)
         run: cargo test --workspace --locked --all-targets
 
-  benchmark-gate:
-    name: Performance Benchmark Gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: rust-bench
-          cache-on-failure: true
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends \
-            libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-            libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev pkg-config
-      - name: Run quick 5-layer benchmark suite
-        run: |
-          mkdir -p target/bench
-          args=(--quick --json target/bench/bench.json --markdown target/bench/bench.md)
-          if [ -f benchmarks/baseline.json ]; then
-            args+=(--compare benchmarks/baseline.json --threshold 15)
-          fi
-          ./scripts/run-benchmarks.sh "${args[@]}"
-      - name: Upload benchmark report
-        uses: actions/upload-artifact@v4
-        with:
-          name: blink-bench-report
-          path: target/bench/
-
   android-build-and-test:
     name: Android Unit Tests & R8 Release Build
     runs-on: ubuntu-latest

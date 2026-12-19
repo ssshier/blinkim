@@ -7,8 +7,8 @@ Apache-2.0 开源的局域网优先（LAN-first）、本地优先（Local-first�
 ## 核心特性（v0.2）
 
 ### 1. 原生桌面端与移动端工作台
-- **桌面工作台（`cpui 0.3` + Lucide 图标集）**：悬浮毛玻璃界面，提供消息会话、局域网设备与配对、跨端剪贴板、2FA 验证器、系统设置五大视图，支持 `Cmd/Ctrl+K` 全局命令面板、6 套低饱和主题色与日夜双模式、4 种语言（简体中文 / English / 日本語 / 한국어）实时切换，以及 macOS / Windows 系统通知点击直达对应会话。
-- **Android 原生客户端（Jetpack Compose + Material 3）**：集成 `AndroidKeyStore`、`WifiManager.MulticastLock` 与前台保活服务（`BlinkKeepAliveService`）；底部四标签（消息 / 设备 / 工具箱 / 设置），其中「工具箱」采用可扩展的 2 列功能卡片入口，点击进入独立全屏功能页（2FA 验证器、跨端剪贴板）。
+- **桌面工作台（`cpui 0.3` + Lucide 图标集）**：悬浮毛玻璃界面，提供消息会话、局域网设备与配对、跨端剪贴板、局域网快传、2FA 验证器、系统设置六大视图，支持 `Cmd/Ctrl+K` 全局命令面板、6 套低饱和主题色与日夜双模式、4 种语言（简体中文 / English / 日本語 / 한국어）实时切换，以及 macOS / Windows 系统通知点击直达对应会话。
+- **Android 原生客户端（Jetpack Compose + Material 3）**：集成 `AndroidKeyStore`、`WifiManager.MulticastLock` 与前台保活服务（`BlinkKeepAliveService`）；底部四标签（消息 / 设备 / 工具箱 / 设置），其中「工具箱」采用可扩展的 2 列功能卡片入口，点击进入独立全屏功能页（局域网快传、2FA 验证器、跨端剪贴板）；浅色模式采用高对比度晨雾底色与纯白圆角卡片层次，全局统一柔和细边框。
 - **日常通讯体验**：支持点对点加密会话、Self 设备簇通道、加密群组（创建、邀请、移除成员、退群与 Epoch 密钥轮换）；支持消息置顶、引用回复、表情回应、撤回、转发、会话内搜索、输入状态提示、未发草稿持久化、分页历史加载，以及图片内联缩略图与全屏大图预览。
 
 ### 2. 局域网传输、信任体系与端到端安全
@@ -21,7 +21,8 @@ Apache-2.0 开源的局域网优先（LAN-first）、本地优先（Local-first�
 - **1 MiB 原始分片流与流水线加密**：文件与大体积剪贴板图片按 1 MiB（`DEFAULT_CHUNK_SIZE`）切分，通过 `FileChunkCipher`（XChaCha20-Poly1305）原地加解密并经 `StreamKind::BlobChunkRaw` 零冗余帧传输，支持最多 64 分片批量拉取（`RequestChunks`）与发送端 4 级流水线。
 - **跨重启断点续传与取消下载**：下载过程写入 `.blinkpart` 临时文件并每 500 ms 持久化 `chunk_bitmap` 至 SQLite，重启后自动续传；聊天页支持随时取消正在下载的附件（发送 `BlobFrame::Cancel` 并清理半成品）；完成后校验全量 BLAKE3 哈希再原子落盘，实现局域网去重秒传。
 
-### 4. 工具箱：2FA 验证器与跨端剪贴板
+### 4. 工具箱：局域网快传、2FA 验证器与跨端剪贴板
+- **局域网快传（Quick Drop）**：免进会话向同局域网在线设备直传单/多文件、照片与文件夹（桌面端支持拖拽投递），复用 1 MiB 流水线加密分片引擎（`XChaCha20-Poly1305`），不写入 `blobs/` 托管缓存、IM `messages` 或内存 `FTS5`，实现零聊天记录占用；支持接收策略（`我的设备自动` / `全部自动` / `每次询问`）、大文件自动跳过预哈希（`> 256 MiB`）、实时进度与取消，接收文件直存系统下载目录（`Downloads/BlinkIM` / `Download/BlinkIM`）。
 - **2FA TOTP 验证器（RFC 6238）**：支持 SHA1 / SHA256 / SHA512、6/8 位动态码、二维码扫描（`otpauth://totp/`）与手动录入、重复条目检测、置顶与备注；密钥在本地加密库中采用 fail-closed 落盘加密，仅在 `SelfCluster` 设备簇内以 LWW CRDT 方式端到端加密同步；Android 端查看验证码时自动启用 `FLAG_SECURE` 防截屏，复制验证码自动屏蔽剪贴板广播。
 - **跨端剪贴板中心**：支持文本与 PNG 图片捕获、缓存、分片拉取与回写，超过 10 MiB 自动降级为按需文件卡片；内置 16 条 BLAKE3 摘要环形防回环缓存（`ClipboardAntiLoopGuard`）与本地最多 500 条历史自动裁剪（`MAX_CLIPBOARD_ITEMS`），自动同步默认关闭且仅回写 `SelfCluster` 内设备。
 
@@ -70,7 +71,9 @@ cargo test --workspace
 cargo run -p xtask -- test
 ```
 
-### 运行性能基准测试
+### 运行性能基准测试（本地按需）
+
+CI 工作流仅保留 Rust 全量检查/测试（`rust-test`）与 Android 单元测试及 R8 Release 构建（`android-build-and-test`）；性能基准套件可按需在本地手动运行：
 
 ```bash
 # 快速冒烟基准（适合开发期快速验证）

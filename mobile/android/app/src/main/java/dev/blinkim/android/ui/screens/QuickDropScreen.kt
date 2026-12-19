@@ -385,7 +385,10 @@ fun QuickDropScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(pal.surfaceContainer.copy(alpha = if (pal.isDark) 0.72f else 0.92f))
+                            .background(
+                                if (pal.isDark) pal.surfaceContainer.copy(alpha = 0.72f)
+                                else Color(0xFF1E232E).copy(alpha = 0.055f),
+                            )
                             .border(0.5.dp, pal.outlineVariant, RoundedCornerShape(14.dp))
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(3.dp),

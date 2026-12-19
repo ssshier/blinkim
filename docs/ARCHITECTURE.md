@@ -23,6 +23,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 |  - 会话/群组状态机、离线待发队列与 Gossip 补发                      |
 |  - 双向 SPAKE2 配对、无 PIN 升级、SelfCluster 互认与撤销同步        |
 |  - 1 MiB 流水线分片传输、断点续传、取消下载与自动配额 GC            |
+|  - 局域网快传（Quick Drop）：零聊天记录占用的文件/文件夹直传        |
 |  - 2FA TOTP 保险库与后台防回环剪贴板同步                            |
 +-------------------------------------------------------------------+
       |                 |                 |                 |
@@ -90,6 +91,11 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 - **自动下载阈值**：小于等于 `DEFAULT_AUTO_DOWNLOAD_LIMIT = 5 MiB` 的入站文件自动触发下载；剪贴板内容超过 `CLIPBOARD_INLINE_LIMIT = 10 MiB` 自动降级为按需拉取的文件卡片。
 - **Android 沙盒适配**：发送本地文件缓存至 `blobs/` 时，桌面端优先尝试 `hard_link` 零拷贝再回退 `copy`；Android 端直接走 `copy` 以避免触发 SELinux `avc: denied { link }` 审计日志。
 
+### 3.3 局域网快传（Quick Drop，`blink-sdk/src/quick_drop.rs`）
+- **零聊天库污染直传**：复用 1 MiB `FileChunkCipher`（XChaCha20-Poly1305）与 `StreamKind::BlobChunkRaw` 传输通道，但不写入 `blobs/` 托管缓存、IM `messages` 或内存 `FTS5`，默认落盘至系统下载目录（`Downloads/BlinkIM` / `Download/BlinkIM`）。
+- **签名控制信令与接收策略**：Offer / Response / Cancel / Complete 均带独立域分隔符与 Ed25519 签名；支持 `AutoAcceptSelf`、`AutoAcceptAll`、`AlwaysAsk` 三种接收策略，并保留最近 `QUICK_DROP_MAX_HISTORY = 30` 条会话历史。
+- **边界与流式大文件策略**：单次会话最多 `5,000` 个文件、目录最大深度 `32`、并发文件传输数 `2`、进度事件节流 `100 ms`；超过 `QUICK_DROP_PREHASH_LIMIT_BYTES = 256 MiB` 的文件跳过发送前预哈希，降低大文件准备延迟。
+
 ---
 
 ## 4. 本地数据架构与缓存治理（`blink-store`）
@@ -139,16 +145,17 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 ## 5. 跨平台 UI 与 FFI 架构
 
 - **UniFFI 边界（`crates/blink-ffi`）**：通过 UniFFI 0.28 将 `BlinkClient` 暴露为线程安全的对象接口与事件回调，支持分页消息读取（批量关联 `blobs` 避免 N+1）、文件下载/取消、缓存统计/GC、TOTP 完整 CRUD、SelfCluster 管理与剪贴板操作。
-- **桌面端（`crates/blink-app`）**：基于 `cpui 0.3` 构建，主要视图位于 `crates/blink-app/src/views/`（`chat.rs`、`devices.rs`、`clipboard.rs`、`totp.rs`、`settings.rs`），配合 `palette.rs`（`Cmd/Ctrl+K`）、`dialogs.rs`、`desktop_os.rs`（macOS/Windows 通知与系统集成）及磁盘缓存 JPEG 缩略图。
+- **桌面端（`crates/blink-app`）**：基于 `cpui 0.3` 构建，主要视图位于 `crates/blink-app/src/views/`（`chat.rs`、`devices.rs`、`clipboard.rs`、`quick_drop.rs`、`totp.rs`、`settings.rs`），配合 `palette.rs`（`Cmd/Ctrl+K`）、`dialogs.rs`、`desktop_os.rs`（macOS/Windows 通知与系统集成）及磁盘缓存 JPEG 缩略图。
 - **Android 端（`mobile/android`）**：基于 Jetpack Compose + Material 3，`BlinkViewModel.kt` 统一桥接 `blink-ffi` 状态；`MainActivity.kt` 管理四主标签（`ChatListScreen`、`DevicesScreen`、`ToolboxScreen`、`SettingsScreen`）及全屏叠层（`ChatDetailScreen`、`ToolboxDetailScreen`、图片全屏预览）。
-  - **可扩展工具箱设计**：`ToolboxScreen.kt` 通过 `ToolboxRegistry` 以 2 列功能卡片网格呈现工具入口，点击后以独立全屏叠层打开对应详情页（如 `TotpScreen` / `TotpScannerOverlay`、`ClipboardScreen`），便于后续平滑扩展新工具。
+  - **可扩展工具箱设计**：`ToolboxScreen.kt` 通过 `ToolboxRegistry` 以 2 列功能卡片网格呈现工具入口，点击后以独立全屏叠层打开对应详情页（如 `QuickDropScreen`、`TotpScreen` / `TotpScannerOverlay`、`ClipboardScreen`），便于后续平滑扩展新工具。
+  - **视觉层次与主题系统**：`BlinkTheme.kt` 显式配置柔和的 Material 3 `outline`（浅色 10% / 深色 12%）统一按钮与输入描边；浅色模式使用柔和冷调底色搭配纯白圆角卡片与极细阴影描边，确保各页面区块层次清晰。
   - **无障碍与隐私保护**：当全屏叠层处于前景时自动屏蔽底层标签页的无障碍语义节点；打开 2FA 验证器详情页时自动设置 `WindowManager.LayoutParams.FLAG_SECURE` 防止截屏与最近任务缩略图泄露。
 
 ---
 
 ## 6. 性能基准测试体系（`blink-bench`）
 
-`crates/blink-bench` 提供 5 层端到端微基准与系统基准，通过 `./scripts/run-benchmarks.sh` 运行，支持 `--quick`、`--full`、`--filter <pat>`、`--json <path>`、`--markdown <path>` 及 `--compare <baseline.json> --threshold <pct>`（默认回归阈值 `15.0%`，超阈值返回退出码 `2`）：
+`crates/blink-bench` 提供 5 层端到端微基准与系统基准，供本地按需运行（CI 工作流不运行性能基准门禁，仅执行 `rust-test` 与 `android-build-and-test`）。通过 `./scripts/run-benchmarks.sh` 运行，支持 `--quick`、`--full`、`--filter <pat>`、`--json <path>`、`--markdown <path>` 及 `--compare <baseline.json> --threshold <pct>`（默认回归阈值 `15.0%`，超阈值返回退出码 `2`）：
 
 | 层级 | 覆盖场景 |
 | --- | --- |

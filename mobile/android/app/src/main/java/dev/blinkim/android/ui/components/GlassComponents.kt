@@ -147,7 +147,7 @@ fun GlassCard(
     Column(
         modifier = modifier
             .shadow(
-                elevation = if (palette.isDark) 8.dp else 4.dp,
+                elevation = if (palette.isDark) 8.dp else 5.dp,
                 shape = shape,
                 ambientColor = palette.glassShadow,
                 spotColor = palette.glassShadow,

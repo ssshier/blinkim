@@ -83,8 +83,8 @@ data class DshPalette(
 ) {
     private val cachedBackdropBrush: Brush = Brush.linearGradient(
         colors = if (isDark) listOf(bgTop, bgBottom) else listOf(
-            lerp(bgTop, Color.White, 0.72f),
-            lerp(bgBottom, Color.White, 0.72f),
+            lerp(bgTop, Color(0xFFDFE6F0), 0.14f),
+            lerp(bgBottom, bgTop, 0.52f),
         ),
         start = Offset(0f, 0f),
         end = Offset(450f, 1600f),
@@ -92,22 +92,22 @@ data class DshPalette(
 
     private val cachedGlassBrush: Brush = Brush.verticalGradient(
         colors = listOf(
-            glassTop.copy(alpha = if (isDark) 0.86f else 0.88f),
-            glassBottom.copy(alpha = if (isDark) 0.82f else 0.84f),
+            glassTop.copy(alpha = if (isDark) 0.86f else 0.98f),
+            glassBottom.copy(alpha = if (isDark) 0.82f else 0.95f),
         ),
     )
 
     private val cachedGlassBarBrush: Brush = Brush.verticalGradient(
         colors = listOf(
-            glassTop.copy(alpha = if (isDark) 0.88f else 0.86f),
-            glassBottom.copy(alpha = if (isDark) 0.82f else 0.78f),
+            glassTop.copy(alpha = if (isDark) 0.88f else 0.94f),
+            glassBottom.copy(alpha = if (isDark) 0.82f else 0.90f),
         ),
     )
 
     private val cachedFloatingNavBarBrush: Brush = Brush.verticalGradient(
         colors = listOf(
-            glassTop.copy(alpha = if (isDark) 0.94f else 0.95f),
-            glassBottom.copy(alpha = if (isDark) 0.90f else 0.91f),
+            glassTop.copy(alpha = if (isDark) 0.94f else 0.97f),
+            glassBottom.copy(alpha = if (isDark) 0.90f else 0.94f),
         ),
     )
 
@@ -206,18 +206,18 @@ fun dshPalette(dark: Boolean, accent: DshAccent): DshPalette {
         DshPalette(
             isDark = false,
             accent = accent,
-            background = Color(0xFFF0F4FD),
+            background = Color(0xFFEAEFF8),
             bgTop = Color(spec.bgTopL),
             bgBottom = Color(spec.bgBotL),
-            glassTop = Color(0xFFFCFDFE),
-            glassBottom = Color(0xFFF5F7FD),
-            glassBorder = Color.Transparent,
-            glassShadow = Color(0xFF0B152D).copy(alpha = 0.065f),
-            surface = Color(0xFFF9FBFF),
-            surfaceLow = Color(0xFFF4F7FC),
-            surfaceContainer = Color(0xFFEDF1F9),
+            glassTop = Color(0xFFFFFFFF),
+            glassBottom = Color(0xFFFCFDFF),
+            glassBorder = Color(0xFF1E232E).copy(alpha = 0.06f),
+            glassShadow = Color(0xFF0B152D).copy(alpha = 0.095f),
+            surface = Color(0xFFFFFFFF),
+            surfaceLow = Color(0xFFF3F6FB),
+            surfaceContainer = Color(0xFFEAF0F7),
             surfaceHigh = Color(0xFFFFFFFF),
-            surfaceHighest = Color(0xFFDFE4EE),
+            surfaceHighest = Color(0xFFDCE3EE),
             primary = Color(spec.seedL),
             onPrimary = Color(0xFFFFFFFF),
             primaryContainer = Color(spec.containerL),
