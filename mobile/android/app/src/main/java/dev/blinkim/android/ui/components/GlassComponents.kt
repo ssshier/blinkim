@@ -130,10 +130,10 @@ fun MistGlassBackdrop(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 18.dp,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    contentPadding: Dp = 14.dp,
+    contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
@@ -147,14 +147,14 @@ fun GlassCard(
     Column(
         modifier = modifier
             .shadow(
-                elevation = if (palette.isDark) 8.dp else 5.dp,
+                elevation = if (palette.isDark) 10.dp else 7.dp,
                 shape = shape,
                 ambientColor = palette.glassShadow,
                 spotColor = palette.glassShadow,
             )
             .clip(shape)
             .background(palette.glassBrush())
-            .border(1.dp, palette.glassBorder, shape)
+            .border(0.75.dp, palette.glassBorder, shape)
             .then(clickableMod)
             .padding(contentPadding),
         content = content,
@@ -199,7 +199,7 @@ fun SelfAvatarBadge(
 }
 
 /**
- * Sticky top frosted glass header matching mobile reference screens `_1`, `_2`, `_3`, `_5`.
+ * Borderless top header sitting directly on the continuous mist backdrop (iOS style).
  */
 @Composable
 fun GlassHeader(
@@ -211,70 +211,60 @@ fun GlassHeader(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalBlinkPalette.current
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.glassBarBrush())
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                SelfAvatarBadge(size = 32.dp)
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = palette.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!badgeText.isNullOrBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.surfaceContainer.copy(alpha = 0.85f))
-                            .border(0.5.dp, palette.outlineVariant, CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            text = badgeText,
-                            fontSize = 10.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
+            SelfAvatarBadge(size = 34.dp)
+            Text(
+                text = title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                color = palette.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!badgeText.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(palette.controlTrack)
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = badgeText,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.onSurfaceVariant,
+                        maxLines = 1,
+                    )
                 }
             }
-
-            if (actionIcon != null && onActionClick != null) {
-                GlassCircleIconButton(
-                    onClick = onActionClick,
-                    icon = actionIcon,
-                    contentDescription = actionContentDescription,
-                    size = 36.dp,
-                    iconSize = 19.dp,
-                    containerColor = palette.primaryContainer.copy(alpha = 0.85f),
-                    contentColor = palette.primary,
-                )
-            }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(palette.outlineVariant),
-        )
+
+        if (actionIcon != null && onActionClick != null) {
+            GlassCircleIconButton(
+                onClick = onActionClick,
+                icon = actionIcon,
+                contentDescription = actionContentDescription,
+                size = 36.dp,
+                iconSize = 18.dp,
+                containerColor = palette.surfaceHigh.copy(alpha = if (palette.isDark) 0.92f else 0.98f),
+                contentColor = palette.primary,
+                borderColor = palette.outlineVariant,
+            )
+        }
     }
 }
 
@@ -289,14 +279,15 @@ fun GlassSearchBar(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalBlinkPalette.current
+    val searchShape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(42.dp)
-            .clip(CircleShape)
-            .background(palette.surfaceContainer)
-            .border(1.dp, palette.glassBorder, CircleShape)
-            .padding(horizontal = 14.dp),
+            .clip(searchShape)
+            .background(palette.controlTrack)
+            .border(0.5.dp, palette.outlineVariant, searchShape)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -353,7 +344,7 @@ fun GlassFilterChip(
 ) {
     val palette = LocalBlinkPalette.current
     val bg by animateColorAsState(
-        targetValue = if (selected) palette.primary else palette.surfaceContainer,
+        targetValue = if (selected) palette.primary else palette.controlTrack,
         label = "chip_bg",
     )
     val fg by animateColorAsState(
@@ -455,7 +446,7 @@ fun FloatingGlassNavBar(
 ) {
     if (items.isEmpty()) return
     val palette = LocalBlinkPalette.current
-    val pillColor = remember(palette) { palette.primaryContainer.copy(alpha = 0.96f) }
+    val pillColor = remember(palette) { palette.tintSoft }
     val selectedIndex = items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     val animatedIndex = animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
@@ -469,15 +460,8 @@ fun FloatingGlassNavBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0.0f to Color.Transparent,
-                    0.45f to palette.bgBottom.copy(alpha = 0.78f),
-                    1.0f to palette.bgBottom.copy(alpha = 0.98f),
-                )
-            )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         BoxWithConstraints(
@@ -485,16 +469,16 @@ fun FloatingGlassNavBar(
                 .fillMaxWidth()
                 .graphicsLayer {}
                 .shadow(
-                    elevation = if (palette.isDark) 14.dp else 6.dp,
+                    elevation = if (palette.isDark) 14.dp else 10.dp,
                     shape = CircleShape,
                     ambientColor = palette.glassShadow,
                     spotColor = palette.glassShadow,
                 )
                 .clip(CircleShape)
-                .background(palette.surfaceHigh.copy(alpha = 0.97f))
-                .border(1.dp, palette.glassBorder, CircleShape)
+                .background(palette.floatingNavBarBrush())
+                .border(0.75.dp, palette.glassBorder, CircleShape)
                 .padding(horizontal = 6.dp, vertical = 5.dp)
-                .height(48.dp),
+                .height(50.dp),
         ) {
             val slotWidth = maxWidth / items.size
             Box(
@@ -797,21 +781,20 @@ fun SelectionCheckIndicator(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalBlinkPalette.current
-    val shape = RoundedCornerShape(6.dp)
     val bg by animateColorAsState(
         targetValue = if (checked) palette.primary else Color.Transparent,
         label = "select_check_bg",
     )
     val border by animateColorAsState(
-        targetValue = if (checked) palette.primary else palette.onSurfaceVariant.copy(alpha = 0.38f),
+        targetValue = if (checked) palette.primary else palette.outline,
         label = "select_check_border",
     )
     Box(
         modifier = modifier
-            .size(20.dp)
-            .clip(shape)
+            .size(22.dp)
+            .clip(CircleShape)
             .background(bg)
-            .border(1.5.dp, border, shape),
+            .border(if (checked) 0.dp else 1.5.dp, border, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (checked) {
@@ -835,7 +818,7 @@ fun GlassTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
-    containerColor: Color = LocalBlinkPalette.current.surfaceContainer,
+    containerColor: Color = LocalBlinkPalette.current.controlTrack,
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     singleLine: Boolean = true,
     minLines: Int = 1,
@@ -848,7 +831,7 @@ fun GlassTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val borderColor by animateColorAsState(
-        targetValue = if (focused) palette.primary else palette.subtleBorder(),
+        targetValue = if (focused) palette.tintBorder else palette.outlineVariant,
         label = "glass_field_border",
     )
     val iconTint by animateColorAsState(
@@ -863,7 +846,7 @@ fun GlassTextField(
             .then(if (singleLine) Modifier.height(44.dp) else Modifier.defaultMinSize(minHeight = 44.dp))
             .clip(shape)
             .background(containerColor)
-            .border(if (focused) 1.25.dp else 0.75.dp, borderColor, shape)
+            .border(if (focused) 1.dp else 0.5.dp, borderColor, shape)
             .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 10.dp),
         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -913,7 +896,7 @@ fun GlassTextField(
 @Composable
 fun GlassDialogSection(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 14.dp,
     contentPadding: PaddingValues = PaddingValues(12.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: @Composable ColumnScope.() -> Unit,
@@ -925,7 +908,7 @@ fun GlassDialogSection(
             .fillMaxWidth()
             .clip(shape)
             .background(palette.surfaceLow)
-            .border(0.75.dp, palette.subtleBorder(), shape)
+            .border(0.5.dp, palette.outlineVariant, shape)
             .padding(contentPadding),
         verticalArrangement = verticalArrangement,
         content = content,
@@ -947,7 +930,7 @@ fun GlassDialog(
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(22.dp)
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -972,19 +955,19 @@ fun GlassDialog(
             )
             Column(
                 modifier = modifier
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .widthIn(max = 420.dp)
+                    .padding(horizontal = 22.dp, vertical = 16.dp)
+                    .widthIn(max = 400.dp)
                     .fillMaxWidth()
                     .pointerInput(Unit) {}
                     .shadow(
-                        elevation = if (palette.isDark) 20.dp else 14.dp,
+                        elevation = if (palette.isDark) 22.dp else 16.dp,
                         shape = shape,
                         ambientColor = palette.glassShadow,
                         spotColor = palette.glassShadow,
                     )
                     .clip(shape)
                     .background(palette.surfaceHigh)
-                    .border(0.75.dp, palette.subtleBorder(), shape)
+                    .border(0.75.dp, palette.glassBorder, shape)
                     .padding(20.dp),
             ) {
             Row(
@@ -994,14 +977,14 @@ fun GlassDialog(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 16.5.sp,
-                            lineHeight = 22.sp,
-                        ),
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
                         color = palette.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1013,10 +996,11 @@ fun GlassDialog(
                         onClick = onDismissRequest,
                         icon = BlinkIcons.X,
                         contentDescription = strings.actionClose,
-                        size = 32.dp,
-                        iconSize = 16.dp,
-                        containerColor = palette.surfaceContainer.copy(alpha = 0.9f),
+                        size = 30.dp,
+                        iconSize = 15.dp,
+                        containerColor = palette.controlTrack,
                         contentColor = palette.onSurfaceVariant,
+                        borderColor = Color.Transparent,
                     )
                 }
             }
@@ -1026,7 +1010,7 @@ fun GlassDialog(
                 Spacer(Modifier.height(18.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                     content = footer,
                 )

@@ -52,6 +52,24 @@ public struct RootTabView: View {
         }
         .onAppear {
             vm.systemIsDark = (colorScheme == .dark)
+            #if DEBUG
+            let env = ProcessInfo.processInfo.environment
+            if let tab = env["BLINK_TAB"] {
+                switch tab {
+                case "devices": vm.selectedTab = .devices
+                case "toolbox": vm.selectedTab = .toolbox
+                case "settings": vm.selectedTab = .settings
+                default: vm.selectedTab = .messages
+                }
+            }
+            if let mode = env["BLINK_THEME"] {
+                switch mode {
+                case "dark": vm.themeMode = .dark
+                case "light": vm.themeMode = .light
+                default: break
+                }
+            }
+            #endif
         }
         .onChange(of: colorScheme) { _, newScheme in
             vm.systemIsDark = (newScheme == .dark)

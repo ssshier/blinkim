@@ -87,9 +87,8 @@ public struct ClipboardView: View {
                                         vm.copyLocal(item.previewText)
                                     } label: {
                                         Label(strings.clipCopyLocal, systemImage: "doc.on.doc")
-                                            .frame(maxWidth: .infinity)
                                     }
-                                    .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                                    .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
                                 }
                             }
                         }
@@ -101,6 +100,7 @@ public struct ClipboardView: View {
         }
         .navigationTitle(strings.clipTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .onAppear { vm.hideTabBar = true }
         .onDisappear { vm.hideTabBar = false }
     }

@@ -402,15 +402,19 @@ public struct BlinkStatusPill: View {
 public struct BlinkPrimaryButtonStyle: ButtonStyle {
     @Environment(\.blinkPalette) private var pal
     @Environment(\.isEnabled) private var isEnabled
+    var fullWidth: Bool = false
 
-    public init() {}
+    public init(fullWidth: Bool = false) {
+        self.fullWidth = fullWidth
+    }
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13.5, weight: .semibold))
             .foregroundStyle(isEnabled ? pal.onPrimary : pal.onSurfaceVariant.opacity(0.5))
+            .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.vertical, 11)
             .background(
                 Capsule()
                     .fill(isEnabled ? pal.primary.opacity(configuration.isPressed ? 0.85 : 1.0) : pal.surfaceContainer)
@@ -422,9 +426,11 @@ public struct BlinkTonalButtonStyle: ButtonStyle {
     @Environment(\.blinkPalette) private var pal
     @Environment(\.isEnabled) private var isEnabled
     var tint: Color? = nil
+    var fullWidth: Bool = false
 
-    public init(tint: Color? = nil) {
+    public init(tint: Color? = nil, fullWidth: Bool = false) {
         self.tint = tint
+        self.fullWidth = fullWidth
     }
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -432,8 +438,9 @@ public struct BlinkTonalButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(fg)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.vertical, 11)
             .background(
                 Capsule()
                     .fill(pal.controlTrack.opacity(configuration.isPressed ? 0.7 : 1.0))
@@ -442,6 +449,187 @@ public struct BlinkTonalButtonStyle: ButtonStyle {
                 Capsule()
                     .strokeBorder(pal.outlineVariant, lineWidth: 0.5)
             )
+    }
+}
+
+public struct BlinkDestructiveButtonStyle: ButtonStyle {
+    @Environment(\.blinkPalette) private var pal
+    var fullWidth: Bool = false
+
+    public init(fullWidth: Bool = false) {
+        self.fullWidth = fullWidth
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13.5, weight: .semibold))
+            .foregroundStyle(pal.onError)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background(
+                Capsule()
+                    .fill(pal.error.opacity(configuration.isPressed ? 0.85 : 1.0))
+            )
+    }
+}
+
+public struct BlinkTextField: View {
+    @Environment(\.blinkPalette) private var pal
+    let placeholder: String
+    @Binding var text: String
+    var systemImage: String? = nil
+    var monospaced: Bool = false
+
+    @FocusState private var isFocused: Bool
+
+    public init(_ placeholder: String, text: Binding<String>, systemImage: String? = nil, monospaced: Bool = false) {
+        self.placeholder = placeholder
+        self._text = text
+        self.systemImage = systemImage
+        self.monospaced = monospaced
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(isFocused ? pal.primary : pal.onSurfaceVariant)
+            }
+            TextField(placeholder, text: $text)
+                .font(monospaced ? .system(size: 14, design: .monospaced) : .system(size: 14))
+                .foregroundStyle(pal.onSurface)
+                .focused($isFocused)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(pal.controlTrack)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isFocused ? pal.tintBorder : pal.outlineVariant, lineWidth: isFocused ? 1 : 0.5)
+        )
+    }
+}
+
+public struct BlinkCheckCircle: View {
+    @Environment(\.blinkPalette) private var pal
+    let checked: Bool
+
+    public init(checked: Bool) {
+        self.checked = checked
+    }
+
+    public var body: some View {
+        ZStack {
+            Circle()
+                .fill(checked ? pal.primary : Color.clear)
+                .frame(width: 22, height: 22)
+            if checked {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(pal.onPrimary)
+            } else {
+                Circle()
+                    .strokeBorder(pal.outline, lineWidth: 1.5)
+                    .frame(width: 22, height: 22)
+            }
+        }
+    }
+}
+
+/// Unified themed bottom sheet scaffold matching BlinkIM Mist Glass & Android `ModalBottomSheet` / `GlassDialog`.
+public struct BlinkSheetScaffold<Content: View, Footer: View>: View {
+    @Environment(\.blinkPalette) private var pal
+    @Environment(\.dismiss) private var dismiss
+
+    let title: String
+    var subtitle: String? = nil
+    let content: Content
+    let footer: Footer
+
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder footer: () -> Footer
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.content = content()
+        self.footer = footer()
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            // Unified pill drag handle
+            Capsule()
+                .fill(pal.outline)
+                .frame(width: 36, height: 4)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+
+            // Sheet header
+            HStack(alignment: subtitle == nil ? .center : .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 17.5, weight: .bold))
+                        .foregroundStyle(pal.onSurface)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(pal.onSurfaceVariant)
+                    }
+                }
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(pal.onSurfaceVariant)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(pal.controlTrack))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 14)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    content
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 14)
+            }
+
+            if !(Footer.self == EmptyView.self) {
+                HStack(spacing: 10) {
+                    footer
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 18)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(pal.backdropGradient.ignoresSafeArea())
+        #if os(iOS)
+        .presentationDragIndicator(.hidden)
+        .presentationCornerRadius(24)
+        #endif
+    }
+}
+
+public extension BlinkSheetScaffold where Footer == EmptyView {
+    init(title: String, subtitle: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, content: content, footer: { EmptyView() })
     }
 }
 

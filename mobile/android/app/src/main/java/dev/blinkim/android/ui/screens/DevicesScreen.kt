@@ -291,25 +291,35 @@ fun DevicesScreen(
         GlassDialog(
             onDismissRequest = { removalTarget = null },
             title = strings.actionRemoveDevice,
+            showCloseButton = true,
             footer = {
-                TextButton(
+                OutlinedButton(
                     onClick = { removalTarget = null },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(42.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = palette.controlTrack,
+                        contentColor = palette.onSurface,
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, palette.outlineVariant),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                    Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Button(
                     onClick = {
                         removalTarget = null
                         onRemoveDevice(target.deviceId)
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(42.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.error,
                         contentColor = palette.onError,
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                ) { Text(strings.actionRemoveDevice) }
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                ) { Text(strings.actionRemoveDevice, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
             },
         ) {
             GlassDialogSection(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
@@ -361,26 +371,36 @@ fun DevicesScreen(
         GlassDialog(
             onDismissRequest = { showManualDialog = false },
             title = strings.manualConnectTitle,
+            showCloseButton = true,
             footer = {
-                TextButton(
+                OutlinedButton(
                     onClick = { showManualDialog = false },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(42.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = palette.controlTrack,
+                        contentColor = palette.onSurface,
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, palette.outlineVariant),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                    Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Button(
                     onClick = submitManual,
                     enabled = manualIp.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(42.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,
                         contentColor = palette.onPrimary,
-                        disabledContainerColor = palette.surfaceContainer,
-                        disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
+                        disabledContainerColor = palette.controlTrack,
+                        disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.45f),
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionQuicConnect)
+                    Text(strings.actionQuicConnect, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             },
         ) {
@@ -436,9 +456,16 @@ private fun PairingQrDialog(
             )
         },
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onRefresh,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.primary,
+                ),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.RefreshCw,
@@ -447,16 +474,18 @@ private fun PairingQrDialog(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.size(5.dp))
-                Text(strings.pairQrRefresh, color = palette.primary)
+                Text(strings.pairQrRefresh, color = palette.primary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onCopyUri,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary,
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.Copy,
@@ -464,7 +493,7 @@ private fun PairingQrDialog(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.size(5.dp))
-                Text(strings.pairQrCopyUri)
+                Text(strings.pairQrCopyUri, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -646,13 +675,13 @@ private fun IncomingPairingGlassCard(
             color = palette.onSurface,
         )
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
+        GlassTextField(
             value = pinInput,
             onValueChange = { if (it.length <= 6) pinInput = it.filter(Char::isDigit) },
-            placeholder = { Text(strings.spakePinPlaceholder) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
+            placeholder = strings.spakePinPlaceholder,
+            leadingIcon = BlinkIcons.KeyRound,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         Spacer(Modifier.height(12.dp))
         Row(

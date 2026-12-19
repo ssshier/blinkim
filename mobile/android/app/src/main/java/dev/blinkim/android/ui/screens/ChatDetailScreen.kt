@@ -276,27 +276,26 @@ fun ChatDetailScreen(
             .fillMaxSize()
             .imePadding(),
     ) {
-        // Contextual Frosted Glass Top Bar
+        // Borderless Mist Glass Top Bar
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(palette.glassBarBrush())
                 .statusBarsPadding(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 GlassCircleIconButton(
                     onClick = onBack,
                     icon = BlinkIcons.ArrowLeft,
-                    contentDescription = null,
+                    contentDescription = strings.actionBack,
                     size = 36.dp,
-                    iconSize = 20.dp,
-                    containerColor = Color.Transparent,
+                    iconSize = 18.dp,
+                    containerColor = palette.controlTrack,
                     contentColor = palette.onSurface,
                     borderColor = Color.Transparent,
                 )
@@ -381,8 +380,9 @@ fun ChatDetailScreen(
                     contentDescription = strings.searchInChatPlaceholder,
                     size = 36.dp,
                     iconSize = 18.dp,
-                    containerColor = if (searchOpen) palette.primaryContainer else palette.surfaceContainer.copy(alpha = 0.85f),
-                    contentColor = if (searchOpen) palette.onPrimaryContainer else palette.primary,
+                    containerColor = if (searchOpen) palette.tintSoft else palette.controlTrack,
+                    contentColor = if (searchOpen) palette.primary else palette.onSurface,
+                    borderColor = Color.Transparent,
                 )
 
                 Box {
@@ -392,15 +392,18 @@ fun ChatDetailScreen(
                         contentDescription = strings.conversationActions,
                         size = 36.dp,
                         iconSize = 18.dp,
-                        containerColor = if (showActions) palette.primaryContainer else palette.surfaceContainer.copy(alpha = 0.85f),
-                        contentColor = if (showActions) palette.onPrimaryContainer else palette.primary,
+                        containerColor = if (showActions) palette.tintSoft else palette.controlTrack,
+                        contentColor = if (showActions) palette.primary else palette.onSurface,
+                        borderColor = Color.Transparent,
                     )
                     DropdownMenu(
                         expanded = showActions,
                         onDismissRequest = { showActions = false },
                         shape = RoundedCornerShape(16.dp),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 10.dp,
                         containerColor = palette.surfaceHigh,
-                        border = BorderStroke(0.5.dp, palette.subtleBorder()),
+                        border = BorderStroke(0.5.dp, palette.outlineVariant),
                     ) {
                         if (isGroup) {
                             DropdownMenuItem(
@@ -566,12 +569,6 @@ fun ChatDetailScreen(
                     }
                 }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(palette.outlineVariant),
-            )
         }
 
         val todayKey = remember(state.messages.lastOrNull()?.hlcTs) {
@@ -968,7 +965,18 @@ fun ChatDetailScreen(
         ModalBottomSheet(
             onDismissRequest = { actionSheetMessage = null },
             sheetState = sheetState,
-            containerColor = palette.surfaceHigh,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = palette.background,
+            tonalElevation = 0.dp,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 6.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(palette.outline),
+                )
+            },
         ) {
             Column(
                 modifier = Modifier
@@ -983,7 +991,7 @@ fun ChatDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(CircleShape)
-                        .background(palette.surfaceContainer)
+                        .background(palette.surfaceHigh)
                         .border(0.5.dp, palette.outlineVariant, CircleShape)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1009,10 +1017,10 @@ fun ChatDetailScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.surfaceLow)
-                        .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.surfaceHigh)
+                        .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Row(
@@ -1053,7 +1061,7 @@ fun ChatDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(palette.surfaceLow)
+                        .background(palette.surfaceHigh)
                         .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(16.dp)),
                 ) {
                     msg.file?.let { file ->
@@ -1151,7 +1159,18 @@ fun ChatDetailScreen(
         ModalBottomSheet(
             onDismissRequest = { selectCopyMessage = null },
             sheetState = sheetState,
-            containerColor = palette.surfaceHigh,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = palette.background,
+            tonalElevation = 0.dp,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 6.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(palette.outline),
+                )
+            },
         ) {
             Column(
                 modifier = Modifier
@@ -1167,20 +1186,20 @@ fun ChatDetailScreen(
                 ) {
                     Text(
                         text = strings.selectCopyTitle,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 17.5.sp,
+                        fontWeight = FontWeight.Bold,
                         color = palette.onSurface,
                     )
-                    IconButton(
+                    GlassCircleIconButton(
                         onClick = { selectCopyMessage = null },
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Icon(
-                            imageVector = BlinkIcons.X,
-                            contentDescription = null,
-                            tint = palette.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                        icon = BlinkIcons.X,
+                        contentDescription = strings.actionClose,
+                        size = 30.dp,
+                        iconSize = 15.dp,
+                        containerColor = palette.controlTrack,
+                        contentColor = palette.onSurfaceVariant,
+                        borderColor = Color.Transparent,
+                    )
                 }
 
                 Text(
@@ -1192,9 +1211,9 @@ fun ChatDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.surfaceContainer)
-                        .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.surfaceHigh)
+                        .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(16.dp))
                         .padding(14.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
@@ -1242,7 +1261,18 @@ fun ChatDetailScreen(
         }
         ModalBottomSheet(
             onDismissRequest = { showSecuritySheet = false },
-            containerColor = palette.surfaceHigh,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = palette.background,
+            tonalElevation = 0.dp,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 6.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(palette.outline),
+                )
+            },
         ) {
             Column(
                 modifier = Modifier

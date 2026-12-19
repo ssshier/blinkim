@@ -305,7 +305,6 @@ fun ToolboxDetailHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.glassBarBrush())
             .statusBarsPadding(),
     ) {
         Row(
@@ -321,6 +320,8 @@ fun ToolboxDetailHeader(
                 contentDescription = strings.actionBack,
                 size = 36.dp,
                 iconSize = 18.dp,
+                containerColor = palette.controlTrack,
+                borderColor = Color.Transparent,
             )
 
             Row(
@@ -330,7 +331,9 @@ fun ToolboxDetailHeader(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                     color = palette.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -340,9 +343,8 @@ fun ToolboxDetailHeader(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(palette.surfaceContainer.copy(alpha = 0.85f))
-                            .border(0.5.dp, palette.outlineVariant, CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .background(palette.controlTrack)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
                     ) {
                         Text(
                             text = badgeText,
@@ -362,12 +364,6 @@ fun ToolboxDetailHeader(
                 content = actions,
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(palette.outlineVariant),
-        )
     }
 }
 

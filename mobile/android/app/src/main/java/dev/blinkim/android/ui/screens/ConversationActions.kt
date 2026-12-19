@@ -93,25 +93,38 @@ internal fun GroupInviteDialog(
         },
         showCloseButton = true,
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onCancel,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 enabled = selection.isNotEmpty(),
                 onClick = { onConfirm(selection) },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary,
-                    disabledContainerColor = palette.surfaceContainer,
-                    disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
+                    disabledContainerColor = palette.controlTrack,
+                    disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.45f),
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(if (selection.isEmpty()) strings.confirmInvite else "${strings.confirmInvite} (${selection.size})")
+                Text(
+                    if (selection.isEmpty()) strings.confirmInvite else "${strings.confirmInvite} (${selection.size})",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         },
     ) {
@@ -343,23 +356,33 @@ internal fun DeleteConversationDialog(
     GlassDialog(
         onDismissRequest = onCancel,
         title = strings.actionDeleteConversation,
+        showCloseButton = true,
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onCancel,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onConfirm,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.error,
                     contentColor = palette.onError,
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionDelete)
+                Text(strings.actionDelete, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -540,12 +563,20 @@ internal fun GroupMembersDialog(
         GlassDialog(
             onDismissRequest = { confirmLeave = false },
             title = strings.actionLeaveGroup,
+            showCloseButton = true,
             footer = {
-                TextButton(
+                OutlinedButton(
                     onClick = { confirmLeave = false },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(42.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = palette.controlTrack,
+                        contentColor = palette.onSurface,
+                    ),
+                    border = BorderStroke(0.5.dp, palette.outlineVariant),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                    Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Button(
                     onClick = {
@@ -553,14 +584,16 @@ internal fun GroupMembersDialog(
                         onDismiss()
                         onLeaveGroup()
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(42.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.error,
                         contentColor = palette.onError,
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionLeaveGroup)
+                    Text(strings.actionLeaveGroup, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             },
         ) {
@@ -708,7 +741,7 @@ internal fun GroupMembersDialog(
                     onInvite()
                 },
                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary,
@@ -727,7 +760,7 @@ internal fun GroupMembersDialog(
             Button(
                 onClick = onRotateKey,
                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.surfaceContainer,
                     contentColor = palette.onSurface,
@@ -747,7 +780,7 @@ internal fun GroupMembersDialog(
             Button(
                 onClick = { confirmLeave = true },
                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = destructiveTint,
                     contentColor = palette.error,

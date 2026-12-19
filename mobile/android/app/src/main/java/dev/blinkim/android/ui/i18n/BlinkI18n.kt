@@ -1097,7 +1097,7 @@ private object EnUsStrings : BlinkStrings {
     override val totpScannerTitle = "Scan 2FA QR Code"
     override val totpScannerHint = "Align the authenticator QR code inside the frame"
     override val totpScannerAlbum = "From gallery"
-    override val totpScannerManual = "Enter secret manually"
+    override val totpScannerManual = "Manual entry"
     override val totpScannerTorch = "Flashlight"
     override val totpScannerPermTitle = "Camera permission needed"
     override val totpScannerPermDesc = "Allow camera access to scan 2FA QR codes, or pick an image from your gallery / enter the secret manually."

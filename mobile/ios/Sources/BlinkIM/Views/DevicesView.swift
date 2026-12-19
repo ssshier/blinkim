@@ -172,37 +172,62 @@ public struct DevicesView: View {
             #endif
         }
         .sheet(isPresented: $showQrSheet, onDismiss: { vm.cancelPairingQr() }) {
-            NavigationStack {
-                VStack(spacing: 16) {
+            BlinkSheetScaffold(title: strings.pairingQrTitle) {
+                VStack(spacing: 14) {
                     if let payload = qrPayload {
                         #if canImport(UIKit)
-                        BlinkQrCodeView(payload: payload, size: 220)
+                        BlinkQrCodeView(payload: payload, size: 210)
+                            .shadow(color: pal.glassShadow, radius: 10, y: 4)
                         #endif
                     }
-                    Toggle(strings.pairingQrAllowSelf, isOn: $allowSelfInQr)
-                        .padding(.horizontal, 24)
+                    BlinkGlassCard(cornerRadius: 14, padding: 14) {
+                        Toggle(isOn: $allowSelfInQr) {
+                            Text(strings.pairingQrAllowSelf)
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(pal.onSurface)
+                        }
+                        .tint(pal.primary)
                         .onChange(of: allowSelfInQr) { _, val in
                             qrPayload = vm.createPairingQr(allowSelf: val)
                         }
-                }
-                .navigationTitle(strings.pairingQrTitle)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(strings.actionClose) { showQrSheet = false }
                     }
                 }
+                .frame(maxWidth: .infinity)
+            } footer: {
+                if let payload = qrPayload {
+                    Button {
+                        vm.copyLocal(payload)
+                    } label: {
+                        Label(strings.actionCopy, systemImage: "doc.on.doc")
+                    }
+                    .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
+                }
+                Button(strings.actionClose) { showQrSheet = false }
+                    .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
             }
+            .presentationDetents([.height(470)])
         }
-        .confirmationDialog(
-            strings.removeDevice,
-            isPresented: Binding(get: { deviceToRemove != nil }, set: { if !$0 { deviceToRemove = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(strings.actionDelete, role: .destructive) {
-                if let dev = deviceToRemove { vm.removeDevice(deviceId: dev.deviceId) }
-                deviceToRemove = nil
+        .sheet(item: $deviceToRemove) { dev in
+            BlinkSheetScaffold(title: strings.removeDevice, subtitle: "\(dev.nickname) · \(dev.shortFingerprint)") {
+                EmptyView()
+            } footer: {
+                Button(strings.actionCancel) { deviceToRemove = nil }
+                    .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+                Button(strings.actionDelete) {
+                    vm.removeDevice(deviceId: dev.deviceId)
+                    deviceToRemove = nil
+                }
+                .buttonStyle(BlinkDestructiveButtonStyle(fullWidth: true))
             }
-            Button(strings.actionCancel, role: .cancel) { deviceToRemove = nil }
+            .presentationDetents([.height(210)])
+        }
+        .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["BLINK_SHEET"] == "qr" {
+                qrPayload = vm.createPairingQr(allowSelf: allowSelfInQr)
+                showQrSheet = true
+            }
+            #endif
         }
     }
 

@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,7 @@ import dev.blinkim.android.formatHlcTime
 import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.components.CountBadge
 import dev.blinkim.android.ui.components.DeviceIconBadge
+import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassDialog
 import dev.blinkim.android.ui.components.GlassDialogSection
 import dev.blinkim.android.ui.components.GlassFilterChip
@@ -254,58 +256,73 @@ fun ChatListScreen(
                     }
                 }
             } else {
-                itemsIndexed(filteredConversations, key = { _, conv -> conv.convId.toHexPrefix(conv.convId.size) }) { index, conv ->
-                    SwipeConversationRow(
-                        canDelete = conv.convType != ConversationType.SELF_CLUSTER,
-                        revealed = revealedId?.contentEquals(conv.convId) == true,
-                        onReveal = { revealedId = if (it) conv.convId else null },
-                        onDelete = {
-                            revealedId = null
-                            onDeleteConversation(conv)
-                        },
+                item(key = "conversations_card") {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        cornerRadius = 18.dp,
+                        contentPadding = 6.dp,
                     ) {
-                        val convKey = conv.convId.toHexPrefix(conv.convId.size)
-                        val draft = if (state.activeConvId?.contentEquals(conv.convId) == true) {
-                            null
-                        } else {
-                            state.drafts[convKey]
-                        }
-                        var showMenu by remember(convKey) { mutableStateOf(false) }
-                        Box {
-                            ConversationRow(
-                                conv = conv,
-                                hasOnlinePeer = state.isPeerOnline(conv.convId),
-                                draft = draft,
-                                onClick = {
-                                    if (revealedId != null) revealedId = null
-                                    else onOpenConversation(conv.convId)
-                                },
-                                onLongClick = if (conv.convType != ConversationType.SELF_CLUSTER) {
-                                    { showMenu = true }
-                                } else null,
-                            )
-                            DropdownMenu(
-                                expanded = showMenu,
-                                onDismissRequest = { showMenu = false },
-                                containerColor = palette.surfaceHigh,
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(if (conv.pinned) strings.actionUnpinConversation else strings.actionPinConversation) },
-                                    leadingIcon = { Icon(BlinkIcons.Pin, null, tint = palette.primary) },
-                                    onClick = {
-                                        showMenu = false
-                                        onTogglePinConversation(conv, !conv.pinned)
+                        filteredConversations.forEachIndexed { index, conv ->
+                            key(conv.convId.toHexPrefix(conv.convId.size)) {
+                                SwipeConversationRow(
+                                    canDelete = conv.convType != ConversationType.SELF_CLUSTER,
+                                    revealed = revealedId?.contentEquals(conv.convId) == true,
+                                    onReveal = { revealedId = if (it) conv.convId else null },
+                                    onDelete = {
+                                        revealedId = null
+                                        onDeleteConversation(conv)
                                     },
-                                )
+                                ) {
+                                    val convKey = conv.convId.toHexPrefix(conv.convId.size)
+                                    val draft = if (state.activeConvId?.contentEquals(conv.convId) == true) {
+                                        null
+                                    } else {
+                                        state.drafts[convKey]
+                                    }
+                                    var showMenu by remember(convKey) { mutableStateOf(false) }
+                                    Box {
+                                        ConversationRow(
+                                            conv = conv,
+                                            hasOnlinePeer = state.isPeerOnline(conv.convId),
+                                            draft = draft,
+                                            onClick = {
+                                                if (revealedId != null) revealedId = null
+                                                else onOpenConversation(conv.convId)
+                                            },
+                                            onLongClick = if (conv.convType != ConversationType.SELF_CLUSTER) {
+                                                { showMenu = true }
+                                            } else null,
+                                        )
+                                        DropdownMenu(
+                                            expanded = showMenu,
+                                            onDismissRequest = { showMenu = false },
+                                            shape = RoundedCornerShape(16.dp),
+                                            tonalElevation = 0.dp,
+                                            shadowElevation = 10.dp,
+                                            containerColor = palette.surfaceHigh,
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(if (conv.pinned) strings.actionUnpinConversation else strings.actionPinConversation) },
+                                                leadingIcon = { Icon(BlinkIcons.Pin, null, tint = palette.primary) },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onTogglePinConversation(conv, !conv.pinned)
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                if (index < filteredConversations.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 12.dp + AvatarSize + AvatarGap, end = 12.dp),
+                                        thickness = 0.5.dp,
+                                        color = palette.outlineVariant,
+                                    )
+                                }
                             }
                         }
-                    }
-                    if (index < filteredConversations.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 16.dp + AvatarSize + AvatarGap, end = 16.dp),
-                            thickness = 0.5.dp,
-                            color = palette.outlineVariant,
-                        )
                     }
                 }
             }
@@ -608,7 +625,7 @@ private fun NewChatOrConnectDialog(
                 Button(
                     onClick = { onCreateGroup(groupTitle, selectedPeers.toList()) },
                     enabled = groupTitle.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,
                         contentColor = palette.onPrimary,
@@ -658,7 +675,7 @@ private fun NewChatOrConnectDialog(
                 Button(
                     onClick = { onConnectManual(manualAddr) },
                     enabled = manualAddr.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primaryContainer,
                         contentColor = palette.onPrimaryContainer,

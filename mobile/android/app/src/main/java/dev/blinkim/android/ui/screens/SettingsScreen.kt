@@ -52,6 +52,7 @@ import dev.blinkim.android.ui.components.BlinkSegmentedControl
 import dev.blinkim.android.ui.components.BlinkSegmentedOption
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassHeader
+import dev.blinkim.android.ui.components.GlassTextField
 import dev.blinkim.android.ui.components.StatusBadgePill
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.BlinkLocale
@@ -149,25 +150,17 @@ fun SettingsScreen(
                         )
                     }
                     Spacer(Modifier.height(14.dp))
-                    OutlinedTextField(
+                    Text(
+                        text = strings.deviceNameLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    GlassTextField(
                         value = draft,
                         onValueChange = { draft = it },
-                        label = { Text(strings.deviceNameLabel) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        singleLine = true,
-                        isError = state.isReady && !valid,
-                        enabled = state.isReady,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = palette.surfaceLow,
-                            unfocusedContainerColor = palette.surfaceLow,
-                            disabledContainerColor = palette.surfaceLow.copy(alpha = 0.6f),
-                            focusedBorderColor = palette.tintBorder,
-                            unfocusedBorderColor = palette.outlineVariant,
-                            focusedLabelColor = palette.primary,
-                            unfocusedLabelColor = palette.onSurfaceVariant,
-                            cursorColor = palette.primary,
-                        ),
+                        placeholder = strings.deviceNameLabel,
+                        containerColor = palette.surfaceLow,
                     )
                     if (state.isReady && !valid) {
                         Text(strings.invalidName, color = palette.error, style = MaterialTheme.typography.bodySmall)

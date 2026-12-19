@@ -76,6 +76,7 @@ data class DshPalette(
     val onSurface: Color,
     val onSurfaceVariant: Color,
     val outlineVariant: Color,
+    val outline: Color = if (isDark) Color(0xFFFFFFFF).copy(alpha = 0.12f) else Color(0xFF1E232E).copy(alpha = 0.10f),
     val success: Color,
     val warning: Color,
     val purple: Color,

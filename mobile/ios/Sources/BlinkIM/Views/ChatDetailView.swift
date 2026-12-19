@@ -76,7 +76,7 @@ public struct ChatDetailView: View {
                     .background(pal.surfaceLow)
                 }
 
-                // Composer bar
+                // Floating Mist Glass composer capsule
                 HStack(spacing: 8) {
                     Menu {
                         Button { showFilePicker = true } label: {
@@ -93,23 +93,15 @@ public struct ChatDetailView: View {
 
                     PhotosPicker(selection: $selectedPhoto, matching: .any(of: [.images, .videos])) {
                         Image(systemName: "photo")
-                            .font(.system(size: 20))
+                            .font(.system(size: 19))
                             .foregroundStyle(pal.onSurfaceVariant)
                     }
 
                     TextField(strings.messagePlaceholder, text: $draft, axis: .vertical)
                         .lineLimit(1...4)
                         .font(.system(size: 14.5))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(pal.surfaceLow)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(pal.outlineVariant, lineWidth: 0.5)
-                        )
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 6)
 
                     Button {
                         vm.sendText(convId: convId, text: draft, replyTo: replyTo?.msgId)
@@ -126,16 +118,24 @@ public struct ChatDetailView: View {
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(pal.glassGradient)
+                        .shadow(color: pal.glassShadow, radius: 10, y: 3)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(pal.glassBorder, lineWidth: 0.75)
+                )
                 .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(pal.glassGradient)
-                .overlay(alignment: .top) {
-                    Divider().overlay(pal.outlineVariant)
-                }
+                .padding(.vertical, 8)
             }
         }
         .navigationTitle(conversation?.title ?? strings.chatTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .sheet(isPresented: $showFilePicker) {
             #if canImport(UIKit)
             BlinkDocumentPicker(types: [.item], allowsMultiple: false) { urls in

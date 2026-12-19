@@ -289,7 +289,9 @@ fun TotpScreen(
                     contentDescription = strings.totpBackupBtn,
                     size = 34.dp,
                     iconSize = 16.dp,
+                    containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
+                    borderColor = Color.Transparent,
                 )
                 GlassCircleIconButton(
                     onClick = onToggleMask,
@@ -297,7 +299,9 @@ fun TotpScreen(
                     contentDescription = if (state.totpMasked) strings.totpMaskShow else strings.totpMaskHide,
                     size = 34.dp,
                     iconSize = 16.dp,
+                    containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
+                    borderColor = Color.Transparent,
                 )
                 GlassCircleIconButton(
                     onClick = onRequestManualAdd,
@@ -305,16 +309,19 @@ fun TotpScreen(
                     contentDescription = strings.totpAddManual,
                     size = 34.dp,
                     iconSize = 16.dp,
+                    containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
+                    borderColor = Color.Transparent,
                 )
                 GlassCircleIconButton(
                     onClick = onOpenScanner,
                     icon = BlinkIcons.ScanQrCode,
                     contentDescription = strings.totpScanAdd,
                     size = 36.dp,
-                    iconSize = 19.dp,
-                    containerColor = palette.primaryContainer.copy(alpha = 0.85f),
+                    iconSize = 18.dp,
+                    containerColor = palette.tintSoft,
                     contentColor = palette.primary,
+                    borderColor = Color.Transparent,
                 )
             },
         )
@@ -338,10 +345,9 @@ fun TotpScreen(
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(palette.surfaceContainer.copy(alpha = 0.86f))
-                            .border(0.5.dp, palette.subtleBorder(), CircleShape)
+                            .background(palette.controlTrack)
                             .clickable { showSyncDialog = true }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -443,8 +449,11 @@ fun TotpScreen(
                                 onClick = onRequestManualAdd,
                                 modifier = Modifier.weight(1f),
                                 shape = CircleShape,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
-                                border = BorderStroke(1.dp, palette.subtleBorder()),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = palette.controlTrack,
+                                    contentColor = palette.primary,
+                                ),
+                                border = BorderStroke(0.5.dp, palette.outlineVariant),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             ) {
                                 Icon(
@@ -907,21 +916,32 @@ private fun TotpSyncDevicesDialog(
             )
         },
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionClose, color = palette.onSurfaceVariant)
+                Text(strings.actionClose, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onSyncNow,
                 enabled = peers.isNotEmpty(),
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary,
+                    disabledContainerColor = palette.controlTrack,
+                    disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.45f),
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.RefreshCw,
@@ -929,7 +949,7 @@ private fun TotpSyncDevicesDialog(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(strings.totpSyncNow)
+                Text(strings.totpSyncNow, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -1026,6 +1046,7 @@ private fun TotpEntryActionsDialog(
     GlassDialog(
         onDismissRequest = onDismiss,
         title = title,
+        showCloseButton = true,
         subtitle = if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
             {
                 Text(
@@ -1038,11 +1059,18 @@ private fun TotpEntryActionsDialog(
             null
         },
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
         },
     ) {
@@ -1150,11 +1178,18 @@ private fun TotpFormDialog(
         title = if (isEdit) strings.totpEditTitle else strings.totpAddManual,
         showCloseButton = true,
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = {
@@ -1165,14 +1200,18 @@ private fun TotpFormDialog(
                     }
                 },
                 enabled = canSubmit,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary,
+                    disabledContainerColor = palette.controlTrack,
+                    disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.45f),
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.totpSave)
+                Text(strings.totpSave, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -1317,24 +1356,35 @@ private fun TotpPreviewDialog(
             )
         },
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             if (!hasDuplicate) {
                 Button(
                     onClick = { onConfirm(issuer, account, note, false) },
                     enabled = canSave,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(42.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,
                         contentColor = palette.onPrimary,
+                        disabledContainerColor = palette.controlTrack,
+                        disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.45f),
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.totpSave)
+                    Text(strings.totpSave, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         },
@@ -1440,7 +1490,7 @@ private fun TotpPreviewDialog(
                     onClick = { onConfirm(issuer, account, note, true) },
                     enabled = canSave,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,
                         contentColor = palette.onPrimary,
@@ -1453,7 +1503,7 @@ private fun TotpPreviewDialog(
                     onClick = { onConfirm(issuer, account, note, false) },
                     enabled = canSave,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
                     border = BorderStroke(1.dp, palette.subtleBorder()),
                 ) {
@@ -1482,6 +1532,7 @@ private fun TotpDeleteDialog(
     GlassDialog(
         onDismissRequest = onDismiss,
         title = strings.totpDeleteTitle,
+        showCloseButton = true,
         subtitle = {
             Text(
                 text = label,
@@ -1490,22 +1541,31 @@ private fun TotpDeleteDialog(
             )
         },
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, color = palette.onSurfaceVariant)
+                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onConfirm,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.weight(1f).height(42.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.error,
                     contentColor = palette.onError,
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionDelete)
+                Text(strings.actionDelete, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -1560,11 +1620,18 @@ private fun TotpBackupDialog(
         title = strings.totpBackupTitle,
         showCloseButton = true,
         footer = {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.onSurface,
+                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionClose, color = palette.onSurfaceVariant)
+                Text(strings.actionClose, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
         },
     ) {
@@ -1681,13 +1748,13 @@ private fun TotpBackupDialog(
                             }
                         },
                         enabled = !isBusy,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
                             contentColor = palette.onPrimary,
                         ),
                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
                     ) {
                         Icon(
                             imageVector = BlinkIcons.Download,
@@ -1735,13 +1802,13 @@ private fun TotpBackupDialog(
                             }
                         },
                         enabled = !isBusy,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
                             contentColor = palette.onPrimary,
                         ),
                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
                     ) {
                         Icon(
                             imageVector = BlinkIcons.FolderOpen,
@@ -1774,7 +1841,7 @@ private fun TotpBackupDialog(
                         Button(
                             onClick = { onImportBatchText(batchUris) },
                             enabled = !isBusy && batchUris.isNotBlank(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.primary,
                                 contentColor = palette.onPrimary,
@@ -1787,7 +1854,7 @@ private fun TotpBackupDialog(
                         OutlinedButton(
                             onClick = onExportUrisToClipboard,
                             enabled = !isBusy,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             border = BorderStroke(1.dp, palette.subtleBorder()),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
                             modifier = Modifier.weight(1f),

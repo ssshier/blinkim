@@ -186,6 +186,7 @@ public struct QuickDropView: View {
         }
         .navigationTitle(strings.qdTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .onAppear { vm.hideTabBar = true }
         .onDisappear { vm.hideTabBar = false }
         .sheet(isPresented: $showFilePicker) {
@@ -281,11 +282,9 @@ public struct QuickDropView: View {
                     .foregroundStyle(pal.onSurfaceVariant)
                 HStack(spacing: 10) {
                     Button(strings.qdDecline) { vm.respondQuickDrop(sessionId: offer.sessionId, accept: false) }
-                        .buttonStyle(BlinkTonalButtonStyle())
-                        .frame(maxWidth: .infinity)
+                        .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
                     Button(strings.qdAccept) { vm.respondQuickDrop(sessionId: offer.sessionId, accept: true) }
-                        .buttonStyle(BlinkPrimaryButtonStyle())
-                        .frame(maxWidth: .infinity)
+                        .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
                 }
             }
         }

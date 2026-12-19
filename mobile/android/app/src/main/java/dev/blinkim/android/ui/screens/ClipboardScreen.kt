@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,9 +98,10 @@ fun ClipboardScreen(
                     icon = BlinkIcons.ClipboardPaste,
                     contentDescription = strings.actionPushClip,
                     size = 36.dp,
-                    iconSize = 19.dp,
-                    containerColor = palette.primaryContainer.copy(alpha = 0.85f),
+                    iconSize = 18.dp,
+                    containerColor = palette.tintSoft,
                     contentColor = palette.primary,
+                    borderColor = Color.Transparent,
                 )
             },
         )

@@ -77,6 +77,7 @@ public struct TotpView: View {
         }
         .navigationTitle(strings.totpTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .onAppear { vm.hideTabBar = true }
         .onDisappear { vm.hideTabBar = false }
         .toolbar {
@@ -94,40 +95,64 @@ public struct TotpView: View {
             #endif
         }
         .sheet(isPresented: $showManualAdd) {
-            NavigationStack {
-                Form {
-                    TextField(strings.totpIssuerLabel, text: $issuer)
-                    TextField(strings.totpAccountLabel, text: $account)
-                    TextField(strings.totpSecretLabel, text: $secret)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                    TextField(strings.totpNoteLabel, text: $note)
-                }
-                .navigationTitle(strings.totpAddManual)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(strings.actionCancel) { showManualAdd = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(strings.actionSave) {
-                            vm.addTotpManual(issuer: issuer, account: account, secret: secret, note: note)
-                            showManualAdd = false
+            BlinkSheetScaffold(title: strings.totpAddManual) {
+                BlinkGlassCard(cornerRadius: 16, padding: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        fieldRow(strings.totpIssuerLabel) {
+                            BlinkTextField(strings.totpIssuerLabel, text: $issuer)
                         }
-                        .disabled(secret.trimmingCharacters(in: .whitespaces).isEmpty)
+                        fieldRow(strings.totpAccountLabel) {
+                            BlinkTextField(strings.totpAccountLabel, text: $account)
+                        }
+                        fieldRow(strings.totpSecretLabel) {
+                            BlinkTextField(strings.totpSecretLabel, text: $secret, systemImage: "key", monospaced: true)
+                        }
+                        fieldRow(strings.totpNoteLabel) {
+                            BlinkTextField(strings.totpNoteLabel, text: $note)
+                        }
                     }
                 }
+            } footer: {
+                Button(strings.actionCancel) { showManualAdd = false }
+                    .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+                Button(strings.actionSave) {
+                    vm.addTotpManual(issuer: issuer, account: account, secret: secret, note: note)
+                    showManualAdd = false
+                }
+                .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
+                .disabled(secret.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .presentationDetents([.height(470), .large])
         }
-        .confirmationDialog(
-            strings.totpDeleteTitle,
-            isPresented: Binding(get: { entryToDelete != nil }, set: { if !$0 { entryToDelete = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(strings.actionDelete, role: .destructive) {
-                if let e = entryToDelete { vm.deleteTotp(id: e.id) }
-                entryToDelete = nil
+        .sheet(item: $entryToDelete) { e in
+            BlinkSheetScaffold(title: strings.totpDeleteTitle, subtitle: e.issuer.isEmpty ? e.account : "\(e.issuer) · \(e.account)") {
+                EmptyView()
+            } footer: {
+                Button(strings.actionCancel) { entryToDelete = nil }
+                    .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+                Button(strings.actionDelete) {
+                    vm.deleteTotp(id: e.id)
+                    entryToDelete = nil
+                }
+                .buttonStyle(BlinkDestructiveButtonStyle(fullWidth: true))
             }
-            Button(strings.actionCancel, role: .cancel) { entryToDelete = nil }
+            .presentationDetents([.height(210)])
+        }
+        .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["BLINK_SHEET"] == "totpmanual" {
+                showManualAdd = true
+            }
+            #endif
+        }
+    }
+
+    private func fieldRow<F: View>(_ label: String, @ViewBuilder field: () -> F) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(pal.onSurfaceVariant)
+            field()
         }
     }
 

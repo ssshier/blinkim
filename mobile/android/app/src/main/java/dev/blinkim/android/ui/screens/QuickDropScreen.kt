@@ -143,12 +143,15 @@ fun QuickDropScreen(
                 icon = BlinkIcons.ArrowLeft,
                 contentDescription = strings.qdTitle,
                 onClick = onBack,
+                containerColor = pal.controlTrack,
+                borderColor = Color.Transparent,
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = strings.qdTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                     color = pal.onSurface,
                     maxLines = 1,
                 )
@@ -164,8 +167,7 @@ fun QuickDropScreen(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(pal.surfaceContainer.copy(alpha = if (pal.isDark) 0.7f else 0.9f))
-                        .border(0.5.dp, pal.outlineVariant, CircleShape)
+                        .background(pal.controlTrack)
                         .clickable(onClick = onClearHistory)
                         .padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,

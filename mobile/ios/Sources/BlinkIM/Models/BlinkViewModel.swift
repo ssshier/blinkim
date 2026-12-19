@@ -14,6 +14,12 @@ public enum BlinkTab: Int, CaseIterable, Identifiable {
     public var id: Int { rawValue }
 }
 
+extension FfiDeviceInfo: @retroactive Identifiable {
+    public var id: Data { deviceId }
+}
+
+extension FfiTotpCodeView: @retroactive Identifiable {}
+
 public struct IncomingPairingPrompt: Identifiable {
     public let deviceId: Data
     public let shortFingerprint: String

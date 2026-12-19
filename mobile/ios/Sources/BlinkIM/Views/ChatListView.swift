@@ -143,13 +143,18 @@ public struct ChatListView: View {
             }
             .sheet(isPresented: $showNewGroup) {
                 newGroupSheet
+                    .presentationDetents([.medium, .large])
             }
-            .alert(strings.manualConnectTitle, isPresented: $showManualConnect) {
-                TextField(strings.manualConnectPlaceholder, text: $manualAddress)
-                Button(strings.actionCancel, role: .cancel) {}
-                Button(strings.manualConnectAction) {
-                    vm.connectManualAddress(manualAddress)
-                }
+            .sheet(isPresented: $showManualConnect) {
+                manualConnectSheet
+                    .presentationDetents([.height(250)])
+            }
+            .onAppear {
+                #if DEBUG
+                let sheet = ProcessInfo.processInfo.environment["BLINK_SHEET"]
+                if sheet == "newgroup" { showNewGroup = true }
+                if sheet == "manual" { showManualConnect = true }
+                #endif
             }
         }
     }
@@ -246,42 +251,91 @@ public struct ChatListView: View {
     }
 
     private var newGroupSheet: some View {
-        NavigationStack {
-            List {
-                Section {
-                    TextField(strings.groupNamePlaceholder, text: $newGroupTitle)
+        BlinkSheetScaffold(title: strings.newGroupTitle) {
+            BlinkGlassCard(cornerRadius: 16, padding: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(strings.groupNamePlaceholder)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(pal.primary)
+                    BlinkTextField(strings.groupNamePlaceholder, text: $newGroupTitle, systemImage: "person.2")
                 }
-                Section(strings.discoveredHeader) {
-                    ForEach(vm.devices.filter { $0.deviceId != vm.selfDeviceId }, id: \.deviceId) { dev in
-                        let checked = selectedMembers.contains(dev.deviceId)
-                        Button {
-                            if checked { selectedMembers.remove(dev.deviceId) }
-                            else { selectedMembers.insert(dev.deviceId) }
-                        } label: {
-                            HStack {
-                                Text(dev.nickname).foregroundStyle(pal.onSurface)
-                                Spacer()
-                                if checked {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(pal.primary)
+            }
+
+            let candidates = vm.devices.filter { $0.deviceId != vm.selfDeviceId }
+            if !candidates.isEmpty {
+                Text(strings.discoveredHeader)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(pal.onSurfaceVariant)
+                    .padding(.horizontal, 4)
+
+                BlinkGlassCard(cornerRadius: 16, padding: 6) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(candidates.enumerated()), id: \.element.deviceId) { idx, dev in
+                            let checked = selectedMembers.contains(dev.deviceId)
+                            Button {
+                                if checked { selectedMembers.remove(dev.deviceId) }
+                                else { selectedMembers.insert(dev.deviceId) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: (dev.osName.lowercased().contains("android") || dev.osName.lowercased().contains("ios")) ? "iphone" : "laptopcomputer")
+                                        .font(.system(size: 15))
+                                        .foregroundStyle(pal.primary)
+                                        .frame(width: 34, height: 34)
+                                        .background(Circle().fill(pal.tintSoft))
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(dev.nickname)
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundStyle(pal.onSurface)
+                                        Text(dev.shortFingerprint)
+                                            .font(.system(size: 11, design: .monospaced))
+                                            .foregroundStyle(pal.onSurfaceVariant)
+                                    }
+                                    Spacer()
+                                    BlinkCheckCircle(checked: checked)
                                 }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 9)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if idx < candidates.count - 1 {
+                                Divider().padding(.leading, 56).overlay(pal.outlineVariant)
                             }
                         }
                     }
                 }
             }
-            .navigationTitle(strings.newGroupTitle)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(strings.actionCancel) { showNewGroup = false }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(strings.actionConfirm) {
-                        vm.createGroup(title: newGroupTitle, memberIds: Array(selectedMembers))
-                        showNewGroup = false
-                    }
-                    .disabled(newGroupTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+        } footer: {
+            Button(strings.actionCancel) { showNewGroup = false }
+                .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+            Button(strings.actionConfirm) {
+                vm.createGroup(title: newGroupTitle, memberIds: Array(selectedMembers))
+                showNewGroup = false
             }
+            .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
+            .disabled(newGroupTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private var manualConnectSheet: some View {
+        BlinkSheetScaffold(title: strings.manualConnectTitle) {
+            BlinkGlassCard(cornerRadius: 16, padding: 14) {
+                BlinkTextField(
+                    strings.manualConnectPlaceholder,
+                    text: $manualAddress,
+                    systemImage: "globe",
+                    monospaced: true
+                )
+            }
+        } footer: {
+            Button(strings.actionCancel) { showManualConnect = false }
+                .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+            Button(strings.manualConnectAction) {
+                vm.connectManualAddress(manualAddress)
+                showManualConnect = false
+            }
+            .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
+            .disabled(manualAddress.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
 
