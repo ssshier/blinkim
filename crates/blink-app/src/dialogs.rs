@@ -285,7 +285,7 @@ impl BlinkApp {
                         self.preview_zoom = 1.0;
                     }
                     let zoom = self.preview_zoom.clamp(0.5, 4.0);
-                    let bmp = self.get_or_load_bitmap(&preview.blake3_hash);
+                    let bmp = self.get_or_load_preview_bitmap(&preview.blake3_hash);
                     // cpui 0.3 caps a dialog at 512 logical pixels, including padding.
                     let (win_w, win_h) = ui.window_size();
                     let max_w = ((win_w - 32.0).min(512.0) - 5.0 * ui.theme().spacing - 20.0)
@@ -421,8 +421,7 @@ impl BlinkApp {
                             }
                             ui.spacer();
                             if ui.button(&action_close).small().ghost().clicked() {
-                                self.preview_image = None;
-                                self.preview_zoom = 1.0;
+                                self.clear_image_preview();
                                 ui.close_dialog("image_preview_dialog");
                             }
                         });

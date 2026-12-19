@@ -9,9 +9,20 @@ use blink_core::{
 };
 use blink_i18n::{I18n, Locale};
 use blink_sdk::{BlinkClient, BlinkConfig, DesktopAdapters, MemoryAdapters, PlatformAdapters};
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{mpsc as std_mpsc, Arc};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::error::TryRecvError;
+
+const MAX_IMAGE_CACHE_BYTES: usize = 128 * 1024 * 1024;
+const MAX_IMAGE_CACHE_ENTRIES: usize = 256;
+const MAX_IMAGE_DECODE_DIM: u32 = 2048;
+const THUMB_MAX_DIM: u32 = 768;
+const THUMB_JPEG_QUALITY: u8 = 78;
+pub(crate) const MESSAGE_PAGE_SIZE: usize = 100;
+const MAX_LOADED_MESSAGES: usize = 2000;
+const BLOB_PROGRESS_REFRESH_INTERVAL: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavView {
@@ -66,8 +77,8 @@ pub struct ImagePreviewState {
     pub is_clipboard_image: bool,
 }
 
-/// Matches `blink_crypto::DEFAULT_CHUNK_SIZE` (512 KiB) for live transfer rate estimates.
-pub(crate) const TRANSFER_CHUNK_BYTES: u64 = 512 * 1024;
+/// Matches `blink_sdk::DEFAULT_CHUNK_SIZE` for live transfer rate estimates.
+pub(crate) const TRANSFER_CHUNK_BYTES: u64 = blink_sdk::DEFAULT_CHUNK_SIZE as u64;
 
 #[derive(Clone, Copy, Debug)]
 pub struct TransferStat {
@@ -192,6 +203,7 @@ pub struct BlinkApp {
     pub conversations: Vec<ConversationSummary>,
     pub discovered_devices: Vec<DeviceInfo>,
     pub messages: Vec<MessageView>,
+    pub has_more_messages: bool,
     pub blobs: Vec<BlobRecord>,
     pub clipboard_items: Vec<ClipboardItemRecord>,
     pub active_members: Vec<DeviceId>,
@@ -215,6 +227,19 @@ pub struct BlinkApp {
     pub toast_msg: Option<String>,
     pub(crate) active_toast: Option<(String, Instant)>,
     pub image_cache: std::collections::HashMap<[u8; 32], Option<cpui::Bitmap>>,
+    pub(crate) image_cache_last_used: HashMap<[u8; 32], u64>,
+    pub(crate) image_cache_tick: u64,
+    pub(crate) image_cache_sizes: HashMap<[u8; 32], usize>,
+    pub(crate) image_cache_bytes: usize,
+    pub(crate) pending_image_decodes: HashSet<[u8; 32]>,
+    pub(crate) preview_bitmap_cache: Option<([u8; 32], cpui::Bitmap)>,
+    pub(crate) pending_preview_decode: Option<[u8; 32]>,
+    pub(crate) image_decode_tx: std_mpsc::Sender<([u8; 32], bool, Option<cpui::Bitmap>)>,
+    pub(crate) image_decode_rx: std_mpsc::Receiver<([u8; 32], bool, Option<cpui::Bitmap>)>,
+    pub(crate) send_result_tx: std_mpsc::Sender<(ConversationId, Result<(), PathBuf>)>,
+    pub(crate) send_result_rx: std_mpsc::Receiver<(ConversationId, Result<(), PathBuf>)>,
+    pub(crate) blob_cache: HashMap<[u8; 32], Option<BlobRecord>>,
+    pub(crate) last_blob_progress_refresh: Option<Instant>,
     pub transfer_stats: std::collections::HashMap<[u8; 32], TransferStat>,
     pub active_downloads: std::collections::HashSet<[u8; 32]>,
     pub preview_image: Option<ImagePreviewState>,
@@ -232,8 +257,11 @@ pub struct BlinkApp {
     pub(crate) last_badge_count: Option<u32>,
     pub(crate) pending_attention: bool,
     pub(crate) waker_started: bool,
+    pub(crate) ui_waker: Option<cpui::Waker>,
     pub(crate) conv_scroll: std::collections::HashMap<ConversationId, SavedScroll>,
     pub(crate) scroll_to_bottom_conv: Option<ConversationId>,
+    pub(crate) pending_prepend_anchor: Option<(ConversationId, f32, f32)>,
+    pub(crate) last_chat_scroll_metrics: Option<(ConversationId, f32, f32)>,
     pub(crate) totp_codes: Vec<TotpCodeView>,
     pub(crate) totp_last_tick_sec: u64,
     pub(crate) totp_search_query: String,
@@ -286,6 +314,8 @@ impl BlinkApp {
         let composer_text = active_conv
             .and_then(|cid| drafts.get(&cid).cloned())
             .unwrap_or_default();
+        let (image_decode_tx, image_decode_rx) = std_mpsc::channel();
+        let (send_result_tx, send_result_rx) = std_mpsc::channel();
         let mut app = Self {
             device_name_input: client.device_name(),
             client,
@@ -304,6 +334,7 @@ impl BlinkApp {
             conversations,
             discovered_devices: Vec::new(),
             messages: Vec::new(),
+            has_more_messages: false,
             blobs: Vec::new(),
             clipboard_items: Vec::new(),
             active_members: Vec::new(),
@@ -325,6 +356,19 @@ impl BlinkApp {
             toast_msg: None,
             active_toast: None,
             image_cache: std::collections::HashMap::new(),
+            image_cache_last_used: HashMap::new(),
+            image_cache_tick: 0,
+            image_cache_sizes: HashMap::new(),
+            image_cache_bytes: 0,
+            pending_image_decodes: HashSet::new(),
+            preview_bitmap_cache: None,
+            pending_preview_decode: None,
+            image_decode_tx,
+            image_decode_rx,
+            send_result_tx,
+            send_result_rx,
+            blob_cache: HashMap::new(),
+            last_blob_progress_refresh: None,
             transfer_stats: std::collections::HashMap::new(),
             active_downloads: std::collections::HashSet::new(),
             preview_image: None,
@@ -341,8 +385,11 @@ impl BlinkApp {
             last_badge_count: None,
             pending_attention: false,
             waker_started: false,
+            ui_waker: None,
             conv_scroll: std::collections::HashMap::new(),
             scroll_to_bottom_conv: None,
+            pending_prepend_anchor: None,
+            last_chat_scroll_metrics: None,
             totp_codes: Vec::new(),
             totp_last_tick_sec: 0,
             totp_search_query: String::new(),
@@ -360,7 +407,9 @@ impl BlinkApp {
             #[cfg(test)]
             last_chat_scroll: None,
         };
-        app.refresh();
+        // Conversations were already loaded above; skip duplicating the initial query.
+        app.refresh_scoped(false, true, true, true, true);
+        app.refresh_totp();
         Ok(app)
     }
 
@@ -373,6 +422,42 @@ impl BlinkApp {
         let mut need_blobs = false;
         let mut need_clipboard = false;
         let mut pending_notifs: Vec<(ConversationId, DeviceId, String)> = Vec::new();
+        while let Ok((hash, is_preview, bmp)) = self.image_decode_rx.try_recv() {
+            if is_preview {
+                if self.pending_preview_decode == Some(hash) {
+                    self.pending_preview_decode = None;
+                }
+                if self.preview_image.as_ref().is_some_and(|p| p.blake3_hash == hash) {
+                    if let Some(b) = bmp {
+                        self.preview_bitmap_cache = Some((hash, b));
+                    }
+                }
+            } else {
+                self.pending_image_decodes.remove(&hash);
+                self.insert_image_cache(hash, bmp);
+            }
+            dirty = true;
+        }
+        while let Ok((cid, res)) = self.send_result_rx.try_recv() {
+            dirty = true;
+            match res {
+                Ok(()) => {
+                    self.toast_msg = Some(self.i18n.t("toast-file-sent"));
+                    if self.active_conv == Some(cid) {
+                        self.request_scroll_to_bottom(cid);
+                        need_msgs = true;
+                    }
+                    need_convs = true;
+                    need_blobs = true;
+                }
+                Err(path) => {
+                    self.toast_msg = Some(self.i18n.t("toast-attachment-failed"));
+                    if self.active_conv == Some(cid) {
+                        self.stage_file(path);
+                    }
+                }
+            }
+        }
         let self_id = self.client.self_device_id();
         loop {
             match self.event_rx.try_recv() {
@@ -546,6 +631,9 @@ impl BlinkApp {
                             if self.scroll_to_bottom_conv == Some(cid) {
                                 self.scroll_to_bottom_conv = None;
                             }
+                            if self.pending_prepend_anchor.is_some_and(|(id, _, _)| id == cid) {
+                                self.pending_prepend_anchor = None;
+                            }
                             if self.active_conv == Some(cid) {
                                 self.active_conv = None;
                                 self.composer_text.clear();
@@ -636,11 +724,18 @@ impl BlinkApp {
                             if total_chunks > 0 && received_chunks >= total_chunks {
                                 self.transfer_stats.remove(&blake3_hash);
                                 self.active_downloads.remove(&blake3_hash);
+                                self.blob_cache.remove(&blake3_hash);
+                                self.pending_image_decodes.remove(&blake3_hash);
                                 if matches!(self.image_cache.get(&blake3_hash), Some(None)) {
-                                    self.image_cache.remove(&blake3_hash);
+                                    self.remove_image_cache(&blake3_hash);
                                 }
                                 need_msgs = true;
+                                need_blobs = true;
                             } else {
+                                if let Some(Some(cached_blob)) = self.blob_cache.get_mut(&blake3_hash) {
+                                    cached_blob.received_chunks = received_chunks;
+                                    cached_blob.total_chunks = total_chunks;
+                                }
                                 let next = update_transfer_stat(
                                     self.transfer_stats.get(&blake3_hash),
                                     received_chunks,
@@ -648,8 +743,16 @@ impl BlinkApp {
                                     std::time::Instant::now(),
                                 );
                                 self.transfer_stats.insert(blake3_hash, next);
+                                if self.drawer_open
+                                    && self.drawer_tab == DrawerTab::Files
+                                    && self
+                                        .last_blob_progress_refresh
+                                        .is_none_or(|t| t.elapsed() >= BLOB_PROGRESS_REFRESH_INTERVAL)
+                                {
+                                    self.last_blob_progress_refresh = Some(Instant::now());
+                                    need_blobs = true;
+                                }
                             }
-                            need_blobs = true;
                         }
                     }
                 }
@@ -730,6 +833,9 @@ impl BlinkApp {
         }
         if blobs {
             if let Ok(b) = self.client.list_blobs(50) {
+                for rec in &b {
+                    self.blob_cache.insert(rec.blake3_hash, Some(rec.clone()));
+                }
                 self.blobs = b;
             }
         }
@@ -740,14 +846,28 @@ impl BlinkApp {
         }
         if msgs {
             if let Some(cid) = self.active_conv {
-                if let Ok(list) = self.client.list_messages(cid, None, 200) {
+                let want = self
+                    .messages
+                    .len()
+                    .max(MESSAGE_PAGE_SIZE)
+                    .min(MAX_LOADED_MESSAGES);
+                if let Ok(mut list) = self.client.list_messages(cid, None, (want + 1) as u32) {
+                    if list.len() > want {
+                        let extra = list.len() - want;
+                        list.drain(0..extra);
+                        self.has_more_messages = true;
+                    } else {
+                        self.has_more_messages = false;
+                    }
                     self.messages = list;
                 }
                 if let Ok(mems) = self.client.list_conversation_members(cid) {
                     self.active_members = mems;
                 }
+                self.prime_blob_cache_for_messages();
             } else {
                 self.messages.clear();
+                self.has_more_messages = false;
                 self.active_members.clear();
             }
         }
@@ -778,14 +898,58 @@ impl BlinkApp {
         self.sync_active_draft();
         self.stop_typing_if_needed();
         self.active_conv = Some(conv_id);
+        self.messages.clear();
+        self.has_more_messages = false;
+        self.pending_prepend_anchor = None;
         self.composer_text = self.drafts.get(&conv_id).cloned().unwrap_or_default();
         self.reply_to = None;
         self.pending_clip = None;
     }
 
+    /// Load the next older page of messages for the active conversation, recording the current
+    /// scroll metrics so `views::chat` preserves the user's viewport position after prepending.
+    pub fn load_older_messages(&mut self) -> bool {
+        let Some(cid) = self.active_conv else {
+            return false;
+        };
+        let Some(oldest_hlc) = self.messages.first().map(|m| m.hlc_ts) else {
+            self.has_more_messages = false;
+            return false;
+        };
+        let Ok(mut older) =
+            self.client
+                .list_messages(cid, Some(oldest_hlc), (MESSAGE_PAGE_SIZE + 1) as u32)
+        else {
+            return false;
+        };
+        if older.len() > MESSAGE_PAGE_SIZE {
+            let extra = older.len() - MESSAGE_PAGE_SIZE;
+            older.drain(0..extra);
+            self.has_more_messages = true;
+        } else {
+            self.has_more_messages = false;
+        }
+        if !self.messages.is_empty() && !older.is_empty() {
+            let existing: HashSet<MessageId> = self.messages.iter().map(|m| m.msg_id).collect();
+            older.retain(|m| !existing.contains(&m.msg_id));
+        }
+        if older.is_empty() {
+            return false;
+        }
+        if let Some((m_cid, offset, extent)) = self.last_chat_scroll_metrics {
+            if m_cid == cid {
+                self.pending_prepend_anchor = Some((cid, offset, extent));
+            }
+        }
+        older.append(&mut self.messages);
+        self.messages = older;
+        self.prime_blob_cache_for_messages();
+        true
+    }
+
     pub(crate) fn open_conversation_from_notification(&mut self, conv_id: ConversationId) {
         self.nav = NavView::Chat;
-        self.preview_image = None;
+        self.clear_image_preview();
         self.forward_msg_id = None;
         self.pending_attention = false;
         self.select_conversation(conv_id);
@@ -935,6 +1099,7 @@ impl BlinkApp {
             return;
         }
         self.waker_started = true;
+        self.ui_waker = Some(waker.clone());
         if self.prefs_file.is_some() {
             crate::desktop_os::register_notification_waker(waker.clone());
         }
@@ -959,6 +1124,22 @@ impl BlinkApp {
         self.scroll_to_bottom_conv = Some(conv_id);
     }
 
+    pub(crate) fn spawn_send_file(&mut self, cid: ConversationId, path: PathBuf) {
+        let client = self.client.clone();
+        let tx = self.send_result_tx.clone();
+        let waker = self.ui_waker.clone();
+        self.client.spawn_blocking_io(move || {
+            let res = match path.to_str() {
+                Some(s) if client.send_file(cid, s).is_ok() => Ok(()),
+                _ => Err(path),
+            };
+            let _ = tx.send((cid, res));
+            if let Some(w) = waker {
+                w.wake();
+            }
+        });
+    }
+
     pub fn send_composer(&mut self) {
         let text = self.composer_text.trim().to_string();
         if let Some(cid) = self.active_conv {
@@ -967,16 +1148,22 @@ impl BlinkApp {
                 return;
             }
             let mut sent = false;
-            attachments.retain(|att| {
-                let ok = att
-                    .path
-                    .to_str()
-                    .is_some_and(|s| self.client.send_file(cid, s).is_ok());
-                sent |= ok;
-                !ok
-            });
-            if sent {
-                self.toast_msg = Some(self.i18n.t("toast-file-sent"));
+            if self.ui_waker.is_some() {
+                for att in attachments.drain(..) {
+                    self.spawn_send_file(cid, att.path);
+                }
+            } else {
+                attachments.retain(|att| {
+                    let ok = att
+                        .path
+                        .to_str()
+                        .is_some_and(|s| self.client.send_file(cid, s).is_ok());
+                    sent |= ok;
+                    !ok
+                });
+                if sent {
+                    self.toast_msg = Some(self.i18n.t("toast-file-sent"));
+                }
             }
             if !text.is_empty() {
                 let reply_id = self.reply_to.as_ref().map(|(id, _)| *id);
@@ -1002,8 +1189,8 @@ impl BlinkApp {
             self.stop_typing_if_needed();
             if sent {
                 self.request_scroll_to_bottom(cid);
+                self.refresh_scoped(true, true, false, true, false);
             }
-            self.refresh();
         }
     }
 
@@ -1072,41 +1259,360 @@ impl BlinkApp {
             .collect()
     }
 
+    pub(crate) fn prime_blob_cache_for_messages(&mut self) {
+        let mut hashes = Vec::new();
+        for m in &self.messages {
+            match &m.body {
+                MessageBody::File { blake3_hash, .. } | MessageBody::Image { blake3_hash, .. } => {
+                    hashes.push(*blake3_hash);
+                }
+                MessageBody::Clipboard {
+                    content_type: blink_core::ClipboardContentType::Image,
+                    blake3_hash,
+                    blob_hash,
+                    ..
+                } => {
+                    hashes.push(blob_hash.unwrap_or(*blake3_hash));
+                }
+                _ => {}
+            }
+        }
+        if hashes.is_empty() {
+            return;
+        }
+        hashes.sort_unstable();
+        hashes.dedup();
+        let found = self.client.find_blobs_batch(&hashes).unwrap_or_default();
+        for h in hashes {
+            self.blob_cache.insert(h, found.get(&h).cloned());
+        }
+        if self.blob_cache.len() > 1024 {
+            self.blob_cache.clear();
+            for (h, rec) in found {
+                self.blob_cache.insert(h, Some(rec));
+            }
+        }
+    }
+
+    pub(crate) fn cached_blob(&mut self, blake3_hash: &[u8; 32]) -> Option<BlobRecord> {
+        if let Some(cached) = self.blob_cache.get(blake3_hash) {
+            return cached.clone();
+        }
+        let found = self.client.find_blob(blake3_hash).ok().flatten();
+        self.blob_cache.insert(*blake3_hash, found.clone());
+        found
+    }
+
+    pub(crate) fn clear_image_preview(&mut self) {
+        self.preview_image = None;
+        self.preview_zoom = 1.0;
+        self.preview_bitmap_cache = None;
+        self.pending_preview_decode = None;
+    }
+
+    fn thumb_path_for(&self, blake3_hash: &[u8; 32]) -> Option<PathBuf> {
+        let data_dir = self.client.data_dir();
+        if data_dir == Path::new(":memory:") {
+            None
+        } else {
+            Some(
+                data_dir
+                    .join("thumbs")
+                    .join(format!("{}.jpg", hex_hash(blake3_hash))),
+            )
+        }
+    }
+
+    fn next_cache_tick(&mut self) -> u64 {
+        self.image_cache_tick = self.image_cache_tick.wrapping_add(1);
+        if self.image_cache_tick == 0 {
+            self.image_cache_tick = 1;
+        }
+        self.image_cache_tick
+    }
+
+    fn touch_image_cache(&mut self, hash: &[u8; 32]) {
+        if self.image_cache.contains_key(hash) {
+            let tick = self.next_cache_tick();
+            self.image_cache_last_used.insert(*hash, tick);
+        }
+    }
+
+    fn remove_image_cache(&mut self, hash: &[u8; 32]) {
+        self.image_cache.remove(hash);
+        self.image_cache_last_used.remove(hash);
+        if let Some(sz) = self.image_cache_sizes.remove(hash) {
+            self.image_cache_bytes = self.image_cache_bytes.saturating_sub(sz);
+        }
+    }
+
+    fn insert_image_cache(&mut self, hash: [u8; 32], bmp: Option<cpui::Bitmap>) {
+        self.remove_image_cache(&hash);
+        let sz = bmp
+            .as_ref()
+            .map(|b| {
+                let (w, h) = b.size();
+                (w as usize).saturating_mul(h as usize).saturating_mul(4)
+            })
+            .unwrap_or(0);
+        let tick = self.next_cache_tick();
+        self.image_cache.insert(hash, bmp);
+        self.image_cache_last_used.insert(hash, tick);
+        self.image_cache_sizes.insert(hash, sz);
+        self.image_cache_bytes = self.image_cache_bytes.saturating_add(sz);
+        while (self.image_cache_bytes > MAX_IMAGE_CACHE_BYTES
+            || self.image_cache.len() > MAX_IMAGE_CACHE_ENTRIES)
+            && self.image_cache.len() > 1
+        {
+            let oldest = self
+                .image_cache
+                .keys()
+                .min_by_key(|k| self.image_cache_last_used.get(*k).copied().unwrap_or(0))
+                .copied();
+            if let Some(oldest) = oldest {
+                self.remove_image_cache(&oldest);
+            } else {
+                break;
+            }
+        }
+    }
+
     pub(crate) fn copy_preview_image(&mut self, hash: &[u8; 32]) -> BlinkResult<()> {
         // The clipboard adapter accepts PNG, even for JPEG and TIFF attachments.
         let image = self
-            .get_or_load_bitmap(hash)
+            .get_or_load_preview_bitmap_sync(hash)
             .as_ref()
             .and_then(cpui::ClipboardImage::from_bitmap)
             .ok_or_else(|| blink_core::BlinkError::Clipboard("image unavailable".into()))?;
         self.client.write_clipboard_image_png(image.png())
     }
 
-    pub(crate) fn get_or_load_bitmap(&mut self, blake3_hash: &[u8; 32]) -> Option<cpui::Bitmap> {
-        if let Some(cached) = self.image_cache.get(blake3_hash) {
-            return cached.clone();
+    fn get_or_load_preview_bitmap_sync(&mut self, blake3_hash: &[u8; 32]) -> Option<cpui::Bitmap> {
+        if let Some((ref cached_hash, ref bmp)) = self.preview_bitmap_cache {
+            if cached_hash == blake3_hash {
+                return Some(bmp.clone());
+            }
         }
-        let blob = self.client.find_blob(blake3_hash).ok().flatten()?;
-        if blob.received_chunks < blob.total_chunks {
+        if let Some(blob) = self.cached_blob(blake3_hash) {
+            if blob.total_chunks > 0 && blob.received_chunks >= blob.total_chunks {
+                if let Some(local_path) = blob.local_path {
+                    if let Some(bmp) = std::fs::read(&local_path)
+                        .ok()
+                        .and_then(|bytes| decode_bitmap_from_bytes(&bytes))
+                    {
+                        self.preview_bitmap_cache = Some((*blake3_hash, bmp.clone()));
+                        return Some(bmp);
+                    }
+                }
+            }
+        }
+        self.image_cache.get(blake3_hash).cloned().flatten()
+    }
+
+    pub(crate) fn get_or_load_preview_bitmap(
+        &mut self,
+        blake3_hash: &[u8; 32],
+    ) -> Option<cpui::Bitmap> {
+        if let Some((ref cached_hash, ref bmp)) = self.preview_bitmap_cache {
+            if cached_hash == blake3_hash {
+                return Some(bmp.clone());
+            }
+        }
+        let Some(waker) = self.ui_waker.clone() else {
+            return self.get_or_load_preview_bitmap_sync(blake3_hash);
+        };
+        if self.pending_preview_decode != Some(*blake3_hash) {
+            if let Some(blob) = self.cached_blob(blake3_hash) {
+                if blob.total_chunks > 0 && blob.received_chunks >= blob.total_chunks {
+                    if let Some(local_path) = blob.local_path {
+                        self.pending_preview_decode = Some(*blake3_hash);
+                        let hash = *blake3_hash;
+                        let tx = self.image_decode_tx.clone();
+                        self.client.spawn_blocking_io(move || {
+                            let bmp = std::fs::read(&local_path)
+                                .ok()
+                                .and_then(|bytes| decode_bitmap_from_bytes(&bytes));
+                            let _ = tx.send((hash, true, bmp));
+                            waker.wake();
+                        });
+                    }
+                }
+            }
+        }
+        // Display the cached bubble thumbnail while the full-resolution preview decodes.
+        self.get_or_load_bitmap(blake3_hash)
+    }
+
+    fn get_or_load_bitmap_sync(&mut self, blake3_hash: &[u8; 32]) -> Option<cpui::Bitmap> {
+        if let Some(cached) = self.image_cache.get(blake3_hash).cloned() {
+            self.touch_image_cache(blake3_hash);
+            return cached;
+        }
+        let blob = self.cached_blob(blake3_hash)?;
+        if blob.total_chunks == 0 || blob.received_chunks < blob.total_chunks {
             return None;
         }
         let local_path = blob.local_path?;
-        let bytes = std::fs::read(&local_path).ok()?;
-        let bmp = decode_bitmap_from_bytes(&bytes);
-        self.image_cache.insert(*blake3_hash, bmp.clone());
+        let thumb_path = self.thumb_path_for(blake3_hash);
+        let decoded = decode_or_create_thumbnail(Path::new(&local_path), thumb_path.as_deref());
+        let bmp = match decoded {
+            Some((bmp, wrote_thumb)) => {
+                if wrote_thumb {
+                    if let Some(tp) = thumb_path.as_deref().and_then(Path::to_str) {
+                        let _ = self.client.set_blob_thumb_path(blake3_hash, Some(tp));
+                    }
+                }
+                Some(bmp)
+            }
+            None => None,
+        };
+        self.insert_image_cache(*blake3_hash, bmp.clone());
         bmp
+    }
+
+    pub(crate) fn get_or_load_bitmap(&mut self, blake3_hash: &[u8; 32]) -> Option<cpui::Bitmap> {
+        if let Some(cached) = self.image_cache.get(blake3_hash).cloned() {
+            self.touch_image_cache(blake3_hash);
+            return cached;
+        }
+        let Some(waker) = self.ui_waker.clone() else {
+            return self.get_or_load_bitmap_sync(blake3_hash);
+        };
+        let blob = self.cached_blob(blake3_hash)?;
+        if blob.total_chunks == 0 || blob.received_chunks < blob.total_chunks {
+            return None;
+        }
+        let local_path = blob.local_path?;
+        if !self.pending_image_decodes.insert(*blake3_hash) {
+            return None;
+        }
+        let hash = *blake3_hash;
+        let thumb_path = self.thumb_path_for(blake3_hash);
+        let client = self.client.clone();
+        let tx = self.image_decode_tx.clone();
+        self.client.spawn_blocking_io(move || {
+            let bmp = match decode_or_create_thumbnail(Path::new(&local_path), thumb_path.as_deref())
+            {
+                Some((bmp, wrote_thumb)) => {
+                    if wrote_thumb {
+                        if let Some(tp) = thumb_path.as_deref().and_then(Path::to_str) {
+                            let _ = client.set_blob_thumb_path(&hash, Some(tp));
+                        }
+                    }
+                    Some(bmp)
+                }
+                None => None,
+            };
+            let _ = tx.send((hash, false, bmp));
+            waker.wake();
+        });
+        None
     }
 }
 
-fn decode_bitmap_from_bytes(bytes: &[u8]) -> Option<cpui::Bitmap> {
+fn hex_hash(hash: &[u8; 32]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(64);
+    for &b in hash {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+/// Public entry point used by `blink-bench` to measure the exact cold/warm desktop thumbnail path.
+/// Returns `(width, height, hit_disk_cache)`.
+pub fn decode_thumbnail_for_bench(
+    src_path: &Path,
+    thumb_path: Option<&Path>,
+) -> Option<(u32, u32, bool)> {
+    let had_thumb = thumb_path.is_some_and(Path::is_file);
+    let (bmp, wrote_thumb) = decode_or_create_thumbnail(src_path, thumb_path)?;
+    let (w, h) = bmp.size();
+    Some((w, h, had_thumb && !wrote_thumb))
+}
+
+fn decode_or_create_thumbnail(
+    src_path: &Path,
+    thumb_path: Option<&Path>,
+) -> Option<(cpui::Bitmap, bool)> {
+    if let Some(tp) = thumb_path {
+        if let Ok(thumb_bytes) = std::fs::read(tp) {
+            if let Ok(bmp) = cpui::Bitmap::from_jpeg(&thumb_bytes) {
+                return Some((bmp, false));
+            }
+        }
+    }
+    let bytes = std::fs::read(src_path).ok()?;
     if bytes.is_empty() {
         return None;
     }
-    if let Ok(bmp) = cpui::Bitmap::from_png(bytes) {
-        return Some(bmp);
+    let dims = image::ImageReader::new(std::io::Cursor::new(&bytes))
+        .with_guessed_format()
+        .ok()
+        .and_then(|r| r.into_dimensions().ok());
+    if dims.is_some_and(|(w, h)| w <= THUMB_MAX_DIM && h <= THUMB_MAX_DIM) {
+        return decode_bitmap_with_max_dim(&bytes, THUMB_MAX_DIM).map(|b| (b, false));
     }
-    if let Ok(bmp) = cpui::Bitmap::from_jpeg(bytes) {
-        return Some(bmp);
+    if bytes.starts_with(b"GIF8") {
+        return decode_gif_first_frame(&bytes).map(|b| (b, false));
+    }
+    let dyn_img = image::load_from_memory(&bytes).ok()?;
+    let resized = if dyn_img.width() > THUMB_MAX_DIM || dyn_img.height() > THUMB_MAX_DIM {
+        dyn_img.thumbnail(THUMB_MAX_DIM, THUMB_MAX_DIM)
+    } else {
+        dyn_img
+    };
+    let mut wrote_thumb = false;
+    if let Some(tp) = thumb_path {
+        if let Some(parent) = tp.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let rgb = resized.to_rgb8();
+        let mut jpeg_buf = Vec::new();
+        let mut encoder =
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg_buf, THUMB_JPEG_QUALITY);
+        if encoder.encode_image(&rgb).is_ok() {
+            let tmp_path = tp.with_extension("jpg.tmp");
+            if std::fs::write(&tmp_path, &jpeg_buf).is_ok()
+                && std::fs::rename(&tmp_path, tp).is_ok()
+            {
+                wrote_thumb = true;
+            } else {
+                let _ = std::fs::remove_file(&tmp_path);
+            }
+        }
+    }
+    let rgba = resized.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    cpui::Bitmap::from_rgba(w, h, rgba.into_raw()).map(|b| (b, wrote_thumb))
+}
+
+fn decode_bitmap_from_bytes(bytes: &[u8]) -> Option<cpui::Bitmap> {
+    decode_bitmap_with_max_dim(bytes, MAX_IMAGE_DECODE_DIM)
+}
+
+fn decode_bitmap_with_max_dim(bytes: &[u8], max_dim: u32) -> Option<cpui::Bitmap> {
+    if bytes.is_empty() {
+        return None;
+    }
+    let is_png = bytes.starts_with(b"\x89PNG\r\n\x1a\n");
+    let is_jpeg = bytes.starts_with(&[0xFF, 0xD8, 0xFF]);
+    if is_png || is_jpeg {
+        let fits_fast = image::ImageReader::new(std::io::Cursor::new(bytes))
+            .with_guessed_format()
+            .ok()
+            .and_then(|r| r.into_dimensions().ok())
+            .is_some_and(|(w, h)| w <= max_dim && h <= max_dim);
+        if fits_fast {
+            if is_png {
+                if let Ok(bmp) = cpui::Bitmap::from_png(bytes) {
+                    return Some(bmp);
+                }
+            } else if let Ok(bmp) = cpui::Bitmap::from_jpeg(bytes) {
+                return Some(bmp);
+            }
+        }
     }
     if bytes.starts_with(b"GIF8") {
         if let Some(bmp) = decode_gif_first_frame(bytes) {
@@ -1114,6 +1620,11 @@ fn decode_bitmap_from_bytes(bytes: &[u8]) -> Option<cpui::Bitmap> {
         }
     }
     let dyn_img = image::load_from_memory(bytes).ok()?;
+    let dyn_img = if dyn_img.width() > max_dim || dyn_img.height() > max_dim {
+        dyn_img.thumbnail(max_dim, max_dim)
+    } else {
+        dyn_img
+    };
     let rgba = dyn_img.to_rgba8();
     let (w, h) = rgba.dimensions();
     cpui::Bitmap::from_rgba(w, h, rgba.into_raw())
@@ -1834,6 +2345,98 @@ mod preview_tests {
         }
         let gif_bmp = decode_bitmap_from_bytes(&gif_buf).expect("decode gif");
         assert_eq!(gif_bmp.size(), (4, 3));
+    }
+    #[test]
+    fn image_cache_lru_evicts_least_recently_used_entry() {
+        let mut app = BlinkApp::initialize(BlinkConfig {
+            data_dir: ":memory:".into(),
+            device_name: "LRU-Test".into(),
+            listen_port: 0,
+            auto_download_limit: blink_core::DEFAULT_AUTO_DOWNLOAD_LIMIT,
+            enable_lan_discovery: false,
+        })
+        .unwrap();
+        let make_hash = |i: usize| -> [u8; 32] {
+            let mut h = [0u8; 32];
+            h[..8].copy_from_slice(&(i as u64).to_le_bytes());
+            h
+        };
+        for i in 0..MAX_IMAGE_CACHE_ENTRIES {
+            app.insert_image_cache(make_hash(i), None);
+        }
+        // Touch entry 0 so entry 1 becomes the oldest.
+        app.touch_image_cache(&make_hash(0));
+        app.insert_image_cache(make_hash(MAX_IMAGE_CACHE_ENTRIES), None);
+        assert_eq!(app.image_cache.len(), MAX_IMAGE_CACHE_ENTRIES);
+        assert!(app.image_cache.contains_key(&make_hash(0)));
+        assert!(!app.image_cache.contains_key(&make_hash(1)));
+        assert!(app.image_cache.contains_key(&make_hash(MAX_IMAGE_CACHE_ENTRIES)));
+        app.client.shutdown();
+    }
+
+    #[test]
+    fn thumbnail_cache_downscales_and_reuses_disk_jpeg() {
+        let tmp = std::env::temp_dir().join(format!("blink-thumb-{}", current_wall_ms()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let src = tmp.join("big.png");
+        let thumb = tmp.join("thumbs").join("big.jpg");
+        let img = image::RgbaImage::from_pixel(1600, 1200, image::Rgba([40, 140, 220, 255]));
+        image::DynamicImage::ImageRgba8(img).save(&src).unwrap();
+
+        let (w1, h1, hit1) = decode_thumbnail_for_bench(&src, Some(&thumb)).unwrap();
+        assert!(!hit1);
+        assert!(thumb.is_file());
+        assert_eq!((w1, h1), (THUMB_MAX_DIM, THUMB_MAX_DIM * 3 / 4));
+
+        let (w2, h2, hit2) = decode_thumbnail_for_bench(&src, Some(&thumb)).unwrap();
+        assert!(hit2);
+        assert_eq!((w2, h2), (w1, h1));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn pagination_loads_initial_page_and_prepends_older_messages() {
+        let mut app = BlinkApp::initialize(BlinkConfig {
+            data_dir: ":memory:".into(),
+            device_name: "Page-Test".into(),
+            listen_port: 0,
+            auto_download_limit: blink_core::DEFAULT_AUTO_DOWNLOAD_LIMIT,
+            enable_lan_discovery: false,
+        })
+        .unwrap();
+        let cid = app.client.self_conversation_id();
+        for i in 0..235 {
+            app.client
+                .send_text(cid, format!("msg-{i:03}"), None, Vec::new())
+                .unwrap();
+        }
+        app.select_conversation(cid);
+        app.refresh_scoped(false, true, false, false, false);
+        assert_eq!(app.messages.len(), MESSAGE_PAGE_SIZE);
+        assert!(app.has_more_messages);
+        let first_text = |m: &MessageView| match &m.body {
+            MessageBody::Text { text, .. } => text.clone(),
+            _ => String::new(),
+        };
+        assert_eq!(first_text(&app.messages[0]), "msg-135");
+        assert_eq!(first_text(app.messages.last().unwrap()), "msg-234");
+
+        assert!(app.load_older_messages());
+        assert_eq!(app.messages.len(), MESSAGE_PAGE_SIZE * 2);
+        assert!(app.has_more_messages);
+        assert_eq!(first_text(&app.messages[0]), "msg-035");
+
+        // Refresh preserves already-loaded depth.
+        app.refresh_scoped(false, true, false, false, false);
+        assert_eq!(app.messages.len(), MESSAGE_PAGE_SIZE * 2);
+        assert!(app.has_more_messages);
+
+        assert!(app.load_older_messages());
+        assert_eq!(app.messages.len(), 235);
+        assert!(!app.has_more_messages);
+        assert_eq!(first_text(&app.messages[0]), "msg-000");
+        assert!(!app.load_older_messages());
+        app.client.shutdown();
     }
 }
 

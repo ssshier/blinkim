@@ -30,6 +30,7 @@ drawer-hide-tip = 收起右侧上下文抽屉
 drawer-show-tip = 展开右侧上下文抽屉
 drop-banner = 松开鼠标即可通过 QUIC Blob Stream 加密分片发送
 hlc-divider = 今天 · HLC 因果同步已对齐
+chat-load-older = 加载更早消息
 empty-chat = 暂无消息，发送文字、粘贴 /clip 或拖入文件开始端到端加密对话
 file-dedup-tag = BLAKE3 局域网秒传
 clip-snapshot = 剪贴板快照

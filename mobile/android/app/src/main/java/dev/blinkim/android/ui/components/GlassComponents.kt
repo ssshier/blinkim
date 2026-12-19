@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,11 +28,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -859,24 +863,42 @@ fun GlassDialog(
 
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp)
-                .widthIn(max = 420.dp)
-                .shadow(
-                    elevation = if (palette.isDark) 20.dp else 14.dp,
-                    shape = shape,
-                    ambientColor = palette.glassShadow,
-                    spotColor = palette.glassShadow,
-                )
-                .clip(shape)
-                .background(palette.surfaceHigh)
-                .border(0.75.dp, palette.subtleBorder(), shape)
-                .padding(20.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .imePadding(),
+            contentAlignment = Alignment.Center,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(onDismissRequest) {
+                        detectTapGestures(onTap = { onDismissRequest() })
+                    },
+            )
+            Column(
+                modifier = modifier
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {}
+                    .shadow(
+                        elevation = if (palette.isDark) 20.dp else 14.dp,
+                        shape = shape,
+                        ambientColor = palette.glassShadow,
+                        spotColor = palette.glassShadow,
+                    )
+                    .clip(shape)
+                    .background(palette.surfaceHigh)
+                    .border(0.75.dp, palette.subtleBorder(), shape)
+                    .padding(20.dp),
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = if (subtitle == null) Alignment.CenterVertically else Alignment.Top,
@@ -921,6 +943,7 @@ fun GlassDialog(
                     content = footer,
                 )
             }
+        }
         }
     }
 }

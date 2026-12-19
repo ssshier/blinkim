@@ -68,6 +68,7 @@ interface BlinkStrings {
     val badgeVerified: String
     val badgeGroupEpoch: String
     val hlcDivider: String
+    val loadOlderMessages: String
     val emptyChat: String
     val fileDedupTag: String
     val downloadFile: String
@@ -359,6 +360,7 @@ private object ZhCnStrings : BlinkStrings {
     override val badgeVerified = "Noise_IK 已验证"
     override val badgeGroupEpoch = "群组加密"
     override val hlcDivider = "今天 · HLC 因果同步对齐"
+    override val loadOlderMessages = "加载更早消息"
     override val emptyChat = "暂无消息，输入文字、推送剪贴板或发送文件开始局域网加密通信。"
     override val fileDedupTag = "BLAKE3 局域网极速秒传"
     override val downloadFile = "下载"
@@ -395,7 +397,7 @@ private object ZhCnStrings : BlinkStrings {
 
     override val devicesTitle = "设备与配对"
     override val devicesSearchPlaceholder = "搜索设备名、IP 或指纹..."
-    override val lanDiscovered = "mDNS 在线节点"
+    override val lanDiscovered = "已发现与直连节点"
     override val lanOnlineSuffix = "在线"
     override val spakeWaiting = "等待 SPAKE2 验证"
     override val spakePinLabel = "一次性 SPAKE2 配对码"
@@ -630,6 +632,7 @@ private object EnUsStrings : BlinkStrings {
     override val badgeVerified = "Noise_IK Verified"
     override val badgeGroupEpoch = "Group E2EE"
     override val hlcDivider = "Today · HLC Causal Sync Aligned"
+    override val loadOlderMessages = "Load earlier messages"
     override val emptyChat = "No messages yet. Type a message, push clipboard, or attach a file."
     override val fileDedupTag = "BLAKE3 LAN Instant Transfer"
     override val downloadFile = "Download"
@@ -666,7 +669,7 @@ private object EnUsStrings : BlinkStrings {
 
     override val devicesTitle = "Devices & Pairing"
     override val devicesSearchPlaceholder = "Search device, IP, or fingerprint..."
-    override val lanDiscovered = "mDNS Online Peers"
+    override val lanDiscovered = "Discovered & Direct Peers"
     override val lanOnlineSuffix = "online"
     override val spakeWaiting = "Awaiting SPAKE2 Verification"
     override val spakePinLabel = "One-Time SPAKE2 Code"
@@ -901,6 +904,7 @@ private object JaJpStrings : BlinkStrings {
     override val badgeVerified = "Noise_IK 検証済み"
     override val badgeGroupEpoch = "グループ暗号化"
     override val hlcDivider = "今日 · HLC 因果同期済み"
+    override val loadOlderMessages = "以前のメッセージを読み込む"
     override val emptyChat = "メッセージはまだありません。入力・クリップボード送信・ファイル添付で開始できます。"
     override val fileDedupTag = "BLAKE3 LAN 高速転送"
     override val downloadFile = "ダウンロード"
@@ -937,7 +941,7 @@ private object JaJpStrings : BlinkStrings {
 
     override val devicesTitle = "デバイスとペアリング"
     override val devicesSearchPlaceholder = "端末名・IP・指紋を検索..."
-    override val lanDiscovered = "mDNS オンライン端末"
+    override val lanDiscovered = "検出・直結端末"
     override val lanOnlineSuffix = "オンライン"
     override val spakeWaiting = "SPAKE2 検証待ち"
     override val spakePinLabel = "ワンタイム SPAKE2 コード"
@@ -1172,6 +1176,7 @@ private object KoKrStrings : BlinkStrings {
     override val badgeVerified = "Noise_IK 검증됨"
     override val badgeGroupEpoch = "그룹 암호화"
     override val hlcDivider = "오늘 · HLC 인과 동기화 정렬됨"
+    override val loadOlderMessages = "이전 메시지 불러오기"
     override val emptyChat = "메시지가 없습니다. 텍스트 입력, 클립보드 전송 또는 파일 첨부로 시작하세요."
     override val fileDedupTag = "BLAKE3 LAN 고속 전송"
     override val downloadFile = "다운로드"
@@ -1208,7 +1213,7 @@ private object KoKrStrings : BlinkStrings {
 
     override val devicesTitle = "기기 및 페어링"
     override val devicesSearchPlaceholder = "기기 이름, IP 또는 지문 검색..."
-    override val lanDiscovered = "mDNS 온라인 노드"
+    override val lanDiscovered = "검색 및 직접 연결 노드"
     override val lanOnlineSuffix = "온라인"
     override val spakeWaiting = "SPAKE2 검증 대기 중"
     override val spakePinLabel = "일회용 SPAKE2 코드"

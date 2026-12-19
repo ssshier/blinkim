@@ -2,8 +2,8 @@
 //! directly from `blink-sdk`.
 
 use blink_core::{
-    AppLifecycleState, BlinkEvent, ConversationId, DeviceId, HlcTimestamp, MessageId,
-    TotpAlgorithm, TotpCodeView, TotpParsedPreview,
+    AppLifecycleState, BlinkEvent, BlobGcReport, BlobStorageStats, ConversationId, DeviceId,
+    HlcTimestamp, MessageId, TotpAlgorithm, TotpCodeView, TotpParsedPreview,
 };
 use blink_sdk::{BlinkClient, BlinkConfig, BlinkEventListener, PlatformAdapters};
 use std::path::PathBuf;
@@ -92,6 +92,26 @@ pub struct FfiBlobRecord {
     pub local_path: Option<String>,
     pub received_chunks: u32,
     pub total_chunks: u32,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiBlobStorageStats {
+    pub total_blobs: u64,
+    pub managed_blobs: u64,
+    pub managed_bytes: u64,
+    pub external_blobs: u64,
+    pub external_bytes: u64,
+    pub orphan_managed_blobs: u64,
+    pub orphan_managed_bytes: u64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiBlobGcReport {
+    pub removed_orphan_blobs: u64,
+    pub evicted_quota_blobs: u64,
+    pub removed_part_files: u64,
+    pub removed_thumb_files: u64,
+    pub freed_bytes: u64,
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -363,6 +383,38 @@ fn image_source(body: &blink_core::MessageBody) -> Option<(&[u8; 32], &str)> {
 }
 
 fn map_msg(m: &blink_core::MessageView, client: &BlinkClient) -> FfiMessageView {
+    let mut hashes = Vec::new();
+    collect_msg_blob_hashes(&m.body, &mut hashes);
+    let blobs = if hashes.is_empty() {
+        std::collections::HashMap::new()
+    } else {
+        client
+            .find_blobs_batch(&hashes)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(h, b)| (h, map_blob(&b)))
+            .collect()
+    };
+    map_msg_with_blobs(m, &blobs)
+}
+
+fn collect_msg_blob_hashes(body: &blink_core::MessageBody, out: &mut Vec<[u8; 32]>) {
+    use blink_core::MessageBody;
+    match body {
+        MessageBody::File { blake3_hash, .. } | MessageBody::Image { blake3_hash, .. } => {
+            out.push(*blake3_hash);
+        }
+        _ => {}
+    }
+    if let Some((hash, _)) = image_source(body) {
+        out.push(*hash);
+    }
+}
+
+fn map_msg_with_blobs(
+    m: &blink_core::MessageView,
+    blobs: &std::collections::HashMap<[u8; 32], FfiBlobRecord>,
+) -> FfiMessageView {
     use blink_core::MessageBody;
     let file = match &m.body {
         MessageBody::File {
@@ -377,21 +429,15 @@ fn map_msg(m: &blink_core::MessageView, client: &BlinkClient) -> FfiMessageView 
             size_bytes,
             ..
         } => {
-            let mut record = client
-                .find_blob(blake3_hash)
-                .ok()
-                .flatten()
-                .as_ref()
-                .map(map_blob)
-                .unwrap_or_else(|| FfiBlobRecord {
-                    blake3_hash: blake3_hash.to_vec(),
-                    file_name: file_name.clone(),
-                    size_bytes: *size_bytes,
-                    mime_type: "application/octet-stream".into(),
-                    local_path: None,
-                    received_chunks: 0,
-                    total_chunks: 0,
-                });
+            let mut record = blobs.get(blake3_hash).cloned().unwrap_or_else(|| FfiBlobRecord {
+                blake3_hash: blake3_hash.to_vec(),
+                file_name: file_name.clone(),
+                size_bytes: *size_bytes,
+                mime_type: "application/octet-stream".into(),
+                local_path: None,
+                received_chunks: 0,
+                total_chunks: 0,
+            });
             // A hash can occur in several messages under different names.
             record.file_name = file_name.clone();
             record.size_bytes = *size_bytes;
@@ -421,14 +467,32 @@ fn map_msg(m: &blink_core::MessageView, client: &BlinkClient) -> FfiMessageView 
             file_name: name.to_owned(),
             local_path: match &file {
                 Some(blob) => blob.local_path.clone(),
-                None => client
-                    .find_blob(hash)
-                    .ok()
-                    .flatten()
-                    .and_then(|b| map_blob(&b).local_path),
+                None => blobs.get(hash).and_then(|b| b.local_path.clone()),
             },
         }),
         file,
+    }
+}
+
+fn map_blob_stats(s: BlobStorageStats) -> FfiBlobStorageStats {
+    FfiBlobStorageStats {
+        total_blobs: s.total_blobs,
+        managed_blobs: s.managed_blobs,
+        managed_bytes: s.managed_bytes,
+        external_blobs: s.external_blobs,
+        external_bytes: s.external_bytes,
+        orphan_managed_blobs: s.orphan_managed_blobs,
+        orphan_managed_bytes: s.orphan_managed_bytes,
+    }
+}
+
+fn map_blob_gc_report(r: BlobGcReport) -> FfiBlobGcReport {
+    FfiBlobGcReport {
+        removed_orphan_blobs: r.removed_orphan_blobs,
+        evicted_quota_blobs: r.evicted_quota_blobs,
+        removed_part_files: r.removed_part_files,
+        removed_thumb_files: r.removed_thumb_files,
+        freed_bytes: r.freed_bytes,
     }
 }
 
@@ -864,7 +928,26 @@ impl FfiBlinkClient {
             before_hlc.map(HlcTimestamp),
             limit,
         )?;
-        Ok(msgs.iter().map(|m| map_msg(m, &self.inner)).collect())
+        let mut hashes = Vec::new();
+        for m in &msgs {
+            collect_msg_blob_hashes(&m.body, &mut hashes);
+        }
+        hashes.sort_unstable();
+        hashes.dedup();
+        let blobs: std::collections::HashMap<[u8; 32], FfiBlobRecord> = if hashes.is_empty() {
+            std::collections::HashMap::new()
+        } else {
+            self.inner
+                .find_blobs_batch(&hashes)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(h, b)| (h, map_blob(&b)))
+                .collect()
+        };
+        Ok(msgs
+            .iter()
+            .map(|m| map_msg_with_blobs(m, &blobs))
+            .collect())
     }
 
     pub fn request_message_download(&self, msg_id: Vec<u8>) -> Result<(), FfiBlinkError> {
@@ -884,6 +967,32 @@ impl FfiBlinkClient {
 
     pub fn list_blobs(&self, limit: u32) -> Result<Vec<FfiBlobRecord>, FfiBlinkError> {
         Ok(self.inner.list_blobs(limit)?.iter().map(map_blob).collect())
+    }
+
+    pub fn cancel_download(
+        &self,
+        blake3_hash: Vec<u8>,
+        keep_partial: bool,
+    ) -> Result<bool, FfiBlinkError> {
+        let hash: [u8; 32] = blake3_hash.try_into().map_err(|_| FfiBlinkError::Failure {
+            reason: "blake3_hash must be 32 bytes".into(),
+        })?;
+        Ok(self.inner.cancel_download(hash, keep_partial)?)
+    }
+
+    pub fn run_blob_gc(
+        &self,
+        max_managed_bytes: u64,
+        min_orphan_age_secs: u64,
+    ) -> Result<FfiBlobGcReport, FfiBlinkError> {
+        Ok(map_blob_gc_report(
+            self.inner
+                .run_blob_gc(max_managed_bytes, min_orphan_age_secs)?,
+        ))
+    }
+
+    pub fn blob_storage_stats(&self) -> Result<FfiBlobStorageStats, FfiBlinkError> {
+        Ok(map_blob_stats(self.inner.blob_storage_stats()?))
     }
 
     pub fn list_clipboard_items(

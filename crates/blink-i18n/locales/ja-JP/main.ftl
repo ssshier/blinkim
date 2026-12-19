@@ -30,6 +30,7 @@ drawer-hide-tip = 詳細パネルを閉じる
 drawer-show-tip = 詳細パネルを開く
 drop-banner = ドロップして QUIC Blob Stream で暗号化送信
 hlc-divider = 今日 · HLC 因果同期済み
+chat-load-older = 以前のメッセージを読み込む
 empty-chat = メッセージはまだありません。入力、/clip、またはファイルドロップで開始できます。
 file-dedup-tag = BLAKE3 LAN 高速転送
 clip-snapshot = クリップボードスナップショット

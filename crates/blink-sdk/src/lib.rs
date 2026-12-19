@@ -5,12 +5,15 @@
 
 mod self_cluster;
 mod totp;
+mod transfer;
+
+pub use blink_core::{BlobGcReport, BlobStorageStats, DEFAULT_CHUNK_SIZE};
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use blink_clipboard::SystemClipboard;
 use blink_clipboard::{prepare_clipboard_payload, ClipboardAntiLoopGuard, PreparedClipboard};
 use blink_core::{
-    current_wall_ms, AppLifecycleState, BlinkError, BlinkEvent, BlinkResult, BlobFrame, BlobRecord,
+    current_wall_ms, AppLifecycleState, BlinkError, BlinkEvent, BlinkResult, BlobRecord,
     ClipboardContentType, ClipboardItemRecord, ControlFrame, ConversationId, ConversationSummary,
     ConversationType, DeliveryState, DeviceId, DeviceInfo, EncryptedMessageEnvelope, HlcClock,
     HlcTimestamp, MemberRole, MessageBody, MessageId, MessageView, PlatformOs, SearchHit,
@@ -19,14 +22,12 @@ use blink_core::{
 use blink_crypto::{
     aead_decrypt, aead_encrypt, generate_pairing_pin, hash_stream, DeviceIdentity, FileChunkCipher,
     GroupKeyManager, GroupKeyProvider, Spake2PairingSession, StoredIdentitySecret,
-    DEFAULT_CHUNK_SIZE,
 };
-use blink_net::{BlinkNetNode, NetInbound};
+use blink_net::{BlinkNetNode, NetInbound, BLOB_CHANNEL_CAPACITY, CONTROL_CHANNEL_CAPACITY};
 use blink_store::BlinkStore;
 use parking_lot::{Mutex, RwLock};
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::fs::File;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,8 +35,11 @@ use std::sync::{Arc, OnceLock, Weak};
 use std::time::{Duration, Instant};
 use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
 use tokio::sync::{broadcast, mpsc, Semaphore};
+use transfer::{ActiveDownload, MAX_OPEN_SEND_FILES};
 
-const MAX_CONCURRENT_CHUNK_REQUESTS: usize = 8;
+pub(crate) const MAX_CONCURRENT_CHUNK_REQUESTS: usize = 16;
+const MAX_CONCURRENT_BLOB_TASKS: usize = 8;
+const DEVICE_LAST_SEEN_PERSIST_INTERVAL_MS: u64 = 60_000;
 const KEY_SYNC_COOLDOWN: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug)]
@@ -143,6 +147,9 @@ pub trait PlatformAdapters: Send + Sync {
     fn save_identity_secret(&self, bytes: &[u8]) -> BlinkResult<()>;
     fn read_clipboard_text(&self) -> BlinkResult<String>;
     fn write_clipboard_text(&self, text: &str) -> BlinkResult<()>;
+    fn read_clipboard_image_fingerprint(&self) -> Option<[u8; 32]> {
+        None
+    }
     fn read_clipboard_image_png(&self) -> BlinkResult<Vec<u8>> {
         Err(BlinkError::Clipboard("clipboard image unsupported".into()))
     }
@@ -194,6 +201,10 @@ impl PlatformAdapters for DesktopAdapters {
 
     fn write_clipboard_text(&self, text: &str) -> BlinkResult<()> {
         SystemClipboard::write_text(text)
+    }
+
+    fn read_clipboard_image_fingerprint(&self) -> Option<[u8; 32]> {
+        SystemClipboard::read_image_fingerprint().ok()
     }
 
     fn read_clipboard_image_png(&self) -> BlinkResult<Vec<u8>> {
@@ -345,21 +356,6 @@ fn ack_payload(
     bytes
 }
 
-struct ActiveDownload {
-    dest_path: PathBuf,
-    file_key: [u8; 32],
-    file_name: String,
-    mime_type: String,
-    size_bytes: u64,
-    total_chunks: u32,
-    received_set: HashSet<u32>,
-    sender_id: DeviceId,
-    auto_write_clipboard: bool,
-    last_progress_emit: Option<std::time::Instant>,
-}
-
-const TRANSFER_PROGRESS_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
-// Allow three missed eight-second LAN beacons. Live QUIC routes have their own keepalive.
 const PEER_TIMEOUT_MS: u64 = 24_000;
 
 fn device_ui_changed(prev: Option<&DeviceInfo>, next: &DeviceInfo) -> bool {
@@ -488,6 +484,9 @@ pub struct BlinkClient {
     pending_self_upgrades: Arc<Mutex<HashMap<DeviceId, PendingSelfUpgrade>>>,
     self_weak: OnceLock<Weak<BlinkClient>>,
     active_downloads: Mutex<HashMap<[u8; 32], ActiveDownload>>,
+    send_file_cache: Arc<Mutex<VecDeque<([u8; 32], PathBuf, Arc<File>)>>>,
+    cancelled_sends: Arc<Mutex<HashMap<(DeviceId, [u8; 32]), Instant>>>,
+    device_persisted_at: Mutex<HashMap<DeviceId, u64>>,
     retrying_peers: Arc<Mutex<HashSet<DeviceId>>>,
     key_sync_cooldown: Mutex<HashMap<(ConversationId, DeviceId), Instant>>,
     totp_cache: RwLock<HashMap<[u8; 16], blink_core::TotpEntry>>,
@@ -503,8 +502,11 @@ impl BlinkClient {
         config: BlinkConfig,
         adapters: Arc<dyn PlatformAdapters>,
     ) -> BlinkResult<Arc<Self>> {
+        let worker_threads = std::thread::available_parallelism()
+            .map(|n| n.get().clamp(2, 4))
+            .unwrap_or(2);
         let runtime = RuntimeBuilder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(worker_threads)
             .enable_all()
             .thread_name("blink-sdk-worker")
             .build()
@@ -568,12 +570,14 @@ impl BlinkClient {
         })?;
         store.add_conversation_member(self_conv_id, identity.device_id(), MemberRole::Owner, 1)?;
 
-        let (inbound_tx, mut inbound_rx) = mpsc::unbounded_channel();
+        let (control_tx, mut control_rx) = mpsc::channel(CONTROL_CHANNEL_CAPACITY);
+        let (blob_tx, mut blob_rx) = mpsc::channel(BLOB_CHANNEL_CAPACITY);
         let net = runtime.block_on(async {
-            BlinkNetNode::start(
+            BlinkNetNode::start_split(
                 config.listen_port,
                 self_device.clone(),
-                inbound_tx,
+                control_tx,
+                blob_tx,
                 config.enable_lan_discovery,
             )
         })?;
@@ -619,6 +623,9 @@ impl BlinkClient {
             pending_self_upgrades: Arc::new(Mutex::new(HashMap::new())),
             self_weak: OnceLock::new(),
             active_downloads: Mutex::new(HashMap::new()),
+            send_file_cache: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_OPEN_SEND_FILES))),
+            cancelled_sends: Arc::new(Mutex::new(HashMap::new())),
+            device_persisted_at: Mutex::new(HashMap::new()),
             retrying_peers: Arc::new(Mutex::new(HashSet::new())),
             key_sync_cooldown: Mutex::new(HashMap::new()),
             totp_cache: RwLock::new(totp_cache),
@@ -632,11 +639,28 @@ impl BlinkClient {
 
         let c_weak = Arc::downgrade(&client);
         client.spawn_worker(async move {
-            while let Some(ev) = inbound_rx.recv().await {
+            while let Some(ev) = control_rx.recv().await {
                 let Some(c) = c_weak.upgrade() else {
                     break;
                 };
                 c.handle_net_inbound(ev).await;
+            }
+        });
+
+        let c_blob_weak = Arc::downgrade(&client);
+        let blob_sem = Arc::new(Semaphore::new(MAX_CONCURRENT_BLOB_TASKS));
+        client.spawn_worker(async move {
+            while let Some(ev) = blob_rx.recv().await {
+                let Some(c) = c_blob_weak.upgrade() else {
+                    break;
+                };
+                let Ok(permit) = blob_sem.clone().acquire_owned().await else {
+                    break;
+                };
+                tokio::spawn(async move {
+                    let _permit = permit;
+                    c.handle_net_inbound(ev).await;
+                });
             }
         });
 
@@ -676,8 +700,11 @@ impl BlinkClient {
                                 c.retry_pending(id, addr);
                             }
                         } else if has_pending {
+                            let net = c.net.clone();
                             let hb = c.build_heartbeat();
-                            let _ = c.net.send_control(addr, &hb).await;
+                            c.runtime.spawn(async move {
+                                let _ = net.send_control(addr, &hb).await;
+                            });
                         }
                     }
                 }
@@ -688,7 +715,7 @@ impl BlinkClient {
         if !is_memory_mode {
             let c_clip = Arc::downgrade(&client);
             client.spawn_worker(async move {
-                let mut last_seen_hash: Option<[u8; 32]> = None;
+                let mut last_seen_key: Option<(u8, [u8; 32])> = None;
                 let mut ticker = tokio::time::interval(std::time::Duration::from_millis(1000));
                 ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
                 loop {
@@ -705,24 +732,82 @@ impl BlinkClient {
                     if *c.lifecycle.read() == AppLifecycleState::Suspended {
                         continue;
                     }
-                    let hash = match c.adapters.read_clipboard_text() {
-                        Ok(text) if !text.trim().is_empty() => {
-                            *blake3::hash(text.as_bytes()).as_bytes()
+                    let prev_key = last_seen_key;
+                    let poll_res = tokio::task::spawn_blocking(move || {
+                        match c.adapters.read_clipboard_text() {
+                            Ok(text) if !text.trim().is_empty() => {
+                                let hash = *blake3::hash(text.as_bytes()).as_bytes();
+                                let key = (0u8, hash);
+                                if prev_key == Some(key) {
+                                    return Some(key);
+                                }
+                                if !c.clipboard_guard.should_ignore_local_event(&hash) {
+                                    let _ = c.push_clipboard(c.self_conversation_id());
+                                }
+                                Some(key)
+                            }
+                            _ => {
+                                if let Some(fp) = c.adapters.read_clipboard_image_fingerprint() {
+                                    let key = (1u8, fp);
+                                    if prev_key == Some(key) {
+                                        return Some(key);
+                                    }
+                                    if !c.clipboard_guard.should_ignore_local_event(&fp) {
+                                        if let Ok(png) = c.adapters.read_clipboard_image_png() {
+                                            if !png.is_empty() {
+                                                let png_hash = *blake3::hash(&png).as_bytes();
+                                                if !c
+                                                    .clipboard_guard
+                                                    .should_ignore_local_event(&png_hash)
+                                                {
+                                                    let _ = c
+                                                        .push_clipboard(c.self_conversation_id());
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Some(key)
+                                } else if let Ok(png) = c.adapters.read_clipboard_image_png() {
+                                    if png.is_empty() {
+                                        return prev_key;
+                                    }
+                                    let png_hash = *blake3::hash(&png).as_bytes();
+                                    let key = (2u8, png_hash);
+                                    if prev_key == Some(key) {
+                                        return Some(key);
+                                    }
+                                    if !c.clipboard_guard.should_ignore_local_event(&png_hash) {
+                                        let _ = c.push_clipboard(c.self_conversation_id());
+                                    }
+                                    Some(key)
+                                } else {
+                                    prev_key
+                                }
+                            }
                         }
-                        _ => match c.adapters.read_clipboard_image_png() {
-                            Ok(png) if !png.is_empty() => *blake3::hash(&png).as_bytes(),
-                            _ => continue,
-                        },
-                    };
-                    if last_seen_hash == Some(hash) {
-                        continue;
+                    })
+                    .await;
+                    if let Ok(next_key) = poll_res {
+                        last_seen_key = next_key;
                     }
-                    last_seen_hash = Some(hash);
-                    if c.clipboard_guard.should_ignore_local_event(&hash) {
-                        continue;
-                    }
-                    let _ = c.push_clipboard(c.self_conversation_id());
                 }
+            });
+        }
+
+        if !is_memory_mode {
+            let c_gc = Arc::downgrade(&client);
+            client.spawn_worker(async move {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                let Some(c) = c_gc.upgrade() else {
+                    return;
+                };
+                if c.shutdown_flag.load(Ordering::Relaxed) {
+                    return;
+                }
+                let _ = tokio::task::spawn_blocking(move || {
+                    let _ = c.cleanup_orphan_part_files(transfer::ORPHAN_PART_MAX_AGE_SECS);
+                })
+                .await;
             });
         }
 
@@ -987,9 +1072,7 @@ impl BlinkClient {
         }
         let summary = self
             .store
-            .list_conversations()?
-            .into_iter()
-            .find(|c| c.conv_id == conv_id)
+            .get_conversation(conv_id)?
             .ok_or_else(|| BlinkError::NotFound("conversation not found".into()))?;
         let _ = self
             .events_tx
@@ -1017,6 +1100,19 @@ impl BlinkClient {
         self.store.find_blob(blake3_hash)
     }
 
+    pub fn find_blobs_batch(
+        &self,
+        hashes: &[[u8; 32]],
+    ) -> BlinkResult<HashMap<[u8; 32], BlobRecord>> {
+        self.store.find_blobs_batch(hashes)
+    }
+
+    pub fn spawn_blocking_io<F: FnOnce() + Send + 'static>(&self, f: F) {
+        if !self.shutdown_flag.load(Ordering::Relaxed) {
+            let _ = self.runtime.spawn_blocking(f);
+        }
+    }
+
     pub fn list_blobs(&self, limit: u32) -> BlinkResult<Vec<BlobRecord>> {
         self.store.list_blobs(limit)
     }
@@ -1033,25 +1129,26 @@ impl BlinkClient {
         }
     }
 
-    fn cache_local_blob(&self, src_path: &std::path::Path, blake3_hash: &[u8; 32]) -> PathBuf {
+    fn cache_local_blob(&self, src_path: &std::path::Path, blake3_hash: &[u8; 32]) -> (PathBuf, bool) {
         if self.config.data_dir == ":memory:" {
-            return src_path.to_path_buf();
+            return (src_path.to_path_buf(), false);
         }
         let dir = self.blobs_dir();
         if std::fs::create_dir_all(&dir).is_err() {
-            return src_path.to_path_buf();
+            return (src_path.to_path_buf(), false);
         }
         let target = dir.join(hex::encode(blake3_hash));
         if target.exists() {
-            return target;
+            return (target, true);
         }
+        #[cfg(not(target_os = "android"))]
         if std::fs::hard_link(src_path, &target).is_ok() {
-            return target;
+            return (target, true);
         }
         if std::fs::copy(src_path, &target).is_ok() {
-            return target;
+            return (target, true);
         }
-        src_path.to_path_buf()
+        (src_path.to_path_buf(), false)
     }
 
     fn cache_clipboard_bytes(&self, blake3_hash: &[u8; 32], bytes: &[u8]) -> BlinkResult<PathBuf> {
@@ -1975,181 +2072,27 @@ impl BlinkClient {
         }
     }
 
-    /// Request a chunked BLAKE3 file download from a peer with bounded concurrency,
-    /// bitmap chunk tracking, instant LAN dedup, and final BLAKE3 integrity verification.
-    #[allow(clippy::too_many_arguments)]
-    pub fn request_file_download(
-        &self,
-        peer_id: DeviceId,
-        blake3_hash: [u8; 32],
-        file_name: String,
-        size_bytes: u64,
-        total_chunks: u32,
-        file_key: [u8; 32],
-        dest_dir: PathBuf,
-    ) -> BlinkResult<PathBuf> {
-        // Serialize cache checks and registration with the final verified write.
-        let mut downloads = self.active_downloads.lock();
-        if let Some(existing) = self.store.find_blob(&blake3_hash)? {
-            if existing.total_chunks > 0 && existing.received_chunks >= existing.total_chunks {
-                if let Some(lp) = existing.local_path {
-                    if std::fs::metadata(&lp).is_ok_and(|m| m.is_file() && m.len() == size_bytes) {
-                        return Ok(PathBuf::from(lp));
-                    }
-                }
-            }
-        }
-        let Some(addr) = self.net.peer_addr(peer_id) else {
-            return Err(BlinkError::Network("peer address unknown".into()));
-        };
-        // Android providers commonly reuse names (e.g. image.jpg). Keep each
-        // download separate so a later attachment cannot replace an earlier preview.
-        #[cfg(target_os = "android")]
-        let dest_dir = dest_dir.join(hex::encode(blake3_hash));
-        std::fs::create_dir_all(&dest_dir)
-            .map_err(|e| BlinkError::Storage(format!("create download dir failed: {e}")))?;
-        let base_name = std::path::Path::new(&file_name)
-            .file_name()
-            .ok_or_else(|| BlinkError::InvalidArgument("missing attachment name".into()))?;
-        let dest_path = dest_dir.join(base_name);
-
-        let entry = downloads
-            .entry(blake3_hash)
-            .or_insert_with(|| ActiveDownload {
-                dest_path,
-                file_key,
-                file_name: file_name.clone(),
-                mime_type: "application/octet-stream".into(),
-                size_bytes,
-                total_chunks,
-                received_set: HashSet::new(),
-                sender_id: peer_id,
-                auto_write_clipboard: false,
-                last_progress_emit: None,
+    fn persist_device_if_needed(&self, previous: Option<&DeviceInfo>, dev: &DeviceInfo) {
+        let changed = device_ui_changed(previous, dev);
+        let now_ms = dev.last_seen_at;
+        let should_persist = if changed {
+            self.device_persisted_at
+                .lock()
+                .insert(dev.device_id, now_ms);
+            true
+        } else {
+            let mut map = self.device_persisted_at.lock();
+            let stale = map.get(&dev.device_id).is_none_or(|&prev| {
+                now_ms.saturating_sub(prev) >= DEVICE_LAST_SEEN_PERSIST_INTERVAL_MS
             });
-        // Resume the existing partial file even when the same content was sent
-        // under another name. Requests must use the active transfer's key.
-        let dest_path = entry.dest_path.clone();
-        let file_key = entry.file_key;
-        let missing_chunks: Vec<u32> = (0..total_chunks)
-            .filter(|idx| !entry.received_set.contains(idx))
-            .collect();
-        let received_now = total_chunks.saturating_sub(missing_chunks.len() as u32);
-        self.store.upsert_blob(&BlobRecord {
-            blake3_hash,
-            file_name,
-            size_bytes,
-            mime_type: "application/octet-stream".into(),
-            local_path: Some(dest_path.to_string_lossy().to_string()),
-            received_chunks: received_now,
-            total_chunks,
-        })?;
-        drop(downloads);
-
-        let requester_id = self.identity.device_id();
-        let net = self.net.clone();
-        let sem = Arc::new(Semaphore::new(MAX_CONCURRENT_CHUNK_REQUESTS));
-        self.runtime.spawn(async move {
-            for idx in missing_chunks {
-                let Ok(permit) = sem.clone().acquire_owned().await else {
-                    break;
-                };
-                let net_c = net.clone();
-                tokio::spawn(async move {
-                    let _permit = permit;
-                    let req = BlobFrame::RequestChunk {
-                        requester_id,
-                        blake3_hash,
-                        chunk_index: idx,
-                        file_key,
-                    };
-                    let _ = net_c.send_blob(addr, &req).await;
-                });
+            if stale {
+                map.insert(dev.device_id, now_ms);
             }
-        });
-        Ok(dest_path)
-    }
-
-    pub fn request_clipboard_image_download(
-        &self,
-        peer_id: DeviceId,
-        blake3_hash: [u8; 32],
-        auto_write_clipboard: bool,
-    ) -> BlinkResult<PathBuf> {
-        if let Some(existing) = self.store.find_blob(&blake3_hash)? {
-            if existing.received_chunks >= existing.total_chunks {
-                if let Some(lp) = existing.local_path {
-                    let p = PathBuf::from(&lp);
-                    if p.exists() {
-                        if auto_write_clipboard && self.auto_clipboard_sync() {
-                            if let Ok(bytes) = std::fs::read(&p) {
-                                self.clipboard_guard
-                                    .record_remote_write(blake3_hash, peer_id);
-                                let _ = self.adapters.write_clipboard_image_png(&bytes);
-                            }
-                        }
-                        return Ok(p);
-                    }
-                }
-            }
-        }
-        let Some(addr) = self.net.peer_addr(peer_id) else {
-            return Err(BlinkError::Network("peer address unknown".into()));
+            stale
         };
-        let dir = self.effective_blobs_dir();
-        std::fs::create_dir_all(&dir)
-            .map_err(|e| BlinkError::Storage(format!("create blob dir failed: {e}")))?;
-        let dest_path = dir.join(hex::encode(blake3_hash));
-        let file_name = format!("clipboard-{}.png", hex::encode(&blake3_hash[..4]));
-        let file_key = blake3::derive_key("blinkim-clipboard-blob-v1", &blake3_hash);
-
-        let mut downloads = self.active_downloads.lock();
-        let need_chunk_0 = {
-            let entry = downloads
-                .entry(blake3_hash)
-                .or_insert_with(|| ActiveDownload {
-                    dest_path: dest_path.clone(),
-                    file_key,
-                    file_name: file_name.clone(),
-                    mime_type: "image/png".into(),
-                    size_bytes: 0,
-                    total_chunks: 1,
-                    received_set: HashSet::new(),
-                    sender_id: peer_id,
-                    auto_write_clipboard,
-                    last_progress_emit: None,
-                });
-            if auto_write_clipboard {
-                entry.auto_write_clipboard = true;
-            }
-            !entry.received_set.contains(&0)
-        };
-
-        self.store.upsert_blob(&BlobRecord {
-            blake3_hash,
-            file_name,
-            size_bytes: 0,
-            mime_type: "image/png".into(),
-            local_path: Some(dest_path.to_string_lossy().to_string()),
-            received_chunks: 0,
-            total_chunks: 1,
-        })?;
-        drop(downloads);
-
-        if need_chunk_0 {
-            let requester_id = self.identity.device_id();
-            let net = self.net.clone();
-            self.runtime.spawn(async move {
-                let req = BlobFrame::RequestChunk {
-                    requester_id,
-                    blake3_hash,
-                    chunk_index: 0,
-                    file_key,
-                };
-                let _ = net.send_blob(addr, &req).await;
-            });
+        if should_persist {
+            let _ = self.store.upsert_device(dev);
         }
-        Ok(dest_path)
     }
 
     pub fn list_conversations(&self) -> BlinkResult<Vec<ConversationSummary>> {
@@ -2192,16 +2135,19 @@ impl BlinkClient {
             .to_string();
         let file_key = FileChunkCipher::generate_file_key();
 
-        let managed_path = self.cache_local_blob(&path, &hash);
-        self.store.upsert_blob(&BlobRecord {
-            blake3_hash: hash,
-            file_name: file_name.clone(),
-            size_bytes,
-            mime_type: "application/octet-stream".into(),
-            local_path: Some(managed_path.to_string_lossy().to_string()),
-            received_chunks: total_chunks,
-            total_chunks,
-        })?;
+        let (managed_path, is_managed) = self.cache_local_blob(&path, &hash);
+        self.store.upsert_blob_with_managed(
+            &BlobRecord {
+                blake3_hash: hash,
+                file_name: file_name.clone(),
+                size_bytes,
+                mime_type: "application/octet-stream".into(),
+                local_path: Some(managed_path.to_string_lossy().to_string()),
+                received_chunks: total_chunks,
+                total_chunks,
+            },
+            is_managed,
+        )?;
 
         let body = MessageBody::File {
             file_name,
@@ -2240,15 +2186,18 @@ impl BlinkClient {
             let cached_path = self.cache_clipboard_bytes(&raw_hash, &raw_bytes)?;
             let ext = if content_type == ClipboardContentType::Image { "png" } else { "txt" };
             let file_name = format!("clipboard-{}.{ext}", hex::encode(&raw_hash[..4]));
-            self.store.upsert_blob(&BlobRecord {
-                blake3_hash: raw_hash,
-                file_name,
-                size_bytes: raw_len,
-                mime_type: mime_type.into(),
-                local_path: Some(cached_path.to_string_lossy().to_string()),
-                received_chunks: total_chunks,
-                total_chunks,
-            })?;
+            self.store.upsert_blob_with_managed(
+                &BlobRecord {
+                    blake3_hash: raw_hash,
+                    file_name,
+                    size_bytes: raw_len,
+                    mime_type: mime_type.into(),
+                    local_path: Some(cached_path.to_string_lossy().to_string()),
+                    received_chunks: total_chunks,
+                    total_chunks,
+                },
+                true,
+            )?;
         }
 
         let prepared = prepare_clipboard_payload(
@@ -2391,12 +2340,26 @@ impl BlinkClient {
             .send(BlinkEvent::MessageReceived(msg.clone()));
 
         let peers = self.target_peers_for_conversation(conv_id);
+        let mut shared_group_envelope: Option<EncryptedMessageEnvelope> = None;
         for peer in peers {
             let Some(addr) = self.net.peer_addr(peer.device_id) else {
                 continue;
             };
-            let Ok(envelope) = self.encrypt_envelope_for_peer(&msg, &peer.x25519_pub) else {
-                continue;
+            let envelope = if msg.epoch > 0 {
+                if let Some(env) = &shared_group_envelope {
+                    env.clone()
+                } else {
+                    let Ok(env) = self.encrypt_envelope_for_peer(&msg, &[0u8; 32]) else {
+                        break;
+                    };
+                    shared_group_envelope = Some(env.clone());
+                    env
+                }
+            } else {
+                let Ok(env) = self.encrypt_envelope_for_peer(&msg, &peer.x25519_pub) else {
+                    continue;
+                };
+                env
             };
             let net = self.net.clone();
             self.runtime.spawn(async move {
@@ -2958,8 +2921,8 @@ impl BlinkClient {
                     }
                 }
                 let needs_key_exchange = dev.ed25519_pub == [0u8; 32];
-                let _ = self.store.upsert_device(&dev);
                 let previous = self.discovered.write().insert(dev.device_id, dev.clone());
+                self.persist_device_if_needed(previous.as_ref(), &dev);
                 if device_ui_changed(previous.as_ref(), &dev) {
                     let _ = self
                         .events_tx
@@ -3040,8 +3003,8 @@ impl BlinkClient {
                         last_seen_at: current_wall_ms(),
                         online: true,
                     };
-                    let _ = self.store.upsert_device(&dev);
                     let previous = self.discovered.write().insert(device_id, dev.clone());
+                    self.persist_device_if_needed(previous.as_ref(), &dev);
                     let was_offline = previous.as_ref().is_none_or(|p| !p.online);
                     if device_ui_changed(previous.as_ref(), &dev) {
                         let _ = self.events_tx.send(BlinkEvent::DeviceDiscovered(dev));
@@ -3711,163 +3674,9 @@ impl BlinkClient {
                 self.ingest_encrypted_envelope(envelope, Some(peer_addr))
                     .await;
             }
-            NetInbound::Blob { peer_addr, frame } => match frame {
-                BlobFrame::RequestChunk {
-                    requester_id,
-                    blake3_hash,
-                    chunk_index,
-                    file_key,
-                } => {
-                    let Some(blob) = self.store.find_blob(&blake3_hash).ok().flatten() else {
-                        return;
-                    };
-                    let Some(local_path) = blob.local_path else {
-                        return;
-                    };
-                    let Ok(mut f) = File::open(&local_path) else {
-                        return;
-                    };
-                    let offset = (chunk_index as u64) * (DEFAULT_CHUNK_SIZE as u64);
-                    if f.seek(SeekFrom::Start(offset)).is_err() {
-                        return;
-                    }
-                    let mut buf = vec![0u8; DEFAULT_CHUNK_SIZE];
-                    let Ok(n) = f.read(&mut buf) else {
-                        return;
-                    };
-                    buf.truncate(n);
-                    let cipher = FileChunkCipher::new(file_key, blake3_hash);
-                    let Ok((nonce, ciphertext)) = cipher.encrypt_chunk(chunk_index, &buf) else {
-                        return;
-                    };
-                    let target = self.net.peer_addr(requester_id).unwrap_or(peer_addr);
-                    let resp = BlobFrame::ChunkData {
-                        blake3_hash,
-                        chunk_index,
-                        total_chunks: blob.total_chunks,
-                        nonce,
-                        ciphertext,
-                    };
-                    let _ = self.net.send_blob(target, &resp).await;
-                }
-                BlobFrame::ChunkData {
-                    blake3_hash,
-                    chunk_index,
-                    total_chunks,
-                    nonce,
-                    ciphertext,
-                } => {
-                    let mut completed_clipboard_write: Option<(PathBuf, DeviceId)> = None;
-                    {
-                        let mut downloads = self.active_downloads.lock();
-                        let Some(dl) = downloads.get_mut(&blake3_hash) else {
-                            return;
-                        };
-                        if total_chunks > dl.total_chunks {
-                            let old_total = dl.total_chunks;
-                            dl.total_chunks = total_chunks;
-                            if let Some(addr) = self.net.peer_addr(dl.sender_id) {
-                                let requester_id = self.identity.device_id();
-                                let file_key = dl.file_key;
-                                let net = self.net.clone();
-                                let sem = Arc::new(Semaphore::new(MAX_CONCURRENT_CHUNK_REQUESTS));
-                                self.runtime.spawn(async move {
-                                    for idx in old_total..total_chunks {
-                                        let Ok(permit) = sem.clone().acquire_owned().await else {
-                                            break;
-                                        };
-                                        let net_c = net.clone();
-                                        tokio::spawn(async move {
-                                            let _permit = permit;
-                                            let req = BlobFrame::RequestChunk {
-                                                requester_id,
-                                                blake3_hash,
-                                                chunk_index: idx,
-                                                file_key,
-                                            };
-                                            let _ = net_c.send_blob(addr, &req).await;
-                                        });
-                                    }
-                                });
-                            }
-                        }
-                        if chunk_index >= dl.total_chunks || dl.received_set.contains(&chunk_index) {
-                            return;
-                        }
-                        let cipher = FileChunkCipher::new(dl.file_key, blake3_hash);
-                        let Ok(plain) = cipher.decrypt_chunk(chunk_index, &nonce, &ciphertext) else {
-                            return;
-                        };
-                        let Ok(mut f) = OpenOptions::new()
-                            .create(true)
-                            .write(true)
-                            .open(&dl.dest_path)
-                        else {
-                            return;
-                        };
-                        let offset = (chunk_index as u64) * (DEFAULT_CHUNK_SIZE as u64);
-                        if f.seek(SeekFrom::Start(offset)).is_ok() && f.write_all(&plain).is_ok() {
-                            let _ = f.flush();
-                            dl.received_set.insert(chunk_index);
-                            let received_count = dl.received_set.len() as u32;
-                            let is_complete = received_count >= total_chunks;
-                            if is_complete {
-                                // Verify full-file BLAKE3 integrity before finalizing
-                                let verified = File::open(&dl.dest_path)
-                                    .ok()
-                                    .and_then(|file| hash_stream(file, DEFAULT_CHUNK_SIZE).ok())
-                                    .map(|(actual_hash, _, _)| actual_hash == blake3_hash)
-                                    .unwrap_or(false);
-                                if !verified {
-                                    dl.received_set.clear();
-                                    return;
-                                }
-                            }
-                            let should_emit = is_complete
-                                || dl
-                                    .last_progress_emit
-                                    .is_none_or(|t| t.elapsed() >= TRANSFER_PROGRESS_MIN_INTERVAL);
-                            if should_emit {
-                                dl.last_progress_emit = Some(std::time::Instant::now());
-                                let actual_size = std::fs::metadata(&dl.dest_path)
-                                    .map(|m| m.len())
-                                    .unwrap_or(dl.size_bytes);
-                                let _ = self.store.upsert_blob(&BlobRecord {
-                                    blake3_hash,
-                                    file_name: dl.file_name.clone(),
-                                    size_bytes: actual_size,
-                                    mime_type: dl.mime_type.clone(),
-                                    local_path: Some(dl.dest_path.to_string_lossy().to_string()),
-                                    received_chunks: received_count,
-                                    total_chunks,
-                                });
-                                let _ = self.events_tx.send(BlinkEvent::TransferProgress {
-                                    blake3_hash,
-                                    received_chunks: received_count,
-                                    total_chunks,
-                                });
-                            }
-                            if is_complete {
-                                if dl.auto_write_clipboard {
-                                    completed_clipboard_write =
-                                        Some((dl.dest_path.clone(), dl.sender_id));
-                                }
-                                downloads.remove(&blake3_hash);
-                            }
-                        }
-                    }
-                    if let Some((dest_path, sender_id)) = completed_clipboard_write {
-                        if self.auto_clipboard_sync() {
-                            if let Ok(bytes) = std::fs::read(&dest_path) {
-                                self.clipboard_guard
-                                    .record_remote_write(blake3_hash, sender_id);
-                                let _ = self.adapters.write_clipboard_image_png(&bytes);
-                            }
-                        }
-                    }
-                }
-                BlobFrame::Complete { .. } => {}
-            },
+            NetInbound::Blob { peer_addr, frame } => {
+                self.handle_blob_frame(peer_addr, frame).await;
+            }
         }
     }
 }
@@ -3875,6 +3684,7 @@ impl BlinkClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transfer::part_path_for;
     use std::net::{IpAddr, Ipv4Addr};
     use std::time::Duration;
 
@@ -4636,7 +4446,7 @@ mod tests {
         let tmp_dir = std::env::temp_dir().join(format!("blinkim-test-{}", current_wall_ms()));
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let src_file = tmp_dir.join("sample.bin");
-        let payload: Vec<u8> = (0..600_000).map(|i| (i % 251) as u8).collect();
+        let payload: Vec<u8> = (0..DEFAULT_CHUNK_SIZE + 100_000).map(|i| (i % 251) as u8).collect();
         std::fs::write(&src_file, &payload).unwrap();
 
         let chat = client_a.open_direct_chat(bob_id).unwrap();
@@ -5786,5 +5596,344 @@ mod tests {
         app.shutdown();
         revoked_dev.shutdown();
         fresh_dev.shutdown();
+    }
+
+    #[test]
+    fn chunked_download_resumes_from_part_and_rejects_bad_total() {
+        let (client_a, client_b, _, _) = start_test_pair();
+        let alice_id = client_a.self_device_id();
+        let bob_id = client_b.self_device_id();
+
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "blinkim-resume-{}-{}",
+            std::process::id(),
+            current_wall_ms()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let src_file = tmp_dir.join("resume.bin");
+        let payload: Vec<u8> = (0..DEFAULT_CHUNK_SIZE + 100_000).map(|i| ((i * 7 + 13) % 251) as u8).collect();
+        std::fs::write(&src_file, &payload).unwrap();
+
+        let chat = client_a.open_direct_chat(bob_id).unwrap();
+        let file_msg = client_a
+            .send_file(chat.conv_id, src_file.to_str().unwrap())
+            .unwrap();
+        let MessageBody::File {
+            blake3_hash,
+            file_name,
+            size_bytes,
+            total_chunks,
+            file_key,
+            ..
+        } = file_msg.body
+        else {
+            panic!("expected file message");
+        };
+        assert_eq!(total_chunks, 2);
+
+        wait_for(&client_b, || {
+            client_b.find_blob(&blake3_hash).unwrap().is_some()
+        });
+
+        let dl_dir = tmp_dir.join("downloads");
+        // Mismatched total_chunks is rejected up front.
+        assert!(client_b
+            .request_file_download(
+                alice_id,
+                blake3_hash,
+                file_name.clone(),
+                size_bytes,
+                total_chunks + 5,
+                file_key,
+                dl_dir.clone(),
+            )
+            .is_err());
+
+        // Pre-seed chunk 0 in `.blinkpart` + persisted bitmap, and overwrite chunk 0 on sender's
+        // blob file to prove chunk 0 is reused locally instead of re-downloaded.
+        std::fs::create_dir_all(&dl_dir).unwrap();
+        let expected_dest = dl_dir.join(&file_name);
+        let part_path = part_path_for(&expected_dest);
+        let mut partial = vec![0u8; payload.len()];
+        partial[..DEFAULT_CHUNK_SIZE].copy_from_slice(&payload[..DEFAULT_CHUNK_SIZE]);
+        std::fs::write(&part_path, &partial).unwrap();
+        client_b
+            .store
+            .update_blob_chunk_bitmap(&blake3_hash, Some(&[0b0000_0001]))
+            .unwrap();
+
+        let sender_path = client_a
+            .find_blob(&blake3_hash)
+            .unwrap()
+            .unwrap()
+            .local_path
+            .unwrap();
+        let mut sender_corrupted = payload.clone();
+        sender_corrupted[0] ^= 0xFF;
+        std::fs::write(&sender_path, &sender_corrupted).unwrap();
+
+        let dest = client_b
+            .request_file_download(
+                alice_id,
+                blake3_hash,
+                file_name,
+                size_bytes,
+                total_chunks,
+                file_key,
+                dl_dir,
+            )
+            .unwrap();
+        assert_eq!(dest, expected_dest);
+
+        wait_for(&client_b, || {
+            client_b
+                .find_blob(&blake3_hash)
+                .unwrap()
+                .is_some_and(|b| b.received_chunks == total_chunks)
+                && dest.exists()
+        });
+        assert_eq!(std::fs::read(&dest).unwrap(), payload);
+        assert!(!part_path.exists());
+        assert_eq!(
+            client_b.store.get_blob_chunk_bitmap(&blake3_hash).unwrap(),
+            None
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+
+    #[test]
+    fn batched_multi_chunk_raw_transfer_over_quic() {
+        let (client_a, client_b, _, _) = start_test_pair();
+        let bob_id = client_b.self_device_id();
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "blinkim-batch-{}-{}",
+            std::process::id(),
+            current_wall_ms()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let src_file = tmp_dir.join("multi.bin");
+        // 4 full 1 MiB chunks + tail exercises batched RequestChunks + BlobChunkRaw.
+        let payload: Vec<u8> = (0..DEFAULT_CHUNK_SIZE * 4 + 321_000)
+            .map(|i| ((i * 31 + 7) % 251) as u8)
+            .collect();
+        std::fs::write(&src_file, &payload).unwrap();
+
+        let chat = client_a.open_direct_chat(bob_id).unwrap();
+        let file_msg = client_a
+            .send_file(chat.conv_id, src_file.to_str().unwrap())
+            .unwrap();
+        let MessageBody::File {
+            blake3_hash,
+            total_chunks,
+            ..
+        } = file_msg.body
+        else {
+            panic!("expected file message");
+        };
+        assert_eq!(total_chunks, 5);
+
+        wait_for(&client_b, || {
+            client_b.find_blob(&blake3_hash).unwrap().is_some()
+        });
+        let dl_dir = tmp_dir.join("downloads");
+        let dest = client_b
+            .request_message_download(file_msg.msg_id, dl_dir)
+            .unwrap();
+        wait_for(&client_b, || {
+            client_b
+                .find_blob(&blake3_hash)
+                .unwrap()
+                .is_some_and(|b| b.received_chunks == total_chunks)
+                && dest.exists()
+        });
+        assert_eq!(std::fs::read(&dest).unwrap(), payload);
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+
+    #[test]
+    fn cancel_download_respects_keep_partial_flag() {
+        let (client_a, client_b, _, _) = start_test_pair();
+        let alice_id = client_a.self_device_id();
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "blinkim-cancel-{}-{}",
+            std::process::id(),
+            current_wall_ms()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let dl_dir = tmp_dir.join("downloads");
+        std::fs::create_dir_all(&dl_dir).unwrap();
+
+        // Missing blob on Alice so download stays active and never finishes during the test.
+        let hash = [0xABu8; 32];
+        let size_bytes = (DEFAULT_CHUNK_SIZE * 2) as u64;
+        let expected_dest = dl_dir.join("pending.bin");
+        let part_path = part_path_for(&expected_dest);
+        std::fs::write(&part_path, vec![0u8; size_bytes as usize]).unwrap();
+        client_b
+            .store
+            .upsert_blob(&BlobRecord {
+                blake3_hash: hash,
+                file_name: "pending.bin".into(),
+                size_bytes,
+                mime_type: "application/octet-stream".into(),
+                local_path: Some(expected_dest.to_string_lossy().to_string()),
+                received_chunks: 1,
+                total_chunks: 2,
+            })
+            .unwrap();
+        client_b
+            .store
+            .update_blob_chunk_bitmap(&hash, Some(&[0b0000_0001]))
+            .unwrap();
+
+        client_b
+            .request_file_download(alice_id, hash, "pending.bin".into(), size_bytes, 2, [1u8; 32], dl_dir.clone())
+            .unwrap();
+        assert!(client_b.cancel_download(hash, true).unwrap());
+        assert!(part_path.exists());
+        assert_eq!(
+            client_b.store.get_blob_chunk_bitmap(&hash).unwrap(),
+            Some(vec![0b0000_0001])
+        );
+        // Cancelling again when no longer active returns false, and keep_partial=false drops residue.
+        assert!(!client_b.cancel_download(hash, false).unwrap());
+        assert!(!part_path.exists());
+        assert_eq!(client_b.store.get_blob_chunk_bitmap(&hash).unwrap(), None);
+
+        // Fresh active cancel with keep_partial=false deletes part immediately.
+        client_b
+            .request_file_download(alice_id, hash, "pending.bin".into(), size_bytes, 2, [1u8; 32], dl_dir)
+            .unwrap();
+        assert!(part_path.exists());
+        assert!(client_b.cancel_download(hash, false).unwrap());
+        assert!(!part_path.exists());
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        client_a.shutdown();
+        client_b.shutdown();
+    }
+
+    #[test]
+    fn blob_gc_removes_orphans_enforces_quota_and_preserves_external() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "blinkim-gc-{}-{}",
+            std::process::id(),
+            current_wall_ms()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let data_dir = tmp_dir.join("data");
+        let client = BlinkClient::start(
+            BlinkConfig {
+                data_dir: data_dir.to_string_lossy().to_string(),
+                device_name: "GC-Node".into(),
+                listen_port: 0,
+                auto_download_limit: DEFAULT_AUTO_DOWNLOAD_LIMIT,
+                enable_lan_discovery: false,
+            },
+            Arc::new(MemoryAdapters::default()),
+        )
+        .unwrap();
+
+        let blobs_dir = client.blobs_dir();
+        let thumbs_dir = client.data_dir().join("thumbs");
+        std::fs::create_dir_all(&blobs_dir).unwrap();
+        std::fs::create_dir_all(&thumbs_dir).unwrap();
+
+        // 1. Orphan managed blob + thumb + stale part file
+        let orphan_hash = [0x11u8; 32];
+        let orphan_path = blobs_dir.join(hex::encode(orphan_hash));
+        let orphan_thumb = thumbs_dir.join(format!("{}.jpg", hex::encode(orphan_hash)));
+        std::fs::write(&orphan_path, vec![1u8; 4096]).unwrap();
+        std::fs::write(&orphan_thumb, vec![2u8; 512]).unwrap();
+        client
+            .store
+            .upsert_blob_with_managed(
+                &BlobRecord {
+                    blake3_hash: orphan_hash,
+                    file_name: "orphan.bin".into(),
+                    size_bytes: 4096,
+                    mime_type: "application/octet-stream".into(),
+                    local_path: Some(orphan_path.to_string_lossy().to_string()),
+                    received_chunks: 1,
+                    total_chunks: 1,
+                },
+                true,
+            )
+            .unwrap();
+        client
+            .set_blob_thumb_path(&orphan_hash, Some(&orphan_thumb.to_string_lossy()))
+            .unwrap();
+
+        let stale_part = blobs_dir.join("stale.blinkpart");
+        std::fs::write(&stale_part, vec![3u8; 1024]).unwrap();
+
+        // 2. External (unmanaged) orphan file in user folder — must never be deleted!
+        let ext_hash = [0x22u8; 32];
+        let ext_path = tmp_dir.join("user-file.bin");
+        std::fs::write(&ext_path, vec![4u8; 8192]).unwrap();
+        client
+            .store
+            .upsert_blob_with_managed(
+                &BlobRecord {
+                    blake3_hash: ext_hash,
+                    file_name: "user-file.bin".into(),
+                    size_bytes: 8192,
+                    mime_type: "application/octet-stream".into(),
+                    local_path: Some(ext_path.to_string_lossy().to_string()),
+                    received_chunks: 1,
+                    total_chunks: 1,
+                },
+                false,
+            )
+            .unwrap();
+
+        // 3. Two referenced managed blobs (sent via send_file) for quota LRU eviction
+        let src_old = tmp_dir.join("old.bin");
+        let src_new = tmp_dir.join("new.bin");
+        std::fs::write(&src_old, vec![5u8; 10_000]).unwrap();
+        std::fs::write(&src_new, vec![6u8; 10_000]).unwrap();
+        let self_conv = client.self_conversation_id();
+        let msg_old = client.send_file(self_conv, src_old.to_str().unwrap()).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+        let msg_new = client.send_file(self_conv, src_new.to_str().unwrap()).unwrap();
+        let old_hash = msg_old.body.referenced_blob_hash().unwrap();
+        let new_hash = msg_new.body.referenced_blob_hash().unwrap();
+        let old_cached = blobs_dir.join(hex::encode(old_hash));
+        let new_cached = blobs_dir.join(hex::encode(new_hash));
+        assert!(old_cached.exists() && new_cached.exists());
+
+        let before = client.blob_storage_stats().unwrap();
+        assert_eq!(before.managed_blobs, 3);
+        assert_eq!(before.external_blobs, 1);
+        assert_eq!(before.orphan_managed_blobs, 1);
+
+        // Quota of 12_000 keeps only the newer 10_000-byte referenced managed blob.
+        let report = client.run_blob_gc(12_000, 0).unwrap();
+        assert_eq!(report.removed_orphan_blobs, 1);
+        assert_eq!(report.removed_thumb_files, 1);
+        assert_eq!(report.removed_part_files, 1);
+        assert_eq!(report.evicted_quota_blobs, 1);
+        assert!(report.freed_bytes >= 4096 + 512 + 1024 + 10_000);
+
+        assert!(!orphan_path.exists());
+        assert!(!orphan_thumb.exists());
+        assert!(!stale_part.exists());
+        assert!(ext_path.exists(), "external file must never be deleted");
+        assert!(src_old.exists(), "user source hard-link target must remain intact");
+        assert!(!old_cached.exists(), "oldest managed copy evicted by quota");
+        assert!(new_cached.exists(), "newest managed copy kept within quota");
+        // Quota eviction clears local_path but preserves DB metadata row for re-download.
+        let old_row = client.find_blob(&old_hash).unwrap().unwrap();
+        assert!(old_row.local_path.is_none());
+        assert!(client.find_blob(&orphan_hash).unwrap().is_none());
+
+        client.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

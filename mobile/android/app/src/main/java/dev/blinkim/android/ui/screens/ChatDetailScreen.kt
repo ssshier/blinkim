@@ -146,6 +146,7 @@ fun ChatDetailScreen(
     onTogglePin: (FfiConversationSummary, Boolean) -> Unit = { _, _ -> },
     onOpenGroupMembers: () -> Unit = {},
     onTypingChange: (Boolean) -> Unit = {},
+    onLoadOlder: () -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -196,23 +197,55 @@ fun ChatDetailScreen(
         if (uri != null) onSendFile(uri)
     }
 
-    // A decoded thumbnail can be taller than the initial file card. Keep the newest
-    // message visible until the user starts scrolling back through the conversation.
-    LaunchedEffect(convKey, state.messages.size) {
-        val last = state.messages.size // the sync header occupies index 0
-        if (last == 0 || searchOpen) return@LaunchedEffect
-        if (listState.firstVisibleItemIndex < last || listState.canScrollForward) {
-            listState.scrollToItem(last)
+    // Follow the newest message until the user scrolls up, and keep the viewport anchored
+    // when an older page is prepended at index 1 (index 0 stays the hlc_pill header).
+    var prevConvKey by remember { mutableStateOf<String?>(null) }
+    var prevFirstKey by remember { mutableStateOf<String?>(null) }
+    var prevLastKey by remember { mutableStateOf<String?>(null) }
+    var prevSize by remember { mutableStateOf(0) }
+    var followBottom by remember(convKey) { mutableStateOf(true) }
+
+    val firstMsgKey = state.messages.firstOrNull()?.msgId?.toHexPrefix(16)
+    val lastMsgKey = state.messages.lastOrNull()?.msgId?.toHexPrefix(16)
+    val lastMsgHlc = state.messages.lastOrNull()?.hlcTs
+    LaunchedEffect(convKey, state.messages.size, firstMsgKey, lastMsgKey, lastMsgHlc) {
+        val count = state.messages.size
+        val isPrepend = convKey == prevConvKey &&
+            prevSize > 0 &&
+            count > prevSize &&
+            lastMsgKey == prevLastKey &&
+            firstMsgKey != prevFirstKey
+        val isConvSwitch = convKey != prevConvKey || prevSize == 0
+        val isAppended = convKey == prevConvKey && count > 0 && lastMsgKey != prevLastKey
+
+        if (!searchOpen && count > 0) {
+            if (isPrepend) {
+                val added = count - prevSize
+                val anchorIndex = (listState.firstVisibleItemIndex + added).coerceAtMost(count)
+                listState.scrollToItem(anchorIndex, listState.firstVisibleItemScrollOffset)
+                followBottom = false
+            } else if (isConvSwitch || (isAppended && followBottom)) {
+                if (listState.firstVisibleItemIndex < count || listState.canScrollForward) {
+                    listState.scrollToItem(count)
+                }
+                followBottom = true
+            }
         }
-        var follow = true
-        snapshotFlow { Triple(listState.canScrollForward, listState.isScrollInProgress, searchOpen) }
-            .collect { (moreBelow, scrolling, searching) ->
-                if (searching) {
-                    follow = false
+        prevConvKey = convKey
+        prevFirstKey = firstMsgKey
+        prevLastKey = lastMsgKey
+        prevSize = count
+    }
+
+    LaunchedEffect(convKey, searchOpen) {
+        snapshotFlow { Triple(listState.canScrollForward, listState.isScrollInProgress, state.messages.size) }
+            .collect { (moreBelow, scrolling, count) ->
+                if (searchOpen) {
+                    followBottom = false
                 } else {
-                    if (scrolling || !moreBelow) follow = !moreBelow
-                    if (follow && moreBelow && !scrolling) {
-                        listState.scrollToItem(last)
+                    if (scrolling || !moreBelow) followBottom = !moreBelow
+                    if (followBottom && moreBelow && !scrolling && count > 0) {
+                        listState.scrollToItem(count)
                     }
                 }
             }
@@ -569,25 +602,60 @@ fun ChatDetailScreen(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "hlc_pill") {
-                if (!state.isLoadingMessages && (state.messages.isEmpty() || firstDayKey == null || firstDayKey == todayKey)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 6.dp),
-                        contentAlignment = Alignment.Center,
+                val showLoadOlder = state.hasMoreMessages && !state.isLoadingMessages && state.messages.isNotEmpty()
+                val showTodayPill = !state.isLoadingMessages && (state.messages.isEmpty() || firstDayKey == null || firstDayKey == todayKey)
+                if (showLoadOlder || showTodayPill) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(palette.surface.copy(alpha = 0.78f))
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = strings.hlcDivider,
-                                fontSize = 10.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = palette.onSurfaceVariant,
-                            )
+                        if (showLoadOlder) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 2.dp, bottom = 8.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surface.copy(alpha = 0.85f))
+                                    .border(0.5.dp, palette.subtleBorder(), CircleShape)
+                                    .clickable(enabled = !state.isLoadingOlderMessages, onClick = onLoadOlder)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (state.isLoadingOlderMessages) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 1.8.dp,
+                                        color = palette.primary,
+                                    )
+                                } else {
+                                    Text(
+                                        text = strings.loadOlderMessages,
+                                        fontSize = 11.5.sp,
+                                        color = palette.primary,
+                                    )
+                                }
+                            }
+                        }
+                        if (showTodayPill) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 2.dp, bottom = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(palette.surface.copy(alpha = 0.78f))
+                                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = strings.hlcDivider,
+                                        fontSize = 10.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = palette.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {

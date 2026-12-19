@@ -30,6 +30,7 @@ drawer-hide-tip = Hide Context Drawer
 drawer-show-tip = Show Context Drawer
 drop-banner = Drop files to send via encrypted QUIC Blob Stream
 hlc-divider = Today · HLC Causal Sync Aligned
+chat-load-older = Load earlier messages
 empty-chat = No messages yet. Type a message, /clip, or drop files to start.
 file-dedup-tag = BLAKE3 LAN Instant Transfer
 clip-snapshot = Clipboard Snapshot

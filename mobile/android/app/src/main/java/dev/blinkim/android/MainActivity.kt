@@ -63,6 +63,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -422,7 +424,18 @@ private fun BlinkRootApp(
                 else -> {
                     // Keep the tab layer mounted underneath ChatDetailScreen to preserve scroll state
                     // and avoid unmounting/flickering FloatingGlassNavBar on transitions.
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    val tabLayerOccluded = state.activeConvId != null || showTotpScanner
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (tabLayerOccluded) {
+                                    Modifier.clearAndSetSemantics { invisibleToUser() }
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
                         Crossfade(
                             targetState = currentTab,
                             animationSpec = tween(durationMillis = 140),
@@ -542,7 +555,14 @@ private fun BlinkRootApp(
                             MistGlassBackdrop(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .pointerInput(Unit) {},
+                                    .pointerInput(Unit) {}
+                                    .then(
+                                        if (showTotpScanner) {
+                                            Modifier.clearAndSetSemantics { invisibleToUser() }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                             ) {
                                 ChatDetailScreen(
                                     state = detailState,
@@ -580,6 +600,7 @@ private fun BlinkRootApp(
                                     onTypingChange = { hasText ->
                                         detailState.activeConvId?.let { id -> vm.notifyTyping(id, hasText) }
                                     },
+                                    onLoadOlder = vm::loadOlderMessages,
                                 )
                             }
                         }

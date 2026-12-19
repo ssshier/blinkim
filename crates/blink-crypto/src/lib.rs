@@ -5,7 +5,7 @@
 use blink_core::{
     BlinkError, BlinkResult, ConversationId, DeviceId, MAX_RETAINED_GROUP_EPOCHS,
 };
-use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::aead::{Aead, AeadInPlace, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use parking_lot::RwLock;
@@ -19,7 +19,7 @@ use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret};
 
 pub mod totp;
 
-pub const DEFAULT_CHUNK_SIZE: usize = 512 * 1024; // 512 KiB
+pub use blink_core::DEFAULT_CHUNK_SIZE;
 
 /// Serializable key bundle stored inside the OS credential manager / Keystore.
 #[derive(Clone, Serialize, Deserialize)]
@@ -327,9 +327,9 @@ impl GroupKeyProvider for GroupKeyManager {
     }
 }
 
-/// Streaming BLAKE3 + XChaCha20-Poly1305 file chunk cipher.
+/// Streaming BLAKE3 + XChaCha20-Poly1305 file chunk cipher with cached key schedule.
 pub struct FileChunkCipher {
-    file_key: [u8; 32],
+    cipher: XChaCha20Poly1305,
     file_hash: [u8; 32],
 }
 
@@ -341,7 +341,10 @@ impl FileChunkCipher {
     }
 
     pub fn new(file_key: [u8; 32], file_hash: [u8; 32]) -> Self {
-        Self { file_key, file_hash }
+        Self {
+            cipher: XChaCha20Poly1305::new((&file_key).into()),
+            file_hash,
+        }
     }
 
     fn chunk_aad(&self, chunk_index: u32) -> [u8; 36] {
@@ -351,9 +354,35 @@ impl FileChunkCipher {
         aad
     }
 
-    pub fn encrypt_chunk(&self, chunk_index: u32, plaintext: &[u8]) -> BlinkResult<([u8; 24], Vec<u8>)> {
+    /// Encrypt `buf` in place (appending the 16-byte Poly1305 tag) and return the 24-byte nonce.
+    pub fn encrypt_chunk_in_place(&self, chunk_index: u32, buf: &mut Vec<u8>) -> BlinkResult<[u8; 24]> {
         let aad = self.chunk_aad(chunk_index);
-        aead_encrypt(&self.file_key, &aad, plaintext)
+        let mut nonce_bytes = [0u8; 24];
+        OsRng.fill_bytes(&mut nonce_bytes);
+        self.cipher
+            .encrypt_in_place(XNonce::from_slice(&nonce_bytes), &aad, buf)
+            .map_err(|e| BlinkError::Crypto(format!("chunk encrypt failed: {e}")))?;
+        Ok(nonce_bytes)
+    }
+
+    /// Decrypt `buf` in place (stripping and verifying the trailing 16-byte Poly1305 tag).
+    pub fn decrypt_chunk_in_place(
+        &self,
+        chunk_index: u32,
+        nonce: &[u8; 24],
+        buf: &mut Vec<u8>,
+    ) -> BlinkResult<()> {
+        let aad = self.chunk_aad(chunk_index);
+        self.cipher
+            .decrypt_in_place(XNonce::from_slice(nonce), &aad, buf)
+            .map_err(|e| BlinkError::Crypto(format!("chunk decrypt failed: {e}")))
+    }
+
+    pub fn encrypt_chunk(&self, chunk_index: u32, plaintext: &[u8]) -> BlinkResult<([u8; 24], Vec<u8>)> {
+        let mut buf = Vec::with_capacity(plaintext.len() + 16);
+        buf.extend_from_slice(plaintext);
+        let nonce = self.encrypt_chunk_in_place(chunk_index, &mut buf)?;
+        Ok((nonce, buf))
     }
 
     pub fn decrypt_chunk(
@@ -362,8 +391,9 @@ impl FileChunkCipher {
         nonce: &[u8; 24],
         ciphertext: &[u8],
     ) -> BlinkResult<Vec<u8>> {
-        let aad = self.chunk_aad(chunk_index);
-        aead_decrypt(&self.file_key, nonce, &aad, ciphertext)
+        let mut buf = ciphertext.to_vec();
+        self.decrypt_chunk_in_place(chunk_index, nonce, &mut buf)?;
+        Ok(buf)
     }
 }
 
@@ -441,6 +471,17 @@ mod tests {
         let (cn, cct) = fc.encrypt_chunk(0, b"chunk-0-data").unwrap();
         assert_eq!(fc.decrypt_chunk(0, &cn, &cct).unwrap(), b"chunk-0-data");
         assert!(fc.decrypt_chunk(1, &cn, &cct).is_err());
+
+        // In-place roundtrip & tamper rejection
+        let mut buf = b"in-place-chunk-payload".to_vec();
+        let nonce_ip = fc.encrypt_chunk_in_place(7, &mut buf).unwrap();
+        assert_eq!(buf.len(), b"in-place-chunk-payload".len() + 16);
+        let mut tampered = buf.clone();
+        tampered[0] ^= 0xFF;
+        assert!(fc.decrypt_chunk_in_place(7, &nonce_ip, &mut tampered).is_err());
+        assert!(fc.decrypt_chunk_in_place(8, &nonce_ip, &mut buf.clone()).is_err());
+        fc.decrypt_chunk_in_place(7, &nonce_ip, &mut buf).unwrap();
+        assert_eq!(buf, b"in-place-chunk-payload");
     }
 
     #[test]

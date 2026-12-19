@@ -537,6 +537,9 @@ impl BlinkApp {
             }
 
             let active_conv = self.active_conv;
+            let mut load_older_clicked = false;
+            let load_older_label = self.i18n.t("chat-load-older");
+            let has_more_messages = self.has_more_messages;
             let (_, scroll_resp) = ui.key(("chat-messages", active_conv), |ui| {
                 ui.scroll().fill().px(18).py(10).gap(0).stick_to_end().children_with_response(|ui| {
                 let (today_key, current_year) = current_local_day_and_year();
@@ -548,6 +551,14 @@ impl BlinkApp {
                 let first_day = messages
                     .first()
                     .and_then(|m| hlc_day_key(m.hlc_ts.wall_ms()));
+
+                if has_more_messages && !messages.is_empty() {
+                    ui.row().w_fill().pb(8).justify_center().children(|ui| {
+                        if ui.button(&load_older_label).small().ghost().clicked() {
+                            load_older_clicked = true;
+                        }
+                    });
+                }
 
                 if messages.is_empty() || first_day.map_or(true, |d| d == today_key) {
                     ui.row().w_fill().pb(6).justify_center().children(|ui| {
@@ -848,7 +859,7 @@ impl BlinkApp {
                             file_key,
                             ..
                         } => {
-                            let blob_info = self.client.find_blob(blake3_hash).ok().flatten();
+                            let blob_info = self.cached_blob(blake3_hash);
                             let local_ready = blob_info.as_ref().and_then(|b| {
                                 if b.total_chunks > 0 && b.received_chunks >= b.total_chunks {
                                     b.local_path.clone().map(PathBuf::from)
@@ -929,10 +940,7 @@ impl BlinkApp {
                             ..
                         } => {
                             let local_ready = self
-                                .client
-                                .find_blob(blake3_hash)
-                                .ok()
-                                .flatten()
+                                .cached_blob(blake3_hash)
                                 .and_then(|b| {
                                     if b.total_chunks > 0 && b.received_chunks >= b.total_chunks {
                                         b.local_path.map(PathBuf::from)
@@ -973,7 +981,7 @@ impl BlinkApp {
                             if *content_type == ClipboardContentType::Image {
                                 let target_hash = blob_hash.unwrap_or(*blake3_hash);
                                 let local_ready =
-                                    self.client.find_blob(&target_hash).ok().flatten().and_then(
+                                    self.cached_blob(&target_hash).and_then(
                                         |b| {
                                             if b.total_chunks > 0
                                                 && b.received_chunks >= b.total_chunks
@@ -1668,22 +1676,38 @@ impl BlinkApp {
                 })
             });
 
+            let current_metrics = ui.scroll_metrics(&scroll_resp);
             #[cfg(test)]
             {
-                self.last_chat_scroll = ui.scroll_metrics(&scroll_resp);
+                self.last_chat_scroll = current_metrics;
             }
             if let Some(cid) = active_conv {
+                if let Some(metrics) = current_metrics {
+                    self.last_chat_scroll_metrics = Some((cid, metrics.offset, metrics.extent));
+                }
                 if self.scroll_to_bottom_conv == Some(cid) {
                     self.scroll_to_bottom_conv = None;
+                    self.pending_prepend_anchor = None;
                     self.conv_scroll.insert(cid, SavedScroll::Bottom);
                     ui.scroll_to_end(&scroll_resp);
-                } else if let Some(metrics) = ui.scroll_metrics(&scroll_resp) {
-                    let saved = if ui.is_scrolled_to_end(&scroll_resp) {
-                        SavedScroll::Bottom
+                } else if let Some(metrics) = current_metrics {
+                    if let Some((a_cid, old_offset, old_extent)) = self.pending_prepend_anchor {
+                        if a_cid == cid && (metrics.extent - old_extent).abs() > 0.5 {
+                            self.pending_prepend_anchor = None;
+                            let new_offset = old_offset + (metrics.extent - old_extent).max(0.0);
+                            ui.set_scroll_offset(&scroll_resp, new_offset);
+                            self.conv_scroll.insert(cid, SavedScroll::Offset(new_offset));
+                        } else if a_cid != cid {
+                            self.pending_prepend_anchor = None;
+                        }
                     } else {
-                        SavedScroll::Offset(metrics.offset)
-                    };
-                    self.conv_scroll.insert(cid, saved);
+                        let saved = if ui.is_scrolled_to_end(&scroll_resp) {
+                            SavedScroll::Bottom
+                        } else {
+                            SavedScroll::Offset(metrics.offset)
+                        };
+                        self.conv_scroll.insert(cid, saved);
+                    }
                 } else {
                     match self
                         .conv_scroll
@@ -1694,6 +1718,9 @@ impl BlinkApp {
                         SavedScroll::Bottom => ui.scroll_to_end(&scroll_resp),
                         SavedScroll::Offset(offset) => ui.set_scroll_offset(&scroll_resp, offset),
                     }
+                }
+                if load_older_clicked {
+                    self.load_older_messages();
                 }
             }
 

@@ -9,7 +9,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 use uuid::Uuid;
 
-pub const PROTOCOL_VERSION: u16 = 1;
+pub const PROTOCOL_VERSION: u16 = 2;
+/// Default encrypted file transfer chunk size (1 MiB).
+pub const DEFAULT_CHUNK_SIZE: usize = 1024 * 1024;
+/// Maximum number of chunk indices accepted in a single `BlobFrame::RequestChunks`.
+pub const MAX_REQUEST_CHUNKS_PER_FRAME: usize = 64;
 /// Maximum number of historical group epoch keys retained per group (bounds memory & limits forward-secrecy window).
 pub const MAX_RETAINED_GROUP_EPOCHS: usize = 16;
 /// Maximum number of `SelfCluster` roster entries (active + tombstones) exchanged in one sync frame.
@@ -247,19 +251,36 @@ impl HlcClock {
         self.receive_with_wall(remote, current_wall_ms())
     }
 
+    /// Maximum forward skew accepted from a remote HLC timestamp (1 hour).
+    pub const MAX_DRIFT_MS: u64 = 3_600_000;
+    /// Highest 48-bit wall_ms whose encoded 64-bit HLC remains non-negative as SQLite `i64`.
+    const MAX_SIGNED_WALL_MS: u64 = (i64::MAX as u64) >> 16;
+
     pub fn receive_with_wall(&self, remote: HlcTimestamp, physical_ms: u64) -> HlcTimestamp {
         let mut last = self.last.lock();
+        let safe_physical = physical_ms.min(Self::MAX_SIGNED_WALL_MS);
         let last_ms = last.wall_ms();
         let remote_ms = remote.wall_ms();
-        let max_ms = physical_ms.max(last_ms).max(remote_ms);
+        let max_allowed_remote = safe_physical
+            .saturating_add(Self::MAX_DRIFT_MS)
+            .min(Self::MAX_SIGNED_WALL_MS);
+        let clamped_remote_ms = remote_ms.min(max_allowed_remote);
+        let remote_unclamped = clamped_remote_ms == remote_ms;
+        let max_ms = safe_physical.max(last_ms).max(clamped_remote_ms);
 
-        let next = if max_ms == last_ms && max_ms == remote_ms {
-            let next_c = last.counter().max(remote.counter()).saturating_add(1);
+        let next = if max_ms == last_ms && max_ms == clamped_remote_ms {
+            let remote_c = if remote_unclamped { remote.counter() } else { 0 };
+            let next_c = last.counter().max(remote_c).saturating_add(1);
             HlcTimestamp::new(max_ms, next_c)
         } else if max_ms == last_ms {
             HlcTimestamp::new(max_ms, last.counter().saturating_add(1))
-        } else if max_ms == remote_ms {
-            HlcTimestamp::new(max_ms, remote.counter().saturating_add(1))
+        } else if max_ms == clamped_remote_ms {
+            let next_c = if remote_unclamped {
+                remote.counter().saturating_add(1)
+            } else {
+                0
+            };
+            HlcTimestamp::new(max_ms, next_c)
         } else {
             HlcTimestamp::new(max_ms, 0)
         };
@@ -521,6 +542,15 @@ impl MessageBody {
             Self::Recalled => "[消息已撤回]".to_string(),
         }
     }
+
+    /// Returns the blob BLAKE3 hash referenced by this message, if any.
+    pub fn referenced_blob_hash(&self) -> Option<[u8; 32]> {
+        match self {
+            Self::Image { blake3_hash, .. } | Self::File { blake3_hash, .. } => Some(*blake3_hash),
+            Self::Clipboard { blob_hash, .. } => *blob_hash,
+            Self::Text { .. } | Self::System { .. } | Self::Recalled => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -574,6 +604,28 @@ pub struct BlobRecord {
     pub local_path: Option<String>,
     pub received_chunks: u32,
     pub total_chunks: u32,
+}
+
+/// Summary of locally tracked blob storage (managed cache vs. user-owned external paths).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlobStorageStats {
+    pub total_blobs: u64,
+    pub managed_blobs: u64,
+    pub managed_bytes: u64,
+    pub external_blobs: u64,
+    pub external_bytes: u64,
+    pub orphan_managed_blobs: u64,
+    pub orphan_managed_bytes: u64,
+}
+
+/// Outcome counters returned by `run_blob_gc`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlobGcReport {
+    pub removed_orphan_blobs: u64,
+    pub evicted_quota_blobs: u64,
+    pub removed_part_files: u64,
+    pub removed_thumb_files: u64,
+    pub freed_bytes: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -944,6 +996,17 @@ pub enum BlobFrame {
     Complete {
         blake3_hash: [u8; 32],
     },
+    /// Batched chunk pull request (capped at `MAX_REQUEST_CHUNKS_PER_FRAME` indices).
+    RequestChunks {
+        requester_id: DeviceId,
+        blake3_hash: [u8; 32],
+        chunk_indices: Vec<u32>,
+        file_key: [u8; 32],
+    },
+    /// Notify the peer that an in-flight download for `blake3_hash` was cancelled.
+    Cancel {
+        blake3_hash: [u8; 32],
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1049,5 +1112,21 @@ mod tests {
         assert!(merged > remote);
         assert_eq!(merged.wall_ms(), 1_500);
         assert_eq!(merged.counter(), 8);
+    }
+
+    #[test]
+    fn hlc_clamps_future_drift_and_signed_limit() {
+        let wall = 10_000_000u64;
+        let clock = HlcClock::with_initial(HlcTimestamp::new(wall, 0));
+        let far_future = HlcTimestamp::new(wall + HlcClock::MAX_DRIFT_MS + 999_999, 42);
+        let merged = clock.receive_with_wall(far_future, wall);
+        assert_eq!(merged.wall_ms(), wall + HlcClock::MAX_DRIFT_MS);
+        assert_eq!(merged.counter(), 0);
+        assert!(merged.as_u64() <= i64::MAX as u64);
+
+        let high_bit = HlcTimestamp::new((1u64 << 48) - 1, u16::MAX);
+        let merged_cap = clock.receive_with_wall(high_bit, (1u64 << 48) - 1);
+        assert_eq!(merged_cap.wall_ms(), HlcClock::MAX_SIGNED_WALL_MS);
+        assert!(merged_cap.as_u64() <= i64::MAX as u64);
     }
 }

@@ -889,6 +889,12 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -923,6 +929,10 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(`ptr`: Pointer,`issuer`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`secretBase32`: RustBuffer.ByValue,`algorithm`: Byte,`digits`: Byte,`period`: Int,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_blob_storage_stats(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_download(`ptr`: Pointer,`blake3Hash`: RustBuffer.ByValue,`keepPartial`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -994,6 +1004,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_rotate_group_key(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_run_blob_gc(`ptr`: Pointer,`maxManagedBytes`: Long,`minOrphanAgeSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_search_messages(`ptr`: Pointer,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_self_device_id(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1150,6 +1162,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_blob_storage_stats(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_download(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade(
@@ -1219,6 +1235,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_self_upgrade(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_run_blob_gc(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_search_messages(
     ): Short
@@ -1291,6 +1309,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync() != 5636.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_blob_storage_stats() != 41344.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_download() != 43101.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing() != 7412.toShort()) {
@@ -1396,6 +1420,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key() != 11847.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_run_blob_gc() != 56030.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_search_messages() != 32756.toShort()) {
@@ -1897,6 +1924,10 @@ public interface FfiBlinkClientInterface {
     
     fun `autoClipboardSync`(): kotlin.Boolean
     
+    fun `blobStorageStats`(): FfiBlobStorageStats
+    
+    fun `cancelDownload`(`blake3Hash`: kotlin.ByteArray, `keepPartial`: kotlin.Boolean): kotlin.Boolean
+    
     fun `cancelPairing`(`deviceId`: kotlin.ByteArray)
     
     fun `cancelSelfUpgrade`(`deviceId`: kotlin.ByteArray)
@@ -1966,6 +1997,8 @@ public interface FfiBlinkClientInterface {
     fun `respondSelfUpgrade`(`deviceId`: kotlin.ByteArray, `accept`: kotlin.Boolean)
     
     fun `rotateGroupKey`(`convId`: kotlin.ByteArray): kotlin.ULong
+    
+    fun `runBlobGc`(`maxManagedBytes`: kotlin.ULong, `minOrphanAgeSecs`: kotlin.ULong): FfiBlobGcReport
     
     fun `searchMessages`(`query`: kotlin.String, `limit`: kotlin.UInt): List<FfiSearchHit>
     
@@ -2127,6 +2160,32 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(
         it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `blobStorageStats`(): FfiBlobStorageStats {
+            return FfiConverterTypeFfiBlobStorageStats.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_blob_storage_stats(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `cancelDownload`(`blake3Hash`: kotlin.ByteArray, `keepPartial`: kotlin.Boolean): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_download(
+        it, FfiConverterByteArray.lower(`blake3Hash`),FfiConverterBoolean.lower(`keepPartial`),_status)
 }
     }
     )
@@ -2567,6 +2626,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
+    @Throws(FfiBlinkException::class)override fun `runBlobGc`(`maxManagedBytes`: kotlin.ULong, `minOrphanAgeSecs`: kotlin.ULong): FfiBlobGcReport {
+            return FfiConverterTypeFfiBlobGcReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_run_blob_gc(
+        it, FfiConverterULong.lower(`maxManagedBytes`),FfiConverterULong.lower(`minOrphanAgeSecs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiBlinkException::class)override fun `searchMessages`(`query`: kotlin.String, `limit`: kotlin.UInt): List<FfiSearchHit> {
             return FfiConverterSequenceTypeFfiSearchHit.lift(
     callWithPointer {
@@ -2850,6 +2922,50 @@ public object FfiConverterTypeFfiBlinkConfig: FfiConverterRustBuffer<FfiBlinkCon
 
 
 
+data class FfiBlobGcReport (
+    var `removedOrphanBlobs`: kotlin.ULong, 
+    var `evictedQuotaBlobs`: kotlin.ULong, 
+    var `removedPartFiles`: kotlin.ULong, 
+    var `removedThumbFiles`: kotlin.ULong, 
+    var `freedBytes`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiBlobGcReport: FfiConverterRustBuffer<FfiBlobGcReport> {
+    override fun read(buf: ByteBuffer): FfiBlobGcReport {
+        return FfiBlobGcReport(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiBlobGcReport) = (
+            FfiConverterULong.allocationSize(value.`removedOrphanBlobs`) +
+            FfiConverterULong.allocationSize(value.`evictedQuotaBlobs`) +
+            FfiConverterULong.allocationSize(value.`removedPartFiles`) +
+            FfiConverterULong.allocationSize(value.`removedThumbFiles`) +
+            FfiConverterULong.allocationSize(value.`freedBytes`)
+    )
+
+    override fun write(value: FfiBlobGcReport, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`removedOrphanBlobs`, buf)
+            FfiConverterULong.write(value.`evictedQuotaBlobs`, buf)
+            FfiConverterULong.write(value.`removedPartFiles`, buf)
+            FfiConverterULong.write(value.`removedThumbFiles`, buf)
+            FfiConverterULong.write(value.`freedBytes`, buf)
+    }
+}
+
+
+
 data class FfiBlobRecord (
     var `blake3Hash`: kotlin.ByteArray, 
     var `fileName`: kotlin.String, 
@@ -2897,6 +3013,58 @@ public object FfiConverterTypeFfiBlobRecord: FfiConverterRustBuffer<FfiBlobRecor
             FfiConverterOptionalString.write(value.`localPath`, buf)
             FfiConverterUInt.write(value.`receivedChunks`, buf)
             FfiConverterUInt.write(value.`totalChunks`, buf)
+    }
+}
+
+
+
+data class FfiBlobStorageStats (
+    var `totalBlobs`: kotlin.ULong, 
+    var `managedBlobs`: kotlin.ULong, 
+    var `managedBytes`: kotlin.ULong, 
+    var `externalBlobs`: kotlin.ULong, 
+    var `externalBytes`: kotlin.ULong, 
+    var `orphanManagedBlobs`: kotlin.ULong, 
+    var `orphanManagedBytes`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiBlobStorageStats: FfiConverterRustBuffer<FfiBlobStorageStats> {
+    override fun read(buf: ByteBuffer): FfiBlobStorageStats {
+        return FfiBlobStorageStats(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiBlobStorageStats) = (
+            FfiConverterULong.allocationSize(value.`totalBlobs`) +
+            FfiConverterULong.allocationSize(value.`managedBlobs`) +
+            FfiConverterULong.allocationSize(value.`managedBytes`) +
+            FfiConverterULong.allocationSize(value.`externalBlobs`) +
+            FfiConverterULong.allocationSize(value.`externalBytes`) +
+            FfiConverterULong.allocationSize(value.`orphanManagedBlobs`) +
+            FfiConverterULong.allocationSize(value.`orphanManagedBytes`)
+    )
+
+    override fun write(value: FfiBlobStorageStats, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`totalBlobs`, buf)
+            FfiConverterULong.write(value.`managedBlobs`, buf)
+            FfiConverterULong.write(value.`managedBytes`, buf)
+            FfiConverterULong.write(value.`externalBlobs`, buf)
+            FfiConverterULong.write(value.`externalBytes`, buf)
+            FfiConverterULong.write(value.`orphanManagedBlobs`, buf)
+            FfiConverterULong.write(value.`orphanManagedBytes`, buf)
     }
 }
 

@@ -111,6 +111,8 @@ data class BlinkUiState(
     val activeConvId: ByteArray? = null,
     val messages: List<FfiMessageView> = emptyList(),
     val isLoadingMessages: Boolean = false,
+    val hasMoreMessages: Boolean = false,
+    val isLoadingOlderMessages: Boolean = false,
     val replyTarget: FfiMessageView? = null,
     val drafts: Map<String, String> = emptyMap(),
     val searchQuery: String = "",
@@ -172,8 +174,11 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val eventQueue = Channel<FfiBlinkEvent>(capacity = Channel.UNLIMITED)
     private val openRequestSeq = AtomicLong(0L)
     private val messageCacheLock = Any()
-    private val messageCache = object : LinkedHashMap<String, List<FfiMessageView>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<FfiMessageView>>?): Boolean =
+    private val convRefreshLock = Any()
+    private val deviceRefreshLock = Any()
+    private val msgRefreshLock = Any()
+    private val messageCache = object : LinkedHashMap<String, MessagePage<FfiMessageView>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MessagePage<FfiMessageView>>?): Boolean =
             size > MAX_CACHED_CONVERSATIONS
     }
     @Volatile private var isForeground: Boolean = true
@@ -708,11 +713,11 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun cacheKey(convId: ByteArray): String = convId.toHexPrefix(convId.size)
 
-    private fun getCachedMessages(convId: ByteArray): List<FfiMessageView>? =
+    private fun getCachedMessages(convId: ByteArray): MessagePage<FfiMessageView>? =
         synchronized(messageCacheLock) { messageCache[cacheKey(convId)] }
 
-    private fun putCachedMessages(convId: ByteArray, list: List<FfiMessageView>) {
-        synchronized(messageCacheLock) { messageCache[cacheKey(convId)] = list }
+    private fun putCachedMessages(convId: ByteArray, page: MessagePage<FfiMessageView>) {
+        synchronized(messageCacheLock) { messageCache[cacheKey(convId)] = page }
     }
 
     private fun invalidateMessageCache(convId: ByteArray) {
@@ -726,39 +731,92 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             locations.getString(id, null)?.let { id to Uri.parse(it) }
         }.toMap()
 
-    @Synchronized
-    private fun refreshConversations(): List<FfiConversationSummary>? {
+    private fun refreshConversations(): List<FfiConversationSummary>? = synchronized(convRefreshLock) {
         val engine = client ?: return null
         var latest: List<FfiConversationSummary>? = null
         runCatching { engine.listConversations() }.onSuccess { list ->
             latest = list
             _uiState.update { it.copy(conversations = list) }
         }
-        return latest
+        latest
     }
 
-    @Synchronized
-    private fun refreshDevices() {
+    private fun refreshDevices(): Unit = synchronized(deviceRefreshLock) {
         val engine = client ?: return
         runCatching { engine.listDiscoveredDevices() }.onSuccess { list ->
             _uiState.update { it.copy(devices = list) }
         }
     }
 
-    @Synchronized
-    private fun refreshMessages(convId: ByteArray, markRead: Boolean = isForeground) {
+    private fun refreshMessages(convId: ByteArray, markRead: Boolean = isForeground): Unit =
+        synchronized(msgRefreshLock) {
         val engine = client ?: return
-        runCatching { engine.listMessages(convId, null, 200u) }.onSuccess { list ->
-            putCachedMessages(convId, list)
-            val folders = resolveFileLocations(list)
+        val currentState = _uiState.value
+        val currentCount = if (currentState.activeConvId?.contentEquals(convId) == true) {
+            currentState.messages.size
+        } else {
+            getCachedMessages(convId)?.items?.size ?: 0
+        }
+        val limit = computeRefreshMessageLimit(currentCount)
+        runCatching { engine.listMessages(convId, null, (limit + 1).toUInt()) }.onSuccess { raw ->
+            val page = sliceNewestPage(raw, limit)
+            putCachedMessages(convId, page)
+            val folders = resolveFileLocations(page.items)
             _uiState.update { state ->
                 if (state.activeConvId?.contentEquals(convId) == true) {
-                    state.copy(messages = list, fileLocations = folders, isLoadingMessages = false)
+                    state.copy(
+                        messages = page.items,
+                        fileLocations = folders,
+                        isLoadingMessages = false,
+                        hasMoreMessages = page.hasMore,
+                    )
                 } else state
             }
             if (!markRead || !isForeground || _uiState.value.activeConvId?.contentEquals(convId) != true) return
-            list.lastOrNull()?.let { last ->
+            page.items.lastOrNull()?.let { last ->
                 runCatching { engine.markRead(convId, last.hlcTs) }
+            }
+        }
+    }
+
+    fun loadOlderMessages() {
+        val engine = client ?: return
+        val snapshot = _uiState.value
+        val convId = snapshot.activeConvId ?: return
+        if (snapshot.isLoadingOlderMessages || !snapshot.hasMoreMessages) return
+        val oldestHlc = snapshot.messages.firstOrNull()?.hlcTs ?: return
+        _uiState.update { state ->
+            if (state.activeConvId?.contentEquals(convId) == true) {
+                state.copy(isLoadingOlderMessages = true)
+            } else state
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            synchronized(msgRefreshLock) {
+                val res = runCatching {
+                    engine.listMessages(convId, oldestHlc, (MESSAGE_PAGE_SIZE + 1).toUInt())
+                }.getOrNull()
+                if (res == null) {
+                    _uiState.update { it.copy(isLoadingOlderMessages = false) }
+                    return@synchronized
+                }
+                val page = sliceNewestPage(res, MESSAGE_PAGE_SIZE)
+                var mergedForCache: List<FfiMessageView>? = null
+                _uiState.update { state ->
+                    if (state.activeConvId?.contentEquals(convId) != true) {
+                        return@update state.copy(isLoadingOlderMessages = false)
+                    }
+                    val merged = prependOlderMessages(page.items, state.messages) { it.msgId.toHexPrefix(16) }
+                    mergedForCache = merged
+                    state.copy(
+                        messages = merged,
+                        fileLocations = resolveFileLocations(merged),
+                        hasMoreMessages = page.hasMore,
+                        isLoadingOlderMessages = false,
+                    )
+                }
+                mergedForCache?.let { merged ->
+                    putCachedMessages(convId, MessagePage(merged, page.hasMore))
+                }
             }
         }
     }
@@ -982,13 +1040,15 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val cached = getCachedMessages(convId)
         val engine = client
         if (cached != null || engine == null) {
-            val folders = cached?.let { resolveFileLocations(it) }.orEmpty()
+            val folders = cached?.items?.let { resolveFileLocations(it) }.orEmpty()
             _uiState.update { state ->
                 state.copy(
                     activeConvId = convId,
-                    messages = cached.orEmpty(),
+                    messages = cached?.items.orEmpty(),
                     fileLocations = folders,
                     isLoadingMessages = cached == null,
+                    hasMoreMessages = cached?.hasMore ?: false,
+                    isLoadingOlderMessages = false,
                     replyTarget = null,
                     inAppAlert = state.inAppAlert?.takeUnless { it.convId.contentEquals(convId) },
                 )
@@ -1001,9 +1061,11 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Preload messages from local SQLite before revealing detail to avoid an empty-frame flash.
         viewModelScope.launch(Dispatchers.IO) {
-            val list = runCatching { engine.listMessages(convId, null, 200u) }.getOrNull()
+            val raw = runCatching { engine.listMessages(convId, null, (MESSAGE_PAGE_SIZE + 1).toUInt()) }.getOrNull()
             if (openRequestSeq.get() != seq) return@launch
-            if (list != null) { putCachedMessages(convId, list) }
+            val page = raw?.let { sliceNewestPage(it, MESSAGE_PAGE_SIZE) }
+            if (page != null) { putCachedMessages(convId, page) }
+            val list = page?.items
             val folders = list?.let { resolveFileLocations(it) }.orEmpty()
             _uiState.update { state ->
                 state.copy(
@@ -1011,6 +1073,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     messages = list.orEmpty(),
                     fileLocations = folders,
                     isLoadingMessages = false,
+                    hasMoreMessages = page?.hasMore ?: false,
+                    isLoadingOlderMessages = false,
                     replyTarget = null,
                     inAppAlert = state.inAppAlert?.takeUnless { it.convId.contentEquals(convId) },
                 )
@@ -1040,7 +1104,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     fun closeConversation() {
         stopTypingIfNeeded()
         openRequestSeq.incrementAndGet()
-        _uiState.update { it.copy(activeConvId = null, isLoadingMessages = false, replyTarget = null) }
+        _uiState.update { it.copy(activeConvId = null, isLoadingMessages = false, hasMoreMessages = false, isLoadingOlderMessages = false, replyTarget = null) }
         viewModelScope.launch(Dispatchers.IO) {
             refreshConversations()
         }
@@ -1075,6 +1139,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                             searchHits = state.searchHits.filterNot { it.convId.contentEquals(convId) },
                             activeConvId = if (active) null else state.activeConvId,
                             messages = if (active) emptyList() else state.messages,
+                            hasMoreMessages = if (active) false else state.hasMoreMessages,
+                            isLoadingOlderMessages = if (active) false else state.isLoadingOlderMessages,
                             replyTarget = if (active) null else state.replyTarget,
                             toastMessage = strings().toastConversationDeleted,
                         )
@@ -1182,6 +1248,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                             searchHits = state.searchHits.filterNot { it.convId.contentEquals(convId) },
                             activeConvId = if (active) null else state.activeConvId,
                             messages = if (active) emptyList() else state.messages,
+                            hasMoreMessages = if (active) false else state.hasMoreMessages,
+                            isLoadingOlderMessages = if (active) false else state.isLoadingOlderMessages,
                             replyTarget = if (active) null else state.replyTarget,
                             toastMessage = strings().toastGroupLeft,
                         )
@@ -1391,7 +1459,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         val bytes = ready.source.inputStream().use { input ->
                             checkNotNull(resolver.openOutputStream(uri, "w")).use { output ->
-                                input.copyTo(output)
+                                input.copyTo(output, bufferSize = 256 * 1024)
                             }
                         }
                         check(bytes == ready.source.length())
@@ -1446,13 +1514,19 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         // The SDK can hard-link the source into its blob cache. Never overwrite it.
         val outDir = File(app.cacheDir, "outgoing/${java.util.UUID.randomUUID()}").apply { mkdirs() }
         val outFile = File(outDir, if (suffix == null) name else "$name.$suffix")
-        app.contentResolver.openInputStream(uri)?.use { input ->
-            outFile.outputStream().use { output -> input.copyTo(output) }
-        } ?: error("Cannot read selected file")
-        val sent = engine.sendFile(convId, outFile.absolutePath)
-        sent.image?.localPath?.takeIf { it != outFile.absolutePath }?.let {
-            outFile.delete()
-            outDir.delete()
+        var keepStaged = false
+        try {
+            app.contentResolver.openInputStream(uri)?.use { input ->
+                outFile.outputStream().use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
+            } ?: error("Cannot read selected file")
+            val sent = engine.sendFile(convId, outFile.absolutePath)
+            val storedPath = sent.file?.localPath ?: sent.image?.localPath
+            keepStaged = storedPath == outFile.absolutePath
+        } finally {
+            if (!keepStaged) {
+                outFile.delete()
+                outDir.delete()
+            }
         }
     }
 
@@ -1846,7 +1920,36 @@ fun formatTotpCode(code: String): String {
     }
 }
 
-private const val TRANSFER_CHUNK_BYTES = 512L * 1024L
+internal const val TRANSFER_CHUNK_BYTES = 1024L * 1024L
+internal const val MESSAGE_PAGE_SIZE = 100
+internal const val MAX_LOADED_MESSAGES = 2000
+
+internal data class MessagePage<T>(
+    val items: List<T>,
+    val hasMore: Boolean,
+)
+
+internal fun <T> sliceNewestPage(fetched: List<T>, limit: Int): MessagePage<T> =
+    if (fetched.size > limit) {
+        MessagePage(fetched.drop(fetched.size - limit), hasMore = true)
+    } else {
+        MessagePage(fetched, hasMore = false)
+    }
+
+internal fun computeRefreshMessageLimit(currentCount: Int): Int =
+    currentCount.coerceAtLeast(MESSAGE_PAGE_SIZE).coerceAtMost(MAX_LOADED_MESSAGES)
+
+internal fun <T, K> prependOlderMessages(older: List<T>, existing: List<T>, keyOf: (T) -> K): List<T> {
+    if (older.isEmpty()) return existing
+    if (existing.isEmpty()) return older
+    val seen = existing.mapTo(HashSet(existing.size)) { keyOf(it) }
+    val uniqueOlder = older.filter { seen.add(keyOf(it)) }
+    if (uniqueOlder.isEmpty()) return existing
+    return ArrayList<T>(uniqueOlder.size + existing.size).apply {
+        addAll(uniqueOlder)
+        addAll(existing)
+    }
+}
 private const val MAX_CACHED_CONVERSATIONS = 16
 private val MSG_TYPE_SYSTEM: UByte = 4u
 internal const val PREFS_DRAFTS = "chat_drafts"

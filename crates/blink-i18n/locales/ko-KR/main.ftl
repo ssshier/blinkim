@@ -30,6 +30,7 @@ drawer-hide-tip = 우측 정보 패널 숨기기
 drawer-show-tip = 우측 정보 패널 열기
 drop-banner = 파일을 놓아 QUIC Blob Stream으로 암호화 전송
 hlc-divider = 오늘 · HLC 인과 동기화 정렬됨
+chat-load-older = 이전 메시지 불러오기
 empty-chat = 메시지가 없습니다. 텍스트 입력, /clip 또는 파일 드롭으로 시작하세요.
 file-dedup-tag = BLAKE3 LAN 고속 전송
 clip-snapshot = 클립보드 스냅샷

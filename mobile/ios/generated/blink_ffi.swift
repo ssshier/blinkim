@@ -572,6 +572,10 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func autoClipboardSync()  -> Bool
     
+    func blobStorageStats() throws  -> FfiBlobStorageStats
+    
+    func cancelDownload(blake3Hash: Data, keepPartial: Bool) throws  -> Bool
+    
     func cancelPairing(deviceId: Data) throws 
     
     func cancelSelfUpgrade(deviceId: Data) throws 
@@ -641,6 +645,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func respondSelfUpgrade(deviceId: Data, accept: Bool) throws 
     
     func rotateGroupKey(convId: Data) throws  -> UInt64
+    
+    func runBlobGc(maxManagedBytes: UInt64, minOrphanAgeSecs: UInt64) throws  -> FfiBlobGcReport
     
     func searchMessages(query: String, limit: UInt32) throws  -> [FfiSearchHit]
     
@@ -771,6 +777,22 @@ open func addTotpManual(issuer: String, account: String, secretBase32: String, a
 open func autoClipboardSync() -> Bool {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func blobStorageStats()throws  -> FfiBlobStorageStats {
+    return try  FfiConverterTypeFfiBlobStorageStats.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_blob_storage_stats(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func cancelDownload(blake3Hash: Data, keepPartial: Bool)throws  -> Bool {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_download(self.uniffiClonePointer(),
+        FfiConverterData.lower(blake3Hash),
+        FfiConverterBool.lower(keepPartial),$0
     )
 })
 }
@@ -1052,6 +1074,15 @@ open func rotateGroupKey(convId: Data)throws  -> UInt64 {
 })
 }
     
+open func runBlobGc(maxManagedBytes: UInt64, minOrphanAgeSecs: UInt64)throws  -> FfiBlobGcReport {
+    return try  FfiConverterTypeFfiBlobGcReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_run_blob_gc(self.uniffiClonePointer(),
+        FfiConverterUInt64.lower(maxManagedBytes),
+        FfiConverterUInt64.lower(minOrphanAgeSecs),$0
+    )
+})
+}
+    
 open func searchMessages(query: String, limit: UInt32)throws  -> [FfiSearchHit] {
     return try  FfiConverterSequenceTypeFfiSearchHit.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_search_messages(self.uniffiClonePointer(),
@@ -1317,6 +1348,96 @@ public func FfiConverterTypeFfiBlinkConfig_lower(_ value: FfiBlinkConfig) -> Rus
 }
 
 
+public struct FfiBlobGcReport {
+    public var removedOrphanBlobs: UInt64
+    public var evictedQuotaBlobs: UInt64
+    public var removedPartFiles: UInt64
+    public var removedThumbFiles: UInt64
+    public var freedBytes: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(removedOrphanBlobs: UInt64, evictedQuotaBlobs: UInt64, removedPartFiles: UInt64, removedThumbFiles: UInt64, freedBytes: UInt64) {
+        self.removedOrphanBlobs = removedOrphanBlobs
+        self.evictedQuotaBlobs = evictedQuotaBlobs
+        self.removedPartFiles = removedPartFiles
+        self.removedThumbFiles = removedThumbFiles
+        self.freedBytes = freedBytes
+    }
+}
+
+
+
+extension FfiBlobGcReport: Equatable, Hashable {
+    public static func ==(lhs: FfiBlobGcReport, rhs: FfiBlobGcReport) -> Bool {
+        if lhs.removedOrphanBlobs != rhs.removedOrphanBlobs {
+            return false
+        }
+        if lhs.evictedQuotaBlobs != rhs.evictedQuotaBlobs {
+            return false
+        }
+        if lhs.removedPartFiles != rhs.removedPartFiles {
+            return false
+        }
+        if lhs.removedThumbFiles != rhs.removedThumbFiles {
+            return false
+        }
+        if lhs.freedBytes != rhs.freedBytes {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(removedOrphanBlobs)
+        hasher.combine(evictedQuotaBlobs)
+        hasher.combine(removedPartFiles)
+        hasher.combine(removedThumbFiles)
+        hasher.combine(freedBytes)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiBlobGcReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiBlobGcReport {
+        return
+            try FfiBlobGcReport(
+                removedOrphanBlobs: FfiConverterUInt64.read(from: &buf), 
+                evictedQuotaBlobs: FfiConverterUInt64.read(from: &buf), 
+                removedPartFiles: FfiConverterUInt64.read(from: &buf), 
+                removedThumbFiles: FfiConverterUInt64.read(from: &buf), 
+                freedBytes: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiBlobGcReport, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.removedOrphanBlobs, into: &buf)
+        FfiConverterUInt64.write(value.evictedQuotaBlobs, into: &buf)
+        FfiConverterUInt64.write(value.removedPartFiles, into: &buf)
+        FfiConverterUInt64.write(value.removedThumbFiles, into: &buf)
+        FfiConverterUInt64.write(value.freedBytes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiBlobGcReport_lift(_ buf: RustBuffer) throws -> FfiBlobGcReport {
+    return try FfiConverterTypeFfiBlobGcReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiBlobGcReport_lower(_ value: FfiBlobGcReport) -> RustBuffer {
+    return FfiConverterTypeFfiBlobGcReport.lower(value)
+}
+
+
 public struct FfiBlobRecord {
     public var blake3Hash: Data
     public var fileName: String
@@ -1420,6 +1541,112 @@ public func FfiConverterTypeFfiBlobRecord_lift(_ buf: RustBuffer) throws -> FfiB
 #endif
 public func FfiConverterTypeFfiBlobRecord_lower(_ value: FfiBlobRecord) -> RustBuffer {
     return FfiConverterTypeFfiBlobRecord.lower(value)
+}
+
+
+public struct FfiBlobStorageStats {
+    public var totalBlobs: UInt64
+    public var managedBlobs: UInt64
+    public var managedBytes: UInt64
+    public var externalBlobs: UInt64
+    public var externalBytes: UInt64
+    public var orphanManagedBlobs: UInt64
+    public var orphanManagedBytes: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(totalBlobs: UInt64, managedBlobs: UInt64, managedBytes: UInt64, externalBlobs: UInt64, externalBytes: UInt64, orphanManagedBlobs: UInt64, orphanManagedBytes: UInt64) {
+        self.totalBlobs = totalBlobs
+        self.managedBlobs = managedBlobs
+        self.managedBytes = managedBytes
+        self.externalBlobs = externalBlobs
+        self.externalBytes = externalBytes
+        self.orphanManagedBlobs = orphanManagedBlobs
+        self.orphanManagedBytes = orphanManagedBytes
+    }
+}
+
+
+
+extension FfiBlobStorageStats: Equatable, Hashable {
+    public static func ==(lhs: FfiBlobStorageStats, rhs: FfiBlobStorageStats) -> Bool {
+        if lhs.totalBlobs != rhs.totalBlobs {
+            return false
+        }
+        if lhs.managedBlobs != rhs.managedBlobs {
+            return false
+        }
+        if lhs.managedBytes != rhs.managedBytes {
+            return false
+        }
+        if lhs.externalBlobs != rhs.externalBlobs {
+            return false
+        }
+        if lhs.externalBytes != rhs.externalBytes {
+            return false
+        }
+        if lhs.orphanManagedBlobs != rhs.orphanManagedBlobs {
+            return false
+        }
+        if lhs.orphanManagedBytes != rhs.orphanManagedBytes {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(totalBlobs)
+        hasher.combine(managedBlobs)
+        hasher.combine(managedBytes)
+        hasher.combine(externalBlobs)
+        hasher.combine(externalBytes)
+        hasher.combine(orphanManagedBlobs)
+        hasher.combine(orphanManagedBytes)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiBlobStorageStats: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiBlobStorageStats {
+        return
+            try FfiBlobStorageStats(
+                totalBlobs: FfiConverterUInt64.read(from: &buf), 
+                managedBlobs: FfiConverterUInt64.read(from: &buf), 
+                managedBytes: FfiConverterUInt64.read(from: &buf), 
+                externalBlobs: FfiConverterUInt64.read(from: &buf), 
+                externalBytes: FfiConverterUInt64.read(from: &buf), 
+                orphanManagedBlobs: FfiConverterUInt64.read(from: &buf), 
+                orphanManagedBytes: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiBlobStorageStats, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.totalBlobs, into: &buf)
+        FfiConverterUInt64.write(value.managedBlobs, into: &buf)
+        FfiConverterUInt64.write(value.managedBytes, into: &buf)
+        FfiConverterUInt64.write(value.externalBlobs, into: &buf)
+        FfiConverterUInt64.write(value.externalBytes, into: &buf)
+        FfiConverterUInt64.write(value.orphanManagedBlobs, into: &buf)
+        FfiConverterUInt64.write(value.orphanManagedBytes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiBlobStorageStats_lift(_ buf: RustBuffer) throws -> FfiBlobStorageStats {
+    return try FfiConverterTypeFfiBlobStorageStats.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiBlobStorageStats_lower(_ value: FfiBlobStorageStats) -> RustBuffer {
+    return FfiConverterTypeFfiBlobStorageStats.lower(value)
 }
 
 
@@ -3373,6 +3600,12 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync() != 5636) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_blob_storage_stats() != 41344) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_download() != 43101) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing() != 7412) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3476,6 +3709,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key() != 11847) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_run_blob_gc() != 56030) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_search_messages() != 32756) {

@@ -11,7 +11,7 @@ mod state;
 mod theme;
 mod views;
 
-pub use state::{BlinkApp, ClipFilter, DrawerTab, NavView, SettingsTab};
+pub use state::{decode_thumbnail_for_bench, BlinkApp, ClipFilter, DrawerTab, NavView, SettingsTab};
 pub use theme::DshAccent;
 
 use blink_core::{BlinkError, BlinkResult};
@@ -87,19 +87,9 @@ impl App for BlinkApp {
         let dropped: Vec<std::path::PathBuf> = ui.dropped_files().to_vec();
         if !dropped.is_empty() {
             if let Some(cid) = self.active_conv {
-                let mut sent_any = false;
                 for p in dropped {
-                    if let Some(s) = p.to_str() {
-                        if self.client.send_file(cid, s).is_ok() {
-                            sent_any = true;
-                        }
-                    }
+                    self.spawn_send_file(cid, p);
                 }
-                if sent_any {
-                    self.toast_msg = Some(self.i18n.t("toast-file-sent"));
-                    self.request_scroll_to_bottom(cid);
-                }
-                self.refresh();
             }
         }
 

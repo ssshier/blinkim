@@ -161,6 +161,21 @@ impl SystemClipboard {
             .map_err(|e| BlinkError::Clipboard(format!("write clipboard text failed: {e}")))
     }
 
+    /// Fast fingerprint of the current clipboard image using raw RGBA bytes,
+    /// avoiding repeated PNG compression during polling.
+    pub fn read_image_fingerprint() -> BlinkResult<[u8; 32]> {
+        let mut cb = arboard::Clipboard::new()
+            .map_err(|e| BlinkError::Clipboard(format!("clipboard unavailable: {e}")))?;
+        let img = cb
+            .get_image()
+            .map_err(|e| BlinkError::Clipboard(format!("read clipboard image failed: {e}")))?;
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(&(img.width as u64).to_le_bytes());
+        hasher.update(&(img.height as u64).to_le_bytes());
+        hasher.update(&img.bytes);
+        Ok(*hasher.finalize().as_bytes())
+    }
+
     pub fn read_image_png() -> BlinkResult<Vec<u8>> {
         let mut cb = arboard::Clipboard::new()
             .map_err(|e| BlinkError::Clipboard(format!("clipboard unavailable: {e}")))?;

@@ -615,6 +615,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "blink-bench"
+version = "0.2.0"
+dependencies = [
+ "bincode",
+ "blake3",
+ "blink-app",
+ "blink-core",
+ "blink-crypto",
+ "blink-ffi",
+ "blink-net",
+ "blink-sdk",
+ "blink-store",
+ "hex",
+ "image",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "blink-clipboard"
 version = "0.2.0"
 dependencies = [
@@ -635,7 +657,6 @@ dependencies = [
  "hex",
  "parking_lot",
  "serde",
- "serde_json",
  "thiserror 2.0.21",
  "uuid",
 ]

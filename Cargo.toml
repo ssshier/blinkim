@@ -11,6 +11,7 @@ members = [
     "crates/blink-i18n",
     "crates/blink-app",
     "crates/blink",
+    "crates/blink-bench",
     "xtask",
 ]
 
@@ -27,6 +28,7 @@ blink-store = { path = "crates/blink-store" }
 blink-net = { path = "crates/blink-net" }
 blink-clipboard = { path = "crates/blink-clipboard" }
 blink-sdk = { path = "crates/blink-sdk" }
+blink-ffi = { path = "crates/blink-ffi" }
 blink-i18n = { path = "crates/blink-i18n" }
 blink-app = { path = "crates/blink-app" }
 

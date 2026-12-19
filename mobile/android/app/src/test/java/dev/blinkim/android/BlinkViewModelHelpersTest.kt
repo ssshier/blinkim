@@ -113,4 +113,26 @@ class BlinkViewModelHelpersTest {
         assertEquals("keep_alive_enabled", KEY_KEEP_ALIVE)
         assertEquals("auto_clipboard_sync", KEY_AUTO_CLIPBOARD_SYNC)
     }
+
+    @Test
+    fun paginationHelpersSliceNewestPageAndPreserveOrderWithoutDuplicates() {
+        val full = (1..101).toList()
+        val page = sliceNewestPage(full, MESSAGE_PAGE_SIZE)
+        assertEquals(MESSAGE_PAGE_SIZE, page.items.size)
+        assertEquals(2, page.items.first())
+        assertEquals(101, page.items.last())
+        assertTrue(page.hasMore)
+
+        val exact = sliceNewestPage((1..100).toList(), MESSAGE_PAGE_SIZE)
+        assertEquals(100, exact.items.size)
+        assertEquals(false, exact.hasMore)
+
+        assertEquals(MESSAGE_PAGE_SIZE, computeRefreshMessageLimit(0))
+        assertEquals(250, computeRefreshMessageLimit(250))
+        assertEquals(MAX_LOADED_MESSAGES, computeRefreshMessageLimit(5000))
+
+        val merged = prependOlderMessages(listOf(1, 2, 3), listOf(3, 4, 5)) { it }
+        assertEquals(listOf(1, 2, 3, 4, 5), merged)
+        assertEquals(1024L * 1024L, TRANSFER_CHUNK_BYTES)
+    }
 }
