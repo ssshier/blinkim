@@ -1,5 +1,6 @@
 package dev.blinkim.android.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -383,6 +384,10 @@ fun ToolboxDetailScreen(
     onUpdateTotpEntry: (ByteArray, String, String, String, Boolean) -> Unit,
     onDeleteTotpEntry: (ByteArray) -> Unit,
     onSyncTotpNow: () -> Unit,
+    onExportTotpBackupToUri: (Uri, String, Boolean) -> Unit,
+    onImportTotpBackupFromUri: (Uri, String) -> Unit,
+    onImportTotpBatchText: (String) -> Unit,
+    onExportTotpUrisToClipboard: () -> Unit,
     onClipSearchChange: (String) -> Unit,
     onClipFilterChange: (ClipboardFilter) -> Unit,
     onToggleAutoClipSync: (Boolean) -> Unit,
@@ -411,6 +416,10 @@ fun ToolboxDetailScreen(
             onUpdateEntry = onUpdateTotpEntry,
             onDeleteEntry = onDeleteTotpEntry,
             onSyncNow = onSyncTotpNow,
+            onExportBackupToUri = onExportTotpBackupToUri,
+            onImportBackupFromUri = onImportTotpBackupFromUri,
+            onImportBatchText = onImportTotpBatchText,
+            onExportUrisToClipboard = onExportTotpUrisToClipboard,
         )
         ToolboxTool.CLIPBOARD -> ClipboardScreen(
             state = state,

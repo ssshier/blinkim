@@ -294,3 +294,36 @@ toast-cache-cleaned = Cache cleaned, freed
 toast-cache-nothing = No reclaimable cache to clean
 action-cancel-download = Cancel download
 toast-download-cancelled = Download cancelled
+
+pair-qr-show = Show Pairing QR
+pair-qr-title = Scan to Pair & Connect
+pair-qr-desc = Scan this QR code with BlinkIM on your phone to direct-connect and finish one-time SPAKE2 pairing automatically.
+pair-qr-allow-self = Allow joining My Devices (Self)
+pair-qr-refresh = Refresh QR
+pair-qr-copy-uri = Copy Pairing Link
+pair-qr-uri-copied = Pairing link copied
+pair-qr-manual-ph = 192.168.1.24:4433 or blinkim://pair?...
+pair-qr-connected = Direct connect & pairing started via link
+
+totp-backup-btn = Backup & Import
+totp-backup-title = 2FA Encrypted Backup & Migration
+totp-backup-tab-export = Export
+totp-backup-tab-import = Import
+totp-backup-tab-migrate = Google / URI
+totp-backup-export-desc = Encrypt and export your 2FA vault to a .blinkbackup file (PBKDF2 + XChaCha20-Poly1305).
+totp-backup-import-desc = Select a .blinkbackup file and enter its passphrase to decrypt and import entries.
+totp-backup-migrate-desc = Paste a Google Authenticator migration URI (otpauth-migration://...) or multiple otpauth://totp/... lines.
+totp-backup-passphrase = Passphrase (min 8 chars)
+totp-backup-passphrase-confirm = Confirm passphrase
+totp-backup-include-identity = Also include device identity key
+totp-backup-export-btn = Choose File & Export
+totp-backup-import-btn = Choose File & Import
+totp-backup-uri-ph = Paste otpauth-migration://offline?data=... or otpauth://totp/... lines
+totp-backup-uri-import-btn = Parse & Import
+totp-backup-uri-export-btn = Copy All otpauth:// URIs
+totp-backup-passphrase-mismatch = Passphrases do not match
+totp-backup-passphrase-short = Passphrase must be at least 8 characters
+totp-backup-exported = Encrypted backup exported
+totp-backup-imported = Imported { $imported } (skipped { $dup } duplicates, { $invalid } invalid)
+totp-backup-uris-copied = Copied { $count } otpauth:// URIs to clipboard
+totp-backup-empty-export = No authenticator entries to export

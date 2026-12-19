@@ -37,6 +37,7 @@ impl BlinkApp {
         } else {
             self.i18n.t("totp-mask-hide")
         };
+        let backup_label = self.i18n.t("totp-backup-btn");
         let search_ph = self.i18n.t("totp-search-placeholder");
         let add_manual = self.i18n.t("totp-add-manual");
         let empty_title = self.i18n.t("totp-empty-title");
@@ -159,6 +160,16 @@ impl BlinkApp {
                     .clicked()
                 {
                     self.totp_masked = !self.totp_masked;
+                }
+
+                if ui
+                    .button(&backup_label)
+                    .icon(&icons::bmp(BlinkIcon::Download, pal.on_surface))
+                    .outline()
+                    .w_fill()
+                    .clicked()
+                {
+                    act.open_totp_backup = true;
                 }
 
                 ui.spacer();

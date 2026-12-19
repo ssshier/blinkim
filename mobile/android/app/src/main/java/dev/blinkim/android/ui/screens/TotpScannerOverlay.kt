@@ -94,6 +94,9 @@ fun TotpScannerOverlay(
     onScannedUri: (String) -> String?,
     onManualEntry: () -> Unit,
     onDismiss: () -> Unit,
+    title: String? = null,
+    hint: String? = null,
+    showManualEntry: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -373,7 +376,7 @@ fun TotpScannerOverlay(
             )
 
             Text(
-                text = strings.totpScannerTitle,
+                text = title ?: strings.totpScannerTitle,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White,
             )
@@ -429,7 +432,7 @@ fun TotpScannerOverlay(
 
             if (hasPermission) {
                 Text(
-                    text = strings.totpScannerHint,
+                    text = hint ?: strings.totpScannerHint,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center,
@@ -451,11 +454,13 @@ fun TotpScannerOverlay(
                         )
                     },
                 )
-                ScannerActionPill(
-                    icon = BlinkIcons.KeyRound,
-                    label = strings.totpScannerManual,
-                    onClick = onManualEntry,
-                )
+                if (showManualEntry) {
+                    ScannerActionPill(
+                        icon = BlinkIcons.KeyRound,
+                        label = strings.totpScannerManual,
+                        onClick = onManualEntry,
+                    )
+                }
             }
         }
     }

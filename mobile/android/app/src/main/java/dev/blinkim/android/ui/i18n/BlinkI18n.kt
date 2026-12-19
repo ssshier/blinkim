@@ -314,6 +314,41 @@ interface BlinkStrings {
     val toastSelfUpgradeSuccess: String
     val toastSelfClusterAutoLinked: String
     val toastSelfClusterRevoked: String
+    val pairQrShow: String
+    val pairQrScan: String
+    val pairQrTitle: String
+    val pairQrDesc: String
+    val pairQrScanTitle: String
+    val pairQrScanHint: String
+    val pairQrInvalid: String
+    val pairQrAllowSelf: String
+    val pairQrRefresh: String
+    val pairQrCopyUri: String
+    val pairQrUriCopied: String
+    val pairQrManualHint: String
+    val pairQrConnected: String
+    val totpBackupBtn: String
+    val totpBackupTitle: String
+    val totpBackupTabExport: String
+    val totpBackupTabImport: String
+    val totpBackupTabMigrate: String
+    val totpBackupExportDesc: String
+    val totpBackupImportDesc: String
+    val totpBackupMigrateDesc: String
+    val totpBackupPassphrase: String
+    val totpBackupPassphraseConfirm: String
+    val totpBackupIncludeIdentity: String
+    val totpBackupExportBtn: String
+    val totpBackupImportBtn: String
+    val totpBackupUriPh: String
+    val totpBackupUriImportBtn: String
+    val totpBackupUriExportBtn: String
+    val totpBackupPassphraseMismatch: String
+    val totpBackupPassphraseShort: String
+    val totpBackupExported: String
+    val totpBackupImported: (Int, Int, Int) -> String
+    val totpBackupUrisCopied: (Int) -> String
+    val totpBackupEmptyExport: String
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing
@@ -621,6 +656,41 @@ private object ZhCnStrings : BlinkStrings {
     override val toastSelfUpgradeSuccess = "已升级为我的设备并加入设备簇"
     override val toastSelfClusterAutoLinked = "已通过 {voucher} 自动关联我的设备 {device}"
     override val toastSelfClusterRevoked = "已同步移出我的设备 {device}（由 {voucher} 操作）"
+    override val pairQrShow = "配对二维码"
+    override val pairQrScan = "扫码配对"
+    override val pairQrTitle = "扫码一键直连配对"
+    override val pairQrDesc = "使用另一台 BlinkIM 设备扫描此二维码，无需手动输入 IP 或 6 位配对码即可跨网段直连配对。"
+    override val pairQrScanTitle = "扫描设备配对二维码"
+    override val pairQrScanHint = "将另一台 BlinkIM 设备的配对二维码放入框内"
+    override val pairQrInvalid = "未识别到有效的 BlinkIM 配对二维码"
+    override val pairQrAllowSelf = "允许对方加入「我的设备」簇"
+    override val pairQrRefresh = "刷新"
+    override val pairQrCopyUri = "复制链接"
+    override val pairQrUriCopied = "已复制配对链接"
+    override val pairQrManualHint = "IP:Port 或粘贴 blinkim://pair..."
+    override val pairQrConnected = "已通过配对码直连并完成验证"
+    override val totpBackupBtn = "加密备份 / 迁移"
+    override val totpBackupTitle = "2FA 加密备份与迁移"
+    override val totpBackupTabExport = "导出备份"
+    override val totpBackupTabImport = "恢复备份"
+    override val totpBackupTabMigrate = "URI / 谷歌迁移"
+    override val totpBackupExportDesc = "使用 Argon2id + XChaCha20-Poly1305 口令加密导出 .blinkbackup 离线备份文件。"
+    override val totpBackupImportDesc = "输入导出时设置的口令，并选择 .blinkbackup 文件恢复 2FA 保险库（自动去重）。"
+    override val totpBackupMigrateDesc = "粘贴 otpauth:// 或 Google Authenticator 的 otpauth-migration:// 链接批量导入，或一键复制导出全部 URI。"
+    override val totpBackupPassphrase = "设置/输入备份口令（至少 8 位）"
+    override val totpBackupPassphraseConfirm = "再次输入备份口令"
+    override val totpBackupIncludeIdentity = "同时打包本机 Ed25519 身份密钥"
+    override val totpBackupExportBtn = "导出 .blinkbackup 文件"
+    override val totpBackupImportBtn = "选择 .blinkbackup 文件导入"
+    override val totpBackupUriPh = "每行一条 otpauth://totp/... 或 otpauth-migration://offline?data=..."
+    override val totpBackupUriImportBtn = "批量导入"
+    override val totpBackupUriExportBtn = "复制全部 URI"
+    override val totpBackupPassphraseMismatch = "两次输入的备份口令不一致"
+    override val totpBackupPassphraseShort = "备份口令至少需要 8 个字符"
+    override val totpBackupExported = "已导出加密备份文件"
+    override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "已导入 $imp 条，跳过重复 $dup 条，无效 $inv 条" }
+    override val totpBackupUrisCopied: (Int) -> String = { n -> "已复制 $n 条 otpauth:// 链接到剪贴板" }
+    override val totpBackupEmptyExport = "当前没有可导出的动态口令"
 }
 
 private object EnUsStrings : BlinkStrings {
@@ -919,6 +989,41 @@ private object EnUsStrings : BlinkStrings {
     override val toastSelfUpgradeSuccess = "Upgraded to My Device (Self Cluster)"
     override val toastSelfClusterAutoLinked = "Auto-linked My Device {device} via {voucher}"
     override val toastSelfClusterRevoked = "Removed My Device {device} (by {voucher})"
+    override val pairQrShow = "Pairing QR"
+    override val pairQrScan = "Scan to Pair"
+    override val pairQrTitle = "One-Tap QR Pairing"
+    override val pairQrDesc = "Scan this QR code from another BlinkIM device to connect directly and pair without typing an IP or 6-digit PIN."
+    override val pairQrScanTitle = "Scan Pairing QR Code"
+    override val pairQrScanHint = "Align the BlinkIM pairing QR code inside the frame"
+    override val pairQrInvalid = "Not a valid BlinkIM pairing QR code"
+    override val pairQrAllowSelf = "Allow joining My Devices (Self Cluster)"
+    override val pairQrRefresh = "Refresh"
+    override val pairQrCopyUri = "Copy Link"
+    override val pairQrUriCopied = "Pairing link copied"
+    override val pairQrManualHint = "IP:Port or paste blinkim://pair..."
+    override val pairQrConnected = "Connected and verified via pairing QR"
+    override val totpBackupBtn = "Backup / Migrate"
+    override val totpBackupTitle = "2FA Encrypted Backup & Migration"
+    override val totpBackupTabExport = "Export"
+    override val totpBackupTabImport = "Restore"
+    override val totpBackupTabMigrate = "URI / Google"
+    override val totpBackupExportDesc = "Export an Argon2id + XChaCha20-Poly1305 passphrase-encrypted .blinkbackup file."
+    override val totpBackupImportDesc = "Enter your passphrase and pick a .blinkbackup file to restore entries (duplicates skipped)."
+    override val totpBackupMigrateDesc = "Paste otpauth:// or Google Authenticator otpauth-migration:// URIs to batch import, or copy all exported URIs."
+    override val totpBackupPassphrase = "Backup passphrase (min 8 chars)"
+    override val totpBackupPassphraseConfirm = "Confirm backup passphrase"
+    override val totpBackupIncludeIdentity = "Also include device Ed25519 identity key"
+    override val totpBackupExportBtn = "Export .blinkbackup File"
+    override val totpBackupImportBtn = "Choose .blinkbackup to Restore"
+    override val totpBackupUriPh = "One otpauth://totp/... or otpauth-migration://offline?data=... per line"
+    override val totpBackupUriImportBtn = "Batch Import"
+    override val totpBackupUriExportBtn = "Copy All URIs"
+    override val totpBackupPassphraseMismatch = "Passphrases do not match"
+    override val totpBackupPassphraseShort = "Passphrase must be at least 8 characters"
+    override val totpBackupExported = "Encrypted backup exported"
+    override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "Imported $imp, skipped $dup duplicates, $inv invalid" }
+    override val totpBackupUrisCopied: (Int) -> String = { n -> "Copied $n otpauth:// URIs to clipboard" }
+    override val totpBackupEmptyExport = "No authenticator entries to export"
 }
 
 private object JaJpStrings : BlinkStrings {
@@ -1211,6 +1316,41 @@ private object JaJpStrings : BlinkStrings {
     override val toastSelfUpgradeSuccess = "自分のデバイス（Self クラスター）に昇格しました"
     override val toastSelfClusterAutoLinked = "{voucher} 経由で自分のデバイス {device} を自動連携しました"
     override val toastSelfClusterRevoked = "自分のデバイス {device} を同期削除しました（{voucher} による操作）"
+    override val pairQrShow = "ペアリング QR"
+    override val pairQrScan = "QR でペアリング"
+    override val pairQrTitle = "ワンタップ QR ペアリング"
+    override val pairQrDesc = "別の BlinkIM 端末でこの QR をスキャンすると、IP や 6 桁コードを入力せずに直接接続・ペアリングできます。"
+    override val pairQrScanTitle = "ペアリング QR をスキャン"
+    override val pairQrScanHint = "相手の BlinkIM ペアリング QR を枠内に合わせてください"
+    override val pairQrInvalid = "有効な BlinkIM ペアリング QR ではありません"
+    override val pairQrAllowSelf = "マイデバイス（Self クラスター）への参加を許可"
+    override val pairQrRefresh = "更新"
+    override val pairQrCopyUri = "リンクをコピー"
+    override val pairQrUriCopied = "ペアリングリンクをコピーしました"
+    override val pairQrManualHint = "IP:Port または blinkim://pair..."
+    override val pairQrConnected = "ペアリング QR で直接接続・検証しました"
+    override val totpBackupBtn = "暗号化バックアップ / 移行"
+    override val totpBackupTitle = "2FA 暗号化バックアップと移行"
+    override val totpBackupTabExport = "書き出し"
+    override val totpBackupTabImport = "復元"
+    override val totpBackupTabMigrate = "URI / Google 移行"
+    override val totpBackupExportDesc = "Argon2id + XChaCha20-Poly1305 で暗号化した .blinkbackup ファイルを書き出します。"
+    override val totpBackupImportDesc = "パスフレーズを入力し、.blinkbackup ファイルを選択して復元します（重複はスキップ）。"
+    override val totpBackupMigrateDesc = "otpauth:// または Google Authenticator の otpauth-migration:// を貼り付けて一括インポート、または全 URI をコピーします。"
+    override val totpBackupPassphrase = "バックアップパスフレーズ（8 文字以上）"
+    override val totpBackupPassphraseConfirm = "パスフレーズを再入力"
+    override val totpBackupIncludeIdentity = "端末の Ed25519 ID 鍵も含める"
+    override val totpBackupExportBtn = ".blinkbackup を書き出す"
+    override val totpBackupImportBtn = ".blinkbackup を選択して復元"
+    override val totpBackupUriPh = "1 行に 1 つ otpauth://totp/... または otpauth-migration://offline?data=..."
+    override val totpBackupUriImportBtn = "一括インポート"
+    override val totpBackupUriExportBtn = "全 URI をコピー"
+    override val totpBackupPassphraseMismatch = "パスフレーズが一致しません"
+    override val totpBackupPassphraseShort = "パスフレーズは 8 文字以上にしてください"
+    override val totpBackupExported = "暗号化バックアップを書き出しました"
+    override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "${imp} 件インポート、重複 ${dup} 件、無効 ${inv} 件" }
+    override val totpBackupUrisCopied: (Int) -> String = { n -> "${n} 件の otpauth:// URI をコピーしました" }
+    override val totpBackupEmptyExport = "エクスポートする認証コードがありません"
 }
 
 private object KoKrStrings : BlinkStrings {
@@ -1503,6 +1643,41 @@ private object KoKrStrings : BlinkStrings {
     override val toastSelfUpgradeSuccess = "내 기기(Self 클러스터)로 승격되었습니다"
     override val toastSelfClusterAutoLinked = "{voucher}을(를) 통해 내 기기 {device}이(가) 자동 연결되었습니다"
     override val toastSelfClusterRevoked = "내 기기 {device}이(가) 동기화 제거되었습니다 ({voucher}에서 실행)"
+    override val pairQrShow = "페어링 QR"
+    override val pairQrScan = "QR 스캔 페어링"
+    override val pairQrTitle = "원탭 QR 페어링"
+    override val pairQrDesc = "다른 BlinkIM 기기에서 이 QR 코드를 스캔하면 IP나 6자리 코드 입력 없이 바로 연결·페어링됩니다."
+    override val pairQrScanTitle = "페어링 QR 코드 스캔"
+    override val pairQrScanHint = "상대 BlinkIM 기기의 페어링 QR 코드를 프레임 안에 맞춰 주세요"
+    override val pairQrInvalid = "유효한 BlinkIM 페어링 QR 코드가 아닙니다"
+    override val pairQrAllowSelf = "내 기기(Self 클러스터) 참여 허용"
+    override val pairQrRefresh = "새로고침"
+    override val pairQrCopyUri = "링크 복사"
+    override val pairQrUriCopied = "페어링 링크를 복사했습니다"
+    override val pairQrManualHint = "IP:Port 또는 blinkim://pair..."
+    override val pairQrConnected = "페어링 QR로 직접 연결 및 검증 완료"
+    override val totpBackupBtn = "암호화 백업 / 마이그레이션"
+    override val totpBackupTitle = "2FA 암호화 백업 및 마이그레이션"
+    override val totpBackupTabExport = "백업 내보내기"
+    override val totpBackupTabImport = "백업 복원"
+    override val totpBackupTabMigrate = "URI / Google 이동"
+    override val totpBackupExportDesc = "Argon2id + XChaCha20-Poly1305로 암호화된 .blinkbackup 파일을 내보냅니다."
+    override val totpBackupImportDesc = "비밀번호를 입력하고 .blinkbackup 파일을 선택하여 복원합니다 (중복 자동 건너뜀)."
+    override val totpBackupMigrateDesc = "otpauth:// 또는 Google Authenticator otpauth-migration:// 링크를 붙여넣어 일괄 가져오거나 전체 URI를 복사합니다."
+    override val totpBackupPassphrase = "백업 비밀번호 (최소 8자)"
+    override val totpBackupPassphraseConfirm = "백업 비밀번호 확인"
+    override val totpBackupIncludeIdentity = "기기 Ed25519 신원 키 함께 포함"
+    override val totpBackupExportBtn = ".blinkbackup 파일 내보내기"
+    override val totpBackupImportBtn = ".blinkbackup 파일 선택하여 복원"
+    override val totpBackupUriPh = "한 줄에 하나씩 otpauth://totp/... 또는 otpauth-migration://offline?data=..."
+    override val totpBackupUriImportBtn = "일괄 가져오기"
+    override val totpBackupUriExportBtn = "전체 URI 복사"
+    override val totpBackupPassphraseMismatch = "비밀번호가 일치하지 않습니다"
+    override val totpBackupPassphraseShort = "비밀번호는 최소 8자 이상이어야 합니다"
+    override val totpBackupExported = "암호화 백업 파일을 내보냈습니다"
+    override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "${imp}건 가져옴, 중복 ${dup}건, 무효 ${inv}건" }
+    override val totpBackupUrisCopied: (Int) -> String = { n -> "otpauth:// URI ${n}건을 클립보드에 복사했습니다" }
+    override val totpBackupEmptyExport = "내보낼 인증 코드가 없습니다"
 }
 
 val LocalBlinkStrings = staticCompositionLocalOf { blinkStringsFor(BlinkLocale.ZH_CN) }

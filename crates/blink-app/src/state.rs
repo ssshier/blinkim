@@ -186,6 +186,8 @@ pub(crate) struct UiActions {
     pub open_totp_edit: Option<[u8; 16]>,
     pub open_totp_delete: Option<([u8; 16], String)>,
     pub sync_totp_now: bool,
+    pub open_pairing_qr: bool,
+    pub open_totp_backup: bool,
 }
 
 pub struct BlinkApp {
@@ -280,6 +282,15 @@ pub struct BlinkApp {
     pub(crate) totp_form_digits: u8,
     pub(crate) totp_form_period: u32,
     pub(crate) totp_delete_target: Option<([u8; 16], String)>,
+    pub(crate) pairing_qr_uri: Option<String>,
+    pub(crate) pairing_qr_addr: Option<String>,
+    pub(crate) pairing_qr_bitmap: Option<cpui::Bitmap>,
+    pub(crate) pairing_qr_allow_self: bool,
+    pub(crate) totp_backup_tab: u8,
+    pub(crate) totp_backup_passphrase: String,
+    pub(crate) totp_backup_passphrase_confirm: String,
+    pub(crate) totp_backup_include_identity: bool,
+    pub(crate) totp_backup_uri_input: String,
     #[cfg(test)]
     pub(crate) last_chat_scroll: Option<cpui::ScrollMetrics>,
 }
@@ -410,6 +421,15 @@ impl BlinkApp {
             totp_form_digits: 6,
             totp_form_period: 30,
             totp_delete_target: None,
+            pairing_qr_uri: None,
+            pairing_qr_addr: None,
+            pairing_qr_bitmap: None,
+            pairing_qr_allow_self: true,
+            totp_backup_tab: 0,
+            totp_backup_passphrase: String::new(),
+            totp_backup_passphrase_confirm: String::new(),
+            totp_backup_include_identity: false,
+            totp_backup_uri_input: String::new(),
             #[cfg(test)]
             last_chat_scroll: None,
         };
@@ -590,6 +610,11 @@ impl BlinkApp {
                             need_msgs = true;
                             let was_upgrade = self.incoming_self_upgrade == Some(device_id)
                                 || self.outgoing_self_upgrade == Some(device_id);
+                            let was_qr_host = self.pairing_qr_uri.take().is_some();
+                            if was_qr_host {
+                                self.pairing_qr_addr = None;
+                                self.pairing_qr_bitmap = None;
+                            }
                             if self.incoming_self_upgrade == Some(device_id) {
                                 self.incoming_self_upgrade = None;
                             }
@@ -599,7 +624,7 @@ impl BlinkApp {
                             if trust_level == blink_core::TrustLevel::SelfCluster {
                                 self.refresh_totp();
                             }
-                            if self.pairing_target == Some(device_id) {
+                            if self.pairing_target == Some(device_id) || was_qr_host {
                                 self.pairing_target = None;
                                 self.pairing_pin_display.clear();
                                 self.pairing_pin_input.clear();
@@ -2444,6 +2469,105 @@ mod preview_tests {
         assert!(!app.load_older_messages());
         app.client.shutdown();
     }
+
+    #[test]
+    fn pairing_qr_uri_detection_and_totp_batch_parsing() {
+        assert!(is_pairing_qr_uri("blinkim://pair?v=1&id=abc&addr=1.2.3.4:4433&code=123456"));
+        assert!(is_pairing_qr_uri("  BLINKIM://PAIR?v=1  "));
+        assert!(!is_pairing_qr_uri("192.168.1.24:4433"));
+        assert!(!is_pairing_qr_uri("otpauth://totp/GitHub:alice?secret=JBSWY3DPEHPK3PXP"));
+
+        let batch = "\n  otpauth://totp/GitHub:a?secret=JBSWY3DPEHPK3PXP\n  otpauth-migration://offline?data=abc123\n  garbage-line\n  OTPAUTH://totp/Cloudflare:b?secret=JBSWY3DPEHPK3PXP\n";
+        let (migrations, uris) = parse_totp_batch_uris(batch);
+        assert_eq!(migrations, vec!["otpauth-migration://offline?data=abc123"]);
+        assert_eq!(uris.len(), 2);
+        assert!(uris[0].starts_with("otpauth://"));
+        assert!(uris[1].starts_with("OTPAUTH://"));
+    }
+
+    #[test]
+    fn render_qr_bitmap_produces_valid_square_bitmap() {
+        let bmp = render_qr_bitmap("blinkim://pair?v=1&code=123456", 220).expect("qr bitmap");
+        let (w, h) = bmp.size();
+        assert_eq!(w, h);
+        assert!(w >= 100);
+        assert_eq!(bmp.rgba().len(), (w as usize) * (h as usize) * 4);
+    }
+}
+
+impl BlinkApp {
+    pub(crate) fn regenerate_pairing_qr(&mut self) {
+        match self.client.create_pairing_qr(None, self.pairing_qr_allow_self) {
+            Ok(uri) => {
+                self.pairing_qr_addr = blink_sdk::PairingQrPayload::parse_uri(&uri)
+                    .ok()
+                    .map(|p| p.addr);
+                self.pairing_qr_bitmap = render_qr_bitmap(&uri, 240);
+                self.pairing_qr_uri = Some(uri);
+            }
+            Err(e) => {
+                self.pairing_qr_uri = None;
+                self.pairing_qr_addr = None;
+                self.pairing_qr_bitmap = None;
+                self.toast_msg = Some(e.to_string());
+            }
+        }
+    }
+
+    pub(crate) fn clear_pairing_qr(&mut self) {
+        self.client.cancel_pairing_qr();
+        self.pairing_qr_uri = None;
+        self.pairing_qr_addr = None;
+        self.pairing_qr_bitmap = None;
+    }
+}
+
+pub(crate) fn is_pairing_qr_uri(input: &str) -> bool {
+    let trimmed = input.trim();
+    trimmed.len() >= 14 && trimmed[..14].eq_ignore_ascii_case("blinkim://pair")
+}
+
+pub(crate) fn parse_totp_batch_uris(input: &str) -> (Vec<String>, Vec<String>) {
+    let mut migrations = Vec::new();
+    let mut uris = Vec::new();
+    for token in input.split_whitespace() {
+        let lower = token.to_ascii_lowercase();
+        if lower.starts_with("otpauth-migration://") {
+            migrations.push(token.to_string());
+        } else if lower.starts_with("otpauth://") {
+            uris.push(token.to_string());
+        }
+    }
+    (migrations, uris)
+}
+
+pub(crate) fn render_qr_bitmap(data: &str, target_px: u32) -> Option<cpui::Bitmap> {
+    let code = qrcode::QrCode::new(data.as_bytes()).ok()?;
+    let width = code.width();
+    let quiet = 4usize;
+    let total_modules = width + quiet * 2;
+    let scale = (target_px as usize / total_modules).max(2);
+    let img_px = total_modules * scale;
+    let mut rgba = vec![255u8; img_px * img_px * 4];
+    for y in 0..width {
+        for x in 0..width {
+            if code[(x, y)] == qrcode::Color::Dark {
+                let px_x = (x + quiet) * scale;
+                let px_y = (y + quiet) * scale;
+                for dy in 0..scale {
+                    let row_start = ((px_y + dy) * img_px + px_x) * 4;
+                    for dx in 0..scale {
+                        let idx = row_start + dx * 4;
+                        rgba[idx] = 17;
+                        rgba[idx + 1] = 24;
+                        rgba[idx + 2] = 39;
+                        rgba[idx + 3] = 255;
+                    }
+                }
+            }
+        }
+    }
+    cpui::Bitmap::from_rgba(img_px as u32, img_px as u32, rgba)
 }
 
 pub(crate) fn format_totp_code(code: &str) -> String {

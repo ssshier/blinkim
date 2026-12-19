@@ -578,13 +578,19 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func cancelPairing(deviceId: Data) throws 
     
+    func cancelPairingQr() 
+    
     func cancelSelfUpgrade(deviceId: Data) throws 
     
     func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool) throws 
     
+    func connectAndPairViaUri(uri: String, markAsSelf: Bool) throws  -> Data
+    
     func connectManualAddress(ipPort: String) throws 
     
     func createGroup(title: String, memberIds: [Data]) throws  -> FfiConversationSummary
+    
+    func createPairingQr(addrOverride: String?, allowSelf: Bool) throws  -> String
     
     func deleteConversation(convId: Data) throws 
     
@@ -592,9 +598,19 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func deviceName()  -> String
     
+    func exportTotpBackup(passphrase: String, includeIdentity: Bool) throws  -> Data
+    
+    func exportTotpUris() throws  -> [String]
+    
     func findBlob(hash: Data) throws  -> FfiBlobRecord?
     
     func forwardMessage(msgId: Data, targetConvId: Data) throws  -> FfiMessageView
+    
+    func importGoogleAuthenticatorMigration(uri: String) throws  -> FfiTotpImportReport
+    
+    func importTotpBackup(archive: Data, passphrase: String) throws  -> FfiTotpImportReport
+    
+    func importTotpUris(uris: [String]) throws  -> FfiTotpImportReport
     
     func inviteToGroup(convId: Data, memberIds: [Data]) throws  -> [Data]
     
@@ -804,6 +820,12 @@ open func cancelPairing(deviceId: Data)throws  {try rustCallWithError(FfiConvert
 }
 }
     
+open func cancelPairingQr() {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing_qr(self.uniffiClonePointer(),$0
+    )
+}
+}
+    
 open func cancelSelfUpgrade(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
@@ -820,6 +842,15 @@ open func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool)throws  {
 }
 }
     
+open func connectAndPairViaUri(uri: String, markAsSelf: Bool)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_connect_and_pair_via_uri(self.uniffiClonePointer(),
+        FfiConverterString.lower(uri),
+        FfiConverterBool.lower(markAsSelf),$0
+    )
+})
+}
+    
 open func connectManualAddress(ipPort: String)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_connect_manual_address(self.uniffiClonePointer(),
         FfiConverterString.lower(ipPort),$0
@@ -832,6 +863,15 @@ open func createGroup(title: String, memberIds: [Data])throws  -> FfiConversatio
     uniffi_blink_ffi_fn_method_ffiblinkclient_create_group(self.uniffiClonePointer(),
         FfiConverterString.lower(title),
         FfiConverterSequenceData.lower(memberIds),$0
+    )
+})
+}
+    
+open func createPairingQr(addrOverride: String?, allowSelf: Bool)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(self.uniffiClonePointer(),
+        FfiConverterOptionString.lower(addrOverride),
+        FfiConverterBool.lower(allowSelf),$0
     )
 })
 }
@@ -857,6 +897,22 @@ open func deviceName() -> String {
 })
 }
     
+open func exportTotpBackup(passphrase: String, includeIdentity: Bool)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(self.uniffiClonePointer(),
+        FfiConverterString.lower(passphrase),
+        FfiConverterBool.lower(includeIdentity),$0
+    )
+})
+}
+    
+open func exportTotpUris()throws  -> [String] {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
 open func findBlob(hash: Data)throws  -> FfiBlobRecord? {
     return try  FfiConverterOptionTypeFfiBlobRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(self.uniffiClonePointer(),
@@ -870,6 +926,31 @@ open func forwardMessage(msgId: Data, targetConvId: Data)throws  -> FfiMessageVi
     uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(self.uniffiClonePointer(),
         FfiConverterData.lower(msgId),
         FfiConverterData.lower(targetConvId),$0
+    )
+})
+}
+    
+open func importGoogleAuthenticatorMigration(uri: String)throws  -> FfiTotpImportReport {
+    return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(self.uniffiClonePointer(),
+        FfiConverterString.lower(uri),$0
+    )
+})
+}
+    
+open func importTotpBackup(archive: Data, passphrase: String)throws  -> FfiTotpImportReport {
+    return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_backup(self.uniffiClonePointer(),
+        FfiConverterData.lower(archive),
+        FfiConverterString.lower(passphrase),$0
+    )
+})
+}
+    
+open func importTotpUris(uris: [String])throws  -> FfiTotpImportReport {
+    return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(self.uniffiClonePointer(),
+        FfiConverterSequenceString.lower(uris),$0
     )
 })
 }
@@ -2454,6 +2535,88 @@ public func FfiConverterTypeFfiTotpCodeView_lower(_ value: FfiTotpCodeView) -> R
 }
 
 
+public struct FfiTotpImportReport {
+    public var imported: UInt32
+    public var skippedDuplicates: UInt32
+    public var skippedInvalid: UInt32
+    public var hasIdentity: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(imported: UInt32, skippedDuplicates: UInt32, skippedInvalid: UInt32, hasIdentity: Bool) {
+        self.imported = imported
+        self.skippedDuplicates = skippedDuplicates
+        self.skippedInvalid = skippedInvalid
+        self.hasIdentity = hasIdentity
+    }
+}
+
+
+
+extension FfiTotpImportReport: Equatable, Hashable {
+    public static func ==(lhs: FfiTotpImportReport, rhs: FfiTotpImportReport) -> Bool {
+        if lhs.imported != rhs.imported {
+            return false
+        }
+        if lhs.skippedDuplicates != rhs.skippedDuplicates {
+            return false
+        }
+        if lhs.skippedInvalid != rhs.skippedInvalid {
+            return false
+        }
+        if lhs.hasIdentity != rhs.hasIdentity {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(imported)
+        hasher.combine(skippedDuplicates)
+        hasher.combine(skippedInvalid)
+        hasher.combine(hasIdentity)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiTotpImportReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiTotpImportReport {
+        return
+            try FfiTotpImportReport(
+                imported: FfiConverterUInt32.read(from: &buf), 
+                skippedDuplicates: FfiConverterUInt32.read(from: &buf), 
+                skippedInvalid: FfiConverterUInt32.read(from: &buf), 
+                hasIdentity: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiTotpImportReport, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.imported, into: &buf)
+        FfiConverterUInt32.write(value.skippedDuplicates, into: &buf)
+        FfiConverterUInt32.write(value.skippedInvalid, into: &buf)
+        FfiConverterBool.write(value.hasIdentity, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpImportReport_lift(_ buf: RustBuffer) throws -> FfiTotpImportReport {
+    return try FfiConverterTypeFfiTotpImportReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpImportReport_lower(_ value: FfiTotpImportReport) -> RustBuffer {
+    return FfiConverterTypeFfiTotpImportReport.lower(value)
+}
+
+
 public struct FfiTotpParsedPreview {
     public var issuer: String
     public var account: String
@@ -3609,16 +3772,25 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing() != 7412) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr() != 32501) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade() != 6199) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing() != 33908) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_and_pair_via_uri() != 55874) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_manual_address() != 53620) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_create_group() != 16322) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr() != 26130) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation() != 33305) {
@@ -3630,10 +3802,25 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup() != 62244) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris() != 19012) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob() != 14221) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message() != 55438) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration() != 25411) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_backup() != 32152) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris() != 46588) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131) {

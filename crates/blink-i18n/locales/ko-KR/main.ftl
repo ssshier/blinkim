@@ -294,3 +294,36 @@ toast-cache-cleaned = 캐시 정리 완료, 확보됨
 toast-cache-nothing = 정리할 캐시가 없습니다
 action-cancel-download = 다운로드 취소
 toast-download-cancelled = 다운로드가 취소되었습니다
+
+pair-qr-show = 페어링 QR 표시
+pair-qr-title = QR 스캔으로 바로 페어링
+pair-qr-desc = 휴대폰 BlinkIM으로 스캔하면 IP나 6자리 코드를 입력하지 않고 바로 연결 및 SPAKE2 페어링을 완료합니다.
+pair-qr-allow-self = 내 기기(Self)에 바로 추가 허용
+pair-qr-refresh = QR 새로고침
+pair-qr-copy-uri = 페어링 링크 복사
+pair-qr-uri-copied = 페어링 링크를 복사했습니다
+pair-qr-manual-ph = 192.168.1.24:4433 또는 blinkim://pair?...
+pair-qr-connected = 페어링 링크로 직접 연결 및 페어링을 시작했습니다
+
+totp-backup-btn = 백업 및 마이그레이션
+totp-backup-title = 2FA 암호화 백업 및 마이그레이션
+totp-backup-tab-export = 암호화 내보내기
+totp-backup-tab-import = 암호화 가져오기
+totp-backup-tab-migrate = Google / URI
+totp-backup-export-desc = 암호로 2FA 금고를 암호화해 .blinkbackup 파일로 저장합니다 (PBKDF2 + XChaCha20-Poly1305).
+totp-backup-import-desc = .blinkbackup 파일을 선택하고 내보낼 때 설정한 암호로 복호화해 복원합니다.
+totp-backup-migrate-desc = Google Authenticator 마이그레이션 링크(otpauth-migration://...) 또는 여러 줄의 otpauth://totp/...를 붙여넣어 일괄 가져옵니다.
+totp-backup-passphrase = 백업 암호 (8자 이상)
+totp-backup-passphrase-confirm = 백업 암호 확인
+totp-backup-include-identity = 이 기기의 신원 개인키도 함께 백업
+totp-backup-export-btn = 위치 선택 후 내보내기
+totp-backup-import-btn = 파일 선택 후 가져오기
+totp-backup-uri-ph = otpauth-migration://offline?data=... 또는 otpauth://totp/... 붙여넣기
+totp-backup-uri-import-btn = 분석 및 가져오기
+totp-backup-uri-export-btn = 모든 otpauth:// 링크 복사
+totp-backup-passphrase-mismatch = 두 암호가 일치하지 않습니다
+totp-backup-passphrase-short = 백업 암호는 최소 8자 이상이어야 합니다
+totp-backup-exported = 암호화 백업을 내보냈습니다
+totp-backup-imported = { $imported }개 가져옴 (중복 { $dup }개, 무효 { $invalid }개 건너뜀)
+totp-backup-uris-copied = { $count }개의 otpauth:// 링크를 클립보드에 복사했습니다
+totp-backup-empty-export = 내보낼 인증 코드가 없습니다

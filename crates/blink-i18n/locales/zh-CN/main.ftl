@@ -294,3 +294,36 @@ toast-cache-cleaned = 已清理缓存，释放
 toast-cache-nothing = 暂无可清理的冗余缓存
 action-cancel-download = 取消下载
 toast-download-cancelled = 已取消下载
+
+pair-qr-show = 显示配对二维码
+pair-qr-title = 扫码直连配对
+pair-qr-desc = 用手机端 BlinkIM 扫描二维码，自动直连并完成一次性 SPAKE2 配对，无需手动输入 IP 或 6 位口令。
+pair-qr-allow-self = 允许直接加入「我的设备」
+pair-qr-refresh = 刷新二维码
+pair-qr-copy-uri = 复制配对链接
+pair-qr-uri-copied = 已复制配对链接
+pair-qr-manual-ph = 192.168.1.24:4433 或 blinkim://pair?...
+pair-qr-connected = 已通过配对链接发起直连与自动配对
+
+totp-backup-btn = 备份与迁移
+totp-backup-title = 2FA 加密备份与迁移
+totp-backup-tab-export = 加密导出
+totp-backup-tab-import = 加密导入
+totp-backup-tab-migrate = Google / URI
+totp-backup-export-desc = 使用口令将当前 2FA 保险库加密导出为 .blinkbackup 文件（PBKDF2 + XChaCha20-Poly1305）。
+totp-backup-import-desc = 选择 .blinkbackup 备份文件并输入导出时的口令以解密恢复。
+totp-backup-migrate-desc = 粘贴 Google Authenticator 迁移链接（otpauth-migration://...）或多行 otpauth://totp/... 批量导入。
+totp-backup-passphrase = 备份口令（至少 8 位）
+totp-backup-passphrase-confirm = 确认备份口令
+totp-backup-include-identity = 同时备份本机设备身份私钥
+totp-backup-export-btn = 选择位置并导出
+totp-backup-import-btn = 选择文件并导入
+totp-backup-uri-ph = 粘贴 otpauth-migration://offline?data=... 或多行 otpauth://totp/...
+totp-backup-uri-import-btn = 解析并导入
+totp-backup-uri-export-btn = 复制全部 otpauth:// 链接
+totp-backup-passphrase-mismatch = 两次输入的口令不一致
+totp-backup-passphrase-short = 备份口令至少需要 8 个字符
+totp-backup-exported = 加密备份已导出
+totp-backup-imported = 已导入 { $imported } 条（跳过重复 { $dup }，忽略无效 { $invalid }）
+totp-backup-uris-copied = 已复制 { $count } 条 otpauth:// 链接到剪贴板
+totp-backup-empty-export = 当前没有可导出的动态口令

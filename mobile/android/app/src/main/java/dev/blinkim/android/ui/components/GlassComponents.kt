@@ -67,6 +67,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -756,6 +757,9 @@ fun GlassTextField(
     containerColor: Color = LocalBlinkPalette.current.surfaceContainer,
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -775,12 +779,12 @@ fun GlassTextField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .then(if (singleLine) Modifier.height(44.dp) else Modifier.defaultMinSize(minHeight = 44.dp))
             .clip(shape)
             .background(containerColor)
             .border(if (focused) 1.25.dp else 0.75.dp, borderColor, shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 10.dp),
+        verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (leadingIcon != null) {
@@ -793,14 +797,14 @@ fun GlassTextField(
         }
         Box(
             modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
+            contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
         ) {
             if (value.isEmpty()) {
                 Text(
                     text = placeholder,
                     style = textStyle,
                     color = palette.onSurfaceVariant.copy(alpha = 0.65f),
-                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    maxLines = if (singleLine) 1 else maxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -808,6 +812,9 @@ fun GlassTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = singleLine,
+                minLines = minLines,
+                maxLines = maxLines,
+                visualTransformation = visualTransformation,
                 interactionSource = interactionSource,
                 textStyle = textStyle.copy(color = palette.onSurface),
                 cursorBrush = SolidColor(palette.primary),

@@ -20,6 +20,8 @@ impl BlinkApp {
         let devices_subtitle = self.i18n.t("devices-subtitle");
         let self_identity = self.i18n.t("self-identity");
         let manual_connect_label = self.i18n.t("manual-connect-label");
+        let pair_qr_show = self.i18n.t("pair-qr-show");
+        let pair_qr_manual_ph = self.i18n.t("pair-qr-manual-ph");
         let action_quic_connect = self.i18n.t("action-quic-connect");
         let protocol_version = self.i18n.t("protocol-version");
         let devices_main_title = self.i18n.t("devices-main-title");
@@ -84,14 +86,24 @@ impl BlinkApp {
                             .text_color(pal.on_surface_variant);
                     });
 
+                if ui
+                    .button(&pair_qr_show)
+                    .icon(&icons::bmp(BlinkIcon::ScanQrCode, pal.on_primary))
+                    .w_fill()
+                    .primary()
+                    .clicked()
+                {
+                    act.open_pairing_qr = true;
+                }
+
                 ui.column().w_fill().gap(8).children(|ui| {
                     ui.text(&manual_connect_label)
                         .text_size(12)
                         .font_semibold();
                     ui.text_input(&mut self.manual_peer_addr)
-                        .placeholder("192.168.1.24:4433")
+                        .placeholder(&pair_qr_manual_ph)
                         .w_fill();
-                    if ui.button(&action_quic_connect).w_fill().primary().clicked() {
+                    if ui.button(&action_quic_connect).w_fill().outline().clicked() {
                         act.connect_manual = true;
                     }
                 });

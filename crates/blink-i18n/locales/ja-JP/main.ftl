@@ -294,3 +294,36 @@ toast-cache-cleaned = キャッシュを削除しました · 解放
 toast-cache-nothing = 削除可能なキャッシュはありません
 action-cancel-download = キャンセル
 toast-download-cancelled = ダウンロードをキャンセルしました
+
+pair-qr-show = ペアリングQRを表示
+pair-qr-title = QRスキャンで直接ペアリング
+pair-qr-desc = スマホの BlinkIM で読み取ると、IP や 6 桁コードを入力せずに直接接続・SPAKE2 ペアリングが完了します。
+pair-qr-allow-self = 「マイデバイス」への直接参加を許可
+pair-qr-refresh = QRを更新
+pair-qr-copy-uri = ペアリングリンクをコピー
+pair-qr-uri-copied = ペアリングリンクをコピーしました
+pair-qr-manual-ph = 192.168.1.24:4433 または blinkim://pair?...
+pair-qr-connected = ペアリングリンクで直接接続・ペアリングを開始しました
+
+totp-backup-btn = バックアップと移行
+totp-backup-title = 2FA 暗号化バックアップと移行
+totp-backup-tab-export = 暗号化エクスポート
+totp-backup-tab-import = 暗号化インポート
+totp-backup-tab-migrate = Google / URI
+totp-backup-export-desc = パスフレーズで 2FA データを暗号化し、.blinkbackup ファイルとして保存します（PBKDF2 + XChaCha20-Poly1305）。
+totp-backup-import-desc = .blinkbackup ファイルを選択し、エクスポート時のパスフレーズで復号・復元します。
+totp-backup-migrate-desc = Google Authenticator 移行リンク（otpauth-migration://...）または複数行の otpauth://totp/... を貼り付けて一括登録します。
+totp-backup-passphrase = パスフレーズ（8文字以上）
+totp-backup-passphrase-confirm = パスフレーズを再入力
+totp-backup-include-identity = 端末の秘密鍵も一緒にバックアップする
+totp-backup-export-btn = 保存先を選んでエクスポート
+totp-backup-import-btn = ファイルを選んでインポート
+totp-backup-uri-ph = otpauth-migration://offline?data=... または otpauth://totp/... を貼り付け
+totp-backup-uri-import-btn = 解析してインポート
+totp-backup-uri-export-btn = すべての otpauth:// リンクをコピー
+totp-backup-passphrase-mismatch = パスフレーズが一致しません
+totp-backup-passphrase-short = パスフレーズは 8 文字以上にしてください
+totp-backup-exported = 暗号化バックアップを書き出しました
+totp-backup-imported = { $imported } 件インポート（重複 { $dup } 件・無効 { $invalid } 件をスキップ）
+totp-backup-uris-copied = { $count } 件の otpauth:// リンクをコピーしました
+totp-backup-empty-export = エクスポートできる認証コードがありません

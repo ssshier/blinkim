@@ -77,6 +77,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
     implementation("androidx.camera:camera-view:$cameraXVersion")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // Pure-Java QR code generator for one-tap pairing QR display
+    implementation("com.google.zxing:core:3.5.3")
     constraints {
         // Align with androidx.test.ext:junit 1.2.1 / espresso 3.7.0 (CameraX 1.4.2 pulls 1.1.0).
         implementation("androidx.concurrent:concurrent-futures:1.2.0")

@@ -107,6 +107,11 @@ private enum class BlinkTab {
     SETTINGS,
 }
 
+private enum class ScannerMode {
+    TOTP,
+    PAIRING,
+}
+
 internal const val PREFS_UI = "blink_ui_prefs"
 private const val KEY_NOTIF_PERMISSION_REQUESTED = "notif_permission_requested"
 
@@ -169,7 +174,7 @@ private fun BlinkRootApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val saveableStateHolder = rememberSaveableStateHolder()
     var currentTab by rememberSaveable { mutableStateOf(BlinkTab.CHATS) }
-    var showTotpScanner by rememberSaveable { mutableStateOf(false) }
+    var scannerMode by rememberSaveable { mutableStateOf<ScannerMode?>(null) }
     var showTotpManualAdd by rememberSaveable { mutableStateOf(false) }
     var renderedDetailState by remember { mutableStateOf<BlinkUiState?>(null) }
     var renderedToolboxTool by remember { mutableStateOf<ToolboxTool?>(null) }
@@ -342,7 +347,7 @@ private fun BlinkRootApp(
 
     LaunchedEffect(state.activeConvId) {
         if (state.activeConvId != null) {
-            showTotpScanner = false
+            scannerMode = null
             vm.closeToolboxTool()
             if (currentTab != BlinkTab.CHATS) {
                 currentTab = BlinkTab.CHATS
@@ -353,7 +358,7 @@ private fun BlinkRootApp(
     // Automatically bring user to Devices tab if an incoming pairing or self-upgrade request arrives while not in a chat
     LaunchedEffect(state.incomingPairing, state.incomingSelfUpgrade) {
         if ((state.incomingPairing != null || state.incomingSelfUpgrade != null) && state.activeConvId == null) {
-            showTotpScanner = false
+            scannerMode = null
             vm.closeToolboxTool()
             currentTab = BlinkTab.DEVICES
         }
@@ -431,7 +436,7 @@ private fun BlinkRootApp(
                 else -> {
                     // Keep the tab layer mounted underneath full-screen detail overlays to preserve
                     // scroll state and avoid unmounting/flickering FloatingGlassNavBar on transitions.
-                    val tabLayerOccluded = state.activeConvId != null || state.activeToolboxTool != null || showTotpScanner
+                    val tabLayerOccluded = state.activeConvId != null || state.activeToolboxTool != null || scannerMode != null
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -480,6 +485,10 @@ private fun BlinkRootApp(
                                             vm.respondSelfUpgrade(devId, accept)
                                         },
                                         onCancelSelfUpgrade = { vm.cancelSelfUpgrade(it) },
+                                        onOpenPairingQr = { allowSelf -> vm.openPairingQr(allowSelf) },
+                                        onDismissPairingQr = { vm.dismissPairingQr() },
+                                        onOpenPairingScanner = { scannerMode = ScannerMode.PAIRING },
+                                        onCopyPairingUri = { uri -> vm.copyPairingUri(uri) },
                                     )
                                     BlinkTab.TOOLBOX -> ToolboxScreen(
                                         state = state,
@@ -529,7 +538,7 @@ private fun BlinkRootApp(
                     ) {
                         val activeTool = state.activeToolboxTool ?: renderedToolboxTool
                         if (activeTool != null) {
-                            val toolboxOccluded = state.activeConvId != null || showTotpScanner
+                            val toolboxOccluded = state.activeConvId != null || scannerMode != null
                             MistGlassBackdrop(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -545,9 +554,9 @@ private fun BlinkRootApp(
                                 ToolboxDetailScreen(
                                     tool = activeTool,
                                     state = state,
-                                    isTotpVisible = state.activeToolboxTool == ToolboxTool.TOTP && state.activeConvId == null && !showTotpScanner,
+                                    isTotpVisible = state.activeToolboxTool == ToolboxTool.TOTP && state.activeConvId == null && scannerMode == null,
                                     onBack = { vm.closeToolboxTool() },
-                                    onOpenScanner = { showTotpScanner = true },
+                                    onOpenScanner = { scannerMode = ScannerMode.TOTP },
                                     onRequestManualAdd = { showTotpManualAdd = true },
                                     showManualAddDialog = showTotpManualAdd,
                                     onDismissManualAdd = { showTotpManualAdd = false },
@@ -569,6 +578,14 @@ private fun BlinkRootApp(
                                     },
                                     onDeleteTotpEntry = { vm.deleteTotpEntry(it) },
                                     onSyncTotpNow = { vm.syncTotpVaultNow() },
+                                    onExportTotpBackupToUri = { uri, pass, incId ->
+                                        vm.exportTotpBackupToUri(uri, pass, incId)
+                                    },
+                                    onImportTotpBackupFromUri = { uri, pass ->
+                                        vm.importTotpBackupFromUri(uri, pass)
+                                    },
+                                    onImportTotpBatchText = { vm.importTotpBatchText(it) },
+                                    onExportTotpUrisToClipboard = { vm.exportTotpUrisToClipboard() },
                                     onClipSearchChange = { vm.updateClipSearchQuery(it) },
                                     onClipFilterChange = { vm.setClipFilter(it) },
                                     onToggleAutoClipSync = { vm.setAutoClipboardSync(it) },
@@ -606,7 +623,7 @@ private fun BlinkRootApp(
                                     .fillMaxSize()
                                     .pointerInput(Unit) {}
                                     .then(
-                                        if (showTotpScanner) {
+                                        if (scannerMode != null) {
                                             Modifier.clearAndSetSemantics { invisibleToUser() }
                                         } else {
                                             Modifier
@@ -656,28 +673,36 @@ private fun BlinkRootApp(
                         }
                     }
 
-                    BackHandler(enabled = showTotpScanner) {
-                        showTotpScanner = false
+                    BackHandler(enabled = scannerMode != null) {
+                        scannerMode = null
                     }
 
                     AnimatedVisibility(
-                        visible = showTotpScanner,
+                        visible = scannerMode != null,
                         enter = fadeIn(animationSpec = tween(durationMillis = 160)),
                         exit = fadeOut(animationSpec = tween(durationMillis = 140)),
                     ) {
+                        val activeMode = scannerMode ?: ScannerMode.TOTP
                         TotpScannerOverlay(
                             onScannedUri = { raw ->
-                                val err = vm.previewTotpUri(raw)
+                                val err = if (activeMode == ScannerMode.PAIRING) {
+                                    vm.pairViaScannedQrUri(raw)
+                                } else {
+                                    vm.previewTotpUri(raw)
+                                }
                                 if (err == null) {
-                                    showTotpScanner = false
+                                    scannerMode = null
                                 }
                                 err
                             },
                             onManualEntry = {
-                                showTotpScanner = false
+                                scannerMode = null
                                 showTotpManualAdd = true
                             },
-                            onDismiss = { showTotpScanner = false },
+                            onDismiss = { scannerMode = null },
+                            title = if (activeMode == ScannerMode.PAIRING) strings.pairQrScanTitle else null,
+                            hint = if (activeMode == ScannerMode.PAIRING) strings.pairQrScanHint else null,
+                            showManualEntry = activeMode == ScannerMode.TOTP,
                         )
                     }
                 }

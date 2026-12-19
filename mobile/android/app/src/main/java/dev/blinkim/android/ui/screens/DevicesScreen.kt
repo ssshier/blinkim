@@ -1,6 +1,7 @@
 package dev.blinkim.android.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,10 @@ fun DevicesScreen(
     onRequestSelfUpgrade: (FfiDeviceInfo) -> Unit,
     onRespondSelfUpgrade: (ByteArray, Boolean) -> Unit,
     onCancelSelfUpgrade: (ByteArray) -> Unit,
+    onOpenPairingQr: (Boolean) -> Unit,
+    onDismissPairingQr: () -> Unit,
+    onOpenPairingScanner: () -> Unit,
+    onCopyPairingUri: (String) -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -116,6 +121,50 @@ fun DevicesScreen(
                     onQueryChange = onSearchQueryChange,
                     placeholder = strings.devicesSearchPlaceholder,
                 )
+            }
+
+            item(key = "qr_pairing_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Button(
+                        onClick = onOpenPairingScanner,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.primary,
+                            contentColor = palette.onPrimary,
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = BlinkIcons.ScanQrCode,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(strings.pairQrScan, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { onOpenPairingQr(state.pairingQrAllowSelf) },
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, palette.outlineVariant),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = BlinkIcons.Link,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(strings.pairQrShow, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
 
             // Inline Active SPAKE2 Outgoing Pairing Glass Card (matching reference _3)
@@ -335,7 +384,7 @@ fun DevicesScreen(
             GlassTextField(
                 value = manualIp,
                 onValueChange = { manualIp = it },
-                placeholder = "192.168.1.20:45800",
+                placeholder = strings.pairQrManualHint,
                 leadingIcon = BlinkIcons.Globe,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 keyboardOptions = KeyboardOptions(
@@ -344,6 +393,124 @@ fun DevicesScreen(
                 ),
                 keyboardActions = KeyboardActions(onDone = { submitManual() }),
             )
+        }
+    }
+
+    state.pairingQrUri?.let { qrUri ->
+        PairingQrDialog(
+            uri = qrUri,
+            allowSelf = state.pairingQrAllowSelf,
+            onToggleAllowSelf = { checked -> onOpenPairingQr(checked) },
+            onRefresh = { onOpenPairingQr(state.pairingQrAllowSelf) },
+            onCopyUri = { onCopyPairingUri(qrUri) },
+            onDismiss = onDismissPairingQr,
+        )
+    }
+}
+
+@Composable
+private fun PairingQrDialog(
+    uri: String,
+    allowSelf: Boolean,
+    onToggleAllowSelf: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
+    onCopyUri: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    val qrBitmap = remember(uri) { dev.blinkim.android.ui.components.generateQrImageBitmap(uri, targetPx = 512) }
+
+    GlassDialog(
+        onDismissRequest = onDismiss,
+        title = strings.pairQrTitle,
+        showCloseButton = true,
+        subtitle = {
+            Text(
+                text = strings.pairQrDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceVariant,
+            )
+        },
+        footer = {
+            TextButton(
+                onClick = onRefresh,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(
+                    imageVector = BlinkIcons.RefreshCw,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.size(5.dp))
+                Text(strings.pairQrRefresh, color = palette.primary)
+            }
+            Button(
+                onClick = onCopyUri,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            ) {
+                Icon(
+                    imageVector = BlinkIcons.Copy,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.size(5.dp))
+                Text(strings.pairQrCopyUri)
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (qrBitmap != null) {
+                Box(
+                    modifier = Modifier
+                        .size(224.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(androidx.compose.ui.graphics.Color.White)
+                        .border(1.dp, palette.outlineVariant, RoundedCornerShape(18.dp))
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        bitmap = qrBitmap,
+                        contentDescription = strings.pairQrTitle,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            GlassDialogSection(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = strings.pairQrAllowSelf,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onSurface,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    androidx.compose.material3.Switch(
+                        checked = allowSelf,
+                        onCheckedChange = onToggleAllowSelf,
+                        colors = androidx.compose.material3.SwitchDefaults.colors(
+                            checkedThumbColor = palette.onPrimary,
+                            checkedTrackColor = palette.primary,
+                        ),
+                    )
+                }
+            }
         }
     }
 }

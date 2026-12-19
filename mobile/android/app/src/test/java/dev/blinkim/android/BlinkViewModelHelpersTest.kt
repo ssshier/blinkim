@@ -1,10 +1,12 @@
 package dev.blinkim.android
 
+import dev.blinkim.android.ui.components.encodeQrMatrix
 import dev.blinkim.android.ui.i18n.BlinkLocale
 import dev.blinkim.android.ui.theme.DshAccent
 import dev.blinkim.android.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -134,5 +136,51 @@ class BlinkViewModelHelpersTest {
         val merged = prependOlderMessages(listOf(1, 2, 3), listOf(3, 4, 5)) { it }
         assertEquals(listOf(1, 2, 3, 4, 5), merged)
         assertEquals(1024L * 1024L, TRANSFER_CHUNK_BYTES)
+    }
+
+    @Test
+    fun pairingQrUriDetectionMatchesSchemeCaseInsensitively() {
+        assertTrue(isPairingQrUri("blinkim://pair?v=1&id=abc&addr=192.168.1.2:45800&pin=123456"))
+        assertTrue(isPairingQrUri("  BLINKIM://PAIR?v=1  "))
+        assertFalse(isPairingQrUri("192.168.1.2:45800"))
+        assertFalse(isPairingQrUri("otpauth://totp/GitHub:alice?secret=JBSWY3DPEHPK3PXP"))
+        assertFalse(isPairingQrUri(""))
+    }
+
+    @Test
+    fun parseTotpBatchInputSeparatesOtpauthMigrationsAndInvalidLines() {
+        val raw = """
+            # exported uris
+            otpauth://totp/GitHub:alice?secret=JBSWY3DPEHPK3PXP
+            
+            otpauth-migration://offline?data=abc123
+            OTPAUTH://totp/Cloudflare:bob?secret=GEZDGNBVGY3TQOJQ
+            not-a-valid-line
+        """.trimIndent()
+        val parsed = parseTotpBatchInput(raw)
+        assertFalse(parsed.isEmpty)
+        assertEquals(2, parsed.otpauthUris.size)
+        assertEquals(1, parsed.migrationUris.size)
+        assertEquals(1, parsed.invalidCount)
+        assertTrue(parseTotpBatchInput("   \n# comment only\n").isEmpty)
+    }
+
+    @Test
+    fun validateBackupPassphraseChecksLengthAndConfirmation() {
+        assertEquals(BackupPassphraseError.TOO_SHORT, validateBackupPassphrase("1234567", "1234567"))
+        assertEquals(BackupPassphraseError.MISMATCH, validateBackupPassphrase("strongpass", "otherpass"))
+        assertNull(validateBackupPassphrase("strongpass", "strongpass"))
+    }
+
+    @Test
+    fun encodeQrMatrixGeneratesValidSquareMatrixAndRejectsBlank() {
+        assertNull(encodeQrMatrix(""))
+        assertNull(encodeQrMatrix("   "))
+        val matrix = encodeQrMatrix("blinkim://pair?v=1&id=0123456789abcdef&addr=192.168.1.10:45800&pin=654321")
+        assertNotNull(matrix)
+        assertTrue(matrix!!.size >= 21)
+        assertEquals(matrix.size * matrix.size, matrix.modules.size)
+        assertTrue(matrix.modules.any { it })
+        assertTrue(matrix.modules.any { !it })
     }
 }

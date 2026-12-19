@@ -125,6 +125,9 @@ data class BlinkUiState(
     val outgoingPairing: OutgoingPairingState? = null,
     val incomingSelfUpgrade: SelfUpgradePrompt? = null,
     val outgoingSelfUpgrade: SelfUpgradePrompt? = null,
+    val pairingQrUri: String? = null,
+    val pairingQrAllowSelf: Boolean = true,
+    val isProcessingBackup: Boolean = false,
     val activeToolboxTool: ToolboxTool? = null,
     val totpCodes: List<FfiTotpCodeView> = emptyList(),
     val totpFetchedAtSec: Long = 0L,
@@ -541,6 +544,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                         outgoingPairing = state.outgoingPairing?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
                         incomingSelfUpgrade = state.incomingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
                         outgoingSelfUpgrade = state.outgoingSelfUpgrade?.takeUnless { it.deviceId.contentEquals(event.deviceId) },
+                        pairingQrUri = null,
                         toastMessage = toast,
                     )
                 }
@@ -864,6 +868,25 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     fun previewTotpUri(rawUri: String): String? {
         val engine = client ?: return strings().totpScannerInvalidQr
         val uri = rawUri.trim()
+        if (uri.startsWith("otpauth-migration://", ignoreCase = true)) {
+            return runCatching { engine.importGoogleAuthenticatorMigration(uri) }
+                .fold(
+                    onSuccess = { report ->
+                        viewModelScope.launch(Dispatchers.IO) {
+                            refreshTotpCodesSync(engine)
+                        }
+                        showToast(
+                            strings().totpBackupImported(
+                                report.imported.toInt(),
+                                report.skippedDuplicates.toInt(),
+                                report.skippedInvalid.toInt(),
+                            ),
+                        )
+                        null
+                    },
+                    onFailure = { err -> err.message ?: strings().totpScannerInvalidQr },
+                )
+        }
         val nowSec = System.currentTimeMillis() / 1000L
         return runCatching { engine.previewTotpUri(uri, nowSec.toULong()) }
             .fold(
@@ -876,8 +899,6 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                 onFailure = { err ->
                     val msg = err.message.orEmpty()
                     when {
-                        msg.contains("otpauth-migration", ignoreCase = true) ->
-                            strings().totpScannerMigrationUnsupported
                         msg.contains("HOTP", ignoreCase = true) ->
                             strings().totpScannerHotpUnsupported
                         else -> strings().totpScannerInvalidQr
@@ -1033,6 +1054,106 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { engine.syncTotpVaultNow() }
                 .onSuccess { showToast(strings().totpToastSynced) }
                 .onFailure { err -> showToast(err.message ?: "Sync failed") }
+        }
+    }
+
+    fun exportTotpBackupToUri(uri: Uri, passphrase: String, includeIdentity: Boolean) {
+        val engine = client ?: return
+        if (_uiState.value.isProcessingBackup) return
+        _uiState.update { it.copy(isProcessingBackup = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val archive = engine.exportTotpBackup(passphrase, includeIdentity)
+                val resolver = getApplication<Application>().contentResolver
+                checkNotNull(resolver.openOutputStream(uri, "wt")).use { out ->
+                    out.write(archive)
+                    out.flush()
+                }
+                showToast(strings().totpBackupExported)
+            } catch (err: Exception) {
+                showToast(err.message ?: "Backup export failed")
+            } finally {
+                _uiState.update { it.copy(isProcessingBackup = false) }
+            }
+        }
+    }
+
+    fun importTotpBackupFromUri(uri: Uri, passphrase: String) {
+        val engine = client ?: return
+        if (_uiState.value.isProcessingBackup) return
+        _uiState.update { it.copy(isProcessingBackup = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val resolver = getApplication<Application>().contentResolver
+                val bytes = checkNotNull(resolver.openInputStream(uri)).use { it.readBytes() }
+                val report = engine.importTotpBackup(bytes, passphrase)
+                refreshTotpCodesSync(engine)
+                showToast(
+                    strings().totpBackupImported(
+                        report.imported.toInt(),
+                        report.skippedDuplicates.toInt(),
+                        report.skippedInvalid.toInt(),
+                    ),
+                )
+            } catch (err: Exception) {
+                showToast(err.message ?: "Backup import failed")
+            } finally {
+                _uiState.update { it.copy(isProcessingBackup = false) }
+            }
+        }
+    }
+
+    fun importTotpBatchText(rawText: String) {
+        val engine = client ?: return
+        val parsed = parseTotpBatchInput(rawText)
+        if (parsed.isEmpty) return
+        if (_uiState.value.isProcessingBackup) return
+        _uiState.update { it.copy(isProcessingBackup = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                var imported = 0
+                var duplicates = 0
+                var invalid = parsed.invalidCount
+                if (parsed.otpauthUris.isNotEmpty()) {
+                    val report = engine.importTotpUris(parsed.otpauthUris)
+                    imported += report.imported.toInt()
+                    duplicates += report.skippedDuplicates.toInt()
+                    invalid += report.skippedInvalid.toInt()
+                }
+                for (migUri in parsed.migrationUris) {
+                    runCatching { engine.importGoogleAuthenticatorMigration(migUri) }
+                        .onSuccess { report ->
+                            imported += report.imported.toInt()
+                            duplicates += report.skippedDuplicates.toInt()
+                            invalid += report.skippedInvalid.toInt()
+                        }
+                        .onFailure { invalid += 1 }
+                }
+                refreshTotpCodesSync(engine)
+                showToast(strings().totpBackupImported(imported, duplicates, invalid))
+            } catch (err: Exception) {
+                showToast(err.message ?: "Batch import failed")
+            } finally {
+                _uiState.update { it.copy(isProcessingBackup = false) }
+            }
+        }
+    }
+
+    fun exportTotpUrisToClipboard() {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.exportTotpUris() }
+                .onSuccess { uris ->
+                    if (uris.isEmpty()) {
+                        showToast(strings().totpBackupEmptyExport)
+                        return@onSuccess
+                    }
+                    val joined = uris.joinToString("\n")
+                    engine.suppressClipboardSyncText(joined)
+                    adapters.writeSensitiveClipboardText(joined)
+                    showToast(strings().totpBackupUrisCopied(uris.size))
+                }
+                .onFailure { err -> showToast(err.message ?: "Export URIs failed") }
         }
     }
 
@@ -1363,13 +1484,76 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val target = ipPort.trim()
         if (target.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { engine.connectManualAddress(target) }
+            if (isPairingQrUri(target)) {
+                runCatching { engine.connectAndPairViaUri(target, true) }
+                    .onSuccess {
+                        refreshDevices()
+                        refreshConversations()
+                        showToast(strings().pairQrConnected)
+                    }
+                    .onFailure { err -> showToast(err.message ?: strings().pairQrInvalid) }
+            } else {
+                runCatching { engine.connectManualAddress(target) }
+                    .onSuccess {
+                        refreshDevices()
+                        showToast("QUIC -> $target")
+                    }
+                    .onFailure { err -> showToast(err.message ?: "Connection failed") }
+            }
+        }
+    }
+
+    fun openPairingQr(allowSelf: Boolean = _uiState.value.pairingQrAllowSelf) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.createPairingQr(null, allowSelf) }
+                .onSuccess { uri ->
+                    _uiState.update {
+                        it.copy(
+                            pairingQrUri = uri,
+                            pairingQrAllowSelf = allowSelf,
+                        )
+                    }
+                }
+                .onFailure { err -> showToast(err.message ?: "QR generation failed") }
+        }
+    }
+
+    fun dismissPairingQr() {
+        val hadQr = _uiState.value.pairingQrUri != null
+        _uiState.update { it.copy(pairingQrUri = null) }
+        if (!hadQr) return
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.cancelPairingQr() }
+        }
+    }
+
+    fun copyPairingUri(uri: String) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.writeClipboardText(uri) }
+                .onSuccess { showToast(strings().pairQrUriCopied) }
+                .onFailure { err -> showToast(err.message ?: "Copy failed") }
+        }
+    }
+
+    fun pairViaScannedQrUri(rawUri: String): String? {
+        val engine = client ?: return strings().pairQrInvalid
+        val trimmed = rawUri.trim()
+        if (!isPairingQrUri(trimmed)) {
+            return strings().pairQrInvalid
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { engine.connectAndPairViaUri(trimmed, true) }
                 .onSuccess {
                     refreshDevices()
-                    showToast("QUIC -> $target")
+                    refreshConversations()
+                    showToast(strings().pairQrConnected)
                 }
-                .onFailure { err -> showToast(err.message ?: "Connection failed") }
+                .onFailure { err -> showToast(err.message ?: strings().pairQrInvalid) }
         }
+        return null
     }
 
     fun sendText(text: String) {
@@ -2176,4 +2360,44 @@ fun formatSpeed(bytesPerSec: Long): String {
         b >= 1024.0 -> String.format(Locale.US, "%.1f KB/s", b / 1024.0)
         else -> "${b.toLong()} B/s"
     }
+}
+
+internal fun isPairingQrUri(raw: String): Boolean =
+    raw.trim().startsWith("blinkim://pair", ignoreCase = true)
+
+internal data class TotpBatchInput(
+    val otpauthUris: List<String>,
+    val migrationUris: List<String>,
+    val invalidCount: Int,
+) {
+    val isEmpty: Boolean get() = otpauthUris.isEmpty() && migrationUris.isEmpty() && invalidCount == 0
+}
+
+internal fun parseTotpBatchInput(raw: String): TotpBatchInput {
+    val otpauth = mutableListOf<String>()
+    val migrations = mutableListOf<String>()
+    var invalid = 0
+    for (line in raw.lineSequence()) {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+        when {
+            trimmed.startsWith("otpauth://", ignoreCase = true) -> otpauth.add(trimmed)
+            trimmed.startsWith("otpauth-migration://", ignoreCase = true) -> migrations.add(trimmed)
+            else -> invalid += 1
+        }
+    }
+    return TotpBatchInput(otpauth, migrations, invalid)
+}
+
+enum class BackupPassphraseError {
+    TOO_SHORT,
+    MISMATCH,
+}
+
+internal const val MIN_BACKUP_PASSPHRASE_LENGTH = 8
+
+internal fun validateBackupPassphrase(passphrase: String, confirm: String): BackupPassphraseError? = when {
+    passphrase.length < MIN_BACKUP_PASSPHRASE_LENGTH -> BackupPassphraseError.TOO_SHORT
+    passphrase != confirm -> BackupPassphraseError.MISMATCH
+    else -> null
 }

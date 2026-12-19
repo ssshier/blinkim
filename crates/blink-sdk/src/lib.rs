@@ -1334,12 +1334,119 @@ impl BlinkClient {
         Ok(())
     }
 
-    fn detect_local_lan_ip() -> std::net::IpAddr {
+    fn is_usable_lan_ipv4(v4: std::net::Ipv4Addr) -> bool {
+        let o = v4.octets();
+        let is_benchmark_or_fake_ip = o[0] == 198 && (o[1] == 18 || o[1] == 19);
+        let is_cgnat = o[0] == 100 && (64..=127).contains(&o[1]);
+        !v4.is_loopback()
+            && !v4.is_unspecified()
+            && !v4.is_link_local()
+            && !v4.is_multicast()
+            && !v4.is_broadcast()
+            && !is_benchmark_or_fake_ip
+            && !is_cgnat
+    }
+
+    fn is_virtual_interface_name(name: &str) -> bool {
+        let lower = name.to_ascii_lowercase();
+        const VIRTUAL_PREFIXES: &[&str] = &[
+            "utun", "tun", "tap", "wg", "tailscale", "bridge", "vmenet", "docker", "virbr",
+            "vboxnet", "vmnet", "awdl", "llw", "anpi", "lo", "gif", "stf", "ppp", "zt", "ham",
+            "veth", "cni", "flannel", "podman", "vethernet", "wsl",
+        ];
+        VIRTUAL_PREFIXES.iter().any(|p| lower.starts_with(p)) || lower.contains("hyper-v")
+    }
+
+    fn select_best_lan_ip(
+        interfaces: &[(String, std::net::IpAddr)],
+        peer_ips: &[std::net::IpAddr],
+    ) -> Option<std::net::IpAddr> {
+        let peer_v4_prefixes: Vec<[u8; 3]> = peer_ips
+            .iter()
+            .filter_map(|ip| match ip {
+                std::net::IpAddr::V4(v4) if Self::is_usable_lan_ipv4(*v4) => {
+                    let o = v4.octets();
+                    Some([o[0], o[1], o[2]])
+                }
+                _ => None,
+            })
+            .collect();
+
+        let mut best: Option<(i32, &str, std::net::Ipv4Addr)> = None;
+        for (name, ip) in interfaces {
+            let std::net::IpAddr::V4(v4) = *ip else {
+                continue;
+            };
+            if !Self::is_usable_lan_ipv4(v4) || Self::is_virtual_interface_name(name) {
+                continue;
+            }
+            let o = v4.octets();
+            let mut score = 0i32;
+            if peer_v4_prefixes.contains(&[o[0], o[1], o[2]]) {
+                score += 1000;
+            }
+            if v4.is_private() {
+                score += 200;
+                if o[0] == 192 && o[1] == 168 {
+                    score += 20;
+                }
+            }
+            let lower = name.to_ascii_lowercase();
+            if lower.starts_with("en")
+                || lower.starts_with("eth")
+                || lower.starts_with("wl")
+                || lower.starts_with("wi-fi")
+                || lower.starts_with("wifi")
+                || lower.starts_with("ethernet")
+            {
+                score += 100;
+                if lower == "en0" || lower == "wlan0" || lower == "eth0" {
+                    score += 10;
+                }
+            }
+            let replace = match best {
+                None => true,
+                Some((best_score, best_name, best_ip)) => {
+                    score > best_score
+                        || (score == best_score
+                            && (name.as_str() < best_name
+                                || (name.as_str() == best_name && v4 < best_ip)))
+                }
+            };
+            if replace {
+                best = Some((score, name.as_str(), v4));
+            }
+        }
+        best.map(|(_, _, v4)| std::net::IpAddr::V4(v4))
+    }
+
+    fn detect_local_lan_ip(&self) -> std::net::IpAddr {
+        if let Ok(addrs) = if_addrs::get_if_addrs() {
+            let interfaces: Vec<(String, std::net::IpAddr)> = addrs
+                .into_iter()
+                .map(|iface| {
+                    let ip = iface.ip();
+                    (iface.name, ip)
+                })
+                .collect();
+            let peer_ips: Vec<std::net::IpAddr> = self
+                .discovered
+                .read()
+                .values()
+                .filter(|d| d.online)
+                .filter_map(|d| d.last_ip.as_deref()?.parse().ok())
+                .collect();
+            if let Some(best) = Self::select_best_lan_ip(&interfaces, &peer_ips) {
+                return best;
+            }
+        }
         if let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0") {
             if sock.connect("8.8.8.8:80").is_ok() {
                 if let Ok(local) = sock.local_addr() {
-                    if !local.ip().is_unspecified() {
-                        return local.ip();
+                    if let std::net::IpAddr::V4(v4) = local.ip() {
+                        if Self::is_usable_lan_ipv4(v4) {
+                            return std::net::IpAddr::V4(v4);
+                        }
                     }
                 }
             }
@@ -1366,7 +1473,7 @@ impl BlinkClient {
             _ => {
                 let local = self.net.local_addr();
                 let ip = if local.ip().is_unspecified() {
-                    Self::detect_local_lan_ip()
+                    self.detect_local_lan_ip()
                 } else {
                     local.ip()
                 };
@@ -1450,7 +1557,7 @@ impl BlinkClient {
         self.runtime.spawn(async move {
             let ok = net.send_control(addr, &hb).await.is_ok();
             if ok {
-                tokio::time::sleep(Duration::from_millis(25)).await;
+                tokio::time::sleep(Duration::from_millis(80)).await;
                 if net.send_control(addr, &frame).await.is_ok() {
                     return;
                 }
@@ -3230,7 +3337,7 @@ impl BlinkClient {
                         let events = self.events_tx.clone();
                         self.runtime.spawn(async move {
                             let _ = net.send_control(peer_addr, &hb).await;
-                            tokio::time::sleep(Duration::from_millis(30)).await;
+                            tokio::time::sleep(Duration::from_millis(60)).await;
                             if net.send_control(peer_addr, &proof_frame).await.is_err() {
                                 let mut pending = pending.lock();
                                 if started.is_some()
@@ -6409,5 +6516,38 @@ mod tests {
 
         a.shutdown();
         b.shutdown();
+    }
+
+    #[test]
+    fn select_best_lan_ip_skips_vpn_tun_fake_ip_and_prefers_peer_subnet() {
+        let interfaces = vec![
+            ("lo0".to_string(), IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1))),
+            ("utun7".to_string(), IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1))),
+            ("utun4".to_string(), IpAddr::V4(Ipv4Addr::new(192, 168, 0, 23))),
+            ("bridge100".to_string(), IpAddr::V4(Ipv4Addr::new(192, 168, 128, 1))),
+            ("en0".to_string(), IpAddr::V4(Ipv4Addr::new(192, 168, 31, 40))),
+        ];
+        assert_eq!(
+            BlinkClient::select_best_lan_ip(&interfaces, &[]),
+            Some(IpAddr::V4(Ipv4Addr::new(192, 168, 31, 40)))
+        );
+
+        // When two physical NICs exist, prefer the one on the same /24 as an online peer.
+        let dual_nic = vec![
+            ("en0".to_string(), IpAddr::V4(Ipv4Addr::new(192, 168, 31, 40))),
+            ("en5".to_string(), IpAddr::V4(Ipv4Addr::new(10, 0, 8, 12))),
+        ];
+        assert_eq!(
+            BlinkClient::select_best_lan_ip(&dual_nic, &[IpAddr::V4(Ipv4Addr::new(10, 0, 8, 99))]),
+            Some(IpAddr::V4(Ipv4Addr::new(10, 0, 8, 12)))
+        );
+
+        // Purely virtual/fake-IP/CGNAT interfaces yield None.
+        let virtual_only = vec![
+            ("utun7".to_string(), IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1))),
+            ("tailscale0".to_string(), IpAddr::V4(Ipv4Addr::new(100, 100, 1, 2))),
+            ("docker0".to_string(), IpAddr::V4(Ipv4Addr::new(172, 17, 0, 1))),
+        ];
+        assert_eq!(BlinkClient::select_best_lan_ip(&virtual_only, &[]), None);
     }
 }

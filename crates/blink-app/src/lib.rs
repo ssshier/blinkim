@@ -648,13 +648,26 @@ impl BlinkApp {
             }
         }
         if act.connect_manual {
-            match self.client.connect_manual_address(&self.manual_peer_addr) {
-                Ok(_) => {
-                    self.toast_msg = Some(format!("QUIC → {}", self.manual_peer_addr));
-                    self.manual_peer_addr.clear();
+            let trimmed = self.manual_peer_addr.trim().to_string();
+            if state::is_pairing_qr_uri(&trimmed) {
+                match self.client.connect_and_pair_via_uri(&trimmed, true) {
+                    Ok(_) => {
+                        self.toast_msg = Some(self.i18n.t("pair-qr-connected"));
+                        self.manual_peer_addr.clear();
+                    }
+                    Err(e) => {
+                        self.toast_msg = Some(format!("Pairing link error: {e}"));
+                    }
                 }
-                Err(e) => {
-                    self.toast_msg = Some(format!("Invalid address: {e}"));
+            } else {
+                match self.client.connect_manual_address(&trimmed) {
+                    Ok(_) => {
+                        self.toast_msg = Some(format!("QUIC → {trimmed}"));
+                        self.manual_peer_addr.clear();
+                    }
+                    Err(e) => {
+                        self.toast_msg = Some(format!("Invalid address: {e}"));
+                    }
                 }
             }
         }
