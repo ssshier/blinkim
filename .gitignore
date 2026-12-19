@@ -11,6 +11,7 @@ blinkim-data/
 # Android / Gradle
 mobile/android/.gradle/
 mobile/android/.idea/
+mobile/android/.kotlin/
 mobile/android/local.properties
 mobile/android/build/
 mobile/android/app/build/
@@ -20,4 +21,5 @@ mobile/android/app/src/main/jniLibs/
 # iOS / SwiftPM
 mobile/ios/.build/
 mobile/ios/.swiftpm/
+mobile/ios/build/
 mobile/ios/BlinkIM.xcodeproj/
