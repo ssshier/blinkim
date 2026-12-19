@@ -93,10 +93,7 @@ pub(crate) struct DshPalette {
     pub surface_highest: Color,
     pub primary: Color,
     pub on_primary: Color,
-    #[allow(dead_code)]
-    pub primary_container: Color,
     pub user_bubble_fg: Color,
-    pub accent_blue: Color,
     pub on_surface: Color,
     pub on_surface_variant: Color,
     pub outline_variant: Color,
@@ -171,22 +168,20 @@ impl DshPalette {
     }
 
     pub fn for_mode(dark: bool, accent: DshAccent) -> Self {
-        let (
-            seed_l,
-            container_l,
-            on_container_l,
-            seed_d,
-            on_seed_d,
-            container_d,
-            on_container_d,
-        ) = match accent {
-            DshAccent::Mist => (0x4B67B4, 0xDEE8FF, 0x213262, 0x97B1F0, 0x121C34, 0x2E3C5F, 0xD8E1F6),
-            DshAccent::Daiqing => (0x236185, 0xDBEAF5, 0x123950, 0x8CB9D7, 0x0D1F2B, 0x274152, 0xD5E3ED),
-            DshAccent::Dusk => (0x726291, 0xEAE5F4, 0x392F4C, 0xB8ABD2, 0x1F1A29, 0x40394F, 0xE2DEEC),
-            DshAccent::Turquoise => (0x34766F, 0xDBECE9, 0x123D39, 0x8DBEB7, 0x0D211F, 0x274340, 0xD6E5E2),
-            DshAccent::Amber => (0x8D6636, 0xF2E6D9, 0x483011, 0xCCAC87, 0x271A0C, 0x4C3A25, 0xEADFD3),
-            DshAccent::Graphite => (0x2C2E32, 0xE3E6EC, 0x2C2E32, 0xE5E8ED, 0x191B1E, 0x3B3D41, 0xDEE1E7),
-        };
+    let (
+        seed_l,
+        on_container_l,
+        seed_d,
+        on_seed_d,
+        on_container_d,
+    ) = match accent {
+        DshAccent::Mist => (0x4B67B4, 0x213262, 0x97B1F0, 0x121C34, 0xD8E1F6),
+        DshAccent::Daiqing => (0x236185, 0x123950, 0x8CB9D7, 0x0D1F2B, 0xD5E3ED),
+        DshAccent::Dusk => (0x726291, 0x392F4C, 0xB8ABD2, 0x1F1A29, 0xE2DEEC),
+        DshAccent::Turquoise => (0x34766F, 0x123D39, 0x8DBEB7, 0x0D211F, 0xD6E5E2),
+        DshAccent::Amber => (0x8D6636, 0x483011, 0xCCAC87, 0x271A0C, 0xEADFD3),
+        DshAccent::Graphite => (0x2C2E32, 0x2C2E32, 0xE5E8ED, 0x191B1E, 0xDEE1E7),
+    };
 
         let (bg_top_l, bg_bot_l, bg_top_d, bg_bot_d) = match accent {
             DshAccent::Mist => (0xE7EFFD, 0xF5F4FB, 0x1D2332, 0x181A22),
@@ -213,9 +208,7 @@ impl DshPalette {
                 surface_highest: Color::hex(0x3A4152),
                 primary: Color::hex(seed_d),
                 on_primary: Color::hex(on_seed_d),
-                primary_container: Color::hex(container_d),
                 user_bubble_fg: Color::hex(on_container_d),
-                accent_blue: Color::hex(seed_d),
                 on_surface: Color::hex(0xE6E9F0),
                 on_surface_variant: Color::hex(0xB6BBC5),
                 outline_variant: Color::hex(0xFFFFFF).alpha(0.07),
@@ -242,9 +235,7 @@ impl DshPalette {
                 surface_highest: Color::hex(0xDCE3EE),
                 primary: Color::hex(seed_l),
                 on_primary: Color::hex(0xFFFFFF),
-                primary_container: Color::hex(container_l),
                 user_bubble_fg: Color::hex(on_container_l),
-                accent_blue: Color::hex(seed_l),
                 on_surface: Color::hex(0x1E232E),
                 on_surface_variant: Color::hex(0x4F5562),
                 outline_variant: Color::hex(0x1E232E).alpha(0.08),
@@ -530,4 +521,47 @@ pub(crate) fn status_badge(ui: &mut Ui<'_>, label: &str, fg: Color, bg: Color) {
                 .font_medium()
                 .text_color(fg);
         });
+}
+
+/// Capsule toggle switch matching iOS/Android `Switch`.
+pub(crate) fn toggle_switch(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) -> bool {
+    let dark = pal.is_dark();
+    let track_bg = if checked {
+        pal.primary
+    } else {
+        pal.control_track(dark)
+    };
+    let track_border = if checked {
+        pal.primary
+    } else {
+        pal.subtle_border(dark)
+    };
+    let (_, resp) = ui
+        .row()
+        .w(42)
+        .h(24)
+        .p(2)
+        .rounded_full()
+        .bg(track_bg)
+        .border(0.75, track_border)
+        .items_center()
+        .children_with_response(|ui| {
+            if checked {
+                ui.spacer();
+            }
+            ui.column()
+                .w(18)
+                .h(18)
+                .rounded_full()
+                .bg(Color::hex(0xFFFFFF))
+                .shadow(4, 1, Color::hex(0x0B152D).alpha(if dark { 0.35 } else { 0.14 }))
+                .children(|_| {});
+            if !checked {
+                ui.spacer();
+            }
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    resp.clicked()
 }

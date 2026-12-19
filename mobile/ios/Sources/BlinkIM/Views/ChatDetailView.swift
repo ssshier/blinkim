@@ -245,7 +245,7 @@ public struct ChatDetailView: View {
                 .font(.system(size: 18))
                 .foregroundStyle(pal.primary)
                 .frame(width: 34, height: 34)
-                .background(RoundedRectangle(cornerRadius: 9).fill(pal.tintSoft))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.tintSoft))
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.fileName)
                     .font(.system(size: 13, weight: .semibold))

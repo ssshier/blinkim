@@ -243,7 +243,14 @@ impl BlinkApp {
                             }
                         });
 
-                        if ui.button(&action_confirm_invite).primary().clicked() {
+                        if primary_pill_button(
+                            ui,
+                            &action_confirm_invite,
+                            None,
+                            pal,
+                            !self.invite_group_selected.is_empty(),
+                            false,
+                        ) {
                             if let Some(cid) = self.active_conv {
                                 let ids: Vec<DeviceId> =
                                     self.invite_group_selected.iter().copied().collect();
@@ -270,8 +277,6 @@ impl BlinkApp {
         let action_open_file = self.i18n.t("action-open-file");
         let action_close = self.i18n.t("action-close");
         let image_unavailable = self.i18n.t("image-unavailable");
-        let image_zoom_in = self.i18n.t("image-zoom-in");
-        let image_zoom_out = self.i18n.t("image-zoom-out");
         let image_zoom_reset = self.i18n.t("image-zoom-reset");
 
         ui.dialog("image_preview_dialog")
@@ -296,7 +301,7 @@ impl BlinkApp {
                     let max_h = (win_h - 212.0).clamp(48.0, 520.0);
                     ui.column().w_fill().gap(12).children(|ui| {
                         ui.row().w_fill().items_center().gap(8).children(|ui| {
-                            icons::show(ui, BlinkIcon::Image, pal.accent_blue);
+                            icons::show(ui, BlinkIcon::Image, pal.primary);
                             ui.text(&preview.title)
                                 .truncate()
                                 .font_semibold()
@@ -368,15 +373,18 @@ impl BlinkApp {
 
                         ui.row().w_fill().gap(6).items_center().children(|ui| {
                             if bmp.is_some() {
-                                if ui
-                                    .button("")
-                                    .icon(&icons::bmp(BlinkIcon::Minus, pal.on_surface))
-                                    .icon_only()
-                                    .small()
-                                    .outline()
-                                    .tooltip(&image_zoom_out)
-                                    .disabled(zoom <= 0.5)
-                                    .clicked()
+                                if tonal_pill_button(
+                                    ui,
+                                    "−",
+                                    None,
+                                    pal,
+                                    if zoom <= 0.5 {
+                                        Some(pal.on_surface_variant.alpha(0.4))
+                                    } else {
+                                        None
+                                    },
+                                    false,
+                                ) && zoom > 0.5
                                 {
                                     self.preview_zoom = step_zoom(zoom, false);
                                 }
@@ -389,41 +397,46 @@ impl BlinkApp {
                                 {
                                     self.preview_zoom = 1.0;
                                 }
-                                if ui
-                                    .button("")
-                                    .icon(&icons::bmp(BlinkIcon::Plus, pal.on_surface))
-                                    .icon_only()
-                                    .small()
-                                    .outline()
-                                    .tooltip(&image_zoom_in)
-                                    .disabled(zoom >= 4.0)
-                                    .clicked()
+                                if tonal_pill_button(
+                                    ui,
+                                    "+",
+                                    None,
+                                    pal,
+                                    if zoom >= 4.0 {
+                                        Some(pal.on_surface_variant.alpha(0.4))
+                                    } else {
+                                        None
+                                    },
+                                    false,
+                                ) && zoom < 4.0
                                 {
                                     self.preview_zoom = step_zoom(zoom, true);
                                 }
-                                if ui
-                                    .button(&action_copy_image)
-                                    .icon(&icons::bmp(BlinkIcon::Copy, pal.on_primary))
-                                    .small()
-                                    .primary()
-                                    .clicked()
-                                {
+                                if primary_pill_button(
+                                    ui,
+                                    &action_copy_image,
+                                    Some(BlinkIcon::Copy),
+                                    pal,
+                                    true,
+                                    false,
+                                ) {
                                     act.copy_image_blob = Some(preview.blake3_hash);
                                 }
                             }
                             if let Some(lp) = preview.local_path.clone() {
-                                if ui
-                                    .button(&action_open_file)
-                                    .icon(&icons::bmp(BlinkIcon::Folder, pal.on_surface))
-                                    .small()
-                                    .outline()
-                                    .clicked()
-                                {
+                                if tonal_pill_button(
+                                    ui,
+                                    &action_open_file,
+                                    Some(BlinkIcon::Folder),
+                                    pal,
+                                    None,
+                                    false,
+                                ) {
                                     act.open_path = Some(lp);
                                 }
                             }
                             ui.spacer();
-                            if ui.button(&action_close).small().ghost().clicked() {
+                            if tonal_pill_button(ui, &action_close, None, pal, None, false) {
                                 self.clear_image_preview();
                                 ui.close_dialog("image_preview_dialog");
                             }
@@ -1076,13 +1089,14 @@ impl BlinkApp {
                                     self.totp_backup_include_identity =
                                         !self.totp_backup_include_identity;
                                 }
-                                if ui
-                                    .button(&btn_export)
-                                    .icon(&icons::bmp(BlinkIcon::Download, pal.on_primary))
-                                    .primary()
-                                    .w_fill()
-                                    .clicked()
-                                {
+                                if primary_pill_button(
+                                    ui,
+                                    &btn_export,
+                                    Some(BlinkIcon::Download),
+                                    pal,
+                                    true,
+                                    true,
+                                ) {
                                     if self.totp_backup_passphrase.chars().count() < 8 {
                                         self.toast_msg = Some(err_short.clone());
                                     } else if self.totp_backup_passphrase
@@ -1107,13 +1121,14 @@ impl BlinkApp {
                                 ui.text_input(&mut self.totp_backup_passphrase)
                                     .placeholder(&ph_pass)
                                     .w_fill();
-                                if ui
-                                    .button(&btn_import)
-                                    .icon(&icons::bmp(BlinkIcon::Folder, pal.on_primary))
-                                    .primary()
-                                    .w_fill()
-                                    .clicked()
-                                {
+                                if primary_pill_button(
+                                    ui,
+                                    &btn_import,
+                                    Some(BlinkIcon::Folder),
+                                    pal,
+                                    true,
+                                    true,
+                                ) {
                                     if self.totp_backup_passphrase.is_empty() {
                                         self.toast_msg = Some(err_short.clone());
                                     } else {
@@ -1134,11 +1149,14 @@ impl BlinkApp {
                                     .placeholder(&ph_uri_input)
                                     .w_fill();
                                 ui.row().w_fill().gap(8).children(|ui| {
-                                    if ui
-                                        .button(&btn_uri_import)
-                                        .primary()
-                                        .clicked()
-                                    {
+                                    if primary_pill_button(
+                                        ui,
+                                        &btn_uri_import,
+                                        None,
+                                        pal,
+                                        true,
+                                        false,
+                                    ) {
                                         let (migrations, uris) =
                                             parse_totp_batch_uris(&self.totp_backup_uri_input);
                                         let mut total_imported = 0u32;
@@ -1194,12 +1212,14 @@ impl BlinkApp {
                                             ));
                                         }
                                     }
-                                    if ui
-                                        .button(&btn_uri_export)
-                                        .icon(&icons::bmp(BlinkIcon::Copy, pal.on_surface))
-                                        .outline()
-                                        .clicked()
-                                    {
+                                    if tonal_pill_button(
+                                        ui,
+                                        &btn_uri_export,
+                                        Some(BlinkIcon::Copy),
+                                        pal,
+                                        Some(pal.primary),
+                                        false,
+                                    ) {
                                         match self.client.export_totp_uris() {
                                             Ok(uris) if uris.is_empty() => {
                                                 self.toast_msg = Some(err_empty_export.clone());

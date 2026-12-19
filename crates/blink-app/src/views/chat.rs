@@ -7,7 +7,7 @@ use crate::state::{
     is_image_extension, os_icon, short_initial, should_group_messages, BlinkApp, DrawerTab,
     ImagePreviewState, NavView, SavedScroll, UiActions,
 };
-use crate::theme::{primary_pill_button, tonal_pill_button, DshPalette};
+use crate::theme::{primary_pill_button, segmented_option, tonal_pill_button, DshPalette};
 use blink_core::{
     ClipboardContentType, ConversationType, DeliveryState, DeviceId, MessageBody, MessageId,
     TrustLevel,
@@ -1360,12 +1360,12 @@ impl BlinkApp {
                                                                         ui.text(status)
                                                                             .text_size(11.5)
                                                                             .tabular_nums(true)
-                                                                            .text_color(pal.accent_blue);
+                                                                            .text_color(pal.primary);
                                                                         if let Some(ref spd) = speed_label {
                                                                             ui.text(format!("↓{spd}"))
                                                                                 .text_size(11.5)
                                                                                 .tabular_nums(true)
-                                                                                .text_color(pal.accent_blue);
+                                                                                .text_color(pal.primary);
                                                                         }
                                                                         let cancel_resp = ui
                                                                             .text(&action_cancel_download)
@@ -1393,7 +1393,7 @@ impl BlinkApp {
                                                                             .text(link_label)
                                                                             .text_size(11.5)
                                                                             .font_medium()
-                                                                            .text_color(pal.accent_blue)
+                                                                            .text_color(pal.primary)
                                                                             .response();
                                                                         if link_resp.hovered() {
                                                                             ui.set_cursor(CursorIcon::Pointer);
@@ -1602,7 +1602,7 @@ impl BlinkApp {
                                                                             .text(&action_write_clip)
                                                                             .text_size(11.5)
                                                                             .font_medium()
-                                                                            .text_color(pal.accent_blue)
+                                                                            .text_color(pal.primary)
                                                                             .response();
                                                                         if link_resp.hovered() {
                                                                             ui.set_cursor(CursorIcon::Pointer);
@@ -1901,7 +1901,7 @@ impl BlinkApp {
                                         } else {
                                             BlinkIcon::File
                                         },
-                                        pal.accent_blue,
+                                        pal.primary,
                                     );
                                     ui.text(&att.name)
                                         .truncate()
@@ -2012,13 +2012,14 @@ impl BlinkApp {
                 .border(1, pal.glass_border)
                 .shadow(18, 4, pal.glass_shadow)
                 .children(|ui| {
+                    let dark = pal.is_dark();
                     ui.row()
                         .w_fill()
-                        .p(4)
-                        .gap(4)
-                        .rounded_full()
-                        .bg(pal.surface_container)
-                        .border(1, pal.outline_variant)
+                        .p(3)
+                        .gap(3)
+                        .rounded(12)
+                        .bg(pal.control_track(dark))
+                        .border(0.5, pal.subtle_border(dark))
                         .children(|ui| {
                             let tabs = [
                                 (DrawerTab::Files, tab_files.as_str()),
@@ -2026,12 +2027,7 @@ impl BlinkApp {
                                 (DrawerTab::Security, tab_security.as_str()),
                             ];
                             for (tab, label) in tabs {
-                                let b = if self.drawer_tab == tab {
-                                    ui.button(label).small().primary()
-                                } else {
-                                    ui.button(label).small().ghost()
-                                };
-                                if b.clicked() {
+                                if segmented_option(ui, label, self.drawer_tab == tab, pal) {
                                     self.drawer_tab = tab;
                                 }
                             }
@@ -2579,7 +2575,7 @@ fn render_reactions_row(
                             .font_medium()
                             .tabular_nums(true)
                             .text_color(if pill.reacted_by_me {
-                                pal.accent_blue
+                                pal.primary
                             } else {
                                 pal.on_surface_variant
                             });

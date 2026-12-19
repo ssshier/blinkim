@@ -546,7 +546,7 @@ private fun QuickDropPeerTile(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(bg)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(0.5.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

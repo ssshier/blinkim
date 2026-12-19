@@ -317,7 +317,7 @@ private fun ClipboardSnapshotCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(palette.surfaceContainer.copy(alpha = 0.8f))
                 .clickable(onClick = onCopy)
                 .padding(horizontal = 10.dp, vertical = 8.dp),

@@ -1505,7 +1505,7 @@ private fun TotpPreviewDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = CircleShape,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
-                    border = BorderStroke(1.dp, palette.subtleBorder()),
+                    border = BorderStroke(0.5.dp, palette.subtleBorder()),
                 ) {
                     Text(strings.totpDuplicateKeepBoth)
                 }
@@ -1855,7 +1855,7 @@ private fun TotpBackupDialog(
                             onClick = onExportUrisToClipboard,
                             enabled = !isBusy,
                             shape = CircleShape,
-                            border = BorderStroke(1.dp, palette.subtleBorder()),
+                            border = BorderStroke(0.5.dp, palette.subtleBorder()),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
                             modifier = Modifier.weight(1f),
                         ) {

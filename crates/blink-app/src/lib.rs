@@ -302,15 +302,21 @@ impl App for BlinkApp {
                                 });
 
                             let dark = pal.is_dark();
+                            let unread_total = self.total_unread_count();
+                            let online_peers = self
+                                .discovered_devices
+                                .iter()
+                                .filter(|d| !d.is_self && d.online)
+                                .count();
                             ui.column().gap(8).items_center().children(|ui| {
                                 let nav_items = [
-                                    (NavView::Chat, BlinkIcon::MessageSquare, "nav-messages"),
-                                    (NavView::Devices, BlinkIcon::Wifi, "nav-devices"),
-                                    (NavView::Clipboard, BlinkIcon::Clipboard, "nav-clipboard"),
-                                    (NavView::QuickDrop, BlinkIcon::Forward, "nav-quick-drop"),
-                                    (NavView::Totp, BlinkIcon::KeyRound, "nav-totp"),
+                                    (NavView::Chat, BlinkIcon::MessageSquare, "nav-messages", unread_total),
+                                    (NavView::Devices, BlinkIcon::Wifi, "nav-devices", online_peers as u32),
+                                    (NavView::Clipboard, BlinkIcon::Clipboard, "nav-clipboard", 0),
+                                    (NavView::QuickDrop, BlinkIcon::Forward, "nav-quick-drop", 0),
+                                    (NavView::Totp, BlinkIcon::KeyRound, "nav-totp", 0),
                                 ];
-                                for (view, icon, tip_key) in nav_items {
+                                for (view, icon, tip_key, badge) in nav_items {
                                     let active = self.nav == view;
                                     let tip = self.i18n.t(tip_key);
                                     let bg = if active {
@@ -329,16 +335,38 @@ impl App for BlinkApp {
                                         pal.control_track(dark)
                                     };
                                     let (_, resp) = ui
-                                        .row()
-                                        .w(40)
-                                        .h(40)
+                                        .column()
+                                        .w(42)
+                                        .h(42)
                                         .rounded(12)
                                         .bg(bg)
                                         .items_center()
                                         .justify_center()
+                                        .gap(2)
                                         .hover(|s| s.bg(hover_bg))
                                         .children_with_response(|ui| {
                                             icons::draw(ui, icon, 19.0, fg);
+                                            if badge > 0 {
+                                                let badge_text = if badge > 99 {
+                                                    "99+".to_string()
+                                                } else {
+                                                    badge.to_string()
+                                                };
+                                                ui.row()
+                                                    .px(4)
+                                                    .py(1)
+                                                    .rounded_full()
+                                                    .bg(pal.primary)
+                                                    .items_center()
+                                                    .justify_center()
+                                                    .children(|ui| {
+                                                        ui.text(&badge_text)
+                                                            .text_size(9.0)
+                                                            .font_semibold()
+                                                            .tabular_nums(true)
+                                                            .text_color(pal.on_primary);
+                                                    });
+                                            }
                                         });
                                     if resp.hovered() {
                                         ui.set_cursor(cpui::CursorIcon::Pointer);

@@ -2,7 +2,7 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{format_bytes, BlinkApp, UiActions};
-use crate::theme::{tonal_pill_button, DshPalette};
+use crate::theme::{primary_pill_button, tonal_pill_button, DshPalette};
 use blink_core::{
     DeviceId, DeviceInfo, PlatformOs, QuickDropDirection, QuickDropReceivePolicy,
     QuickDropSessionView, QuickDropStatus, TrustLevel,
@@ -438,21 +438,26 @@ impl BlinkApp {
                                 pal.on_surface_variant
                             });
                         });
-                        if ui
-                            .button(&qd_pick_files)
-                            .icon(&icons::bmp(BlinkIcon::File, pal.on_primary))
-                            .primary()
-                            .disabled(selected_device.is_none())
-                            .clicked()
-                        {
+                        let has_target = selected_device.is_some();
+                        if primary_pill_button(
+                            ui,
+                            &qd_pick_files,
+                            Some(BlinkIcon::File),
+                            pal,
+                            has_target,
+                            false,
+                        ) {
                             trigger_pick_files = true;
                         }
-                        if ui
-                            .button(&qd_pick_folder)
-                            .icon(&icons::bmp(BlinkIcon::FolderOpen, pal.on_surface))
-                            .outline()
-                            .disabled(selected_device.is_none())
-                            .clicked()
+                        if has_target
+                            && tonal_pill_button(
+                                ui,
+                                &qd_pick_folder,
+                                Some(BlinkIcon::FolderOpen),
+                                pal,
+                                None,
+                                false,
+                            )
                         {
                             trigger_pick_folder = true;
                         }
@@ -486,10 +491,10 @@ impl BlinkApp {
                                     .text_size(12)
                                     .text_color(pal.on_surface_variant);
                             });
-                            if ui.button(&qd_accept).primary().clicked() {
+                            if primary_pill_button(ui, &qd_accept, None, pal, true, false) {
                                 accept_session = Some(offer.session_id);
                             }
-                            if ui.button(&qd_decline).clicked() {
+                            if tonal_pill_button(ui, &qd_decline, None, pal, None, false) {
                                 decline_session = Some(offer.session_id);
                             }
                         });
@@ -627,7 +632,14 @@ impl BlinkApp {
                                                         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
                                                         .or_else(|| sess.save_dir.as_ref().map(PathBuf::from))
                                                         .unwrap_or_else(|| save_dir.clone());
-                                                    if ui.button(&qd_open_folder).small().outline().clicked() {
+                                                    if tonal_pill_button(
+                                                        ui,
+                                                        &qd_open_folder,
+                                                        None,
+                                                        pal,
+                                                        Some(pal.primary),
+                                                        false,
+                                                    ) {
                                                         act.open_path = Some(target_path);
                                                     }
                                                 }

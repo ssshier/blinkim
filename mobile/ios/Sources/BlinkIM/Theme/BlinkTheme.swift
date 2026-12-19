@@ -304,7 +304,7 @@ public struct BlinkGlassCard<Content: View>: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(pal.glassBorder, lineWidth: 0.75)
+                    .strokeBorder(pal.glassBorder, lineWidth: 0.5)
             )
     }
 }
@@ -510,8 +510,12 @@ public struct BlinkTextField: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(isFocused ? pal.primary : pal.onSurfaceVariant)
             }
-            TextField(placeholder, text: $text)
-                .font(monospaced ? .system(size: 14, design: .monospaced) : .system(size: 14))
+            TextField(
+                "",
+                text: $text,
+                prompt: Text(placeholder).foregroundStyle(pal.onSurfaceVariant.opacity(0.65))
+            )
+                .font(monospaced ? .system(size: BlinkType.body, design: .monospaced) : .system(size: BlinkType.body))
                 .foregroundStyle(pal.onSurface)
                 .focused($isFocused)
                 #if os(iOS)
@@ -692,8 +696,12 @@ public struct BlinkSearchField: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(pal.onSurfaceVariant)
-            TextField(placeholder, text: $text)
-                .font(.system(size: 14))
+            TextField(
+                "",
+                text: $text,
+                prompt: Text(placeholder).foregroundStyle(pal.onSurfaceVariant.opacity(0.65))
+            )
+                .font(.system(size: BlinkType.body))
                 .foregroundStyle(pal.onSurface)
                 #if os(iOS)
                 .textInputAutocapitalization(.never)

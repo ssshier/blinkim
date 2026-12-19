@@ -2,7 +2,7 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{format_totp_code, BlinkApp, UiActions};
-use crate::theme::{tonal_pill_button, DshPalette};
+use crate::theme::{primary_pill_button, tonal_pill_button, DshPalette};
 use blink_core::{TotpCodeView, TrustLevel};
 use cpui::{CursorIcon, Ui};
 use std::time::Instant;
@@ -212,12 +212,14 @@ impl BlinkApp {
                         .text_color(pal.on_surface_variant);
                 });
                 ui.spacer();
-                if ui
-                    .button(&add_manual)
-                    .icon(&icons::bmp(BlinkIcon::Plus, pal.on_primary))
-                    .primary()
-                    .clicked()
-                {
+                if primary_pill_button(
+                    ui,
+                    &add_manual,
+                    Some(BlinkIcon::Plus),
+                    pal,
+                    true,
+                    false,
+                ) {
                     act.open_totp_add = true;
                 }
             });
@@ -265,12 +267,14 @@ impl BlinkApp {
                             ui.text(&empty_desc)
                                 .text_size(12)
                                 .text_color(pal.on_surface_variant);
-                            if ui
-                                .button(&add_manual)
-                                .icon(&icons::bmp(BlinkIcon::Plus, pal.on_primary))
-                                .primary()
-                                .clicked()
-                            {
+                            if primary_pill_button(
+                                ui,
+                                &add_manual,
+                                Some(BlinkIcon::Plus),
+                                pal,
+                                true,
+                                false,
+                            ) {
                                 act.open_totp_add = true;
                             }
                         }

@@ -810,7 +810,7 @@ fun ChatDetailScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(palette.glassBrush())
-                    .border(1.dp, palette.glassBorder, RoundedCornerShape(12.dp))
+                    .border(0.5.dp, palette.glassBorder, RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -869,7 +869,7 @@ fun ChatDetailScreen(
                     )
                     .clip(CircleShape)
                     .background(palette.glassBarBrush())
-                    .border(1.dp, palette.glassBorder, CircleShape)
+                    .border(0.5.dp, palette.glassBorder, CircleShape)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1351,7 +1351,7 @@ fun ChatDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(palette.primaryContainer),
                                     contentAlignment = Alignment.Center,
                                 ) {

@@ -83,7 +83,7 @@ public struct ClipboardView: View {
                                         .lineLimit(5)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .padding(10)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(pal.surfaceLow))
+                                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.surfaceLow))
                                     Button {
                                         vm.copyLocal(item.previewText)
                                     } label: {

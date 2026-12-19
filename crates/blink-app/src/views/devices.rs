@@ -87,13 +87,14 @@ impl BlinkApp {
                             .text_color(pal.on_surface_variant);
                     });
 
-                if ui
-                    .button(&pair_qr_show)
-                    .icon(&icons::bmp(BlinkIcon::ScanQrCode, pal.on_primary))
-                    .w_fill()
-                    .primary()
-                    .clicked()
-                {
+                if primary_pill_button(
+                    ui,
+                    &pair_qr_show,
+                    Some(BlinkIcon::ScanQrCode),
+                    pal,
+                    true,
+                    true,
+                ) {
                     act.open_pairing_qr = true;
                 }
 
@@ -180,13 +181,27 @@ impl BlinkApp {
                                 .placeholder(&spake_pin_placeholder)
                                 .w_fill();
                             ui.row().gap(8).children(|ui| {
-                                if ui.button(&action_trust_peer).primary().clicked() {
+                                if primary_pill_button(
+                                    ui,
+                                    &action_trust_peer,
+                                    None,
+                                    pal,
+                                    true,
+                                    false,
+                                ) {
                                     act.confirm_pair = Some((target, false));
                                 }
-                                if ui.button(&action_join_self).outline().clicked() {
+                                if tonal_pill_button(
+                                    ui,
+                                    &action_join_self,
+                                    None,
+                                    pal,
+                                    Some(pal.primary),
+                                    false,
+                                ) {
                                     act.confirm_pair = Some((target, true));
                                 }
-                                if ui.button(&action_cancel).ghost().clicked() {
+                                if tonal_pill_button(ui, &action_cancel, None, pal, None, false) {
                                     act.cancel_pair = true;
                                 }
                             });

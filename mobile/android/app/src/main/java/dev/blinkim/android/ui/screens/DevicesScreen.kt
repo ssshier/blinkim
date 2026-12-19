@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -508,7 +507,7 @@ private fun PairingQrDialog(
                         .size(224.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(androidx.compose.ui.graphics.Color.White)
-                        .border(1.dp, palette.outlineVariant, RoundedCornerShape(18.dp))
+                        .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(18.dp))
                         .padding(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -601,7 +600,7 @@ private fun OutgoingPairingGlassCard(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(palette.primaryContainer.copy(alpha = 0.85f))
-                .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
+                .border(0.5.dp, palette.glassBorder, RoundedCornerShape(14.dp))
                 .padding(vertical = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -833,7 +832,7 @@ private fun IncomingSelfUpgradeGlassCard(
             OutlinedButton(
                 onClick = onDecline,
                 shape = CircleShape,
-                border = BorderStroke(1.dp, palette.outlineVariant),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = palette.onSurfaceVariant,
                 ),

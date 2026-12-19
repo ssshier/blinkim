@@ -2,7 +2,9 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{format_bytes, BlinkApp, SettingsTab, UiActions};
-use crate::theme::{tonal_pill_button, DshAccent, DshPalette};
+use crate::theme::{
+    primary_pill_button, segmented_option, toggle_switch, tonal_pill_button, DshAccent, DshPalette,
+};
 use blink_i18n::Locale;
 use cpui::{CursorIcon, Ui};
 
@@ -153,7 +155,7 @@ impl BlinkApp {
                         ui.text(self.i18n.locale().native_name())
                             .text_size(11)
                             .font_semibold()
-                            .text_color(pal.accent_blue);
+                            .text_color(pal.primary);
                     });
             });
 
@@ -182,40 +184,19 @@ impl BlinkApp {
                         .shadow(18, 4, pal.glass_shadow)
                         .children(|ui| {
                             ui.text(&theme_title).text_size(14).font_semibold();
+                            let dark = pal.is_dark();
                             ui.row()
-                                .p(4)
-                                .gap(4)
+                                .w(240)
+                                .p(3)
+                                .gap(3)
                                 .rounded(12)
-                                .bg(pal.surface_container)
-                                .border(1, pal.outline_variant)
+                                .bg(pal.control_track(dark))
+                                .border(0.5, pal.subtle_border(dark))
                                 .children(|ui| {
-                                    let light_btn = if !self.dark_mode {
-                                        ui.button(&mode_light)
-                                            .icon(&icons::bmp(BlinkIcon::Sun, pal.on_primary))
-                                            .small()
-                                            .primary()
-                                    } else {
-                                        ui.button(&mode_light)
-                                            .icon(&icons::bmp(BlinkIcon::Sun, pal.on_surface))
-                                            .small()
-                                            .ghost()
-                                    };
-                                    if light_btn.clicked() {
+                                    if segmented_option(ui, &mode_light, !self.dark_mode, pal) {
                                         act.set_dark_mode = Some(false);
                                     }
-
-                                    let dark_btn = if self.dark_mode {
-                                        ui.button(&mode_dark)
-                                            .icon(&icons::bmp(BlinkIcon::Moon, pal.on_primary))
-                                            .small()
-                                            .primary()
-                                    } else {
-                                        ui.button(&mode_dark)
-                                            .icon(&icons::bmp(BlinkIcon::Moon, pal.on_surface))
-                                            .small()
-                                            .ghost()
-                                    };
-                                    if dark_btn.clicked() {
+                                    if segmented_option(ui, &mode_dark, self.dark_mode, pal) {
                                         act.set_dark_mode = Some(true);
                                     }
                                 });
@@ -384,8 +365,6 @@ impl BlinkApp {
                     let close_bg_desc = self.i18n.t("settings-close-bg-desc");
                     let launch_title = self.i18n.t("settings-launch-login");
                     let launch_desc = self.i18n.t("settings-launch-login-desc");
-                    let state_on = self.i18n.t("state-on");
-                    let state_off = self.i18n.t("state-off");
                     let auto_dl = self.i18n.t("settings-auto-dl");
                     let quic_port = self.i18n.t("settings-quic-port");
                     let storage_label = self.i18n.t("settings-storage");
@@ -443,12 +422,7 @@ impl BlinkApp {
                                             .text_color(pal.on_surface_variant);
                                     });
                                     ui.spacer();
-                                    let btn = if self.notifications_enabled {
-                                        ui.button(&state_on).small().primary()
-                                    } else {
-                                        ui.button(&state_off).small().outline()
-                                    };
-                                    if btn.clicked() {
+                                    if toggle_switch(ui, self.notifications_enabled, pal) {
                                         act.set_notifications = Some(!self.notifications_enabled);
                                     }
                                 });
@@ -470,12 +444,7 @@ impl BlinkApp {
                                             .text_color(pal.on_surface_variant);
                                     });
                                     ui.spacer();
-                                    let btn = if self.close_to_background {
-                                        ui.button(&state_on).small().primary()
-                                    } else {
-                                        ui.button(&state_off).small().outline()
-                                    };
-                                    if btn.clicked() {
+                                    if toggle_switch(ui, self.close_to_background, pal) {
                                         act.set_close_to_bg = Some(!self.close_to_background);
                                     }
                                 });
@@ -496,12 +465,7 @@ impl BlinkApp {
                                             .text_color(pal.on_surface_variant);
                                     });
                                     ui.spacer();
-                                    let btn = if self.launch_at_login {
-                                        ui.button(&state_on).small().primary()
-                                    } else {
-                                        ui.button(&state_off).small().outline()
-                                    };
-                                    if btn.clicked() {
+                                    if toggle_switch(ui, self.launch_at_login, pal) {
                                         act.set_launch_at_login = Some(!self.launch_at_login);
                                     }
                                 });
@@ -532,12 +496,7 @@ impl BlinkApp {
                                             .text_color(pal.on_surface_variant);
                                     });
                                     ui.spacer();
-                                    let toggle_btn = if self.auto_sync_clip {
-                                        ui.button(&state_on).small().primary()
-                                    } else {
-                                        ui.button(&state_off).small().outline()
-                                    };
-                                    if toggle_btn.clicked() {
+                                    if toggle_switch(ui, self.auto_sync_clip, pal) {
                                         act.set_auto_sync_clip = Some(!self.auto_sync_clip);
                                     }
                                 });
@@ -556,7 +515,7 @@ impl BlinkApp {
                                     ui.text("< 5 MB")
                                         .mono()
                                         .text_size(12)
-                                        .text_color(pal.accent_blue);
+                                        .text_color(pal.primary);
                                 });
 
                             ui.row()
@@ -574,7 +533,7 @@ impl BlinkApp {
                                         .mono()
                                         .text_size(12)
                                         .tabular_nums(true)
-                                        .text_color(pal.accent_blue);
+                                        .text_color(pal.primary);
                                 });
 
                             ui.row()
@@ -612,16 +571,17 @@ impl BlinkApp {
                                             format_bytes(stats.orphan_managed_bytes),
                                             format_bytes(stats.external_bytes),
                                         ))
-                                        .text_size(11.5)
+                                        .text_size(12)
                                         .text_color(pal.on_surface_variant);
                                     });
-                                    if ui
-                                        .button(&clean_cache_label)
-                                        .icon(&icons::bmp(BlinkIcon::Trash2, pal.on_surface))
-                                        .small()
-                                        .outline()
-                                        .clicked()
-                                    {
+                                    if tonal_pill_button(
+                                        ui,
+                                        &clean_cache_label,
+                                        Some(BlinkIcon::Trash2),
+                                        pal,
+                                        None,
+                                        false,
+                                    ) {
                                         act.run_blob_gc = true;
                                     }
                                 });
@@ -643,13 +603,14 @@ impl BlinkApp {
                                             .text_size(11)
                                             .text_color(pal.on_surface_variant);
                                     });
-                                    if ui
-                                        .button(&open_dir_label)
-                                        .icon(&icons::bmp(BlinkIcon::Folder, pal.on_surface))
-                                        .small()
-                                        .outline()
-                                        .clicked()
-                                    {
+                                    if tonal_pill_button(
+                                        ui,
+                                        &open_dir_label,
+                                        Some(BlinkIcon::Folder),
+                                        pal,
+                                        None,
+                                        false,
+                                    ) {
                                         act.open_path = Some(data_dir_path.clone());
                                     }
                                 });
@@ -685,11 +646,10 @@ impl BlinkApp {
                                 ui.column().fill().children(|ui| {
                                     ui.text_input(&mut self.device_name_input).w_fill();
                                 });
-                                let save = ui.button(self.i18n.t("action-save")).primary().clicked();
-                                let reset = ui
-                                    .button(self.i18n.t("action-reset-name"))
-                                    .outline()
-                                    .clicked();
+                                let save_lbl = self.i18n.t("action-save");
+                                let reset_lbl = self.i18n.t("action-reset-name");
+                                let save = primary_pill_button(ui, &save_lbl, None, pal, true, false);
+                                let reset = tonal_pill_button(ui, &reset_lbl, None, pal, None, false);
                                 if save || reset {
                                     let name = save.then(|| self.device_name_input.clone());
                                     self.toast_msg = Some(match self.client.set_device_name(name) {

@@ -704,7 +704,7 @@ internal fun GroupMembersDialog(
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(destructiveTint)
                                         .clickable(role = Role.Button) {
                                             members = list.filterNot { it.contentEquals(memberId) }
