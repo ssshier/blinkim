@@ -349,8 +349,8 @@ fun ToolboxDetailHeader(
                         Text(
                             text = badgeText,
                             fontSize = 10.5.sp,
-                            fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                             color = palette.onSurfaceVariant,
                             maxLines = 1,
                         )

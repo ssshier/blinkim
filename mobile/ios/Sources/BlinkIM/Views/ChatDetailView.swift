@@ -99,7 +99,7 @@ public struct ChatDetailView: View {
 
                     TextField(strings.messagePlaceholder, text: $draft, axis: .vertical)
                         .lineLimit(1...4)
-                        .font(.system(size: 14.5))
+                        .font(.system(size: BlinkType.body))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 6)
 
@@ -180,7 +180,8 @@ public struct ChatDetailView: View {
                         }
                         if !msg.plainText.isEmpty {
                             Text(msg.plainText)
-                                .font(.system(size: 14.5))
+                                .font(.system(size: BlinkType.body))
+                                .lineSpacing(3)
                                 .foregroundStyle(pal.onSurface)
                                 .textSelection(.enabled)
                         }

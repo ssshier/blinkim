@@ -304,7 +304,7 @@ fun DevicesScreen(
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, palette.outlineVariant),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 Button(
                     onClick = {
@@ -319,7 +319,7 @@ fun DevicesScreen(
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                ) { Text(strings.actionRemoveDevice, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(strings.actionRemoveDevice, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             },
         ) {
             GlassDialogSection(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
@@ -384,7 +384,7 @@ fun DevicesScreen(
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, palette.outlineVariant),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 Button(
                     onClick = submitManual,
@@ -400,7 +400,7 @@ fun DevicesScreen(
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionQuicConnect, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(strings.actionQuicConnect, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             },
         ) {
@@ -474,7 +474,7 @@ private fun PairingQrDialog(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.size(5.dp))
-                Text(strings.pairQrRefresh, color = palette.primary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.pairQrRefresh, color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onCopyUri,
@@ -493,7 +493,7 @@ private fun PairingQrDialog(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.size(5.dp))
-                Text(strings.pairQrCopyUri, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(strings.pairQrCopyUri, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {

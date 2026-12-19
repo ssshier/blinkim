@@ -77,7 +77,8 @@ public struct ClipboardView: View {
                                         Spacer()
                                     }
                                     Text(item.previewText)
-                                        .font(.system(size: 13.5))
+                                        .font(.system(size: BlinkType.ui))
+                                        .lineSpacing(3)
                                         .foregroundStyle(pal.onSurface)
                                         .lineLimit(5)
                                         .frame(maxWidth: .infinity, alignment: .leading)

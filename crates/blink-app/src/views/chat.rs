@@ -162,11 +162,16 @@ impl BlinkApp {
 
                                 ui.column().w_fill().min_w(0).gap(2).children(|ui| {
                                     ui.row().w_fill().items_center().gap(4).children(|ui| {
-                                        ui.text(&display_title)
+                                        let title_el = ui
+                                            .text(&display_title)
                                             .truncate()
-                                            .font_semibold()
-                                            .text_size(14)
+                                            .text_size(crate::theme::typo::BODY)
                                             .text_color(title_fg);
+                                        if selected || c.unread_count > 0 {
+                                            title_el.font_semibold();
+                                        } else {
+                                            title_el.font_medium();
+                                        }
                                         if c.conv_type == ConversationType::Chat {
                                             icons::show(ui, BlinkIcon::ShieldCheck, pal.success);
                                         }
@@ -276,7 +281,6 @@ impl BlinkApp {
                                 "● {} {lan_online_suffix}",
                                 self.discovered_devices.iter().filter(|d| d.online).count()
                             ))
-                            .mono()
                             .text_size(11)
                             .tabular_nums(true)
                             .text_color(pal.success);
@@ -532,10 +536,9 @@ impl BlinkApp {
                         });
                         ui.text(header_sub)
                             .truncate()
-                            .mono()
                             .text_size(11)
                             .tabular_nums(true)
-                            .text_color(pal.accent_blue);
+                            .text_color(pal.primary);
                     });
 
                     if active_summary.as_ref().map(|c| c.conv_type) == Some(ConversationType::Group)
@@ -2344,7 +2347,8 @@ struct ReactionPill {
     single_reactor: Option<(DeviceId, String)>,
 }
 
-const MSG_BODY_FONT_SIZE: f32 = 14.0;
+const MSG_BODY_FONT_SIZE: f32 = crate::theme::typo::BODY;
+const MSG_BODY_LINE_HEIGHT: f32 = crate::theme::typo::BODY_LH;
 const MSG_CARD_MIN_W: f32 = 268.0;
 const MSG_CARD_MAX_W: f32 = 380.0;
 // Max width of the middle text column inside a message card:
@@ -2471,6 +2475,7 @@ fn render_message_text(
     })
     .selectable()
     .text_size(MSG_BODY_FONT_SIZE)
+    .line_height(MSG_BODY_LINE_HEIGHT)
     .text_color(color)
     .response()
 }

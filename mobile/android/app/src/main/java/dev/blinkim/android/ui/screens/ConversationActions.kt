@@ -104,7 +104,7 @@ internal fun GroupInviteDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 enabled = selection.isNotEmpty(),
@@ -122,7 +122,7 @@ internal fun GroupInviteDialog(
             ) {
                 Text(
                     if (selection.isEmpty()) strings.confirmInvite else "${strings.confirmInvite} (${selection.size})",
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -369,7 +369,7 @@ internal fun DeleteConversationDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onConfirm,
@@ -382,7 +382,7 @@ internal fun DeleteConversationDialog(
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionDelete, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(strings.actionDelete, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -576,7 +576,7 @@ internal fun GroupMembersDialog(
                     border = BorderStroke(0.5.dp, palette.outlineVariant),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 Button(
                     onClick = {
@@ -593,7 +593,7 @@ internal fun GroupMembersDialog(
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.actionLeaveGroup, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(strings.actionLeaveGroup, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             },
         ) {

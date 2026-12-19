@@ -93,7 +93,7 @@ impl BlinkApp {
                             ui.text(&sync_title).font_semibold().text_size(13);
                             ui.spacer();
                             ui.text(format!("{online_peers}/{}", self_peers.len()))
-                                .mono()
+                                .font_medium()
                                 .tabular_nums(true)
                                 .text_size(11)
                                 .text_color(pal.primary);
@@ -180,7 +180,7 @@ impl BlinkApp {
                             .text_color(pal.on_surface_variant);
                         ui.spacer();
                         ui.text(format!("{total_count} / {pinned_count}"))
-                            .mono()
+                            .font_medium()
                             .text_size(11)
                             .tabular_nums(true);
                     });
@@ -196,7 +196,7 @@ impl BlinkApp {
                             .text_color(pal.on_surface_variant);
                         ui.spacer();
                         ui.text(format!("{}", self_peers.len()))
-                            .mono()
+                            .font_medium()
                             .text_size(11)
                             .tabular_nums(true);
                     });

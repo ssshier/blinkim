@@ -170,7 +170,7 @@ public struct SettingsView: View {
                                             .foregroundStyle(selected ? pal.primary : pal.onSurface)
                                         Spacer()
                                         Text(loc.shortCode)
-                                            .font(.system(size: 10, weight: .bold))
+                                            .font(.system(size: BlinkType.badge, weight: .bold))
                                             .foregroundStyle(selected ? pal.onPrimary : pal.onSurfaceVariant)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)

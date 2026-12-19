@@ -225,7 +225,7 @@ fun ChatListScreen(
                             Text(
                                 text = timeText,
                                 fontSize = 10.5.sp,
-                                fontFamily = FontFamily.Monospace,
+                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                 color = palette.onSurfaceVariant,
                             )
                         }

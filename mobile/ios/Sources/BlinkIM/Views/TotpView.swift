@@ -57,7 +57,7 @@ public struct TotpView: View {
                                 .frame(width: 52, height: 52)
                                 .background(Circle().fill(pal.tintSoft))
                             Text(strings.totpEmptyTitle)
-                                .font(.system(size: 14.5, weight: .semibold))
+                                .font(.system(size: BlinkType.body, weight: .semibold))
                                 .foregroundStyle(pal.onSurface)
                             Text(strings.totpEmptyDesc)
                                 .font(.system(size: 12))

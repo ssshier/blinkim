@@ -250,6 +250,19 @@ public extension EnvironmentValues {
     }
 }
 
+// MARK: - Unified Typography Scale (mirrors Desktop `typo` & Android `BlinkTypography`)
+
+public enum BlinkType {
+    public static let title: CGFloat = 18
+    public static let sheetTitle: CGFloat = 17
+    public static let heading: CGFloat = 15
+    public static let body: CGFloat = 14
+    public static let ui: CGFloat = 13
+    public static let meta: CGFloat = 12
+    public static let caption: CGFloat = 11
+    public static let badge: CGFloat = 10.5
+}
+
 // MARK: - Shared Glass & 60-30-10 UI Components
 
 public struct BlinkBackdrop<Content: View>: View {
@@ -389,7 +402,7 @@ public struct BlinkStatusPill: View {
                     .font(.system(size: 10, weight: .semibold))
             }
             Text(text)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: BlinkType.caption, weight: .medium))
                 .lineLimit(1)
         }
         .foregroundStyle(foreground)
@@ -410,7 +423,7 @@ public struct BlinkPrimaryButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13.5, weight: .semibold))
+            .font(.system(size: BlinkType.ui, weight: .medium))
             .foregroundStyle(isEnabled ? pal.onPrimary : pal.onSurfaceVariant.opacity(0.5))
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, 14)
@@ -436,7 +449,7 @@ public struct BlinkTonalButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         let fg = isEnabled ? (tint ?? pal.onSurface) : pal.onSurfaceVariant.opacity(0.45)
         configuration.label
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: BlinkType.ui, weight: .medium))
             .foregroundStyle(fg)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, 14)
@@ -462,7 +475,7 @@ public struct BlinkDestructiveButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13.5, weight: .semibold))
+            .font(.system(size: BlinkType.ui, weight: .medium))
             .foregroundStyle(pal.onError)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, 14)
@@ -580,11 +593,11 @@ public struct BlinkSheetScaffold<Content: View, Footer: View>: View {
             HStack(alignment: subtitle == nil ? .center : .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 17.5, weight: .bold))
+                        .font(.system(size: BlinkType.sheetTitle, weight: .bold))
                         .foregroundStyle(pal.onSurface)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 12.5))
+                            .font(.system(size: BlinkType.meta))
                             .foregroundStyle(pal.onSurfaceVariant)
                     }
                 }

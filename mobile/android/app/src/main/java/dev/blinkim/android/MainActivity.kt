@@ -789,7 +789,7 @@ private fun BlinkRootApp(
                                             containerColor = palette.primary,
                                             contentColor = palette.onPrimary,
                                             size = 18.dp,
-                                            fontSize = 10.sp,
+                                            fontSize = 10.5.sp,
                                         )
                                     }
                                 }

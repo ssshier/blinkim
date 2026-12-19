@@ -244,8 +244,8 @@ fun GlassHeader(
                     Text(
                         text = badgeText,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
+                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                         color = palette.onSurfaceVariant,
                         maxLines = 1,
                     )
@@ -374,7 +374,7 @@ fun GlassFilterChip(
                 containerColor = if (selected) palette.onPrimary.copy(alpha = 0.22f) else palette.primaryContainer,
                 contentColor = if (selected) palette.onPrimary else palette.onPrimaryContainer,
                 size = 17.dp,
-                fontSize = 10.sp,
+                fontSize = 10.5.sp,
             )
         }
     }
@@ -550,7 +550,7 @@ private fun FloatingNavBarItem(
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary,
                     size = 16.dp,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.5.sp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 8.dp, y = (-5).dp),

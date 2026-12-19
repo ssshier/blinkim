@@ -105,7 +105,7 @@ impl BlinkApp {
                         .hover(|s| s.bg(hover_bg))
                         .children_with_response(|ui| {
                             icons::show(ui, icon, fg);
-                            ui.text(label).text_size(13).font_semibold().text_color(fg);
+                            ui.text(label).text_size(13).font_medium().text_color(fg);
                         });
                     if resp.hovered() {
                         ui.set_cursor(CursorIcon::Pointer);
@@ -128,8 +128,8 @@ impl BlinkApp {
                             .text_color(pal.on_surface_variant);
                         ui.spacer();
                         ui.text(format!("{}", self.clipboard_items.len()))
-                            .mono()
                             .text_size(11)
+                            .font_medium()
                             .tabular_nums(true);
                     });
             });
@@ -221,11 +221,10 @@ impl BlinkApp {
                                 );
                                 ui.text(format!("{clip_from_device} {src_name}"))
                                     .text_size(12)
-                                    .font_semibold()
+                                    .font_medium()
                                     .text_color(pal.on_surface_variant);
                                 ui.spacer();
                                 ui.text(format_hlc_time(item.created_at))
-                                    .mono()
                                     .text_size(11)
                                     .tabular_nums(true)
                                     .text_color(pal.on_surface_variant);
@@ -297,7 +296,8 @@ impl BlinkApp {
                                             .line_clamp(8)
                                             .mono()
                                             .selectable()
-                                            .text_size(13);
+                                            .text_size(12.5)
+                                            .line_height(19.0);
                                     });
                             }
                         });

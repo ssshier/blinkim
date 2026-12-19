@@ -288,6 +288,20 @@ pub(crate) fn dsh_theme(dark: bool, accent: DshAccent) -> Theme {
     t
 }
 
+/// Unified desktop typography scale (mirrors iOS/Android Mist Glass hierarchy).
+#[allow(dead_code)]
+pub(crate) mod typo {
+    pub const TITLE: f32 = 18.0;
+    pub const HEADING: f32 = 15.0;
+    pub const BODY: f32 = 14.0;
+    pub const BODY_LH: f32 = 21.0;
+    pub const UI: f32 = 13.0;
+    pub const META: f32 = 12.0;
+    pub const META_LH: f32 = 17.5;
+    pub const CAPTION: f32 = 11.0;
+    pub const BADGE: f32 = 10.5;
+}
+
 /// Circular selection indicator matching iOS `BlinkCheckCircle` and Android `SelectionCheckIndicator`.
 pub(crate) fn check_circle(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) {
     let dark = pal.is_dark();
@@ -349,8 +363,8 @@ pub(crate) fn tonal_pill_button(
                 crate::icons::draw(ui, ic, 14.0, fg);
             }
             ui.text(label)
-                .text_size(12.5)
-                .font_semibold()
+                .text_size(typo::META)
+                .font_medium()
                 .text_color(fg);
         });
     if resp.hovered() {
@@ -398,8 +412,8 @@ pub(crate) fn primary_pill_button(
                 crate::icons::draw(ui, ic, 14.0, fg);
             }
             ui.text(label)
-                .text_size(12.5)
-                .font_semibold()
+                .text_size(typo::META)
+                .font_medium()
                 .text_color(fg);
         });
     if enabled && resp.hovered() {
@@ -436,8 +450,8 @@ pub(crate) fn destructive_pill_button(
                 crate::icons::draw(ui, ic, 14.0, fg);
             }
             ui.text(label)
-                .text_size(12.5)
-                .font_semibold()
+                .text_size(typo::META)
+                .font_medium()
                 .text_color(fg);
         });
     if resp.hovered() {
@@ -492,8 +506,8 @@ pub(crate) fn segmented_option(
         })
         .children_with_response(|ui| {
             ui.text(label)
-                .text_size(12.0)
-                .font_semibold()
+                .text_size(typo::META)
+                .font_medium()
                 .text_color(fg);
         });
     if resp.hovered() {
@@ -512,8 +526,8 @@ pub(crate) fn status_badge(ui: &mut Ui<'_>, label: &str, fg: Color, bg: Color) {
         .items_center()
         .children(|ui| {
             ui.text(label)
-                .text_size(10.5)
-                .font_semibold()
+                .text_size(typo::BADGE)
+                .font_medium()
                 .text_color(fg);
         });
 }

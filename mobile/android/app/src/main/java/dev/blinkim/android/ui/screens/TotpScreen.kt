@@ -927,7 +927,7 @@ private fun TotpSyncDevicesDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionClose, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionClose, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onSyncNow,
@@ -949,7 +949,7 @@ private fun TotpSyncDevicesDialog(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(strings.totpSyncNow, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(strings.totpSyncNow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -1070,7 +1070,7 @@ private fun TotpEntryActionsDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         },
     ) {
@@ -1189,7 +1189,7 @@ private fun TotpFormDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = {
@@ -1211,7 +1211,7 @@ private fun TotpFormDialog(
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.totpSave, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(strings.totpSave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -1367,7 +1367,7 @@ private fun TotpPreviewDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             if (!hasDuplicate) {
                 Button(
@@ -1384,7 +1384,7 @@ private fun TotpPreviewDialog(
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
-                    Text(strings.totpSave, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(strings.totpSave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         },
@@ -1552,7 +1552,7 @@ private fun TotpDeleteDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionCancel, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionCancel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onConfirm,
@@ -1565,7 +1565,7 @@ private fun TotpDeleteDialog(
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionDelete, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(strings.actionDelete, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -1631,7 +1631,7 @@ private fun TotpBackupDialog(
                 border = BorderStroke(0.5.dp, palette.outlineVariant),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text(strings.actionClose, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(strings.actionClose, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         },
     ) {

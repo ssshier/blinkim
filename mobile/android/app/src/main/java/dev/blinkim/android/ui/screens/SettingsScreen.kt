@@ -358,7 +358,7 @@ fun SettingsScreen(
                                         ) {
                                             Text(
                                                 text = loc.shortCode,
-                                                fontSize = 10.sp,
+                                                fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (selected) palette.onPrimary else palette.onSurfaceVariant,
                                             )

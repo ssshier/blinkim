@@ -106,7 +106,7 @@ public struct RootTabView: View {
                         .frame(width: 24, height: 22)
                     if badge > 0 {
                         Text(badge > 99 ? "99+" : "\(badge)")
-                            .font(.system(size: 9.5, weight: .bold))
+                            .font(.system(size: BlinkType.badge, weight: .bold))
                             .foregroundStyle(pal.onPrimary)
                             .padding(.horizontal, 4.5)
                             .padding(.vertical, 1)
@@ -115,7 +115,7 @@ public struct RootTabView: View {
                     }
                 }
                 Text(title)
-                    .font(.system(size: 10.5, weight: active ? .semibold : .medium))
+                    .font(.system(size: BlinkType.badge, weight: active ? .semibold : .medium))
                     .lineLimit(1)
             }
             .foregroundStyle(active ? pal.primary : pal.onSurfaceVariant)

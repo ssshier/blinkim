@@ -364,7 +364,7 @@ fun ChatDetailScreen(
                     Text(
                         text = subtitleMeta,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
+                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                         color = palette.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -514,7 +514,7 @@ fun ChatDetailScreen(
                         Text(
                             text = counterText,
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                             color = palette.onSurfaceVariant,
                         )
                     }
@@ -1043,7 +1043,7 @@ fun ChatDetailScreen(
                         Text(
                             text = formatHlcTime(msg.hlcTs),
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                             color = palette.onSurfaceVariant,
                         )
                     }
@@ -1186,7 +1186,7 @@ fun ChatDetailScreen(
                 ) {
                     Text(
                         text = strings.selectCopyTitle,
-                        fontSize = 17.5.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.onSurface,
                     )

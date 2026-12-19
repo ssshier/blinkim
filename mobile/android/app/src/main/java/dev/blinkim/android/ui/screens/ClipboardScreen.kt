@@ -291,7 +291,7 @@ private fun ClipboardSnapshotCard(
                     Text(
                         text = timeLabel,
                         fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
+                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                         color = palette.onSurfaceVariant,
                     )
                 }
@@ -325,6 +325,7 @@ private fun ClipboardSnapshotCard(
             Text(
                 text = item.previewText,
                 fontSize = 12.5.sp,
+                lineHeight = 18.sp,
                 fontFamily = FontFamily.Monospace,
                 color = palette.onSurface,
                 maxLines = 4,

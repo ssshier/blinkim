@@ -208,7 +208,7 @@ public struct ChatListView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(conv.title)
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(.system(size: BlinkType.body, weight: conv.unreadCount > 0 ? .semibold : .medium))
                         .foregroundStyle(pal.onSurface)
                         .lineLimit(1)
                     if isSelf {
@@ -225,18 +225,18 @@ public struct ChatListView: View {
                 }
                 HStack(spacing: 6) {
                     Text(conv.lastPreview ?? "E2EE")
-                        .font(.system(size: 12.5))
+                        .font(.system(size: BlinkType.meta))
                         .foregroundStyle(pal.onSurfaceVariant)
                         .lineLimit(1)
                     Spacer()
                     if conv.pinned {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 10))
+                            .font(.system(size: BlinkType.badge))
                             .foregroundStyle(pal.onSurfaceVariant.opacity(0.7))
                     }
                     if conv.unreadCount > 0 {
                         Text("\(conv.unreadCount)")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(.system(size: BlinkType.badge, weight: .bold))
                             .foregroundStyle(pal.onPrimary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
