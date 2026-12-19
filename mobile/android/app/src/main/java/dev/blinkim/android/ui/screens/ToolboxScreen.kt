@@ -109,7 +109,7 @@ object ToolboxRegistry {
             id = ToolboxTool.CLIPBOARD,
             category = ToolboxCategory.SECURITY_SYNC,
             icon = BlinkIcons.Clipboard,
-            accentColor = { it.purple },
+            accentColor = { it.primary },
             requiresSecureFlag = false,
             title = { it.toolboxToolClipboard },
             description = { it.toolboxClipboardDesc },

@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.formatStorageBytes
+import dev.blinkim.android.ui.components.BlinkSegmentedControl
+import dev.blinkim.android.ui.components.BlinkSegmentedOption
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.StatusBadgePill
@@ -151,12 +154,23 @@ fun SettingsScreen(
                         onValueChange = { draft = it },
                         label = { Text(strings.deviceNameLabel) },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         isError = state.isReady && !valid,
                         enabled = state.isReady,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = palette.surfaceLow,
+                            unfocusedContainerColor = palette.surfaceLow,
+                            disabledContainerColor = palette.surfaceLow.copy(alpha = 0.6f),
+                            focusedBorderColor = palette.tintBorder,
+                            unfocusedBorderColor = palette.outlineVariant,
+                            focusedLabelColor = palette.primary,
+                            unfocusedLabelColor = palette.onSurfaceVariant,
+                            cursorColor = palette.primary,
+                        ),
                     )
                     if (state.isReady && !valid) {
-                        Text(strings.invalidName, color = MaterialTheme.colorScheme.error)
+                        Text(strings.invalidName, color = palette.error, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -174,12 +188,13 @@ fun SettingsScreen(
                             onClick = { onSetDeviceName(name) },
                         ) { Text(strings.saveName) }
                     }
-                    Button(
+                    OutlinedButton(
                         onClick = onCopyFingerprint,
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.primaryContainer,
-                            contentColor = palette.onPrimaryContainer,
+                        border = BorderStroke(0.75.dp, palette.outlineVariant),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.controlTrack,
+                            contentColor = palette.primary,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -214,38 +229,16 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(12.dp))
 
-                    // 3-Segment Theme Mode Selector (Light / Dark / System)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(CircleShape)
-                            .background(palette.surfaceContainer)
-                            .border(0.5.dp, palette.outlineVariant, CircleShape)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        ThemeModeSegment(
-                            label = strings.modeLight,
-                            icon = BlinkIcons.Sun,
-                            selected = state.themeMode == ThemeMode.LIGHT,
-                            onClick = { onSelectThemeMode(ThemeMode.LIGHT) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        ThemeModeSegment(
-                            label = strings.modeDark,
-                            icon = BlinkIcons.Moon,
-                            selected = state.themeMode == ThemeMode.DARK,
-                            onClick = { onSelectThemeMode(ThemeMode.DARK) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        ThemeModeSegment(
-                            label = strings.modeSystem,
-                            icon = BlinkIcons.SunMoon,
-                            selected = state.themeMode == ThemeMode.SYSTEM,
-                            onClick = { onSelectThemeMode(ThemeMode.SYSTEM) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    // 3-Segment Theme Mode Selector (unified floating pill style)
+                    BlinkSegmentedControl(
+                        options = listOf(
+                            BlinkSegmentedOption(ThemeMode.LIGHT, strings.modeLight, BlinkIcons.Sun),
+                            BlinkSegmentedOption(ThemeMode.DARK, strings.modeDark, BlinkIcons.Moon),
+                            BlinkSegmentedOption(ThemeMode.SYSTEM, strings.modeSystem, BlinkIcons.SunMoon),
+                        ),
+                        selected = state.themeMode,
+                        onSelect = onSelectThemeMode,
+                    )
 
                     Spacer(Modifier.height(14.dp))
 
@@ -265,12 +258,12 @@ fun SettingsScreen(
                                             .weight(1f)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(
-                                                if (selected) palette.primaryContainer.copy(alpha = 0.85f)
-                                                else palette.surfaceContainer.copy(alpha = 0.72f)
+                                                if (selected) palette.tintSoft
+                                                else palette.surfaceLow,
                                             )
                                             .border(
-                                                width = if (selected) 1.5.dp else 0.5.dp,
-                                                color = if (selected) palette.primary else palette.outlineVariant,
+                                                width = if (selected) 1.dp else 0.5.dp,
+                                                color = if (selected) palette.tintBorder else palette.outlineVariant,
                                                 shape = RoundedCornerShape(12.dp),
                                             )
                                             .clickable { onSelectAccent(acc) }
@@ -298,7 +291,7 @@ fun SettingsScreen(
                                             text = strings.accentName(acc).substringBefore(" "),
                                             fontSize = 11.5.sp,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (selected) palette.onPrimaryContainer else palette.onSurface,
+                                            color = if (selected) palette.primary else palette.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -343,12 +336,12 @@ fun SettingsScreen(
                                             .weight(1f)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(
-                                                if (selected) palette.primaryContainer.copy(alpha = 0.9f)
-                                                else palette.surfaceContainer.copy(alpha = 0.72f)
+                                                if (selected) palette.tintSoft
+                                                else palette.surfaceLow,
                                             )
                                             .border(
-                                                width = if (selected) 1.5.dp else 0.5.dp,
-                                                color = if (selected) palette.primary else palette.outlineVariant,
+                                                width = if (selected) 1.dp else 0.5.dp,
+                                                color = if (selected) palette.tintBorder else palette.outlineVariant,
                                                 shape = RoundedCornerShape(12.dp),
                                             )
                                             .clickable { onSelectLocale(loc) }
@@ -360,7 +353,7 @@ fun SettingsScreen(
                                             text = loc.nativeName,
                                             fontSize = 13.sp,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (selected) palette.onPrimaryContainer else palette.onSurface,
+                                            color = if (selected) palette.primary else palette.onSurface,
                                         )
                                         Box(
                                             modifier = Modifier
@@ -547,7 +540,7 @@ fun SettingsScreen(
                         )
                         StatusBadgePill(
                             text = strings.stateEncryptedOk,
-                            containerColor = palette.success.copy(alpha = 0.15f),
+                            containerColor = palette.badgeBg(palette.success),
                             contentColor = palette.success,
                             icon = BlinkIcons.Lock,
                         )
@@ -591,9 +584,9 @@ fun SettingsScreen(
                             onClick = onCleanCache,
                             enabled = !state.isCleaningCache,
                             shape = CircleShape,
-                            border = BorderStroke(1.dp, palette.outlineVariant),
+                            border = BorderStroke(0.5.dp, palette.outlineVariant),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = palette.surfaceLow,
+                                containerColor = palette.controlTrack,
                                 contentColor = palette.onSurface,
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -617,41 +610,5 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ThemeModeSegment(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalBlinkPalette.current
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(if (selected) palette.primary else palette.surfaceContainer)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) palette.onPrimary else palette.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-        )
-        Spacer(Modifier.size(4.dp))
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) palette.onPrimary else palette.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

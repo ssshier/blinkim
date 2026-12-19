@@ -1501,7 +1501,7 @@ private fun TotpDeleteDialog(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
+                    contentColor = palette.onError,
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
             ) {

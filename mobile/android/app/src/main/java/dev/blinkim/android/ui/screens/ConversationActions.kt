@@ -315,8 +315,8 @@ internal fun SwipeConversationRow(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                     ) {
-                        Icon(BlinkIcons.Trash2, null, tint = MaterialTheme.colorScheme.onError)
-                        Text(strings.actionDelete, color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelMedium)
+                        Icon(BlinkIcons.Trash2, null, tint = palette.onError)
+                        Text(strings.actionDelete, color = palette.onError, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -355,7 +355,7 @@ internal fun DeleteConversationDialog(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
+                    contentColor = palette.onError,
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
             ) {
@@ -372,8 +372,8 @@ internal fun DeleteConversationDialog(
                     icon = icon,
                     size = 34.dp,
                     iconSize = 17.dp,
-                    containerColor = if (conversation.convType == ConversationType.GROUP) palette.purple.copy(alpha = 0.16f) else palette.primaryContainer,
-                    contentColor = if (conversation.convType == ConversationType.GROUP) palette.purple else palette.onPrimaryContainer,
+                    containerColor = if (conversation.convType == ConversationType.GROUP) palette.controlTrack else palette.tintSoft,
+                    contentColor = if (conversation.convType == ConversationType.GROUP) palette.onSurfaceVariant else palette.primary,
                 )
                 Text(
                     text = conversation.title,
@@ -481,8 +481,8 @@ internal fun ConversationPickerDialog(
                             icon = icon,
                             size = 34.dp,
                             iconSize = 17.dp,
-                            containerColor = if (isGroup) palette.purple.copy(alpha = 0.16f) else palette.primaryContainer,
-                            contentColor = if (isGroup) palette.purple else palette.onPrimaryContainer,
+                            containerColor = if (isGroup) palette.controlTrack else palette.tintSoft,
+                            contentColor = if (isGroup) palette.onSurfaceVariant else palette.primary,
                         )
                         Text(
                             text = conv.title,
@@ -556,7 +556,7 @@ internal fun GroupMembersDialog(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
+                        contentColor = palette.onError,
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 ) {

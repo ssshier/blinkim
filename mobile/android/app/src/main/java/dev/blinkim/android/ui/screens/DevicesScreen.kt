@@ -150,8 +150,11 @@ fun DevicesScreen(
                     OutlinedButton(
                         onClick = { onOpenPairingQr(state.pairingQrAllowSelf) },
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, palette.outlineVariant),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
+                        border = BorderStroke(0.5.dp, palette.outlineVariant),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.controlTrack,
+                            contentColor = palette.primary,
+                        ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                         modifier = Modifier.weight(1f),
                     ) {
@@ -303,7 +306,7 @@ fun DevicesScreen(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
+                        contentColor = palette.onError,
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 ) { Text(strings.actionRemoveDevice) }
@@ -586,13 +589,14 @@ private fun OutgoingPairingGlassCard(
         OutlinedButton(
             onClick = onJoinSelf,
             modifier = Modifier.fillMaxWidth(),
-            border = BorderStroke(1.dp, palette.purple.copy(alpha = 0.28f)),
+            shape = CircleShape,
+            border = BorderStroke(0.5.dp, palette.outlineVariant),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = palette.purple.copy(alpha = 0.06f),
-                contentColor = palette.purple,
+                containerColor = palette.controlTrack,
+                contentColor = palette.primary,
             ),
         ) {
-            Text(strings.actionJoinSelf, color = palette.purple)
+            Text(strings.actionJoinSelf, color = palette.primary, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -671,19 +675,16 @@ private fun IncomingPairingGlassCard(
                 onClick = { onConfirm(pinInput, true) },
                 enabled = pinInput.length == 6,
                 shape = CircleShape,
-                border = BorderStroke(
-                    1.dp,
-                    if (pinInput.length == 6) palette.purple.copy(alpha = 0.28f) else palette.outlineVariant,
-                ),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.purple.copy(alpha = 0.06f),
-                    contentColor = palette.purple,
+                    containerColor = palette.controlTrack,
+                    contentColor = palette.primary,
                     disabledContainerColor = palette.surfaceLow,
                     disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.45f),
                 ),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(strings.actionJoinSelf, maxLines = 1, fontSize = 12.5.sp, color = palette.purple)
+                Text(strings.actionJoinSelf, maxLines = 1, fontSize = 12.5.sp)
             }
         }
     }
@@ -709,8 +710,8 @@ private fun OutgoingSelfUpgradeGlassCard(
         ) {
             StatusBadgePill(
                 text = strings.selfUpgradeBadgeWait,
-                containerColor = palette.purple.copy(alpha = 0.16f),
-                contentColor = palette.purple,
+                containerColor = palette.tintSoft,
+                contentColor = palette.primary,
                 icon = BlinkIcons.ShieldCheck,
             )
             GlassCircleIconButton(
@@ -764,8 +765,8 @@ private fun IncomingSelfUpgradeGlassCard(
         ) {
             StatusBadgePill(
                 text = strings.selfUpgradeBadgeReq,
-                containerColor = palette.purple.copy(alpha = 0.16f),
-                contentColor = palette.purple,
+                containerColor = palette.tintSoft,
+                contentColor = palette.primary,
                 icon = BlinkIcons.ShieldCheck,
             )
             GlassCircleIconButton(
@@ -815,7 +816,7 @@ private fun IncomingSelfUpgradeGlassCard(
                 onClick = onAccept,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.purple,
+                    containerColor = palette.primary,
                     contentColor = palette.onPrimary,
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
@@ -847,9 +848,9 @@ private fun DeviceGlassCard(
     val strings = LocalBlinkStrings.current
 
     val (trustLabel, trustBg, trustFg) = when (device.trustLevel.toInt()) {
-        2 -> Triple(strings.trustSelf, palette.purple.copy(alpha = 0.16f), palette.purple)
-        1 -> Triple(strings.trustVerified, palette.success.copy(alpha = 0.15f), palette.success)
-        else -> Triple(strings.trustUnverified, palette.warning.copy(alpha = 0.15f), palette.warning)
+        2 -> Triple(strings.trustSelf, palette.tintSoft, palette.primary)
+        1 -> Triple(strings.trustVerified, palette.badgeBg(palette.success), palette.success)
+        else -> Triple(strings.trustUnverified, palette.badgeBg(palette.warning), palette.warning)
     }
 
     val osIcon = remember(device.osName) { deviceOsIcon(device.osName) }
@@ -942,9 +943,9 @@ private fun DeviceGlassCard(
             OutlinedButton(
                 onClick = onOpenDirectChat,
                 shape = CircleShape,
-                border = BorderStroke(1.dp, palette.outlineVariant),
+                border = BorderStroke(0.5.dp, palette.outlineVariant),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.surfaceLow,
+                    containerColor = palette.controlTrack,
                     contentColor = palette.primary,
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -962,9 +963,9 @@ private fun DeviceGlassCard(
                 0 -> OutlinedButton(
                     onClick = onStartPairing,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.24f)),
+                    border = BorderStroke(0.5.dp, palette.outlineVariant),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = palette.primary.copy(alpha = 0.06f),
+                        containerColor = palette.controlTrack,
                         contentColor = palette.primary,
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -980,17 +981,16 @@ private fun DeviceGlassCard(
                 }
                 1 -> {
                     val canUpgrade = device.online && !isUpgradeOutgoing && !isUpgradeIncoming
-                    val accent = if (canUpgrade) palette.purple else palette.onSurfaceVariant.copy(alpha = 0.5f)
+                    val accent = if (canUpgrade) palette.primary else palette.onSurfaceVariant.copy(alpha = 0.5f)
                     OutlinedButton(
                         onClick = onRequestSelfUpgrade,
                         enabled = canUpgrade,
                         shape = CircleShape,
-                        border = BorderStroke(
-                            1.dp,
-                            if (canUpgrade) palette.purple.copy(alpha = 0.28f) else palette.outlineVariant,
-                        ),
+                        border = BorderStroke(0.5.dp, palette.outlineVariant),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = palette.purple,
+                            containerColor = palette.controlTrack,
+                            contentColor = palette.primary,
+                            disabledContainerColor = palette.surfaceLow,
                             disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),

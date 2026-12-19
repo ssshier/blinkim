@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.sortQuickDropOnlinePeers
 import dev.blinkim.android.summarizeQuickDropFiles
+import dev.blinkim.android.ui.components.BlinkSegmentedControl
+import dev.blinkim.android.ui.components.BlinkSegmentedOption
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassCircleIconButton
 import dev.blinkim.android.ui.components.StatusBadgePill
@@ -280,6 +282,21 @@ fun QuickDropScreen(
                                     textAlign = TextAlign.Center,
                                 )
                             }
+                        } else if (onlinePeers.size <= 2) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                onlinePeers.forEach { dev ->
+                                    val active = selectedPeer?.deviceId?.contentEquals(dev.deviceId) == true
+                                    QuickDropPeerTile(
+                                        device = dev,
+                                        selected = active,
+                                        onClick = { onSelectTarget(dev.deviceId) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         } else {
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -293,6 +310,7 @@ fun QuickDropScreen(
                                         device = dev,
                                         selected = active,
                                         onClick = { onSelectTarget(dev.deviceId) },
+                                        modifier = Modifier.widthIn(min = 152.dp, max = 216.dp),
                                     )
                                 }
                             }
@@ -381,55 +399,15 @@ fun QuickDropScreen(
                         color = pal.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (pal.isDark) pal.surfaceContainer.copy(alpha = 0.72f)
-                                else Color(0xFF1E232E).copy(alpha = 0.055f),
-                            )
-                            .border(0.5.dp, pal.outlineVariant, RoundedCornerShape(14.dp))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        val options = listOf(
-                            0u.toUByte() to strings.qdPolicyAutoSelf,
-                            1u.toUByte() to strings.qdPolicyAutoAll,
-                            2u.toUByte() to strings.qdPolicyAlwaysAsk,
-                        )
-                        options.forEach { (code, label) ->
-                            val active = state.quickDropPolicy == code
-                            val activeBg = if (pal.isDark) pal.surfaceHigh else Color.White
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .then(
-                                        if (active) {
-                                            Modifier
-                                                .background(activeBg)
-                                                .border(0.5.dp, pal.outlineVariant, RoundedCornerShape(11.dp))
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .clickable { onSetPolicy(code) }
-                                    .padding(horizontal = 6.dp, vertical = 9.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = if (active) pal.primary else pal.onSurfaceVariant,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
+                    BlinkSegmentedControl(
+                        options = listOf(
+                            BlinkSegmentedOption(0u.toUByte(), strings.qdPolicyAutoSelf),
+                            BlinkSegmentedOption(1u.toUByte(), strings.qdPolicyAutoAll),
+                            BlinkSegmentedOption(2u.toUByte(), strings.qdPolicyAlwaysAsk),
+                        ),
+                        selected = state.quickDropPolicy,
+                        onSelect = onSetPolicy,
+                    )
                 }
             }
 
@@ -506,11 +484,7 @@ private fun QuickDropSecondaryActionPill(
     onClick: () -> Unit,
 ) {
     val pal = LocalBlinkPalette.current
-    val bg = if (enabled) {
-        pal.surfaceContainer.copy(alpha = if (pal.isDark) 0.85f else 0.92f)
-    } else {
-        pal.surfaceLow.copy(alpha = 0.65f)
-    }
+    val bg = if (enabled) pal.controlTrack else pal.surfaceLow.copy(alpha = 0.65f)
     val fg = if (enabled) pal.onSurface else pal.onSurfaceVariant.copy(alpha = 0.45f)
     val iconTint = if (enabled) pal.primary else pal.onSurfaceVariant.copy(alpha = 0.4f)
 
@@ -548,6 +522,7 @@ private fun QuickDropPeerTile(
     device: FfiDeviceInfo,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val pal = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -560,21 +535,20 @@ private fun QuickDropPeerTile(
         "android", "ios" -> BlinkIcons.Smartphone
         else -> BlinkIcons.Laptop
     }
-    val bg = if (selected) pal.primary.copy(alpha = if (pal.isDark) 0.22f else 0.09f) else pal.surfaceLow
-    val borderColor = if (selected) pal.primary.copy(alpha = if (pal.isDark) 0.55f else 0.42f) else pal.outlineVariant
-    val iconBg = if (selected) pal.primary.copy(alpha = if (pal.isDark) 0.30f else 0.14f) else pal.surfaceContainer
+    val bg = if (selected) pal.tintSoft else pal.surfaceLow
+    val borderColor = if (selected) pal.tintBorder else pal.outlineVariant
+    val iconBg = if (selected) pal.badgeBg(pal.primary) else pal.controlTrack
     val iconTint = if (selected) pal.primary else pal.onSurfaceVariant
 
     Row(
-        modifier = Modifier
-            .widthIn(min = 148.dp, max = 216.dp)
+        modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(bg)
             .border(1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 11.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
@@ -790,7 +764,7 @@ private fun QuickDropSessionCard(
                 }
                 StatusBadgePill(
                     text = statusLabel,
-                    containerColor = statusColor.copy(alpha = 0.12f),
+                    containerColor = pal.badgeBg(statusColor),
                     contentColor = statusColor,
                 )
             }

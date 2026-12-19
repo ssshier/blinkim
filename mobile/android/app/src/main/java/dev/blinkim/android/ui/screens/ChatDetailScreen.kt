@@ -308,7 +308,7 @@ fun ChatDetailScreen(
                             .fillMaxSize()
                             .clip(CircleShape)
                             .background(
-                                if (isGroup) palette.purple.copy(alpha = 0.18f) else palette.primaryContainer
+                                if (isGroup) palette.controlTrack else palette.tintSoft,
                             )
                             .border(0.5.dp, palette.glassBorder, CircleShape),
                         contentAlignment = Alignment.Center,
@@ -323,12 +323,12 @@ fun ChatDetailScreen(
                             isGroup -> Icon(
                                 imageVector = BlinkIcons.Users,
                                 contentDescription = null,
-                                tint = palette.purple,
+                                tint = palette.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
                             )
                             else -> Text(
                                 text = (conv?.title ?: "B").take(1).uppercase(),
-                                color = palette.onPrimaryContainer,
+                                color = palette.primary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                             )

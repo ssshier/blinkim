@@ -80,7 +80,21 @@ data class DshPalette(
     val warning: Color,
     val purple: Color,
     val error: Color,
+    val onError: Color = if (isDark) Color(0xFF3E1211) else Color(0xFFFFFFFF),
 ) {
+    /** Unified soft tint fill for selected cards, icon badges, and subtle highlights. */
+    val tintSoft: Color get() = primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+
+    /** Unified soft hairline border for selected cards and focused controls. */
+    val tintBorder: Color get() = primary.copy(alpha = if (isDark) 0.44f else 0.34f)
+
+    /** Unified neutral track fill for segmented controls, tonal pills, and secondary buttons. */
+    val controlTrack: Color
+        get() = if (isDark) surfaceContainer.copy(alpha = 0.72f)
+        else Color(0xFF1E232E).copy(alpha = 0.055f)
+
+    /** Unified soft background tint for semantic status badges and icon circles. */
+    fun badgeBg(color: Color): Color = color.copy(alpha = if (isDark) 0.18f else 0.11f)
     private val cachedBackdropBrush: Brush = Brush.linearGradient(
         colors = if (isDark) listOf(bgTop, bgBottom) else listOf(
             lerp(bgTop, Color(0xFFDFE6F0), 0.14f),
@@ -351,6 +365,7 @@ fun BlinkTheme(
                 outline = Color(0xFFFFFFFF).copy(alpha = 0.12f),
                 outlineVariant = palette.outlineVariant,
                 error = palette.error,
+                onError = palette.onError,
             )
         } else {
             lightColorScheme(
@@ -367,6 +382,7 @@ fun BlinkTheme(
                 outline = Color(0xFF1E232E).copy(alpha = 0.10f),
                 outlineVariant = palette.outlineVariant,
                 error = palette.error,
+                onError = palette.onError,
             )
         }
     }

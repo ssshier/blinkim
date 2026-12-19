@@ -635,6 +635,80 @@ fun StatusBadgePill(
 internal fun DshPalette.subtleBorder(): Color = if (isDark) glassBorder else outlineVariant
 
 /**
+ * Unified floating elevated segmented control used across Settings, Quick Drop, etc.
+ */
+data class BlinkSegmentedOption<T>(
+    val value: T,
+    val label: String,
+    val icon: ImageVector? = null,
+)
+
+@Composable
+fun <T> BlinkSegmentedControl(
+    options: List<BlinkSegmentedOption<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 14.dp,
+) {
+    val palette = LocalBlinkPalette.current
+    val trackShape = RoundedCornerShape(cornerRadius)
+    val itemShape = RoundedCornerShape((cornerRadius - 3.dp).coerceAtLeast(8.dp))
+    val activeBg = if (palette.isDark) palette.surfaceHigh else Color.White
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(trackShape)
+            .background(palette.controlTrack)
+            .border(0.5.dp, palette.outlineVariant, trackShape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        options.forEach { opt ->
+            val active = opt.value == selected
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(itemShape)
+                    .then(
+                        if (active) {
+                            Modifier
+                                .background(activeBg)
+                                .border(0.5.dp, palette.outlineVariant, itemShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(opt.value) }
+                    .padding(horizontal = 6.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                if (opt.icon != null) {
+                    Icon(
+                        imageVector = opt.icon,
+                        contentDescription = null,
+                        tint = if (active) palette.primary else palette.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = opt.label,
+                    color = if (active) palette.primary else palette.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
  * Maps a peer OS string to a matching BlinkIM vector glyph.
  */
 fun deviceOsIcon(osName: String): ImageVector {

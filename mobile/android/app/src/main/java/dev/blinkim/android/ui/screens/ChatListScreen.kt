@@ -360,9 +360,9 @@ private fun ConversationRow(
                     .clip(CircleShape)
                     .background(
                         when {
-                            isSelfCluster -> palette.primaryContainer
-                            isGroup -> palette.purple.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
-                            else -> palette.primaryContainer.copy(alpha = 0.85f)
+                            isSelfCluster -> palette.tintSoft
+                            isGroup -> palette.controlTrack
+                            else -> palette.tintSoft
                         }
                     ),
                 contentAlignment = Alignment.Center,
@@ -377,12 +377,12 @@ private fun ConversationRow(
                     isGroup -> Icon(
                         imageVector = BlinkIcons.Users,
                         contentDescription = null,
-                        tint = palette.purple,
+                        tint = palette.onSurfaceVariant,
                         modifier = Modifier.size(21.dp),
                     )
                     else -> Text(
                         text = conv.title.take(1).uppercase().ifBlank { "B" },
-                        color = palette.onPrimaryContainer,
+                        color = palette.primary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp,
                     )
