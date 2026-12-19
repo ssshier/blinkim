@@ -2,49 +2,58 @@
 
 Apache-2.0 开源的局域网优先（LAN-first）、本地优先（Local-first）、端到端加密（E2EE）跨平台即时通讯应用与多语言 SDK。
 
+> 详细的数据架构、加密与同步协议、分片传输引擎以及基准测试说明，请参阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
 ## 核心特性（v0.2）
 
-### 1. 原生桌面工作台（`cpui 0.3` + `cpui-icons`）
-- **四视图悬浮毛玻璃工作台**：消息会话（4 区布局）、局域网设备与配对、跨端剪贴板中心、系统设置。
-- **会话与群组管理**：支持点对点加密会话、Self 设备簇通道、加密群组创建/删除与邀请设备加入，支持会话删除、引用回复、表情回应与消息撤回。
-- **图片与文件直览**：支持拖拽或粘贴文件/截图发送；会话气泡与剪贴板中心内直接展示图片文件与剪贴板图片的内联缩略图，点击可打开大图预览弹窗并一键写入本机剪贴板或定位文件。
-- **主题与多语言**：内置 6 套低饱和主题色（雾蓝 / 黛青 / 暮紫 / 松石 / 琥珀 / 石墨）与日夜双模式，支持简体中文、English、日本語、한국어 实时切换，以及 `Cmd/Ctrl+K` 全局命令面板。
+### 1. 原生桌面端与移动端工作台
+- **桌面工作台（`cpui 0.3` + Lucide 图标集）**：悬浮毛玻璃界面，提供消息会话、局域网设备与配对、跨端剪贴板、2FA 验证器、系统设置五大视图，支持 `Cmd/Ctrl+K` 全局命令面板、6 套低饱和主题色与日夜双模式、4 种语言（简体中文 / English / 日本語 / 한국어）实时切换，以及 macOS / Windows 系统通知点击直达对应会话。
+- **Android 原生客户端（Jetpack Compose + Material 3）**：集成 `AndroidKeyStore`、`WifiManager.MulticastLock` 与前台保活服务（`BlinkKeepAliveService`）；底部四标签（消息 / 设备 / 工具箱 / 设置），其中「工具箱」采用可扩展的 2 列功能卡片入口，点击进入独立全屏功能页（2FA 验证器、跨端剪贴板）。
+- **日常通讯体验**：支持点对点加密会话、Self 设备簇通道、加密群组（创建、邀请、移除成员、退群与 Epoch 密钥轮换）；支持消息置顶、引用回复、表情回应、撤回、转发、会话内搜索、输入状态提示、未发草稿持久化、分页历史加载，以及图片内联缩略图与全屏大图预览。
 
-### 2. 局域网传输与端到端安全
-- **零中心服务器**：基于 mDNS 主动广播与 UDP 兜底发现局域网节点，支持手动 `IP:Port` 直连，采用 QUIC 单连接多流复用传输控制帧、消息帧与分片文件流。
-- **Device-as-Identity 与双向 SPAKE2 配对**：以 Ed25519 / X25519 公钥标识设备身份，通过 6 位一次性 SPAKE2 口令双向交换并核验 `PairingStart` / `PairingProof` / `PairingFinish` 后建立信任或加入 Self 设备簇。
-- **定向投递与离线补发**：消息、群密钥分发（`GroupKeyDist`）、撤回与回应仅向会话成员加密投递并附带 Ed25519 签名；结合 HLC 因果时钟与逐设备待投递队列，节点重连后自动补发并去重。
-- **分片传输与秒传去重**：文件与大体积剪贴板内容通过 512 KiB `ChaCha20-Poly1305` 加密分片传输，落盘后校验全量 BLAKE3 哈希并缓存至 `blobs/` 实现局域网去重。
+### 2. 局域网传输、信任体系与端到端安全
+- **零中心服务器与 QUIC 拆分通道**：基于 mDNS（`_blinkim._udp.local.`）与 UDP 兜底发现局域网节点，支持手动 `IP:Port` 跨网段直连；QUIC 传输层将控制/消息通道与大文件 Blob 通道隔离，避免大文件传输阻塞消息与控制帧。
+- **Device-as-Identity 与双向 SPAKE2 配对**：以 `BLAKE3(Ed25519_pub)` 标识设备身份，通过 6 位一次性 SPAKE2 口令双向校验 `PairingStart` / `PairingProof` / `PairingFinish` 建立 `Verified` 或 `SelfCluster` 信任关系。
+- **SelfCluster 互认与无 PIN 升级**：已配对（`Verified`）设备支持基于固定 Ed25519 签名的无 PIN 升级为 `SelfCluster`；设备簇内支持基于 HLC 版本的成员名册（`SelfClusterRoster`）自动互认、跨设备撤销广播（防旧成员复活）与重启自恢复。
+- **定向投递、群密钥自愈与离线补发**：消息、群密钥分发（`GroupKeyDist`）、撤回与回应仅向会话成员定向加密投递并附带 Ed25519 签名；结合 64 位 HLC 因果时钟、逐设备待投递队列与群 Epoch 历史密钥窗口（最多保留 16 个 Epoch），节点重连后自动补发并去重。
 
-### 3. 跨端剪贴板同步
-- **文本与图片双支持**：支持系统剪贴板文本与 PNG 截图捕获、缓存、跨端分片拉取与回写；超过 10 MiB 的内容自动降级为按需文件卡片。
-- **防回环保护**：内置 16 条 BLAKE3 摘要环形缓存（`ClipboardAntiLoopGuard`），防止多端同步广播风暴；自动同步默认关闭，开启后仅自动回写 Self 设备簇内的剪贴板快照。
+### 3. 高吞吐分片传输与断点续传
+- **1 MiB 原始分片流与流水线加密**：文件与大体积剪贴板图片按 1 MiB（`DEFAULT_CHUNK_SIZE`）切分，通过 `FileChunkCipher`（XChaCha20-Poly1305）原地加解密并经 `StreamKind::BlobChunkRaw` 零冗余帧传输，支持最多 64 分片批量拉取（`RequestChunks`）与发送端 4 级流水线。
+- **跨重启断点续传与取消下载**：下载过程写入 `.blinkpart` 临时文件并每 500 ms 持久化 `chunk_bitmap` 至 SQLite，重启后自动续传；聊天页支持随时取消正在下载的附件（发送 `BlobFrame::Cancel` 并清理半成品）；完成后校验全量 BLAKE3 哈希再原子落盘，实现局域网去重秒传。
 
-### 4. 本地加密存储与跨平台生态
-- **落盘加密 + 内存全文检索**：SQLite WAL 对消息正文与剪贴板预览使用 `ChaCha20-Poly1305` 加密存储，FTS5（`unicode61`）索引仅驻留内存，明文不落盘。
-- **UniFFI 跨语言绑定与移动端**：`blink-ffi`（UniFFI 0.28）导出完整的会话、消息、群聊、文件、剪贴板、配对与事件流接口；`mobile/android` 提供 Jetpack Compose + Material 3 原生客户端（集成 `AndroidKeyStore`、`WifiManager.MulticastLock` 与内联图片预览），`mobile/ios` 提供 Swift Package 桥接层。
+### 4. 工具箱：2FA 验证器与跨端剪贴板
+- **2FA TOTP 验证器（RFC 6238）**：支持 SHA1 / SHA256 / SHA512、6/8 位动态码、二维码扫描（`otpauth://totp/`）与手动录入、重复条目检测、置顶与备注；密钥在本地加密库中采用 fail-closed 落盘加密，仅在 `SelfCluster` 设备簇内以 LWW CRDT 方式端到端加密同步；Android 端查看验证码时自动启用 `FLAG_SECURE` 防截屏，复制验证码自动屏蔽剪贴板广播。
+- **跨端剪贴板中心**：支持文本与 PNG 图片捕获、缓存、分片拉取与回写，超过 10 MiB 自动降级为按需文件卡片；内置 16 条 BLAKE3 摘要环形防回环缓存（`ClipboardAntiLoopGuard`）与本地最多 500 条历史自动裁剪（`MAX_CLIPBOARD_ITEMS`），自动同步默认关闭且仅回写 `SelfCluster` 内设备。
+
+### 5. 本地加密存储、异步检索与缓存治理
+- **SQLite WAL v2 二进制密文存储**：消息正文、会话最新预览、群密钥、剪贴板预览与 TOTP 条目均使用 `ChaCha20-Poly1305` 二进制密封落盘，明文不触盘；支持从旧版 v1 十六进制格式自动迁移。
+- **内存 FTS5 与异步水合**：全文检索（`unicode61`）仅驻留内存；活跃消息数超过 5,000 条时自动启用后台线程异步构建索引并暂存增量写操作，避免冷启动阻塞。
+- **自动配额 GC 与空间管理**：区分 BlinkIM 托管缓存（`is_managed = 1`）与用户外部文件路径（永不误删）；客户端启动 5 秒后自动执行配额 GC（默认 1 GiB 托管缓存上限、24 小时孤儿回收与 `.blinkpart` / 缩略图清理 + `incremental_vacuum`），桌面端与 Android 端设置页均提供缓存占用统计与一键清理。
 
 ## 工作区结构
 
 ```text
 blinkim/
 ├── crates/
-│   ├── blink-core/       # 协议消息体、设备标识、HLC 时钟与统一错误类型
-│   ├── blink-crypto/     # Ed25519 / X25519、SPAKE2、对称棘轮、分片与群 Epoch 密钥
-│   ├── blink-store/      # SQLite WAL 加密存储与内存 FTS5 全文检索
-│   ├── blink-net/        # QUIC 传输层与 mDNS 局域网发现
+│   ├── blink-core/       # 协议帧（v2）、设备/会话标识、64 位 HLC 时钟、TOTP 与统一错误类型
+│   ├── blink-crypto/     # Ed25519 / X25519、SPAKE2、XChaCha20-Poly1305 原地分片加密、群 Epoch 密钥与 RFC 6238 TOTP
+│   ├── blink-store/      # SQLite WAL v2 二进制加密存储、内存 FTS5（支持异步水合）、Blob 元数据与 GC 查询
+│   ├── blink-net/        # QUIC 拆分通道传输层（Control/Message vs BlobChunkRaw）与 mDNS / UDP 发现
 │   ├── blink-clipboard/  # 跨平台剪贴板读写（文本 / PNG 图片）与防回环缓存
-│   ├── blink-sdk/        # 核心客户端引擎（会话、配对、分片传输、自动同步、离线补发）
-│   ├── blink-ffi/        # UniFFI 0.28 导出层与 uniffi-bindgen 工具
+│   ├── blink-sdk/        # 核心客户端引擎（会话、配对、SelfCluster 互认、TOTP 同步、分片传输与缓存 GC）
+│   ├── blink-ffi/        # UniFFI 0.28 跨语言导出层与 uniffi-bindgen 工具
 │   ├── blink-i18n/       # Fluent 多语言本地化（zh-CN / en-US / ja-JP / ko-KR）
 │   ├── blink-app/        # 原生桌面端 UI（cpui 0.3）
-│   └── blink/            # 桌面端可执行入口
+│   ├── blink/            # 桌面端可执行入口
+│   └── blink-bench/      # 5 层全链路性能基准测试套件（crypto / store / net / sdk+ffi / app）
 ├── mobile/
-│   ├── android/          # Jetpack Compose Android 客户端工程
+│   ├── android/          # Jetpack Compose + Material 3 Android 客户端工程
 │   └── ios/              # Swift Package 与 UniFFI 生成绑定
-├── scripts/              # Windows、macOS 桌面打包与 Android JNI 构建脚本
+├── docs/
+│   └── ARCHITECTURE.md   # 系统架构、协议与数据存储设计文档
+├── scripts/              # macOS / Windows 打包、Android JNI 构建与基准测试脚本
 ├── assets/               # 应用图标资源
-└── xtask/                # 测试、检查、绑定生成与移动端构建自动化任务
+└── xtask/                # 测试、检查、绑定生成、图标生成与移动端构建自动化任务
 ```
 
 ## 快速开始
@@ -59,6 +68,16 @@ cargo check --workspace
 cargo test --workspace
 # 或通过 xtask 运行
 cargo run -p xtask -- test
+```
+
+### 运行性能基准测试
+
+```bash
+# 快速冒烟基准（适合开发期快速验证）
+./scripts/run-benchmarks.sh --quick
+
+# 完整基准并输出 JSON / Markdown 报告（支持 --compare <baseline.json> 回归门禁，默认阈值 15%）
+./scripts/run-benchmarks.sh --full --json target/bench.json --markdown target/bench.md
 ```
 
 ### 启动与打包桌面端
@@ -78,19 +97,22 @@ cargo run -p blink
 # 输出 dist/BlinkIM-<版本>-windows-x86_64-setup.exe
 ```
 
-Windows 构建会从与 macOS 相同的 SVG 生成安装程序、可执行文件和任务栏图标。安装包默认安装到当前用户目录；卸载不会删除 `%LOCALAPPDATA%\BlinkIM` 中的用户数据。生成的安装包未签名。
-如需临时覆盖 Cargo 的配置（例如镜像地址），可通过 `-CargoConfig` 传入 Cargo 的 `--config` 配置项。
+Windows 构建会从与 macOS 相同的 SVG 生成安装程序、可执行文件和任务栏图标。安装包默认安装到当前用户目录；卸载不会删除 `%LOCALAPPDATA%\BlinkIM` 中的用户数据。生成的安装包未签名。如需临时覆盖 Cargo 的配置（例如镜像地址），可通过 `-CargoConfig` 传入 Cargo 的 `--config` 配置项。
 
-### 移动端绑定与构建
+### 移动端绑定、图标与构建
 
 ```bash
 # 重新生成 Android (Kotlin) 与 iOS (Swift) UniFFI 绑定
 cargo run -p xtask -- gen-bindings
 
-# 构建 Android JNI 动态库并打包 Debug APK（需安装 cargo-ndk、JDK、Android SDK 与 NDK）
+# 重新生成 Lucide 图标集与 Rust / Kotlin 绑定
+cargo run -p xtask -- gen-icons
+
+# 构建 Android JNI 动态库并打包 Debug APK（需安装 cargo-ndk、JDK 17、Android SDK 与 NDK）
 cargo install cargo-ndk --locked
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ./scripts/build-android-jni.sh
+# 若系统默认 PATH 未包含 JDK 17，请显式指定 JAVA_HOME
 gradle -p mobile/android :app:assembleDebug
 # 输出位于 mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
@@ -101,6 +123,7 @@ cargo run -p xtask -- build-ios
 ## 参考与致谢
 
 - 界面视觉规范、玻璃拟态层次与 6 套低饱和主题配色体系参考了 **dsh-Go** 仓库的设计风格。
+- 应用内图标集基于 **Lucide**（通过 `xtask gen-icons` 统一生成 Rust 与 Kotlin 绑定）。
 
 ## 许可证
 
