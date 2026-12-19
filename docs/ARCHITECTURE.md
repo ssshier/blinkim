@@ -13,7 +13,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 | 表现层                                                             |
 |  - blink / blink-app (Rust, cpui 0.3 桌面端)                       |
 |  - mobile/android (Kotlin, Jetpack Compose + Material 3)          |
-|  - mobile/ios (Swift Package 桥接层)                               |
+|  - mobile/ios (SwiftUI 原生客户端 + BlinkFFI.xcframework)         |
 +-------------------------------------------------------------------+
                                   |
                      UniFFI 0.28 (`blink-ffi`)
@@ -48,7 +48,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 ## 2. 身份、加密与信任体系
 
 ### 2.1 Device-as-Identity 与因果时钟
-- **设备标识**：每台设备首次启动时生成 Ed25519（签名）与 X25519（密钥协商）密钥对，全局唯一 `DeviceId = BLAKE3(ed25519_pub)`，界面展示前 4 字节短指纹（如 `A7F3-92C1`）。桌面端密钥以 `0600` 权限存于数据目录 `device_identity.key`，Android 端通过 `AndroidKeyStore` 保护。
+- **设备标识**：每台设备首次启动时生成 Ed25519（签名）与 X25519（密钥协商）密钥对，全局唯一 `DeviceId = BLAKE3(ed25519_pub)`，界面展示前 4 字节短指纹（如 `A7F3-92C1`）。桌面端密钥以 `0600` 权限存于数据目录 `device_identity.key`，Android 端通过 `AndroidKeyStore` 保护，iOS 端通过 Keychain 保护（未签名模拟器构建在 `#if targetEnvironment(simulator)` 下安全回退为 `0600` 权限文件 `sim_identity_secret.key`）。
 - **会话标识**：
   - 1v1 直聊：`BLAKE3("chat" || sort(device_a, device_b))`，双端确定性一致。
   - 群聊：基于 UUIDv7 派生 32 字节 `ConversationId`。
@@ -148,8 +148,12 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 - **桌面端（`crates/blink-app`）**：基于 `cpui 0.3` 构建，主要视图位于 `crates/blink-app/src/views/`（`chat.rs`、`devices.rs`、`clipboard.rs`、`quick_drop.rs`、`totp.rs`、`settings.rs`），配合 `palette.rs`（`Cmd/Ctrl+K`）、`dialogs.rs`、`desktop_os.rs`（macOS/Windows 通知与系统集成）及磁盘缓存 JPEG 缩略图。
 - **Android 端（`mobile/android`）**：基于 Jetpack Compose + Material 3，`BlinkViewModel.kt` 统一桥接 `blink-ffi` 状态；`MainActivity.kt` 管理四主标签（`ChatListScreen`、`DevicesScreen`、`ToolboxScreen`、`SettingsScreen`）及全屏叠层（`ChatDetailScreen`、`ToolboxDetailScreen`、图片全屏预览）。
   - **可扩展工具箱设计**：`ToolboxScreen.kt` 通过 `ToolboxRegistry` 以 2 列功能卡片网格呈现工具入口，点击后以独立全屏叠层打开对应详情页（如 `QuickDropScreen`、`TotpScreen` / `TotpScannerOverlay`、`ClipboardScreen`），便于后续平滑扩展新工具。
-  - **视觉层次与主题系统**：`BlinkTheme.kt` 显式配置柔和的 Material 3 `outline`（浅色 10% / 深色 12%）统一按钮与输入描边；浅色模式使用柔和冷调底色搭配纯白圆角卡片与极细阴影描边，确保各页面区块层次清晰。
+  - **Mist Glass 60-30-10 视觉系统**：`BlinkTheme.kt`（`DshPalette`）统一维护 `tintSoft`、`tintBorder`、`controlTrack`、`badgeBg`、`outline`（浅色 10% / 深色 12%）与 `onError` 语义令牌；主页面与子页面统一使用无边框悬浮顶栏（`GlassHeader`、`ToolboxDetailHeader`、`ChatDetailScreen`、`QuickDropScreen`），筛选胶囊（`GlassFilterChip`）与分段控件（`BlinkSegmentedControl`）统一使用 `controlTrack` 轨道底色；全量 `GlassDialog` 配备右上角圆形关闭按钮与 50/50 等宽 `CircleShape` 胶囊底栏，`ModalBottomSheet` 采用晨雾底色（`palette.background`）搭配抬升 `surfaceHigh` 卡片。
   - **无障碍与隐私保护**：当全屏叠层处于前景时自动屏蔽底层标签页的无障碍语义节点；打开 2FA 验证器详情页时自动设置 `WindowManager.LayoutParams.FLAG_SECURE` 防止截屏与最近任务缩略图泄露。
+- **iOS 端（`mobile/ios`）**：基于 SwiftUI + `BlinkFFI.xcframework`（通过 `mobile/ios/scripts/build-xcframework.sh` 与 `project.yml` 构建），由 `BlinkViewModel.swift` 桥接 `blink-ffi` 事件与状态，支持 `zh-CN` / `en-US` / `ja-JP` / `ko-KR` 本地化（`BlinkStrings.swift`）。
+  - **视图结构**：`RootTabView` 托管悬浮毛玻璃底部四标签（`ChatListView`、`DevicesView`、`ToolboxView`、`SettingsView`）；`ToolboxView` 通过 `NavigationStack` 推入 `QuickDropView`、`TotpView`、`ClipboardView`（自动隐藏悬浮底栏并设置 `.toolbarBackground(.hidden, for: .navigationBar)`）；`ChatDetailView` 使用悬浮 Mist Glass 胶囊输入栏，辅助组件 `QrCodeViews` 与 `DocumentPickers` 提供原生二维码生成/扫描（带圆形关闭按钮）及文档/照片选择器。
+  - **双端一致的组件与主题**：`BlinkTheme.swift`（`BlinkPalette`）镜像 Android 60-30-10 语义令牌与 6 套强调色（日夜双模式），提供 `BlinkBackdrop`、`BlinkGlassCard`、`BlinkSegmentedControl`、`BlinkTextField`、`BlinkCheckCircle`、`fullWidth` 胶囊按钮样式及 `BlinkSheetScaffold` 统一底部抽屉（拖手、`30pt` 关闭按钮、晨雾渐变底色与 50/50 胶囊底栏）。
+  - **调试与验收钩子**：`#if DEBUG` 下支持通过 `SIMCTL_CHILD_BLINK_TAB`、`SIMCTL_CHILD_BLINK_TOOL`、`SIMCTL_CHILD_BLINK_SHEET`、`SIMCTL_CHILD_BLINK_THEME` 环境变量在模拟器直达指定页签、子页面、抽屉与浅/深色主题。已验证与 Android 模拟器的局域网 QUIC 握手与端到端加密消息互通。
 
 ---
 

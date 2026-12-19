@@ -1,6 +1,6 @@
 # BlinkIM
 
-Apache-2.0 开源的局域网优先（LAN-first）、本地优先（Local-first）、端到端加密（E2EE）跨平台即时通讯应用与多语言 SDK。
+局域网优先（LAN-first）、本地优先（Local-first）、端到端加密（E2EE）跨平台即时通讯应用与多语言 SDK。
 
 > 详细的数据架构、加密与同步协议、分片传输引擎以及基准测试说明，请参阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
@@ -8,7 +8,8 @@ Apache-2.0 开源的局域网优先（LAN-first）、本地优先（Local-first�
 
 ### 1. 原生桌面端与移动端工作台
 - **桌面工作台（`cpui 0.3` + Lucide 图标集）**：悬浮毛玻璃界面，提供消息会话、局域网设备与配对、跨端剪贴板、局域网快传、2FA 验证器、系统设置六大视图，支持 `Cmd/Ctrl+K` 全局命令面板、6 套低饱和主题色与日夜双模式、4 种语言（简体中文 / English / 日本語 / 한국어）实时切换，以及 macOS / Windows 系统通知点击直达对应会话。
-- **Android 原生客户端（Jetpack Compose + Material 3）**：集成 `AndroidKeyStore`、`WifiManager.MulticastLock` 与前台保活服务（`BlinkKeepAliveService`）；底部四标签（消息 / 设备 / 工具箱 / 设置），其中「工具箱」采用可扩展的 2 列功能卡片入口，点击进入独立全屏功能页（局域网快传、2FA 验证器、跨端剪贴板）；浅色模式采用高对比度晨雾底色与纯白圆角卡片层次，全局统一柔和细边框。
+- **Android 原生客户端（Jetpack Compose + Material 3）**：集成 `AndroidKeyStore`、`WifiManager.MulticastLock` 与前台保活服务（`BlinkKeepAliveService`）；底部四标签（消息 / 设备 / 工具箱 / 设置），其中「工具箱」采用可扩展的 2 列功能卡片入口，点击进入独立全屏功能页（局域网快传、2FA 验证器、跨端剪贴板）；与 iOS 统一采用 **Mist Glass 60-30-10** 配色与组件体系（无边框悬浮顶栏、`controlTrack` 筛选胶囊、晨雾渐变背景上的圆角玻璃卡片、50/50 等宽胶囊底栏弹窗与层次化底部抽屉）。
+- **iOS 原生客户端（SwiftUI + `BlinkFFI.xcframework`）**：完整实现消息、设备与配对、工具箱（局域网快传、2FA 验证器、跨端剪贴板）及系统设置四大模块与 4 种语言本地化；内置 `Keychain` 身份密钥保护（`#if targetEnvironment(simulator)` 未签名模拟器环境自动降级为 `0600` 本地密钥文件）、原生二维码生成/扫描、文档与照片选择器，以及与 Android 完全对齐的 `BlinkPalette` 60-30-10 配色、`BlinkGlassCard`、`BlinkSegmentedControl`、`BlinkSheetScaffold` 主题化抽屉与悬浮胶囊输入栏。
 - **日常通讯体验**：支持点对点加密会话、Self 设备簇通道、加密群组（创建、邀请、移除成员、退群与 Epoch 密钥轮换）；支持消息置顶、引用回复、表情回应、撤回、转发、会话内搜索、输入状态提示、未发草稿持久化、分页历史加载，以及图片内联缩略图与全屏大图预览。
 
 ### 2. 局域网传输、信任体系与端到端安全
@@ -49,7 +50,7 @@ blinkim/
 │   └── blink-bench/      # 5 层全链路性能基准测试套件（crypto / store / net / sdk+ffi / app）
 ├── mobile/
 │   ├── android/          # Jetpack Compose + Material 3 Android 客户端工程
-│   └── ios/              # Swift Package 与 UniFFI 生成绑定
+│   └── ios/              # SwiftUI iOS 原生客户端工程（XcodeGen + XCFramework 脚本 + UniFFI 绑定）
 ├── docs/
 │   └── ARCHITECTURE.md   # 系统架构、协议与数据存储设计文档
 ├── scripts/              # macOS / Windows 打包、Android JNI 构建与基准测试脚本
@@ -119,7 +120,10 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 gradle -p mobile/android :app:assembleDebug
 # 输出位于 mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
-# 构建 iOS 静态库（真机与模拟器）
+# 构建 iOS XCFramework（真机与模拟器）并生成 Xcode 工程
+./mobile/ios/scripts/build-xcframework.sh
+cd mobile/ios && xcodegen generate
+# 或仅构建 Rust iOS 静态库
 cargo run -p xtask -- build-ios
 ```
 
