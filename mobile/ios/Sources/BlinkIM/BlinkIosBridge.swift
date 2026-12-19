@@ -23,7 +23,15 @@ public final class BlinkIosAdapters: FfiPlatformAdapters, @unchecked Sendable {
         ]
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        return status == errSecSuccess ? (result as? Data) : nil
+        if status == errSecSuccess, let data = result as? Data {
+            return data
+        }
+        #if targetEnvironment(simulator)
+        if status == errSecMissingEntitlement, let url = simulatorFallbackKeyURL() {
+            return try? Data(contentsOf: url)
+        }
+        #endif
+        return nil
     }
 
     public func saveIdentitySecret(bytes: Data) throws {
@@ -37,10 +45,31 @@ public final class BlinkIosAdapters: FfiPlatformAdapters, @unchecked Sendable {
         add[kSecValueData as String] = bytes
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(add as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw FfiBlinkError.Failure(reason: "Keychain save failed: \(status)")
+        if status == errSecSuccess {
+            return
         }
+        #if targetEnvironment(simulator)
+        // Unsigned simulator builds return -34018 (errSecMissingEntitlement) without Keychain entitlements.
+        if status == errSecMissingEntitlement, let url = simulatorFallbackKeyURL() {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: url, options: [.atomic])
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            return
+        }
+        #endif
+        throw FfiBlinkError.Failure(reason: "Keychain save failed: \(status)")
     }
+
+    #if targetEnvironment(simulator)
+    private func simulatorFallbackKeyURL() -> URL? {
+        let fm = FileManager.default
+        guard let appSupport = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else {
+            return nil
+        }
+        return appSupport.appendingPathComponent("BlinkIM", isDirectory: true)
+            .appendingPathComponent("sim_identity_secret.key")
+    }
+    #endif
 
     public func readClipboardText() throws -> String {
         #if canImport(UIKit)

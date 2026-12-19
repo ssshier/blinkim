@@ -1,0 +1,294 @@
+import SwiftUI
+
+public struct DevicesView: View {
+    @EnvironmentObject private var vm: BlinkViewModel
+    @Environment(\.blinkPalette) private var pal
+    @Environment(\.blinkStrings) private var strings
+
+    @State private var searchText = ""
+    @State private var showScanner = false
+    @State private var showQrSheet = false
+    @State private var allowSelfInQr = true
+    @State private var qrPayload: String?
+    @State private var pinInput = ""
+    @State private var deviceToRemove: FfiDeviceInfo?
+
+    public init() {}
+
+    private var filteredDevices: [FfiDeviceInfo] {
+        vm.devices.filter { dev in
+            guard dev.deviceId != vm.selfDeviceId else { return false }
+            let q = searchText.trimmingCharacters(in: .whitespaces)
+            if q.isEmpty { return true }
+            return dev.nickname.localizedCaseInsensitiveContains(q)
+                || dev.shortFingerprint.localizedCaseInsensitiveContains(q)
+                || (dev.lastIp?.localizedCaseInsensitiveContains(q) ?? false)
+        }
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    BlinkSelfAvatar(size: 34)
+                    Text(strings.devicesTitle)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(pal.onSurface)
+                    Text("\(vm.onlinePeerCount) \(strings.onlineSuffix)")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(pal.onSurfaceVariant)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(pal.controlTrack))
+                    Spacer()
+                    BlinkCircleIconButton(systemImage: "arrow.clockwise", tint: pal.primary) {
+                        vm.refreshAll()
+                    }
+                }
+                .padding(.top, 4)
+
+                BlinkSearchField(strings.devicesSearchPlaceholder, text: $searchText)
+
+                HStack(spacing: 10) {
+                    Button { showScanner = true } label: {
+                        Label(strings.scanQrPair, systemImage: "qrcode.viewfinder")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(BlinkPrimaryButtonStyle())
+
+                    Button {
+                        qrPayload = vm.createPairingQr(allowSelf: allowSelfInQr)
+                        showQrSheet = true
+                    } label: {
+                        Label(strings.showQrPair, systemImage: "qrcode")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                }
+
+                // Active pairing cards
+                if let outgoing = vm.outgoingPairing {
+                    BlinkGlassCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(strings.pairingPinLabel)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(pal.onSurfaceVariant)
+                            Text(outgoing.pin)
+                                .font(.system(size: 28, weight: .bold, design: .monospaced))
+                                .foregroundStyle(pal.primary)
+                            HStack(spacing: 8) {
+                                Button(strings.actionCancel) { vm.cancelPairing(deviceId: outgoing.deviceId) }
+                                    .buttonStyle(BlinkTonalButtonStyle())
+                                Button(strings.joinSelf) {
+                                    vm.confirmPairing(deviceId: outgoing.deviceId, pin: outgoing.pin, markAsSelf: true)
+                                }
+                                .buttonStyle(BlinkPrimaryButtonStyle())
+                            }
+                        }
+                    }
+                }
+
+                if let incoming = vm.incomingPairing {
+                    BlinkGlassCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("\(strings.pairingEnterPin) · \(incoming.shortFingerprint)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(pal.onSurface)
+                            TextField("000000", text: $pinInput)
+                                .keyboardType(.numberPad)
+                                .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                                .padding(10)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(pal.surfaceLow))
+                            HStack(spacing: 8) {
+                                Button(strings.pairingConfirmTrust) {
+                                    vm.confirmPairing(deviceId: incoming.deviceId, pin: pinInput, markAsSelf: false)
+                                    pinInput = ""
+                                }
+                                .buttonStyle(BlinkPrimaryButtonStyle())
+                                .disabled(pinInput.count != 6)
+                                Button(strings.joinSelf) {
+                                    vm.confirmPairing(deviceId: incoming.deviceId, pin: pinInput, markAsSelf: true)
+                                    pinInput = ""
+                                }
+                                .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                                .disabled(pinInput.count != 6)
+                            }
+                        }
+                    }
+                }
+
+                if let upgrade = vm.incomingUpgrade {
+                    BlinkGlassCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            BlinkStatusPill(strings.trustSelf, foreground: pal.primary, background: pal.tintSoft, systemImage: "checkmark.shield")
+                            Text(upgrade.shortFingerprint)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(pal.onSurface)
+                            HStack(spacing: 8) {
+                                Button(strings.declineUpgrade) { vm.respondSelfUpgrade(deviceId: upgrade.deviceId, accept: false) }
+                                    .buttonStyle(BlinkTonalButtonStyle())
+                                Button(strings.acceptUpgrade) { vm.respondSelfUpgrade(deviceId: upgrade.deviceId, accept: true) }
+                                    .buttonStyle(BlinkPrimaryButtonStyle())
+                            }
+                        }
+                    }
+                }
+
+                HStack {
+                    Circle().fill(pal.success).frame(width: 7, height: 7)
+                    Text("\(strings.discoveredHeader) (\(filteredDevices.count))")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(pal.onSurfaceVariant)
+                    Spacer()
+                }
+                .padding(.top, 2)
+
+                if filteredDevices.isEmpty {
+                    BlinkGlassCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(strings.noDevicesTitle)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(pal.onSurface)
+                            Text(strings.noDevicesDesc)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(pal.onSurfaceVariant)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
+                    ForEach(filteredDevices, id: \.deviceId) { dev in
+                        deviceCard(dev)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 96)
+        }
+        .sheet(isPresented: $showScanner) {
+            #if canImport(UIKit)
+            BlinkQrScannerSheet(title: strings.scanQrPair) { code in
+                vm.connectAndPairViaQr(uri: code, markAsSelf: true)
+            }
+            #endif
+        }
+        .sheet(isPresented: $showQrSheet, onDismiss: { vm.cancelPairingQr() }) {
+            NavigationStack {
+                VStack(spacing: 16) {
+                    if let payload = qrPayload {
+                        #if canImport(UIKit)
+                        BlinkQrCodeView(payload: payload, size: 220)
+                        #endif
+                    }
+                    Toggle(strings.pairingQrAllowSelf, isOn: $allowSelfInQr)
+                        .padding(.horizontal, 24)
+                        .onChange(of: allowSelfInQr) { _, val in
+                            qrPayload = vm.createPairingQr(allowSelf: val)
+                        }
+                }
+                .navigationTitle(strings.pairingQrTitle)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(strings.actionClose) { showQrSheet = false }
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            strings.removeDevice,
+            isPresented: Binding(get: { deviceToRemove != nil }, set: { if !$0 { deviceToRemove = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(strings.actionDelete, role: .destructive) {
+                if let dev = deviceToRemove { vm.removeDevice(deviceId: dev.deviceId) }
+                deviceToRemove = nil
+            }
+            Button(strings.actionCancel, role: .cancel) { deviceToRemove = nil }
+        }
+    }
+
+    private func deviceCard(_ dev: FfiDeviceInfo) -> some View {
+        let trustTuple: (String, Color, Color) = {
+            switch dev.trustLevel {
+            case 2: return (strings.trustSelf, pal.primary, pal.tintSoft)
+            case 1: return (strings.trustVerified, pal.success, pal.badgeBg(pal.success))
+            default: return (strings.trustUnverified, pal.warning, pal.badgeBg(pal.warning))
+            }
+        }()
+        let iconName = (dev.osName.lowercased().contains("android") || dev.osName.lowercased().contains("ios"))
+            ? "iphone" : "laptopcomputer"
+
+        return BlinkGlassCard(cornerRadius: 16, padding: 14) {
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    ZStack(alignment: .bottomTrailing) {
+                        Circle()
+                            .fill(pal.tintSoft)
+                            .frame(width: 44, height: 44)
+                            .overlay(
+                                Image(systemName: iconName)
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(pal.primary)
+                            )
+                        Circle()
+                            .fill(dev.online ? pal.success : pal.onSurfaceVariant.opacity(0.35))
+                            .frame(width: 10, height: 10)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(dev.nickname)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(pal.onSurface)
+                        Text(dev.shortFingerprint)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(pal.onSurfaceVariant)
+                        if let ip = dev.lastIp {
+                            Text("\(ip):\(String(dev.port))")
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(pal.onSurfaceVariant)
+                        }
+                    }
+                    Spacer()
+                    BlinkStatusPill(trustTuple.0, foreground: trustTuple.1, background: trustTuple.2)
+                }
+
+                HStack(spacing: 8) {
+                    Button {
+                        _ = vm.openDirectChat(peerId: dev.deviceId)
+                    } label: {
+                        Label(strings.openChat, systemImage: "message")
+                    }
+                    .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+
+                    if dev.trustLevel == 0 {
+                        Button {
+                            vm.startPairing(deviceId: dev.deviceId)
+                        } label: {
+                            Label(strings.startPair, systemImage: "key")
+                        }
+                        .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                    } else if dev.trustLevel == 1 {
+                        Button {
+                            vm.requestSelfUpgrade(deviceId: dev.deviceId, shortFp: dev.shortFingerprint)
+                        } label: {
+                            Label(strings.upgradeSelf, systemImage: "checkmark.shield")
+                        }
+                        .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                        .disabled(!dev.online)
+                    }
+
+                    Spacer()
+
+                    Button {
+                        deviceToRemove = dev
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 14))
+                            .foregroundStyle(pal.onSurfaceVariant)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(pal.controlTrack))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}

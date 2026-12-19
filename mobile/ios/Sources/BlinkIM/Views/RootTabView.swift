@@ -1,0 +1,112 @@
+import SwiftUI
+
+public struct RootTabView: View {
+    @EnvironmentObject private var vm: BlinkViewModel
+    @Environment(\.blinkPalette) private var pal
+    @Environment(\.blinkStrings) private var strings
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init() {}
+
+    private var totalUnread: Int {
+        vm.conversations.reduce(0) { $0 + Int($1.unreadCount) }
+    }
+
+    public var body: some View {
+        BlinkBackdrop {
+            ZStack(alignment: .bottom) {
+                Group {
+                    switch vm.selectedTab {
+                    case .messages:
+                        ChatListView()
+                    case .devices:
+                        DevicesView()
+                    case .toolbox:
+                        ToolboxView()
+                    case .settings:
+                        SettingsView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if vm.activeConvId == nil && !vm.hideTabBar {
+                    floatingTabBar
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 8)
+                }
+
+                if let toast = vm.toastMessage {
+                    Text(toast)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(pal.onPrimary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(pal.primary.opacity(0.95)))
+                        .shadow(color: pal.glassShadow, radius: 10, y: 4)
+                        .padding(.bottom, vm.activeConvId == nil ? 86 : 24)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .zIndex(20)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: vm.toastMessage != nil)
+        }
+        .onAppear {
+            vm.systemIsDark = (colorScheme == .dark)
+        }
+        .onChange(of: colorScheme) { _, newScheme in
+            vm.systemIsDark = (newScheme == .dark)
+        }
+    }
+
+    private var floatingTabBar: some View {
+        HStack(spacing: 4) {
+            tabItem(.messages, title: strings.tabMessages, icon: "message", badge: totalUnread)
+            tabItem(.devices, title: strings.tabDevices, icon: "desktopcomputer", badge: vm.onlinePeerCount)
+            tabItem(.toolbox, title: strings.tabToolbox, icon: "square.grid.2x2", badge: 0)
+            tabItem(.settings, title: strings.tabSettings, icon: "gearshape", badge: 0)
+        }
+        .padding(6)
+        .background(
+            Capsule()
+                .fill(pal.floatingNavGradient)
+                .shadow(color: pal.glassShadow, radius: 14, y: 6)
+        )
+        .overlay(Capsule().strokeBorder(pal.glassBorder, lineWidth: 0.75))
+    }
+
+    private func tabItem(_ tab: BlinkTab, title: String, icon: String, badge: Int) -> some View {
+        let active = vm.selectedTab == tab
+        return Button {
+            withAnimation(.easeInOut(duration: 0.16)) {
+                vm.selectedTab = tab
+            }
+        } label: {
+            VStack(spacing: 3) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: active && icon != "desktopcomputer" ? "\(icon).fill" : icon)
+                        .font(.system(size: 18, weight: active ? .semibold : .regular))
+                        .frame(width: 24, height: 22)
+                    if badge > 0 {
+                        Text(badge > 99 ? "99+" : "\(badge)")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(pal.onPrimary)
+                            .padding(.horizontal, 4.5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(pal.primary))
+                            .offset(x: 9, y: -4)
+                    }
+                }
+                Text(title)
+                    .font(.system(size: 10.5, weight: active ? .semibold : .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(active ? pal.primary : pal.onSurfaceVariant)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background(
+                Capsule().fill(active ? pal.tintSoft : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
