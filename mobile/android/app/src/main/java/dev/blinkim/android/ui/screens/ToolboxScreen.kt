@@ -1,70 +1,372 @@
 package dev.blinkim.android.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.ClipboardFilter
 import dev.blinkim.android.ToolboxTool
+import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassCircleIconButton
-import dev.blinkim.android.ui.components.subtleBorder
+import dev.blinkim.android.ui.components.GlassHeader
+import dev.blinkim.android.ui.components.StatusBadgePill
 import dev.blinkim.android.ui.icons.BlinkIcons
+import dev.blinkim.android.ui.i18n.BlinkStrings
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
+import dev.blinkim.android.ui.theme.DshPalette
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 
+private const val TRUST_SELF_CLUSTER: UByte = 2u
+
+enum class ToolboxCategory {
+    SECURITY_SYNC,
+    ;
+
+    fun label(strings: BlinkStrings): String = when (this) {
+        SECURITY_SYNC -> strings.toolboxCategorySecuritySync
+    }
+}
+
 /**
- * Extensible registry descriptor for tools hosted inside [ToolboxScreen].
+ * Declarative descriptor for tools hosted in [ToolboxScreen] and opened in [ToolboxDetailScreen].
+ * Adding a new tool only requires registering a descriptor here and mounting its detail composable.
  */
-data class ToolboxToolSpec(
+data class ToolboxToolDescriptor(
     val id: ToolboxTool,
-    val label: String,
+    val category: ToolboxCategory,
     val icon: ImageVector,
-    val actionIcon: ImageVector,
-    val actionContentDescription: String,
+    val accentColor: (DshPalette) -> Color,
+    val requiresSecureFlag: Boolean = false,
+    val title: (BlinkStrings) -> String,
+    val description: (BlinkStrings) -> String,
+    val badgeText: (BlinkUiState, BlinkStrings) -> String? = { _, _ -> null },
+    val isBadgeActive: (BlinkUiState) -> Boolean = { false },
+    val summaryText: (BlinkUiState, BlinkStrings) -> String,
 )
 
+object ToolboxRegistry {
+    val tools: List<ToolboxToolDescriptor> = listOf(
+        ToolboxToolDescriptor(
+            id = ToolboxTool.TOTP,
+            category = ToolboxCategory.SECURITY_SYNC,
+            icon = BlinkIcons.KeyRound,
+            accentColor = { it.primary },
+            requiresSecureFlag = true,
+            title = { it.toolboxToolTotp },
+            description = { it.toolboxTotpDesc },
+            badgeText = { state, _ -> state.totpCodes.size.takeIf { it > 0 }?.toString() },
+            isBadgeActive = { state -> state.totpCodes.isNotEmpty() },
+            summaryText = { state, strings -> strings.toolboxTotpSummary(state.totpCodes.size) },
+        ),
+        ToolboxToolDescriptor(
+            id = ToolboxTool.CLIPBOARD,
+            category = ToolboxCategory.SECURITY_SYNC,
+            icon = BlinkIcons.Clipboard,
+            accentColor = { it.purple },
+            requiresSecureFlag = false,
+            title = { it.toolboxToolClipboard },
+            description = { it.toolboxClipboardDesc },
+            badgeText = { state, strings ->
+                when {
+                    state.autoClipboardSync -> strings.toolboxAutoOn
+                    state.clipboardItems.isNotEmpty() -> state.clipboardItems.size.toString()
+                    else -> null
+                }
+            },
+            isBadgeActive = { state -> state.autoClipboardSync },
+            summaryText = { state, strings ->
+                strings.toolboxClipboardSummary(state.clipboardItems.size, state.autoClipboardSync)
+            },
+        ),
+    )
+
+    fun find(tool: ToolboxTool): ToolboxToolDescriptor? = tools.firstOrNull { it.id == tool }
+}
+
+/**
+ * Top-level Toolbox Hub displaying extensible feature cards. Tapping a card opens
+ * [ToolboxDetailScreen] as a full-screen overlay above the floating nav bar.
+ */
 @Composable
 fun ToolboxScreen(
     state: BlinkUiState,
+    onOpenTool: (ToolboxTool) -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    val selfPeerCount = remember(state.devices, state.selfDeviceId) {
+        state.devices.count {
+            it.trustLevel == TRUST_SELF_CLUSTER && !it.deviceId.contentEquals(state.selfDeviceId)
+        }
+    }
+    val groupedTools = remember { ToolboxRegistry.tools.groupBy { it.category } }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        GlassHeader(
+            title = strings.toolboxTitle,
+            badgeText = strings.totpSyncBadge(selfPeerCount),
+        )
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 152.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            groupedTools.forEach { (category, tools) ->
+                item(
+                    key = "category_${category.name}",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    Text(
+                        text = category.label(strings),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp),
+                    )
+                }
+
+                items(
+                    items = tools,
+                    key = { it.id.name },
+                ) { descriptor ->
+                    ToolboxFeatureCard(
+                        descriptor = descriptor,
+                        state = state,
+                        onClick = { onOpenTool(descriptor.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolboxFeatureCard(
+    descriptor: ToolboxToolDescriptor,
+    state: BlinkUiState,
+    onClick: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    val accent = descriptor.accentColor(palette)
+    val badgeText = descriptor.badgeText(state, strings)
+    val badgeActive = descriptor.isBadgeActive(state)
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        onClick = onClick,
+        contentPadding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = descriptor.icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+
+            if (!badgeText.isNullOrBlank()) {
+                StatusBadgePill(
+                    text = badgeText,
+                    containerColor = if (badgeActive) {
+                        palette.success.copy(alpha = 0.14f)
+                    } else {
+                        palette.surfaceContainer
+                    },
+                    contentColor = if (badgeActive) palette.success else palette.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = descriptor.title(strings),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = palette.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = descriptor.description(strings),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceVariant,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = descriptor.summaryText(state, strings),
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = BlinkIcons.ArrowLeft,
+                contentDescription = null,
+                tint = palette.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier
+                    .size(14.dp)
+                    .graphicsLayer { rotationZ = 180f },
+            )
+        }
+    }
+}
+
+/**
+ * Shared frosted-glass top bar for full-screen tool detail views.
+ */
+@Composable
+fun ToolboxDetailHeader(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    badgeText: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(palette.glassBarBrush())
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            GlassCircleIconButton(
+                onClick = onBack,
+                icon = BlinkIcons.ArrowLeft,
+                contentDescription = strings.actionBack,
+                size = 36.dp,
+                iconSize = 18.dp,
+            )
+
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (!badgeText.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(palette.surfaceContainer.copy(alpha = 0.85f))
+                            .border(0.5.dp, palette.outlineVariant, CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = badgeText,
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                content = actions,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(palette.outlineVariant),
+        )
+    }
+}
+
+/**
+ * Full-screen detail router for tools opened from [ToolboxScreen].
+ */
+@Composable
+fun ToolboxDetailScreen(
+    tool: ToolboxTool,
+    state: BlinkUiState,
     isTotpVisible: Boolean,
-    onSelectTool: (ToolboxTool) -> Unit,
+    onBack: () -> Unit,
     onOpenScanner: () -> Unit,
     onRequestManualAdd: () -> Unit,
     showManualAddDialog: Boolean,
@@ -88,201 +390,37 @@ fun ToolboxScreen(
     onCopyClipText: (String) -> Unit,
     onForwardClipToChat: (String) -> Unit,
 ) {
-    val palette = LocalBlinkPalette.current
-    val strings = LocalBlinkStrings.current
-
-    val tools = remember(strings) {
-        listOf(
-            ToolboxToolSpec(
-                id = ToolboxTool.TOTP,
-                label = strings.toolboxToolTotp,
-                icon = BlinkIcons.KeyRound,
-                actionIcon = BlinkIcons.ScanQrCode,
-                actionContentDescription = strings.totpScanAdd,
-            ),
-            ToolboxToolSpec(
-                id = ToolboxTool.CLIPBOARD,
-                label = strings.toolboxToolClipboard,
-                icon = BlinkIcons.Clipboard,
-                actionIcon = BlinkIcons.ClipboardPaste,
-                actionContentDescription = strings.actionPushClip,
-            ),
+    when (tool) {
+        ToolboxTool.TOTP -> TotpScreen(
+            state = state,
+            isVisible = isTotpVisible,
+            showManualAddDialog = showManualAddDialog,
+            onBack = onBack,
+            onOpenScanner = onOpenScanner,
+            onRequestManualAdd = onRequestManualAdd,
+            onDismissManualAdd = onDismissManualAdd,
+            onSearchQueryChange = onTotpSearchChange,
+            onToggleMask = onToggleTotpMask,
+            onRefreshCodes = onRefreshTotpCodes,
+            onCopyCode = onCopyTotpCode,
+            onTogglePin = onTogglePinTotp,
+            onAddManual = onAddTotpManual,
+            onConfirmPreview = onConfirmTotpPreview,
+            onRefreshPreview = onRefreshTotpPreview,
+            onDismissPreview = onDismissTotpPreview,
+            onUpdateEntry = onUpdateTotpEntry,
+            onDeleteEntry = onDeleteTotpEntry,
+            onSyncNow = onSyncTotpNow,
         )
-    }
-    val activeSpec = tools.firstOrNull { it.id == state.activeToolboxTool } ?: tools.first()
-    val saveableStateHolder = rememberSaveableStateHolder()
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Unified header: compact icon-only sliding pill switcher + context-aware action button
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(palette.glassBarBrush())
-                .statusBarsPadding(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                ToolboxIconSwitcher(
-                    tools = tools,
-                    selectedTool = state.activeToolboxTool,
-                    onSelectTool = onSelectTool,
-                )
-
-                Crossfade(
-                    targetState = activeSpec,
-                    animationSpec = tween(durationMillis = 120),
-                    label = "toolbox_action_btn",
-                ) { spec ->
-                    GlassCircleIconButton(
-                        onClick = {
-                            when (spec.id) {
-                                ToolboxTool.TOTP -> onOpenScanner()
-                                ToolboxTool.CLIPBOARD -> onPushClipboard()
-                            }
-                        },
-                        icon = spec.actionIcon,
-                        contentDescription = spec.actionContentDescription,
-                        size = 36.dp,
-                        iconSize = 19.dp,
-                        containerColor = palette.primaryContainer.copy(alpha = 0.85f),
-                        contentColor = palette.primary,
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(palette.outlineVariant),
-            )
-        }
-
-        AnimatedContent(
-            targetState = state.activeToolboxTool,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(durationMillis = 130, delayMillis = 45)) togetherWith
-                    fadeOut(animationSpec = tween(durationMillis = 70))
-            },
-            modifier = Modifier.fillMaxSize(),
-            label = "toolbox_content",
-        ) { tool ->
-            saveableStateHolder.SaveableStateProvider(tool.name) {
-                when (tool) {
-                    ToolboxTool.TOTP -> TotpScreen(
-                        state = state,
-                        isVisible = isTotpVisible && state.activeToolboxTool == ToolboxTool.TOTP,
-                        showManualAddDialog = showManualAddDialog,
-                        onOpenScanner = onOpenScanner,
-                        onRequestManualAdd = onRequestManualAdd,
-                        onDismissManualAdd = onDismissManualAdd,
-                        onSearchQueryChange = onTotpSearchChange,
-                        onToggleMask = onToggleTotpMask,
-                        onRefreshCodes = onRefreshTotpCodes,
-                        onCopyCode = onCopyTotpCode,
-                        onTogglePin = onTogglePinTotp,
-                        onAddManual = onAddTotpManual,
-                        onConfirmPreview = onConfirmTotpPreview,
-                        onRefreshPreview = onRefreshTotpPreview,
-                        onDismissPreview = onDismissTotpPreview,
-                        onUpdateEntry = onUpdateTotpEntry,
-                        onDeleteEntry = onDeleteTotpEntry,
-                        onSyncNow = onSyncTotpNow,
-                    )
-                    ToolboxTool.CLIPBOARD -> ClipboardScreen(
-                        state = state,
-                        onSearchQueryChange = onClipSearchChange,
-                        onFilterChange = onClipFilterChange,
-                        onToggleAutoSync = onToggleAutoClipSync,
-                        onPushClipboard = onPushClipboard,
-                        onCopyText = onCopyClipText,
-                        onForwardToChat = onForwardClipToChat,
-                        embedded = true,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToolboxIconSwitcher(
-    tools: List<ToolboxToolSpec>,
-    selectedTool: ToolboxTool,
-    onSelectTool: (ToolboxTool) -> Unit,
-) {
-    if (tools.isEmpty()) return
-    val palette = LocalBlinkPalette.current
-    val pillColor = remember(palette) { palette.primaryContainer.copy(alpha = 0.96f) }
-    val slotWidth = 42.dp
-    val innerHeight = 30.dp
-    val selectedIndex = tools.indexOfFirst { it.id == selectedTool }.coerceAtLeast(0)
-    val animatedIndex by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "toolbox_pill_index",
-    )
-
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(palette.floatingNavBarBrush())
-            .border(1.dp, palette.subtleBorder(), CircleShape)
-            .padding(3.dp)
-            .width(slotWidth * tools.size)
-            .height(innerHeight),
-    ) {
-        Box(
-            modifier = Modifier
-                .width(slotWidth)
-                .fillMaxHeight()
-                .graphicsLayer {
-                    translationX = animatedIndex * size.width
-                }
-                .background(pillColor, CircleShape),
+        ToolboxTool.CLIPBOARD -> ClipboardScreen(
+            state = state,
+            onBack = onBack,
+            onSearchQueryChange = onClipSearchChange,
+            onFilterChange = onClipFilterChange,
+            onToggleAutoSync = onToggleAutoClipSync,
+            onPushClipboard = onPushClipboard,
+            onCopyText = onCopyClipText,
+            onForwardToChat = onForwardClipToChat,
         )
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tools.forEach { spec ->
-                key(spec.id) {
-                    val selected = spec.id == selectedTool
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val tint by animateColorAsState(
-                        targetValue = if (selected) palette.primary else palette.onSurfaceVariant,
-                        animationSpec = tween(durationMillis = 160),
-                        label = "toolbox_icon_tint",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(slotWidth)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = { if (!selected) onSelectTool(spec.id) },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = spec.icon,
-                            contentDescription = spec.label,
-                            tint = tint,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }

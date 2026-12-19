@@ -90,6 +90,7 @@ import dev.blinkim.android.ui.screens.GroupInviteDialog
 import dev.blinkim.android.ui.screens.GroupMembersDialog
 import dev.blinkim.android.ui.screens.DevicesScreen
 import dev.blinkim.android.ui.screens.SettingsScreen
+import dev.blinkim.android.ui.screens.ToolboxDetailScreen
 import dev.blinkim.android.ui.screens.ToolboxScreen
 import dev.blinkim.android.ui.screens.TotpScannerOverlay
 import dev.blinkim.android.ui.theme.BlinkTheme
@@ -171,10 +172,14 @@ private fun BlinkRootApp(
     var showTotpScanner by rememberSaveable { mutableStateOf(false) }
     var showTotpManualAdd by rememberSaveable { mutableStateOf(false) }
     var renderedDetailState by remember { mutableStateOf<BlinkUiState?>(null) }
+    var renderedToolboxTool by remember { mutableStateOf<ToolboxTool?>(null) }
     var renderedAlert by remember { mutableStateOf<InAppMessageAlert?>(null) }
 
     if (state.activeConvId != null) {
         renderedDetailState = state
+    }
+    if (state.activeToolboxTool != null) {
+        renderedToolboxTool = state.activeToolboxTool
     }
     if (state.inAppAlert != null) {
         renderedAlert = state.inAppAlert
@@ -338,6 +343,7 @@ private fun BlinkRootApp(
     LaunchedEffect(state.activeConvId) {
         if (state.activeConvId != null) {
             showTotpScanner = false
+            vm.closeToolboxTool()
             if (currentTab != BlinkTab.CHATS) {
                 currentTab = BlinkTab.CHATS
             }
@@ -348,6 +354,7 @@ private fun BlinkRootApp(
     LaunchedEffect(state.incomingPairing, state.incomingSelfUpgrade) {
         if ((state.incomingPairing != null || state.incomingSelfUpgrade != null) && state.activeConvId == null) {
             showTotpScanner = false
+            vm.closeToolboxTool()
             currentTab = BlinkTab.DEVICES
         }
     }
@@ -422,9 +429,9 @@ private fun BlinkRootApp(
                     }
                 }
                 else -> {
-                    // Keep the tab layer mounted underneath ChatDetailScreen to preserve scroll state
-                    // and avoid unmounting/flickering FloatingGlassNavBar on transitions.
-                    val tabLayerOccluded = state.activeConvId != null || showTotpScanner
+                    // Keep the tab layer mounted underneath full-screen detail overlays to preserve
+                    // scroll state and avoid unmounting/flickering FloatingGlassNavBar on transitions.
+                    val tabLayerOccluded = state.activeConvId != null || state.activeToolboxTool != null || showTotpScanner
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -476,36 +483,7 @@ private fun BlinkRootApp(
                                     )
                                     BlinkTab.TOOLBOX -> ToolboxScreen(
                                         state = state,
-                                        isTotpVisible = currentTab == BlinkTab.TOOLBOX && state.activeConvId == null && !showTotpScanner,
-                                        onSelectTool = { vm.setActiveToolboxTool(it) },
-                                        onOpenScanner = { showTotpScanner = true },
-                                        onRequestManualAdd = { showTotpManualAdd = true },
-                                        showManualAddDialog = showTotpManualAdd,
-                                        onDismissManualAdd = { showTotpManualAdd = false },
-                                        onTotpSearchChange = { vm.updateTotpSearchQuery(it) },
-                                        onToggleTotpMask = { vm.toggleTotpMask() },
-                                        onRefreshTotpCodes = { vm.refreshTotpCodes() },
-                                        onCopyTotpCode = { _, code -> vm.copyTotpCode(code) },
-                                        onTogglePinTotp = { id, pinned -> vm.togglePinTotp(id, pinned) },
-                                        onAddTotpManual = { issuer, account, secretOrUri, algorithm, digits, period, note ->
-                                            vm.addTotpManual(issuer, account, secretOrUri, algorithm, digits, period, note)
-                                        },
-                                        onConfirmTotpPreview = { issuer, account, note, replaceDuplicate ->
-                                            vm.confirmTotpPreview(issuer, account, note, replaceDuplicate)
-                                        },
-                                        onRefreshTotpPreview = { vm.refreshTotpPreview() },
-                                        onDismissTotpPreview = { vm.dismissTotpPreview() },
-                                        onUpdateTotpEntry = { id, issuer, account, note, pinned ->
-                                            vm.updateTotpEntry(id, issuer, account, note, pinned)
-                                        },
-                                        onDeleteTotpEntry = { vm.deleteTotpEntry(it) },
-                                        onSyncTotpNow = { vm.syncTotpVaultNow() },
-                                        onClipSearchChange = { vm.updateClipSearchQuery(it) },
-                                        onClipFilterChange = { vm.setClipFilter(it) },
-                                        onToggleAutoClipSync = { vm.setAutoClipboardSync(it) },
-                                        onPushClipboard = { vm.pushClipboardToActiveChat() },
-                                        onCopyClipText = { vm.copyToSystemClipboard(it) },
-                                        onForwardClipToChat = { vm.forwardClipboardToChat(it) },
+                                        onOpenTool = { vm.openToolboxTool(it) },
                                     )
                                     BlinkTab.SETTINGS -> SettingsScreen(
                                         state = state,
@@ -531,6 +509,75 @@ private fun BlinkRootApp(
                             onSelect = onSelectTab,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
+                    }
+
+                    // Registered after the tab host so it intercepts Back when a toolbox tool detail is open.
+                    BackHandler(enabled = state.activeToolboxTool != null && state.activeConvId == null) {
+                        vm.closeToolboxTool()
+                    }
+
+                    AnimatedVisibility(
+                        visible = state.activeToolboxTool != null,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                            initialOffsetX = { fullWidth -> fullWidth / 3 },
+                        ) + fadeIn(animationSpec = tween(durationMillis = 160)),
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            targetOffsetX = { fullWidth -> fullWidth / 3 },
+                        ) + fadeOut(animationSpec = tween(durationMillis = 150)),
+                    ) {
+                        val activeTool = state.activeToolboxTool ?: renderedToolboxTool
+                        if (activeTool != null) {
+                            val toolboxOccluded = state.activeConvId != null || showTotpScanner
+                            MistGlassBackdrop(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(Unit) {}
+                                    .then(
+                                        if (toolboxOccluded) {
+                                            Modifier.clearAndSetSemantics { invisibleToUser() }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            ) {
+                                ToolboxDetailScreen(
+                                    tool = activeTool,
+                                    state = state,
+                                    isTotpVisible = state.activeToolboxTool == ToolboxTool.TOTP && state.activeConvId == null && !showTotpScanner,
+                                    onBack = { vm.closeToolboxTool() },
+                                    onOpenScanner = { showTotpScanner = true },
+                                    onRequestManualAdd = { showTotpManualAdd = true },
+                                    showManualAddDialog = showTotpManualAdd,
+                                    onDismissManualAdd = { showTotpManualAdd = false },
+                                    onTotpSearchChange = { vm.updateTotpSearchQuery(it) },
+                                    onToggleTotpMask = { vm.toggleTotpMask() },
+                                    onRefreshTotpCodes = { vm.refreshTotpCodes() },
+                                    onCopyTotpCode = { _, code -> vm.copyTotpCode(code) },
+                                    onTogglePinTotp = { id, pinned -> vm.togglePinTotp(id, pinned) },
+                                    onAddTotpManual = { issuer, account, secretOrUri, algorithm, digits, period, note ->
+                                        vm.addTotpManual(issuer, account, secretOrUri, algorithm, digits, period, note)
+                                    },
+                                    onConfirmTotpPreview = { issuer, account, note, replaceDuplicate ->
+                                        vm.confirmTotpPreview(issuer, account, note, replaceDuplicate)
+                                    },
+                                    onRefreshTotpPreview = { vm.refreshTotpPreview() },
+                                    onDismissTotpPreview = { vm.dismissTotpPreview() },
+                                    onUpdateTotpEntry = { id, issuer, account, note, pinned ->
+                                        vm.updateTotpEntry(id, issuer, account, note, pinned)
+                                    },
+                                    onDeleteTotpEntry = { vm.deleteTotpEntry(it) },
+                                    onSyncTotpNow = { vm.syncTotpVaultNow() },
+                                    onClipSearchChange = { vm.updateClipSearchQuery(it) },
+                                    onClipFilterChange = { vm.setClipFilter(it) },
+                                    onToggleAutoClipSync = { vm.setAutoClipboardSync(it) },
+                                    onPushClipboard = { vm.pushClipboardToActiveChat() },
+                                    onCopyClipText = { vm.copyToSystemClipboard(it) },
+                                    onForwardClipToChat = { vm.forwardClipboardToChat(it) },
+                                )
+                            }
+                        }
                     }
 
                     // Registered after the tab host so it always intercepts Back before ChatListScreen.
@@ -731,13 +778,18 @@ private fun BlinkRootApp(
                 }
             }
 
-            // Snackbar overlay above floating nav bar
+            // Snackbar overlay above floating nav bar or detail composer
+            val snackbarBottomPadding = when {
+                state.activeConvId != null -> 76.dp
+                state.activeToolboxTool != null -> 20.dp
+                else -> 84.dp
+            }
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = if (state.activeConvId == null) 84.dp else 76.dp, start = 16.dp, end = 16.dp),
+                    .padding(bottom = snackbarBottomPadding, start = 16.dp, end = 16.dp),
             )
         }
     }

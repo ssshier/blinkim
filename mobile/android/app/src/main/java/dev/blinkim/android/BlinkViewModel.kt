@@ -125,7 +125,7 @@ data class BlinkUiState(
     val outgoingPairing: OutgoingPairingState? = null,
     val incomingSelfUpgrade: SelfUpgradePrompt? = null,
     val outgoingSelfUpgrade: SelfUpgradePrompt? = null,
-    val activeToolboxTool: ToolboxTool = ToolboxTool.TOTP,
+    val activeToolboxTool: ToolboxTool? = null,
     val totpCodes: List<FfiTotpCodeView> = emptyList(),
     val totpFetchedAtSec: Long = 0L,
     val totpSearchQuery: String = "",
@@ -197,11 +197,6 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(
         BlinkUiState(
             drafts = loadStoredDrafts(),
-            activeToolboxTool = parseStoredEnum(
-                uiPrefs.getString(KEY_ACTIVE_TOOLBOX_TOOL, null),
-                enumValues(),
-                ToolboxTool.TOTP,
-            ),
             autoClipboardSync = uiPrefs.getBoolean(KEY_AUTO_CLIPBOARD_SYNC, false),
             keepAliveEnabled = uiPrefs.getBoolean(KEY_KEEP_ALIVE, false),
             themeMode = parseStoredEnum(uiPrefs.getString(KEY_THEME_MODE, null), enumValues(), ThemeMode.SYSTEM),
@@ -847,12 +842,15 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setActiveToolboxTool(tool: ToolboxTool) {
+    fun openToolboxTool(tool: ToolboxTool) {
         _uiState.update { it.copy(activeToolboxTool = tool) }
-        uiPrefs.edit().putString(KEY_ACTIVE_TOOLBOX_TOOL, tool.name).apply()
         if (tool == ToolboxTool.TOTP) {
             refreshTotpCodes()
         }
+    }
+
+    fun closeToolboxTool() {
+        _uiState.update { it.copy(activeToolboxTool = null) }
     }
 
     fun updateTotpSearchQuery(query: String) {
@@ -2021,7 +2019,6 @@ internal const val KEY_ACCENT = "accent"
 internal const val KEY_LOCALE = "locale"
 internal const val KEY_KEEP_ALIVE = "keep_alive_enabled"
 internal const val KEY_AUTO_CLIPBOARD_SYNC = "auto_clipboard_sync"
-internal const val KEY_ACTIVE_TOOLBOX_TOOL = "active_toolbox_tool"
 internal const val REFRESH_COALESCE_WINDOW_MS = 80L
 private const val MAX_EVENT_BATCH_SIZE = 128
 internal const val SEARCH_DEBOUNCE_MS = 220L

@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -139,6 +142,7 @@ fun TotpScreen(
     state: BlinkUiState,
     isVisible: Boolean,
     showManualAddDialog: Boolean,
+    onBack: () -> Unit,
     onOpenScanner: () -> Unit,
     onRequestManualAdd: () -> Unit,
     onDismissManualAdd: () -> Unit,
@@ -258,20 +262,56 @@ fun TotpScreen(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item(key = "totp_toolbar") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
+    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ToolboxDetailHeader(
+            title = strings.totpTitle,
+            onBack = onBack,
+            actions = {
+                GlassCircleIconButton(
+                    onClick = onToggleMask,
+                    icon = if (state.totpMasked) BlinkIcons.Eye else BlinkIcons.EyeOff,
+                    contentDescription = if (state.totpMasked) strings.totpMaskShow else strings.totpMaskHide,
+                    size = 34.dp,
+                    iconSize = 16.dp,
+                    contentColor = palette.onSurfaceVariant,
+                )
+                GlassCircleIconButton(
+                    onClick = onRequestManualAdd,
+                    icon = BlinkIcons.Plus,
+                    contentDescription = strings.totpAddManual,
+                    size = 34.dp,
+                    iconSize = 16.dp,
+                    contentColor = palette.onSurfaceVariant,
+                )
+                GlassCircleIconButton(
+                    onClick = onOpenScanner,
+                    icon = BlinkIcons.ScanQrCode,
+                    contentDescription = strings.totpScanAdd,
+                    size = 36.dp,
+                    iconSize = 19.dp,
+                    containerColor = palette.primaryContainer.copy(alpha = 0.85f),
+                    contentColor = palette.primary,
+                )
+            },
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = navBottomPadding + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "totp_toolbar") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start,
                 ) {
                     Row(
                         modifier = Modifier
@@ -298,25 +338,7 @@ fun TotpScreen(
                         )
                     }
                 }
-
-                GlassCircleIconButton(
-                    onClick = onToggleMask,
-                    icon = if (state.totpMasked) BlinkIcons.Eye else BlinkIcons.EyeOff,
-                    contentDescription = if (state.totpMasked) strings.totpMaskShow else strings.totpMaskHide,
-                    size = 34.dp,
-                    iconSize = 16.dp,
-                    contentColor = palette.onSurfaceVariant,
-                )
-                GlassCircleIconButton(
-                    onClick = onRequestManualAdd,
-                    icon = BlinkIcons.Plus,
-                    contentDescription = strings.totpAddManual,
-                    size = 34.dp,
-                    iconSize = 16.dp,
-                    contentColor = palette.onSurfaceVariant,
-                )
             }
-        }
 
         if (showSearch) {
             item(key = "totp_search") {
@@ -469,6 +491,7 @@ fun TotpScreen(
                 )
             }
         }
+    }
     }
 
     if (showSyncDialog) {

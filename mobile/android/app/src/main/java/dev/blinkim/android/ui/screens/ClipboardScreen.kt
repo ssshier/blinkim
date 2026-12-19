@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,8 +45,8 @@ import dev.blinkim.android.ClipboardFilter
 import dev.blinkim.android.formatTimestamp
 import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.components.GlassCard
+import dev.blinkim.android.ui.components.GlassCircleIconButton
 import dev.blinkim.android.ui.components.GlassFilterChip
-import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassSearchBar
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
@@ -53,13 +56,13 @@ import uniffi.blink_ffi.FfiClipboardItemRecord
 @Composable
 fun ClipboardScreen(
     state: BlinkUiState,
+    onBack: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onFilterChange: (ClipboardFilter) -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onPushClipboard: () -> Unit,
     onCopyText: (String) -> Unit,
     onForwardToChat: (String) -> Unit,
-    embedded: Boolean = false,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -80,20 +83,34 @@ fun ClipboardScreen(
         }
     }
 
+    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Column(modifier = Modifier.fillMaxSize()) {
-        if (!embedded) {
-            GlassHeader(
-                title = strings.clipTitle,
-                badgeText = strings.clipClusterBadge,
-                actionIcon = BlinkIcons.ClipboardPaste,
-                actionContentDescription = strings.actionPushClip,
-                onActionClick = onPushClipboard,
-            )
-        }
+        ToolboxDetailHeader(
+            title = strings.clipTitle,
+            badgeText = strings.clipClusterBadge,
+            onBack = onBack,
+            actions = {
+                GlassCircleIconButton(
+                    onClick = onPushClipboard,
+                    icon = BlinkIcons.ClipboardPaste,
+                    contentDescription = strings.actionPushClip,
+                    size = 36.dp,
+                    iconSize = 19.dp,
+                    containerColor = palette.primaryContainer.copy(alpha = 0.85f),
+                    contentColor = palette.primary,
+                )
+            },
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = navBottomPadding + 24.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "clip_search") {

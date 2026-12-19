@@ -230,9 +230,17 @@ interface BlinkStrings {
     val toastMessageForwarded: String
     val toastSharedSent: String
     val badgeSelf: String
+    val actionBack: String
     val navToolbox: String
+    val toolboxTitle: String
+    val toolboxCategorySecuritySync: String
     val toolboxToolTotp: String
     val toolboxToolClipboard: String
+    val toolboxTotpDesc: String
+    val toolboxTotpSummary: (Int) -> String
+    val toolboxClipboardDesc: String
+    val toolboxClipboardSummary: (Int, Boolean) -> String
+    val toolboxAutoOn: String
     val totpTitle: String
     val totpSearchPlaceholder: String
     val totpScanAdd: String
@@ -526,9 +534,20 @@ private object ZhCnStrings : BlinkStrings {
     override val toastMessageForwarded = "已转发消息"
     override val toastSharedSent = "已发送分享内容"
     override val badgeSelf = "本机"
+    override val actionBack = "返回"
     override val navToolbox = "工具箱"
+    override val toolboxTitle = "工具箱"
+    override val toolboxCategorySecuritySync = "安全与同步"
     override val toolboxToolTotp = "动态口令"
     override val toolboxToolClipboard = "剪贴板"
+    override val toolboxTotpDesc = "端到端加密两步验证，仅在我的设备间同步"
+    override val toolboxTotpSummary: (Int) -> String = { n -> if (n <= 0) "点击添加验证器" else "$n 个验证器" }
+    override val toolboxClipboardDesc = "Self 簇跨设备剪贴板历史与快捷转发"
+    override val toolboxClipboardSummary: (Int, Boolean) -> String = { n, auto ->
+        val mode = if (auto) "自动同步开" else "手动推送"
+        if (n <= 0) mode else "$mode · $n 条"
+    }
+    override val toolboxAutoOn = "自动"
     override val totpTitle = "动态口令"
     override val totpSearchPlaceholder = "搜索服务名、账号或备注..."
     override val totpScanAdd = "扫码添加"
@@ -807,9 +826,26 @@ private object EnUsStrings : BlinkStrings {
     override val toastMessageForwarded = "Message forwarded"
     override val toastSharedSent = "Shared content sent"
     override val badgeSelf = "This device"
+    override val actionBack = "Back"
     override val navToolbox = "Toolbox"
+    override val toolboxTitle = "Toolbox"
+    override val toolboxCategorySecuritySync = "Security & Sync"
     override val toolboxToolTotp = "Authenticator"
     override val toolboxToolClipboard = "Clipboard"
+    override val toolboxTotpDesc = "E2EE 2FA codes synced across My Devices"
+    override val toolboxTotpSummary: (Int) -> String = { n ->
+        when {
+            n <= 0 -> "Tap to add codes"
+            n == 1 -> "1 account"
+            else -> "$n accounts"
+        }
+    }
+    override val toolboxClipboardDesc = "Cross-device clipboard history in Self Cluster"
+    override val toolboxClipboardSummary: (Int, Boolean) -> String = { n, auto ->
+        val mode = if (auto) "Auto-sync on" else "Manual push"
+        if (n <= 0) mode else "$mode · $n"
+    }
+    override val toolboxAutoOn = "Auto"
     override val totpTitle = "Authenticator"
     override val totpSearchPlaceholder = "Search issuer, account, or note..."
     override val totpScanAdd = "Scan QR"
@@ -1088,9 +1124,20 @@ private object JaJpStrings : BlinkStrings {
     override val toastMessageForwarded = "メッセージを転送しました"
     override val toastSharedSent = "共有内容を送信しました"
     override val badgeSelf = "この端末"
+    override val actionBack = "戻る"
     override val navToolbox = "ツール"
+    override val toolboxTitle = "ツールボックス"
+    override val toolboxCategorySecuritySync = "セキュリティと同期"
     override val toolboxToolTotp = "認証コード"
     override val toolboxToolClipboard = "クリップボード"
+    override val toolboxTotpDesc = "マイデバイス間で暗号化同期する二段階認証"
+    override val toolboxTotpSummary: (Int) -> String = { n -> if (n <= 0) "タップして追加" else "${n} 件登録済み" }
+    override val toolboxClipboardDesc = "Self クラスター間のクリップボード履歴と転送"
+    override val toolboxClipboardSummary: (Int, Boolean) -> String = { n, auto ->
+        val mode = if (auto) "自動同期オン" else "手動送信"
+        if (n <= 0) mode else "$mode · ${n}件"
+    }
+    override val toolboxAutoOn = "自動"
     override val totpTitle = "認証コード"
     override val totpSearchPlaceholder = "サービス名・アカウント・メモを検索..."
     override val totpScanAdd = "QR スキャン"
@@ -1369,9 +1416,20 @@ private object KoKrStrings : BlinkStrings {
     override val toastMessageForwarded = "메시지를 전달했습니다"
     override val toastSharedSent = "공유 항목을 보냈습니다"
     override val badgeSelf = "이 기기"
+    override val actionBack = "뒤로"
     override val navToolbox = "도구함"
+    override val toolboxTitle = "도구함"
+    override val toolboxCategorySecuritySync = "보안 및 동기화"
     override val toolboxToolTotp = "인증 코드"
     override val toolboxToolClipboard = "클립보드"
+    override val toolboxTotpDesc = "내 기기 간 암호화 동기화 2단계 인증"
+    override val toolboxTotpSummary: (Int) -> String = { n -> if (n <= 0) "탭하여 추가" else "${n}개 등록됨" }
+    override val toolboxClipboardDesc = "Self 클러스터 기기 간 클립보드 기록 및 전달"
+    override val toolboxClipboardSummary: (Int, Boolean) -> String = { n, auto ->
+        val mode = if (auto) "자동 동기화 켜짐" else "수동 전송"
+        if (n <= 0) mode else "$mode · ${n}개"
+    }
+    override val toolboxAutoOn = "자동"
     override val totpTitle = "인증 코드"
     override val totpSearchPlaceholder = "서비스, 계정 또는 메모 검색..."
     override val totpScanAdd = "QR 스캔"
