@@ -7,7 +7,9 @@ mod self_cluster;
 mod totp;
 mod transfer;
 
-pub use blink_core::{BlobGcReport, BlobStorageStats, DEFAULT_CHUNK_SIZE};
+pub use blink_core::{
+    BlobGcReport, BlobStorageStats, PairingQrPayload, TotpImportReport, DEFAULT_CHUNK_SIZE,
+};
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use blink_clipboard::SystemClipboard;
@@ -282,6 +284,12 @@ struct PendingPairing {
     phase: PairingPhase,
 }
 
+struct ActiveQrPairing {
+    pin: String,
+    allow_self: bool,
+    started: std::time::Instant,
+}
+
 enum PairingPhase {
     Initiator {
         pin: String,
@@ -482,6 +490,7 @@ pub struct BlinkClient {
     events_tx: broadcast::Sender<BlinkEvent>,
     discovered: Arc<RwLock<HashMap<DeviceId, DeviceInfo>>>,
     pending_pairings: Arc<Mutex<HashMap<DeviceId, PendingPairing>>>,
+    active_qr_pairing: Arc<Mutex<Option<ActiveQrPairing>>>,
     pending_self_upgrades: Arc<Mutex<HashMap<DeviceId, PendingSelfUpgrade>>>,
     self_weak: OnceLock<Weak<BlinkClient>>,
     active_downloads: Mutex<HashMap<[u8; 32], ActiveDownload>>,
@@ -621,6 +630,7 @@ impl BlinkClient {
             events_tx: events_tx.clone(),
             discovered: discovered.clone(),
             pending_pairings: Arc::new(Mutex::new(HashMap::new())),
+            active_qr_pairing: Arc::new(Mutex::new(None)),
             pending_self_upgrades: Arc::new(Mutex::new(HashMap::new())),
             self_weak: OnceLock::new(),
             active_downloads: Mutex::new(HashMap::new()),
@@ -910,16 +920,25 @@ impl BlinkClient {
     }
 
     pub fn on_network_changed(&self) {
-        let peers: Vec<SocketAddr> = self
+        let mut addrs: HashSet<SocketAddr> = self
             .discovered
             .read()
             .keys()
             .filter_map(|id| self.net.peer_addr(*id))
             .collect();
+        if let Ok(stored) = self.store.list_devices() {
+            for dev in stored {
+                if !dev.is_self && dev.trust_level != TrustLevel::Unverified && dev.port > 0 {
+                    if let Some(ip) = dev.last_ip.as_deref().and_then(|s| s.parse().ok()) {
+                        addrs.insert(SocketAddr::new(ip, dev.port));
+                    }
+                }
+            }
+        }
         let hb = self.build_heartbeat();
         let net = self.net.clone();
         self.runtime.spawn(async move {
-            for addr in peers {
+            for addr in addrs {
                 let _ = net.send_control(addr, &hb).await;
             }
         });
@@ -1313,6 +1332,136 @@ impl BlinkClient {
             }
         }
         Ok(())
+    }
+
+    fn detect_local_lan_ip() -> std::net::IpAddr {
+        if let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0") {
+            if sock.connect("8.8.8.8:80").is_ok() {
+                if let Ok(local) = sock.local_addr() {
+                    if !local.ip().is_unspecified() {
+                        return local.ip();
+                    }
+                }
+            }
+        }
+        std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
+    }
+
+    /// Generate a single-use `blinkim://pair?...` QR pairing URI valid for 120 seconds.
+    /// When another device scans and connects via `connect_and_pair_via_uri`, this node
+    /// automatically completes the SPAKE2 handshake without manual PIN entry.
+    pub fn create_pairing_qr(
+        &self,
+        addr_override: Option<String>,
+        allow_self: bool,
+    ) -> BlinkResult<String> {
+        let addr = match addr_override {
+            Some(raw) if !raw.trim().is_empty() => {
+                let parsed: SocketAddr = raw
+                    .trim()
+                    .parse()
+                    .map_err(|_| BlinkError::InvalidArgument("invalid socket address".into()))?;
+                parsed.to_string()
+            }
+            _ => {
+                let local = self.net.local_addr();
+                let ip = if local.ip().is_unspecified() {
+                    Self::detect_local_lan_ip()
+                } else {
+                    local.ip()
+                };
+                SocketAddr::new(ip, local.port()).to_string()
+            }
+        };
+        let pin = generate_pairing_pin();
+        let started = Instant::now();
+        *self.active_qr_pairing.lock() = Some(ActiveQrPairing {
+            pin: pin.clone(),
+            allow_self,
+            started,
+        });
+        let active_qr = self.active_qr_pairing.clone();
+        self.runtime.spawn(async move {
+            tokio::time::sleep(Duration::from_secs(120)).await;
+            let mut guard = active_qr.lock();
+            if guard.as_ref().is_some_and(|q| q.started == started) {
+                *guard = None;
+            }
+        });
+        let payload = PairingQrPayload {
+            device_id: self.self_device_id(),
+            addr,
+            pin,
+            allow_self,
+            device_name: self.device_name(),
+        };
+        payload.to_uri()
+    }
+
+    /// Cancel any active QR pairing session immediately.
+    pub fn cancel_pairing_qr(&self) {
+        *self.active_qr_pairing.lock() = None;
+    }
+
+    /// Parse a scanned `blinkim://pair?...` URI, directly connect to the peer's `ip:port`,
+    /// exchange heartbeats, and initiate one-tap SPAKE2 pairing.
+    pub fn connect_and_pair_via_uri(
+        &self,
+        uri: &str,
+        mark_as_self: bool,
+    ) -> BlinkResult<DeviceId> {
+        let payload = PairingQrPayload::parse_uri(uri)?;
+        if payload.device_id == self.self_device_id() {
+            return Err(BlinkError::InvalidArgument(
+                "cannot pair with self device".into(),
+            ));
+        }
+        let addr: SocketAddr = payload
+            .addr
+            .parse()
+            .map_err(|_| BlinkError::InvalidArgument("invalid pairing address".into()))?;
+        self.net.register_peer_addr(payload.device_id, addr);
+
+        let session = Spake2PairingSession::start_initiator(
+            &payload.pin,
+            self.self_device_id(),
+            payload.device_id,
+        );
+        let spake_msg = session.outbound_message().to_vec();
+        self.begin_pairing(
+            payload.device_id,
+            PairingPhase::Initiator {
+                pin: payload.pin,
+                session,
+                allow_self: mark_as_self,
+            },
+        );
+
+        let hb = self.build_heartbeat();
+        let frame = ControlFrame::PairingStart {
+            from_device: self.self_device_id(),
+            spake_msg,
+        };
+        let net = self.net.clone();
+        let pending = self.pending_pairings.clone();
+        let device_id = payload.device_id;
+        let started = pending.lock().get(&device_id).map(|p| p.started);
+        let events = self.events_tx.clone();
+        self.runtime.spawn(async move {
+            let ok = net.send_control(addr, &hb).await.is_ok();
+            if ok {
+                tokio::time::sleep(Duration::from_millis(25)).await;
+                if net.send_control(addr, &frame).await.is_ok() {
+                    return;
+                }
+            }
+            let mut pending = pending.lock();
+            if started.is_some() && pending.get(&device_id).map(|p| p.started) == started {
+                pending.remove(&device_id);
+                let _ = events.send(BlinkEvent::PairingFailed { device_id });
+            }
+        });
+        Ok(payload.device_id)
     }
 
     fn verify_verified_sender(
@@ -3032,10 +3181,68 @@ impl BlinkClient {
                     from_device,
                     spake_msg,
                 } => {
-                    if from_device == self.self_device_id()
-                        || spake_msg.len() != 33
-                        || self.store.get_device(from_device).ok().flatten().is_none()
-                    {
+                    if from_device == self.self_device_id() || spake_msg.len() != 33 {
+                        return;
+                    }
+                    let active_qr = {
+                        let guard = self.active_qr_pairing.lock();
+                        guard.as_ref().and_then(|q| {
+                            if q.started.elapsed() < Duration::from_secs(120) {
+                                Some((q.pin.clone(), q.allow_self))
+                            } else {
+                                None
+                            }
+                        })
+                    };
+                    if self.store.get_device(from_device).ok().flatten().is_none() {
+                        return;
+                    }
+                    if let Some((pin, allow_self)) = active_qr {
+                        let session = Spake2PairingSession::start_responder(
+                            &pin,
+                            from_device,
+                            self.self_device_id(),
+                        );
+                        let responder_msg = session.outbound_message().to_vec();
+                        let Ok(key) = session.finish(&spake_msg) else {
+                            let _ = self.events_tx.send(BlinkEvent::PairingFailed {
+                                device_id: from_device,
+                            });
+                            return;
+                        };
+                        self.begin_pairing(
+                            from_device,
+                            PairingPhase::AwaitingProof {
+                                key,
+                                request_self: allow_self,
+                            },
+                        );
+                        let hb = self.build_heartbeat();
+                        let proof_frame = ControlFrame::PairingProof {
+                            from_device: self.self_device_id(),
+                            spake_msg: responder_msg,
+                            proof: *pairing_proof(&key, false, allow_self).as_bytes(),
+                            request_self: allow_self,
+                        };
+                        let net = self.net.clone();
+                        let pending = self.pending_pairings.clone();
+                        let started = pending.lock().get(&from_device).map(|p| p.started);
+                        let events = self.events_tx.clone();
+                        self.runtime.spawn(async move {
+                            let _ = net.send_control(peer_addr, &hb).await;
+                            tokio::time::sleep(Duration::from_millis(30)).await;
+                            if net.send_control(peer_addr, &proof_frame).await.is_err() {
+                                let mut pending = pending.lock();
+                                if started.is_some()
+                                    && pending.get(&from_device).map(|p| p.started) == started
+                                {
+                                    pending.remove(&from_device);
+                                    let _ = events.send(BlinkEvent::PairingFailed {
+                                        device_id: from_device,
+                                    });
+                                }
+                            }
+                        });
                         return;
                     }
                     self.begin_pairing(from_device, PairingPhase::Incoming(spake_msg));
@@ -3112,6 +3319,9 @@ impl BlinkClient {
                         pending.remove(&from_device);
                         ok
                     };
+                    if valid {
+                        *self.active_qr_pairing.lock() = None;
+                    }
                     if !valid || self.elevate_device_trust(from_device, agreed_self).is_err() {
                         let _ = self.events_tx.send(BlinkEvent::PairingFailed {
                             device_id: from_device,
@@ -5939,5 +6149,265 @@ mod tests {
 
         client.shutdown();
         let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn totp_encrypted_backup_uri_batch_and_google_auth_migration() {
+        let (a, _) = start_test_node("VaultSource");
+        let (b, _) = start_test_node("VaultTarget");
+        let (c, _) = start_test_node("VaultUriTarget");
+        let ts = 1_700_000_000u64;
+
+        let gh = a
+            .add_totp_from_uri(
+                "otpauth://totp/GitHub:alice@example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub",
+                None,
+                None,
+                "work".into(),
+            )
+            .unwrap();
+        let cf = a
+            .add_totp_manual(
+                "Cloudflare".into(),
+                "ops@example.com".into(),
+                "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into(),
+                blink_core::TotpAlgorithm::Sha256,
+                8,
+                30,
+                String::new(),
+            )
+            .unwrap();
+
+        // 1) Encrypted .blinkbackup export/import + wrong passphrase rejection + dedupe.
+        let archive = a
+            .export_totp_backup_with_iterations("correct-horse-battery-staple", true, 10_000)
+            .unwrap();
+        assert!(b.import_totp_backup(&archive, "wrong-passphrase").is_err());
+
+        let report = b
+            .import_totp_backup(&archive, "correct-horse-battery-staple")
+            .unwrap();
+        assert_eq!(report.imported, 2);
+        assert_eq!(report.skipped_duplicates, 0);
+        assert_eq!(report.skipped_invalid, 0);
+        assert!(report.has_identity);
+
+        let a_codes: Vec<_> = a
+            .list_totp_codes(ts)
+            .into_iter()
+            .map(|v| (v.issuer, v.account, v.code))
+            .collect();
+        let b_codes: Vec<_> = b
+            .list_totp_codes(ts)
+            .into_iter()
+            .map(|v| (v.issuer, v.account, v.code))
+            .collect();
+        assert_eq!(a_codes, b_codes);
+
+        // Second import must deduplicate both entries.
+        let dup_report = b
+            .import_totp_backup(&archive, "correct-horse-battery-staple")
+            .unwrap();
+        assert_eq!(dup_report.imported, 0);
+        assert_eq!(dup_report.skipped_duplicates, 2);
+
+        // 2) Standard otpauth:// URI batch export/import with duplicate and invalid lines.
+        let exported_uris = a.export_totp_uris().unwrap();
+        assert_eq!(exported_uris.len(), 2);
+        let batch = vec![
+            exported_uris[0].clone(),
+            exported_uris[0].clone(),
+            "not-a-valid-uri".to_string(),
+            exported_uris[1].clone(),
+        ];
+        let uri_report = c.import_totp_uris(&batch).unwrap();
+        assert_eq!(uri_report.imported, 2);
+        assert_eq!(uri_report.skipped_duplicates, 1);
+        assert_eq!(uri_report.skipped_invalid, 1);
+        let c_codes = c.list_totp_codes(ts);
+        assert_eq!(c_codes.len(), 2);
+        assert!(c_codes.iter().any(|v| v.issuer == gh.issuer));
+        assert!(c_codes.iter().any(|v| v.issuer == cf.issuer));
+
+        // 3) Google Authenticator otpauth-migration://offline?data=... import.
+        fn encode_pb_bytes(tag: u8, data: &[u8], out: &mut Vec<u8>) {
+            out.push(tag);
+            let mut n = data.len();
+            while n >= 0x80 {
+                out.push(((n as u8) & 0x7f) | 0x80);
+                n >>= 7;
+            }
+            out.push(n as u8);
+            out.extend_from_slice(data);
+        }
+        let mut otp_param = Vec::new();
+        encode_pb_bytes(0x0a, b"12345678901234567890", &mut otp_param); // secret
+        encode_pb_bytes(0x12, b"AWS:root@corp.io", &mut otp_param); // name
+        encode_pb_bytes(0x1a, b"AWS", &mut otp_param); // issuer
+        otp_param.extend_from_slice(&[0x20, 1, 0x28, 1, 0x30, 2]); // SHA1, 6 digits, TOTP
+
+        let mut payload = Vec::new();
+        encode_pb_bytes(0x0a, &otp_param, &mut payload);
+        let b64 = {
+            const TABLE: &[u8; 64] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut s = String::new();
+            for chunk in payload.chunks(3) {
+                let b0 = chunk[0] as u32;
+                let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+                let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+                let triple = (b0 << 16) | (b1 << 8) | b2;
+                s.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+                s.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+                s.push(if chunk.len() > 1 {
+                    TABLE[((triple >> 6) & 0x3f) as usize] as char
+                } else {
+                    '='
+                });
+                s.push(if chunk.len() > 2 {
+                    TABLE[(triple & 0x3f) as usize] as char
+                } else {
+                    '='
+                });
+            }
+            s.replace('+', "%2B").replace('/', "%2F").replace('=', "%3D")
+        };
+        let mig_uri = format!("otpauth-migration://offline?data={b64}");
+        let mig_report = c.import_google_authenticator_migration(&mig_uri).unwrap();
+        assert_eq!(mig_report.imported, 1);
+        assert_eq!(c.list_totp_codes(ts).len(), 3);
+        assert!(c
+            .list_totp_codes(ts)
+            .iter()
+            .any(|v| v.issuer == "AWS" && v.account == "root@corp.io"));
+
+        a.shutdown();
+        b.shutdown();
+        c.shutdown();
+    }
+
+    #[test]
+    fn qr_one_tap_pairing_connects_undiscovered_peers_and_respects_cancel_or_wrong_pin() {
+        let (a, _) = start_test_node("QrHost");
+        let (b, _) = start_test_node("QrScanner");
+        let (c, _) = start_test_node("QrWrongPin");
+
+        // Confirm neither node knows the other (mDNS is disabled in test_client).
+        assert!(a.list_discovered_devices().iter().all(|d| d.device_id != b.self_device_id()));
+        assert!(b.list_discovered_devices().iter().all(|d| d.device_id != a.self_device_id()));
+
+        let a_loopback = format!("127.0.0.1:{}", a.local_addr().port());
+
+        // Cancel clears active QR state.
+        let cancelled_uri = a
+            .create_pairing_qr(Some(a_loopback.clone()), true)
+            .unwrap();
+        assert!(PairingQrPayload::parse_uri(&cancelled_uri).is_ok());
+        a.cancel_pairing_qr();
+        assert!(a.active_qr_pairing.lock().is_none());
+
+        // Generate fresh QR URI and one-tap pair from B without manual confirm_pairing.
+        let qr_uri = a
+            .create_pairing_qr(Some(a_loopback.clone()), true)
+            .unwrap();
+        let target_id = b.connect_and_pair_via_uri(&qr_uri, true).unwrap();
+        assert_eq!(target_id, a.self_device_id());
+
+        let aid = a.self_device_id();
+        let bid = b.self_device_id();
+        wait_for(&a, || {
+            a.store
+                .get_device(bid)
+                .ok()
+                .flatten()
+                .is_some_and(|d| d.trust_level == TrustLevel::SelfCluster)
+        });
+        wait_for(&b, || {
+            b.store
+                .get_device(aid)
+                .ok()
+                .flatten()
+                .is_some_and(|d| d.trust_level == TrustLevel::SelfCluster)
+        });
+        // Single-use QR must be cleared once pairing completes.
+        assert!(a.active_qr_pairing.lock().is_none());
+
+        // Tampered PIN must fail to elevate trust.
+        let fresh_uri = a
+            .create_pairing_qr(Some(a_loopback), false)
+            .unwrap();
+        let mut parsed = PairingQrPayload::parse_uri(&fresh_uri).unwrap();
+        parsed.pin = if parsed.pin == "000000" {
+            "111111".to_string()
+        } else {
+            "000000".to_string()
+        };
+        let bad_uri = parsed.to_uri().unwrap();
+        let mut c_rx = c.events_tx.subscribe();
+        c.connect_and_pair_via_uri(&bad_uri, false).unwrap();
+        c.runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    if let Ok(BlinkEvent::PairingFailed { device_id }) = c_rx.recv().await {
+                        if device_id == aid {
+                            return;
+                        }
+                    }
+                }
+            })
+            .await
+            .expect("tampered QR PIN must emit PairingFailed");
+        });
+        assert!(c
+            .store
+            .get_device(aid)
+            .ok()
+            .flatten()
+            .is_none_or(|d| d.trust_level == TrustLevel::Unverified));
+
+        a.shutdown();
+        b.shutdown();
+        c.shutdown();
+    }
+
+    #[test]
+    fn on_network_changed_probes_persisted_trusted_peer_direct_address() {
+        let (a, _) = start_test_node("NetProbeA");
+        let (b, _) = start_test_node("NetProbeB");
+        let a_loopback = format!("127.0.0.1:{}", a.local_addr().port());
+
+        // Pair A and B via QR so both persist last_ip:port + SelfCluster trust in SQLite.
+        let qr_uri = a
+            .create_pairing_qr(Some(a_loopback), true)
+            .unwrap();
+        b.connect_and_pair_via_uri(&qr_uri, true).unwrap();
+
+        let aid = a.self_device_id();
+        let bid = b.self_device_id();
+        wait_for(&a, || {
+            a.store
+                .get_device(bid)
+                .ok()
+                .flatten()
+                .is_some_and(|d| d.trust_level == TrustLevel::SelfCluster)
+        });
+        wait_for(&b, || {
+            b.store
+                .get_device(aid)
+                .ok()
+                .flatten()
+                .is_some_and(|d| d.trust_level == TrustLevel::SelfCluster)
+        });
+
+        // Clear in-memory discovery caches on both sides to simulate a subnet/network switch.
+        a.discovered.write().clear();
+        b.discovered.write().clear();
+
+        // on_network_changed on A must probe B using persisted last_ip:port from SQLite.
+        a.on_network_changed();
+        wait_for(&b, || b.discovered.read().contains_key(&aid));
+
+        a.shutdown();
+        b.shutdown();
     }
 }

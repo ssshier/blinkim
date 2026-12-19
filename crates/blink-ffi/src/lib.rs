@@ -3,7 +3,7 @@
 
 use blink_core::{
     AppLifecycleState, BlinkEvent, BlobGcReport, BlobStorageStats, ConversationId, DeviceId,
-    HlcTimestamp, MessageId, TotpAlgorithm, TotpCodeView, TotpParsedPreview,
+    HlcTimestamp, MessageId, TotpAlgorithm, TotpCodeView, TotpImportReport, TotpParsedPreview,
 };
 use blink_sdk::{BlinkClient, BlinkConfig, BlinkEventListener, PlatformAdapters};
 use std::path::PathBuf;
@@ -167,6 +167,23 @@ pub struct FfiTotpParsedPreview {
     pub remaining_secs: u32,
     pub duplicate_entry_id: Option<Vec<u8>>,
     pub duplicate_label: Option<String>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiTotpImportReport {
+    pub imported: u32,
+    pub skipped_duplicates: u32,
+    pub skipped_invalid: u32,
+    pub has_identity: bool,
+}
+
+fn map_totp_import_report(r: TotpImportReport) -> FfiTotpImportReport {
+    FfiTotpImportReport {
+        imported: r.imported,
+        skipped_duplicates: r.skipped_duplicates,
+        skipped_invalid: r.skipped_invalid,
+        has_identity: r.has_identity,
+    }
 }
 
 fn map_totp_code(v: TotpCodeView) -> FfiTotpCodeView {
@@ -1185,6 +1202,63 @@ impl FfiBlinkClient {
 
     pub fn sync_totp_vault_now(&self) {
         self.inner.sync_totp_vault_now();
+    }
+
+    pub fn export_totp_backup(
+        &self,
+        passphrase: String,
+        include_identity: bool,
+    ) -> Result<Vec<u8>, FfiBlinkError> {
+        Ok(self
+            .inner
+            .export_totp_backup(&passphrase, include_identity)?)
+    }
+
+    pub fn import_totp_backup(
+        &self,
+        archive: Vec<u8>,
+        passphrase: String,
+    ) -> Result<FfiTotpImportReport, FfiBlinkError> {
+        let report = self.inner.import_totp_backup(&archive, &passphrase)?;
+        Ok(map_totp_import_report(report))
+    }
+
+    pub fn export_totp_uris(&self) -> Result<Vec<String>, FfiBlinkError> {
+        Ok(self.inner.export_totp_uris()?)
+    }
+
+    pub fn import_totp_uris(&self, uris: Vec<String>) -> Result<FfiTotpImportReport, FfiBlinkError> {
+        let report = self.inner.import_totp_uris(&uris)?;
+        Ok(map_totp_import_report(report))
+    }
+
+    pub fn import_google_authenticator_migration(
+        &self,
+        uri: String,
+    ) -> Result<FfiTotpImportReport, FfiBlinkError> {
+        let report = self.inner.import_google_authenticator_migration(&uri)?;
+        Ok(map_totp_import_report(report))
+    }
+
+    pub fn create_pairing_qr(
+        &self,
+        addr_override: Option<String>,
+        allow_self: bool,
+    ) -> Result<String, FfiBlinkError> {
+        Ok(self.inner.create_pairing_qr(addr_override, allow_self)?)
+    }
+
+    pub fn cancel_pairing_qr(&self) {
+        self.inner.cancel_pairing_qr();
+    }
+
+    pub fn connect_and_pair_via_uri(
+        &self,
+        uri: String,
+        mark_as_self: bool,
+    ) -> Result<Vec<u8>, FfiBlinkError> {
+        let device_id = self.inner.connect_and_pair_via_uri(&uri, mark_as_self)?;
+        Ok(device_id.as_bytes().to_vec())
     }
 
     pub fn subscribe_events(&self, listener: Box<dyn FfiBlinkEventListener>) {

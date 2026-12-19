@@ -195,7 +195,7 @@ impl BlinkNetNode {
         inbound_sink: InboundSink,
         enable_lan_discovery: bool,
     ) -> BlinkResult<Arc<Self>> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = ring_crypto_provider().install_default();
         let (server_cfg, client_cfg) = build_quic_configs(&self_info.device_id)?;
         let bind_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), bind_port);
         let mut endpoint = Endpoint::server(server_cfg, bind_addr)
@@ -798,15 +798,26 @@ fn build_quic_configs(device_id: &DeviceId) -> BlinkResult<(ServerConfig, Client
     server_cfg.transport_config(transport.clone());
 
     // Device identity authenticity is enforced at the E2EE Ed25519/Noise layer (TOFU + SPAKE2).
-    let client_crypto = rustls::ClientConfig::builder()
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
-        .with_no_client_auth();
+    let client_crypto = rustls::ClientConfig::builder_with_provider(Arc::new(
+        ring_crypto_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|e| BlinkError::Network(format!("rustls client versions failed: {e}")))?
+    .dangerous()
+    .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
+    .with_no_client_auth();
     let quic_client_crypto = quinn::crypto::rustls::QuicClientConfig::try_from(client_crypto)
         .map_err(|e| BlinkError::Network(format!("quic client crypto failed: {e}")))?;
     let mut client_cfg = ClientConfig::new(Arc::new(quic_client_crypto));
     client_cfg.transport_config(transport);
     Ok((server_cfg, client_cfg))
+}
+
+// `ring` is intentionally pinned for portable Android NDK / cross-platform builds
+// without requiring CMake/NASM for `aws-lc-rs`.
+#[allow(deprecated)]
+fn ring_crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 #[derive(Debug)]

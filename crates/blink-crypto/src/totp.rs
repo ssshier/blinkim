@@ -341,6 +341,268 @@ pub fn totp_secret_fingerprint(
     *hasher.finalize().as_bytes()
 }
 
+fn decode_base64_flexible(input: &str) -> BlinkResult<Vec<u8>> {
+    let mut clean: Vec<u8> = Vec::with_capacity(input.len());
+    for b in input.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'+' | b'/' | b'-' | b'_' | b'=' => {
+                clean.push(b)
+            }
+            b' ' | b'\t' | b'\r' | b'\n' => {}
+            _ => {
+                return Err(BlinkError::InvalidArgument(
+                    "invalid Base64 character in migration payload".into(),
+                ));
+            }
+        }
+    }
+    while clean.last() == Some(&b'=') {
+        clean.pop();
+    }
+    if clean.is_empty() || clean.len() % 4 == 1 {
+        return Err(BlinkError::InvalidArgument(
+            "invalid Base64 length in migration payload".into(),
+        ));
+    }
+    let val = |c: u8| -> BlinkResult<u32> {
+        match c {
+            b'A'..=b'Z' => Ok((c - b'A') as u32),
+            b'a'..=b'z' => Ok((c - b'a' + 26) as u32),
+            b'0'..=b'9' => Ok((c - b'0' + 52) as u32),
+            b'+' | b'-' => Ok(62),
+            b'/' | b'_' => Ok(63),
+            _ => Err(BlinkError::InvalidArgument(
+                "invalid Base64 padding in migration payload".into(),
+            )),
+        }
+    };
+    let mut out = Vec::with_capacity((clean.len() * 3) / 4);
+    let mut i = 0usize;
+    while i < clean.len() {
+        let rem = clean.len() - i;
+        let a = val(clean[i])?;
+        let b = val(clean[i + 1])?;
+        out.push(((a << 2) | (b >> 4)) as u8);
+        if rem >= 3 {
+            let c = val(clean[i + 2])?;
+            out.push((((b & 0x0f) << 4) | (c >> 2)) as u8);
+            if rem >= 4 {
+                let d = val(clean[i + 3])?;
+                out.push((((c & 0x03) << 6) | d) as u8);
+            }
+        }
+        i += 4;
+    }
+    Ok(out)
+}
+
+fn read_pb_varint(buf: &[u8], pos: &mut usize) -> BlinkResult<u64> {
+    let mut result = 0u64;
+    let mut shift = 0u32;
+    loop {
+        if *pos >= buf.len() || shift >= 64 {
+            return Err(BlinkError::InvalidArgument(
+                "malformed protobuf varint in migration payload".into(),
+            ));
+        }
+        let byte = buf[*pos];
+        *pos += 1;
+        result |= ((byte & 0x7f) as u64) << shift;
+        if (byte & 0x80) == 0 {
+            return Ok(result);
+        }
+        shift += 7;
+    }
+}
+
+fn skip_pb_field(buf: &[u8], pos: &mut usize, wire_type: u64) -> BlinkResult<()> {
+    match wire_type {
+        0 => {
+            let _ = read_pb_varint(buf, pos)?;
+            Ok(())
+        }
+        1 => {
+            if *pos + 8 > buf.len() {
+                return Err(BlinkError::InvalidArgument("truncated protobuf 64-bit field".into()));
+            }
+            *pos += 8;
+            Ok(())
+        }
+        2 => {
+            let len = read_pb_varint(buf, pos)? as usize;
+            if *pos + len > buf.len() {
+                return Err(BlinkError::InvalidArgument("truncated protobuf bytes field".into()));
+            }
+            *pos += len;
+            Ok(())
+        }
+        5 => {
+            if *pos + 4 > buf.len() {
+                return Err(BlinkError::InvalidArgument("truncated protobuf 32-bit field".into()));
+            }
+            *pos += 4;
+            Ok(())
+        }
+        _ => Err(BlinkError::InvalidArgument(format!(
+            "unsupported protobuf wire type: {wire_type}"
+        ))),
+    }
+}
+
+fn parse_otp_parameters_pb(buf: &[u8]) -> BlinkResult<Option<ParsedOtpAuth>> {
+    let mut pos = 0usize;
+    let mut secret: Vec<u8> = Vec::new();
+    let mut name = String::new();
+    let mut issuer = String::new();
+    let mut algorithm = TotpAlgorithm::Sha1;
+    let mut digits: u8 = 6;
+    let mut otp_type: u64 = 2; // default TOTP
+
+    while pos < buf.len() {
+        let tag = read_pb_varint(buf, &mut pos)?;
+        let field_num = tag >> 3;
+        let wire_type = tag & 0x07;
+        match (field_num, wire_type) {
+            (1, 2) => {
+                let len = read_pb_varint(buf, &mut pos)? as usize;
+                if pos + len > buf.len() {
+                    return Err(BlinkError::InvalidArgument("truncated secret field".into()));
+                }
+                secret = buf[pos..pos + len].to_vec();
+                pos += len;
+            }
+            (2, 2) => {
+                let len = read_pb_varint(buf, &mut pos)? as usize;
+                if pos + len > buf.len() {
+                    return Err(BlinkError::InvalidArgument("truncated name field".into()));
+                }
+                name = String::from_utf8(buf[pos..pos + len].to_vec())
+                    .map_err(|_| BlinkError::InvalidArgument("invalid UTF-8 in migration name".into()))?;
+                pos += len;
+            }
+            (3, 2) => {
+                let len = read_pb_varint(buf, &mut pos)? as usize;
+                if pos + len > buf.len() {
+                    return Err(BlinkError::InvalidArgument("truncated issuer field".into()));
+                }
+                issuer = String::from_utf8(buf[pos..pos + len].to_vec())
+                    .map_err(|_| BlinkError::InvalidArgument("invalid UTF-8 in migration issuer".into()))?;
+                pos += len;
+            }
+            (4, 0) => {
+                algorithm = match read_pb_varint(buf, &mut pos)? {
+                    0 | 1 => TotpAlgorithm::Sha1,
+                    2 => TotpAlgorithm::Sha256,
+                    3 => TotpAlgorithm::Sha512,
+                    other => {
+                        return Err(BlinkError::InvalidArgument(format!(
+                            "unsupported Google Authenticator algorithm enum: {other}"
+                        )));
+                    }
+                };
+            }
+            (5, 0) => {
+                digits = match read_pb_varint(buf, &mut pos)? {
+                    0 | 1 => 6,
+                    2 => 8,
+                    other => {
+                        return Err(BlinkError::InvalidArgument(format!(
+                            "unsupported Google Authenticator digits enum: {other}"
+                        )));
+                    }
+                };
+            }
+            (6, 0) => {
+                otp_type = read_pb_varint(buf, &mut pos)?;
+            }
+            _ => skip_pb_field(buf, &mut pos, wire_type)?,
+        }
+    }
+
+    // 1 = HOTP (skip), 0/2 = TOTP.
+    if otp_type == 1 {
+        return Ok(None);
+    }
+    validate_totp_params(&secret, digits, 30)?;
+    let (label_issuer, account) = match name.split_once(':') {
+        Some((iss, acc)) => (iss.trim().to_string(), acc.trim().to_string()),
+        None => (String::new(), name.trim().to_string()),
+    };
+    let final_issuer = if issuer.trim().is_empty() {
+        label_issuer
+    } else {
+        issuer.trim().to_string()
+    };
+    Ok(Some(ParsedOtpAuth {
+        issuer: final_issuer,
+        account,
+        secret,
+        algorithm,
+        digits,
+        period: 30,
+    }))
+}
+
+/// Parse a Google Authenticator `otpauth-migration://offline?data=...` batch export URI.
+/// HOTP entries inside the batch are skipped; returns all valid TOTP entries.
+pub fn parse_otpauth_migration_uri(uri: &str) -> BlinkResult<Vec<ParsedOtpAuth>> {
+    let trimmed = uri.trim();
+    if !trimmed.to_ascii_lowercase().starts_with("otpauth-migration://") {
+        return Err(BlinkError::InvalidArgument(
+            "URI is not a Google Authenticator otpauth-migration URI".into(),
+        ));
+    }
+    let (_, query_raw) = trimmed.split_once('?').ok_or_else(|| {
+        BlinkError::InvalidArgument("malformed otpauth-migration URI: missing query".into())
+    })?;
+    let mut data_b64: Option<String> = None;
+    for pair in query_raw.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k.eq_ignore_ascii_case("data") {
+                let decoded = percent_decode_str(v).decode_utf8().map_err(|_| {
+                    BlinkError::InvalidArgument("invalid UTF-8 in migration data parameter".into())
+                })?;
+                // Some scanners/URL encoders turn '+' into space in query values.
+                data_b64 = Some(decoded.replace(' ', "+"));
+                break;
+            }
+        }
+    }
+    let data_b64 = data_b64.ok_or_else(|| {
+        BlinkError::InvalidArgument("otpauth-migration URI is missing data parameter".into())
+    })?;
+    let raw = decode_base64_flexible(&data_b64)?;
+
+    let mut entries = Vec::new();
+    let mut pos = 0usize;
+    while pos < raw.len() {
+        let tag = read_pb_varint(&raw, &mut pos)?;
+        let field_num = tag >> 3;
+        let wire_type = tag & 0x07;
+        if field_num == 1 && wire_type == 2 {
+            let len = read_pb_varint(&raw, &mut pos)? as usize;
+            if pos + len > raw.len() {
+                return Err(BlinkError::InvalidArgument(
+                    "truncated otp_parameters message in migration payload".into(),
+                ));
+            }
+            if let Some(parsed) = parse_otp_parameters_pb(&raw[pos..pos + len])? {
+                entries.push(parsed);
+            }
+            pos += len;
+        } else {
+            skip_pb_field(&raw, &mut pos, wire_type)?;
+        }
+    }
+
+    if entries.is_empty() {
+        return Err(BlinkError::InvalidArgument(
+            "otpauth-migration payload contained no TOTP accounts".into(),
+        ));
+    }
+    Ok(entries)
+}
+
 fn generate_hotp(secret: &[u8], algorithm: TotpAlgorithm, digits: u8, counter: u64) -> String {
     let ring_alg = match algorithm {
         TotpAlgorithm::Sha1 => hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY,
@@ -506,5 +768,105 @@ mod tests {
         let fp1 = totp_secret_fingerprint(secret, TotpAlgorithm::Sha1, 6, 30);
         let fp2 = totp_secret_fingerprint(secret, TotpAlgorithm::Sha256, 6, 30);
         assert_ne!(fp1, fp2);
+    }
+
+    fn encode_b64_standard(bytes: &[u8]) -> String {
+        const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in bytes.chunks(3) {
+            let b0 = chunk[0] as u32;
+            let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+            let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+            let n = (b0 << 16) | (b1 << 8) | b2;
+            out.push(TBL[((n >> 18) & 0x3f) as usize] as char);
+            out.push(TBL[((n >> 12) & 0x3f) as usize] as char);
+            if chunk.len() > 1 {
+                out.push(TBL[((n >> 6) & 0x3f) as usize] as char);
+            } else {
+                out.push('=');
+            }
+            if chunk.len() > 2 {
+                out.push(TBL[(n & 0x3f) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+        out
+    }
+
+    fn push_pb_varint(out: &mut Vec<u8>, mut v: u64) {
+        loop {
+            let mut b = (v & 0x7f) as u8;
+            v >>= 7;
+            if v != 0 {
+                b |= 0x80;
+            }
+            out.push(b);
+            if v == 0 {
+                break;
+            }
+        }
+    }
+
+    fn push_pb_bytes(out: &mut Vec<u8>, field_num: u64, data: &[u8]) {
+        push_pb_varint(out, (field_num << 3) | 2);
+        push_pb_varint(out, data.len() as u64);
+        out.extend_from_slice(data);
+    }
+
+    fn push_pb_uint(out: &mut Vec<u8>, field_num: u64, v: u64) {
+        push_pb_varint(out, field_num << 3);
+        push_pb_varint(out, v);
+    }
+
+    #[test]
+    fn google_authenticator_migration_uri_decodes_multiple_totp_and_skips_hotp() {
+        let mut otp1 = Vec::new();
+        push_pb_bytes(&mut otp1, 1, b"12345678901234567890");
+        push_pb_bytes(&mut otp1, 2, b"GitHub:alice@acme.test");
+        push_pb_bytes(&mut otp1, 3, b"GitHub");
+        push_pb_uint(&mut otp1, 4, 2); // SHA256
+        push_pb_uint(&mut otp1, 5, 2); // 8 digits
+        push_pb_uint(&mut otp1, 6, 2); // TOTP
+
+        let mut otp2_hotp = Vec::new();
+        push_pb_bytes(&mut otp2_hotp, 1, b"HOTP_SECRET_BYTES");
+        push_pb_bytes(&mut otp2_hotp, 2, b"LegacyHOTP");
+        push_pb_uint(&mut otp2_hotp, 6, 1); // HOTP -> skipped
+
+        let mut otp3 = Vec::new();
+        push_pb_bytes(&mut otp3, 1, b"SECOND_SECRET_123456");
+        push_pb_bytes(&mut otp3, 2, b"Cloudflare:ops@acme.test");
+        push_pb_uint(&mut otp3, 4, 1); // SHA1
+        push_pb_uint(&mut otp3, 5, 1); // 6 digits
+        push_pb_uint(&mut otp3, 6, 2); // TOTP
+
+        let mut payload = Vec::new();
+        push_pb_bytes(&mut payload, 1, &otp1);
+        push_pb_bytes(&mut payload, 1, &otp2_hotp);
+        push_pb_bytes(&mut payload, 1, &otp3);
+        push_pb_uint(&mut payload, 2, 1); // version = 1
+
+        let b64 = encode_b64_standard(&payload);
+        let encoded = utf8_percent_encode(&b64, URI_COMPONENT_ENCODE_SET).to_string();
+        let uri = format!("otpauth-migration://offline?data={encoded}");
+
+        let parsed = parse_otpauth_migration_uri(&uri).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].issuer, "GitHub");
+        assert_eq!(parsed[0].account, "alice@acme.test");
+        assert_eq!(parsed[0].algorithm, TotpAlgorithm::Sha256);
+        assert_eq!(parsed[0].digits, 8);
+        assert_eq!(parsed[0].secret, b"12345678901234567890");
+
+        assert_eq!(parsed[1].issuer, "Cloudflare");
+        assert_eq!(parsed[1].account, "ops@acme.test");
+        assert_eq!(parsed[1].algorithm, TotpAlgorithm::Sha1);
+        assert_eq!(parsed[1].digits, 6);
+
+        // Invalid URIs rejected cleanly.
+        assert!(parse_otpauth_migration_uri("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP").is_err());
+        assert!(parse_otpauth_migration_uri("otpauth-migration://offline").is_err());
+        assert!(parse_otpauth_migration_uri("otpauth-migration://offline?data=***").is_err());
     }
 }

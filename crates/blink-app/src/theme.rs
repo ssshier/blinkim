@@ -94,10 +94,7 @@ pub(crate) struct DshPalette {
     pub primary: Color,
     pub on_primary: Color,
     pub primary_container: Color,
-    pub user_bubble_bg: Color,
-    pub user_bubble_bot: Color,
     pub user_bubble_fg: Color,
-    pub user_bubble_meta: Color,
     pub accent_blue: Color,
     pub on_surface: Color,
     pub on_surface_variant: Color,
@@ -117,46 +114,22 @@ impl DshPalette {
         Gradient::linear(180.0, self.glass_top, self.glass_bottom)
     }
 
-    pub fn bubble_gradient(&self) -> Gradient {
-        Gradient::linear(155.0, self.user_bubble_bg, self.user_bubble_bot)
-    }
-
     pub fn for_mode(dark: bool, accent: DshAccent) -> Self {
         let (
             seed_l,
             container_l,
             on_container_l,
-            bubble_l,
             seed_d,
             on_seed_d,
             container_d,
             on_container_d,
-            bubble_d,
         ) = match accent {
-            DshAccent::Mist => (
-                0x4B67B4, 0xDEE8FF, 0x213262, 0xD9E4FD, 0x97B1F0, 0x121C34, 0x2E3C5F, 0xD8E1F6,
-                0x293144,
-            ),
-            DshAccent::Daiqing => (
-                0x236185, 0xDBEAF5, 0x123950, 0xD6E7F3, 0x8CB9D7, 0x0D1F2B, 0x274152, 0xD5E3ED,
-                0x26333C,
-            ),
-            DshAccent::Dusk => (
-                0x726291, 0xEAE5F4, 0x392F4C, 0xE6E1F1, 0xB8ABD2, 0x1F1A29, 0x40394F, 0xE2DEEC,
-                0x332F3B,
-            ),
-            DshAccent::Turquoise => (
-                0x34766F, 0xDBECE9, 0x123D39, 0xD6E8E6, 0x8DBEB7, 0x0D211F, 0x274340, 0xD6E5E2,
-                0x263533,
-            ),
-            DshAccent::Amber => (
-                0x8D6636, 0xF2E6D9, 0x483011, 0xEEE2D3, 0xCCAC87, 0x271A0C, 0x4C3A25, 0xEADFD3,
-                0x392F24,
-            ),
-            DshAccent::Graphite => (
-                0x2C2E32, 0xE3E6EC, 0x2C2E32, 0xE0E3E8, 0xE5E8ED, 0x191B1E, 0x3B3D41, 0xDEE1E7,
-                0x2E3034,
-            ),
+            DshAccent::Mist => (0x4B67B4, 0xDEE8FF, 0x213262, 0x97B1F0, 0x121C34, 0x2E3C5F, 0xD8E1F6),
+            DshAccent::Daiqing => (0x236185, 0xDBEAF5, 0x123950, 0x8CB9D7, 0x0D1F2B, 0x274152, 0xD5E3ED),
+            DshAccent::Dusk => (0x726291, 0xEAE5F4, 0x392F4C, 0xB8ABD2, 0x1F1A29, 0x40394F, 0xE2DEEC),
+            DshAccent::Turquoise => (0x34766F, 0xDBECE9, 0x123D39, 0x8DBEB7, 0x0D211F, 0x274340, 0xD6E5E2),
+            DshAccent::Amber => (0x8D6636, 0xF2E6D9, 0x483011, 0xCCAC87, 0x271A0C, 0x4C3A25, 0xEADFD3),
+            DshAccent::Graphite => (0x2C2E32, 0xE3E6EC, 0x2C2E32, 0xE5E8ED, 0x191B1E, 0x3B3D41, 0xDEE1E7),
         };
 
         let (bg_top_l, bg_bot_l, bg_top_d, bg_bot_d) = match accent {
@@ -185,10 +158,7 @@ impl DshPalette {
                 primary: Color::hex(seed_d),
                 on_primary: Color::hex(on_seed_d),
                 primary_container: Color::hex(container_d),
-                user_bubble_bg: Color::hex(bubble_d),
-                user_bubble_bot: Color::hex(container_d),
                 user_bubble_fg: Color::hex(on_container_d),
-                user_bubble_meta: Color::hex(0x9A9EA9),
                 accent_blue: Color::hex(seed_d),
                 on_surface: Color::hex(0xE6E9F0),
                 on_surface_variant: Color::hex(0xB6BBC5),
@@ -217,10 +187,7 @@ impl DshPalette {
                 primary: Color::hex(seed_l),
                 on_primary: Color::hex(0xFFFFFF),
                 primary_container: Color::hex(container_l),
-                user_bubble_bg: Color::hex(bubble_l),
-                user_bubble_bot: Color::hex(container_l),
                 user_bubble_fg: Color::hex(on_container_l),
-                user_bubble_meta: Color::hex(0x646974),
                 accent_blue: Color::hex(seed_l),
                 on_surface: Color::hex(0x1E232E),
                 on_surface_variant: Color::hex(0x4F5562),

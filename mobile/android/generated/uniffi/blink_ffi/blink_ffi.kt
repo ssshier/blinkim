@@ -895,6 +895,22 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -936,13 +952,19 @@ internal interface UniffiLib : Library {
     ): Byte
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing_qr(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_confirm_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`pin`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_connect_and_pair_via_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_connect_manual_address(`ptr`: Pointer,`ipPort`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_group(`ptr`: Pointer,`title`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(`ptr`: Pointer,`addrOverride`: RustBuffer.ByValue,`allowSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_delete_conversation(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -950,9 +972,19 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(`ptr`: Pointer,`passphrase`: RustBuffer.ByValue,`includeIdentity`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,`targetConvId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(`ptr`: Pointer,`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_backup(`ptr`: Pointer,`archive`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(`ptr`: Pointer,`uris`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1168,13 +1200,19 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_and_pair_via_uri(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_manual_address(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_group(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation(
     ): Short
@@ -1182,9 +1220,19 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_backup(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group(
     ): Short
@@ -1320,16 +1368,25 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing() != 7412.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr() != 32501.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade() != 6199.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing() != 33908.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_and_pair_via_uri() != 55874.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_manual_address() != 53620.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_create_group() != 16322.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr() != 26130.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation() != 33305.toShort()) {
@@ -1341,10 +1398,25 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup() != 62244.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris() != 19012.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob() != 14221.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message() != 55438.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration() != 25411.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_backup() != 32152.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris() != 46588.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131.toShort()) {
@@ -1930,13 +2002,19 @@ public interface FfiBlinkClientInterface {
     
     fun `cancelPairing`(`deviceId`: kotlin.ByteArray)
     
+    fun `cancelPairingQr`()
+    
     fun `cancelSelfUpgrade`(`deviceId`: kotlin.ByteArray)
     
     fun `confirmPairing`(`deviceId`: kotlin.ByteArray, `pin`: kotlin.String, `markAsSelf`: kotlin.Boolean)
     
+    fun `connectAndPairViaUri`(`uri`: kotlin.String, `markAsSelf`: kotlin.Boolean): kotlin.ByteArray
+    
     fun `connectManualAddress`(`ipPort`: kotlin.String)
     
     fun `createGroup`(`title`: kotlin.String, `memberIds`: List<kotlin.ByteArray>): FfiConversationSummary
+    
+    fun `createPairingQr`(`addrOverride`: kotlin.String?, `allowSelf`: kotlin.Boolean): kotlin.String
     
     fun `deleteConversation`(`convId`: kotlin.ByteArray)
     
@@ -1944,9 +2022,19 @@ public interface FfiBlinkClientInterface {
     
     fun `deviceName`(): kotlin.String
     
+    fun `exportTotpBackup`(`passphrase`: kotlin.String, `includeIdentity`: kotlin.Boolean): kotlin.ByteArray
+    
+    fun `exportTotpUris`(): List<kotlin.String>
+    
     fun `findBlob`(`hash`: kotlin.ByteArray): FfiBlobRecord?
     
     fun `forwardMessage`(`msgId`: kotlin.ByteArray, `targetConvId`: kotlin.ByteArray): FfiMessageView
+    
+    fun `importGoogleAuthenticatorMigration`(`uri`: kotlin.String): FfiTotpImportReport
+    
+    fun `importTotpBackup`(`archive`: kotlin.ByteArray, `passphrase`: kotlin.String): FfiTotpImportReport
+    
+    fun `importTotpUris`(`uris`: List<kotlin.String>): FfiTotpImportReport
     
     fun `inviteToGroup`(`convId`: kotlin.ByteArray, `memberIds`: List<kotlin.ByteArray>): List<kotlin.ByteArray>
     
@@ -2204,6 +2292,17 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
     
 
+    override fun `cancelPairingQr`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing_qr(
+        it, _status)
+}
+    }
+    
+    
+
     
     @Throws(FfiBlinkException::class)override fun `cancelSelfUpgrade`(`deviceId`: kotlin.ByteArray)
         = 
@@ -2229,6 +2328,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
+    @Throws(FfiBlinkException::class)override fun `connectAndPairViaUri`(`uri`: kotlin.String, `markAsSelf`: kotlin.Boolean): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_connect_and_pair_via_uri(
+        it, FfiConverterString.lower(`uri`),FfiConverterBoolean.lower(`markAsSelf`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiBlinkException::class)override fun `connectManualAddress`(`ipPort`: kotlin.String)
         = 
     callWithPointer {
@@ -2247,6 +2359,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_create_group(
         it, FfiConverterString.lower(`title`),FfiConverterSequenceByteArray.lower(`memberIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `createPairingQr`(`addrOverride`: kotlin.String?, `allowSelf`: kotlin.Boolean): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(
+        it, FfiConverterOptionalString.lower(`addrOverride`),FfiConverterBoolean.lower(`allowSelf`),_status)
 }
     }
     )
@@ -2290,6 +2415,32 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
+    @Throws(FfiBlinkException::class)override fun `exportTotpBackup`(`passphrase`: kotlin.String, `includeIdentity`: kotlin.Boolean): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(
+        it, FfiConverterString.lower(`passphrase`),FfiConverterBoolean.lower(`includeIdentity`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `exportTotpUris`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiBlinkException::class)override fun `findBlob`(`hash`: kotlin.ByteArray): FfiBlobRecord? {
             return FfiConverterOptionalTypeFfiBlobRecord.lift(
     callWithPointer {
@@ -2309,6 +2460,45 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(
         it, FfiConverterByteArray.lower(`msgId`),FfiConverterByteArray.lower(`targetConvId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `importGoogleAuthenticatorMigration`(`uri`: kotlin.String): FfiTotpImportReport {
+            return FfiConverterTypeFfiTotpImportReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(
+        it, FfiConverterString.lower(`uri`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `importTotpBackup`(`archive`: kotlin.ByteArray, `passphrase`: kotlin.String): FfiTotpImportReport {
+            return FfiConverterTypeFfiTotpImportReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_backup(
+        it, FfiConverterByteArray.lower(`archive`),FfiConverterString.lower(`passphrase`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `importTotpUris`(`uris`: List<kotlin.String>): FfiTotpImportReport {
+            return FfiConverterTypeFfiTotpImportReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(
+        it, FfiConverterSequenceString.lower(`uris`),_status)
 }
     }
     )
@@ -3460,6 +3650,46 @@ public object FfiConverterTypeFfiTotpCodeView: FfiConverterRustBuffer<FfiTotpCod
             FfiConverterString.write(value.`code`, buf)
             FfiConverterString.write(value.`nextCode`, buf)
             FfiConverterUInt.write(value.`remainingSecs`, buf)
+    }
+}
+
+
+
+data class FfiTotpImportReport (
+    var `imported`: kotlin.UInt, 
+    var `skippedDuplicates`: kotlin.UInt, 
+    var `skippedInvalid`: kotlin.UInt, 
+    var `hasIdentity`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiTotpImportReport: FfiConverterRustBuffer<FfiTotpImportReport> {
+    override fun read(buf: ByteBuffer): FfiTotpImportReport {
+        return FfiTotpImportReport(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiTotpImportReport) = (
+            FfiConverterUInt.allocationSize(value.`imported`) +
+            FfiConverterUInt.allocationSize(value.`skippedDuplicates`) +
+            FfiConverterUInt.allocationSize(value.`skippedInvalid`) +
+            FfiConverterBoolean.allocationSize(value.`hasIdentity`)
+    )
+
+    override fun write(value: FfiTotpImportReport, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`imported`, buf)
+            FfiConverterUInt.write(value.`skippedDuplicates`, buf)
+            FfiConverterUInt.write(value.`skippedInvalid`, buf)
+            FfiConverterBoolean.write(value.`hasIdentity`, buf)
     }
 }
 

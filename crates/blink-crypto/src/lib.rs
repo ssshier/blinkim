@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret};
 
+pub mod backup;
 pub mod totp;
 
 pub use blink_core::DEFAULT_CHUNK_SIZE;

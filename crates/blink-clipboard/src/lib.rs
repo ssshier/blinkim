@@ -17,12 +17,11 @@ pub const RING_BUFFER_CAPACITY: usize = 16;
 struct RingEntry {
     blake3_hash: [u8; 32],
     origin_device: DeviceId,
-    timestamp_ms: u64,
     suppressed: bool,
 }
 
 /// Prevents clipboard broadcast storms across synced devices by tracking
-/// the latest 16 `(blake3_hash, origin_device_id, timestamp)` records.
+/// the latest 16 `(blake3_hash, origin_device_id)` records.
 pub struct ClipboardAntiLoopGuard {
     local_device: DeviceId,
     ring: Mutex<VecDeque<RingEntry>>,
@@ -54,7 +53,6 @@ impl ClipboardAntiLoopGuard {
         ring.push_back(RingEntry {
             blake3_hash: hash,
             origin_device,
-            timestamp_ms: current_wall_ms(),
             suppressed,
         });
     }

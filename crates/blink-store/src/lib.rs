@@ -191,9 +191,147 @@ CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
     msg_id UNINDEXED,
     conv_id UNINDEXED,
     plain_text,
+    cjk_tokens,
     tokenize = 'unicode61'
 );
 "#;
+
+#[inline]
+fn is_cjk_char(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x3040..=0x309F // Hiragana
+        | 0x30A0..=0x30FF // Katakana
+        | 0x3400..=0x4DBF // CJK Unified Ideographs Extension A
+        | 0x4E00..=0x9FFF // CJK Unified Ideographs
+        | 0xAC00..=0xD7AF // Hangul Syllables
+        | 0xF900..=0xFAFF // CJK Compatibility Ideographs
+    )
+}
+
+/// Build an auxiliary CJK bigram + unigram + separated-ASCII token string for FTS5 indexing.
+/// Returns an empty string immediately for pure ASCII text so ASCII indexing incurs zero overhead.
+fn build_cjk_index_tokens(text: &str) -> String {
+    if text.is_ascii() || !text.chars().any(is_cjk_char) {
+        return String::new();
+    }
+    let mut out = String::with_capacity(text.len() * 2);
+    let mut cjk_run: Vec<char> = Vec::new();
+    let mut ascii_run = String::new();
+    let mut unigrams: Vec<char> = Vec::new();
+
+    let flush_cjk = |run: &mut Vec<char>, out: &mut String, unigrams: &mut Vec<char>| {
+        if run.is_empty() {
+            return;
+        }
+        if run.len() >= 2 {
+            for pair in run.windows(2) {
+                if !out.is_empty() {
+                    out.push(' ');
+                }
+                out.push(pair[0]);
+                out.push(pair[1]);
+            }
+        }
+        unigrams.extend(run.iter().copied());
+        run.clear();
+    };
+    let flush_ascii = |run: &mut String, out: &mut String| {
+        if run.is_empty() {
+            return;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(run);
+        run.clear();
+    };
+
+    for ch in text.chars() {
+        if is_cjk_char(ch) {
+            flush_ascii(&mut ascii_run, &mut out);
+            cjk_run.push(ch);
+        } else if ch.is_alphanumeric() {
+            flush_cjk(&mut cjk_run, &mut out, &mut unigrams);
+            ascii_run.push(ch);
+        } else {
+            flush_cjk(&mut cjk_run, &mut out, &mut unigrams);
+            flush_ascii(&mut ascii_run, &mut out);
+        }
+    }
+    flush_cjk(&mut cjk_run, &mut out, &mut unigrams);
+    flush_ascii(&mut ascii_run, &mut out);
+
+    // Append unigrams after ordered bigrams so single-character CJK queries match
+    // without breaking adjacent bigram phrase ordering.
+    for ch in unigrams {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// Convert a query containing CJK characters into an FTS5 MATCH expression over `cjk_tokens`.
+fn build_cjk_fts_query(query: &str) -> Option<String> {
+    if query.is_ascii() || !query.chars().any(is_cjk_char) {
+        return None;
+    }
+    let mut clauses: Vec<String> = Vec::new();
+    let mut cjk_run: Vec<char> = Vec::new();
+    let mut ascii_run = String::new();
+
+    let flush_cjk = |run: &mut Vec<char>, clauses: &mut Vec<String>| {
+        if run.is_empty() {
+            return;
+        }
+        if run.len() == 1 {
+            clauses.push(format!("cjk_tokens:\"{}\"", run[0]));
+        } else {
+            let mut phrase = String::new();
+            for (idx, pair) in run.windows(2).enumerate() {
+                if idx > 0 {
+                    phrase.push(' ');
+                }
+                phrase.push(pair[0]);
+                phrase.push(pair[1]);
+            }
+            clauses.push(format!("cjk_tokens:\"{phrase}\""));
+        }
+        run.clear();
+    };
+    let flush_ascii = |run: &mut String, clauses: &mut Vec<String>| {
+        if run.is_empty() {
+            return;
+        }
+        let escaped = run.replace('"', "\"\"");
+        clauses.push(format!("cjk_tokens:\"{escaped}\""));
+        run.clear();
+    };
+
+    for ch in query.chars() {
+        if is_cjk_char(ch) {
+            flush_ascii(&mut ascii_run, &mut clauses);
+            cjk_run.push(ch);
+        } else if ch.is_alphanumeric() {
+            flush_cjk(&mut cjk_run, &mut clauses);
+            ascii_run.push(ch);
+        } else {
+            flush_cjk(&mut cjk_run, &mut clauses);
+            flush_ascii(&mut ascii_run, &mut clauses);
+        }
+    }
+    flush_cjk(&mut cjk_run, &mut clauses);
+    flush_ascii(&mut ascii_run, &mut clauses);
+
+    if clauses.is_empty() {
+        None
+    } else {
+        Some(clauses.join(" AND "))
+    }
+}
+
 enum FtsPendingOp {
     Insert {
         msg_id: [u8; 16],
@@ -224,10 +362,16 @@ impl FtsState {
                 {
                     let _ = stmt.execute(params![msg_id.as_slice()]);
                 }
+                let cjk_tokens = build_cjk_index_tokens(&plain_text);
                 if let Ok(mut stmt) = self.conn.prepare_cached(
-                    "INSERT INTO messages_fts (msg_id, conv_id, plain_text) VALUES (?1, ?2, ?3)",
+                    "INSERT INTO messages_fts (msg_id, conv_id, plain_text, cjk_tokens) VALUES (?1, ?2, ?3, ?4)",
                 ) {
-                    let _ = stmt.execute(params![msg_id.as_slice(), conv_id.as_slice(), plain_text]);
+                    let _ = stmt.execute(params![
+                        msg_id.as_slice(),
+                        conv_id.as_slice(),
+                        plain_text,
+                        cjk_tokens
+                    ]);
                 }
             }
             FtsPendingOp::DeleteMsg(msg_id) => {
@@ -884,7 +1028,7 @@ impl BlinkStore {
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         {
             let mut fts_stmt = fts_tx
-                .prepare("INSERT INTO messages_fts (msg_id, conv_id, plain_text) VALUES (?1, ?2, ?3)")
+                .prepare("INSERT INTO messages_fts (msg_id, conv_id, plain_text, cjk_tokens) VALUES (?1, ?2, ?3, ?4)")
                 .map_err(|e| BlinkError::Storage(e.to_string()))?;
             let mut stmt = src
                 .prepare("SELECT msg_id, conv_id, body_blob FROM messages WHERE deleted_at IS NULL")
@@ -904,7 +1048,9 @@ impl BlinkStore {
                 };
                 if let Ok(body) = serde_json::from_slice::<MessageBody>(&plain) {
                     if !matches!(body, MessageBody::Recalled) {
-                        let _ = fts_stmt.execute(params![mid_b, cid_b, body.plain_text()]);
+                        let text = body.plain_text();
+                        let cjk = build_cjk_index_tokens(&text);
+                        let _ = fts_stmt.execute(params![mid_b, cid_b, text, cjk]);
                     }
                 }
             }
@@ -1829,12 +1975,17 @@ impl BlinkStore {
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
             };
-            let matched = match run_query(&mut stmt, q) {
-                Ok(v) => v,
-                Err(_) => {
-                    let escaped = format!("\"{}\"", q.replace('"', "\"\""));
-                    run_query(&mut stmt, &escaped)
-                        .map_err(|e| BlinkError::Storage(e.to_string()))?
+            let matched = if let Some(cjk_expr) = build_cjk_fts_query(q) {
+                run_query(&mut stmt, &cjk_expr)
+                    .map_err(|e| BlinkError::Storage(e.to_string()))?
+            } else {
+                match run_query(&mut stmt, q) {
+                    Ok(v) => v,
+                    Err(_) => {
+                        let escaped = format!("\"{}\"", q.replace('"', "\"\""));
+                        run_query(&mut stmt, &escaped)
+                            .map_err(|e| BlinkError::Storage(e.to_string()))?
+                    }
                 }
             };
             matched
@@ -3613,5 +3764,112 @@ mod tests {
         let pruned = store.prune_clipboard_items(10).unwrap();
         assert_eq!(pruned, MAX_CLIPBOARD_ITEMS - 10);
         assert_eq!(store.list_clipboard_items(100).unwrap().len(), 10);
+    }
+
+    #[test]
+    fn fts5_cjk_bigram_mixed_and_reopen_search() {
+        let tmp = std::env::temp_dir().join(format!(
+            "blink_cjk_fts_{}_{}.db",
+            std::process::id(),
+            current_wall_ms()
+        ));
+        let key = [0x55u8; 32];
+        let dev = DeviceId::from_ed25519_pub(&[0x44u8; 32]);
+        let conv = ConversationId::new_group();
+        let m1 = MessageId::new();
+        let m2 = MessageId::new();
+        let m3 = MessageId::new();
+        let m4 = MessageId::new();
+
+        let mk_msg = |msg_id: MessageId, hlc: u64, text: &str| MessageView {
+            msg_id,
+            conv_id: conv,
+            sender_id: dev,
+            hlc_ts: HlcTimestamp::new(hlc, 0),
+            epoch: 1,
+            msg_type: MsgType::Text,
+            reply_to_id: None,
+            body: MessageBody::Text {
+                text: text.to_string(),
+                mentions: vec![],
+            },
+            state: DeliveryState::Sent,
+            edited_at: None,
+            deleted_at: None,
+            reactions: BTreeMap::new(),
+        };
+
+        {
+            let store = BlinkStore::open_with_key(&tmp, key).unwrap();
+            store
+                .upsert_conversation(&ConversationSummary {
+                    conv_id: conv,
+                    conv_type: ConversationType::Group,
+                    title: "中文检索测试".into(),
+                    current_epoch: 1,
+                    pinned: false,
+                    muted: false,
+                    unread_count: 0,
+                    last_msg_hlc: HlcTimestamp::new(1, 0),
+                    last_preview: None,
+                    updated_at: 1,
+                })
+                .unwrap();
+
+            store
+                .insert_message(&mk_msg(m1, 10, "局域网即时通讯加密协议说明"), false)
+                .unwrap();
+            store
+                .insert_message(&mk_msg(m2, 20, "BlinkIM局域网文件传输速度极快"), false)
+                .unwrap();
+            store
+                .insert_message(&mk_msg(m3, 30, "通讯即时顺序相反不应误命中"), false)
+                .unwrap();
+            store
+                .insert_message(&mk_msg(m4, 40, "こんにちは世界 테스트"), false)
+                .unwrap();
+
+            // 1. Unspaced Chinese substring (4 chars) matches exact order only (m1, not m3).
+            let hits = store.search_messages("即时通讯", 10).unwrap();
+            assert_eq!(hits.len(), 1);
+            assert_eq!(hits[0].msg_id, m1);
+
+            // 2. 2-char/3-char Chinese substring matches both m1 and m2.
+            let hits_lan = store.search_messages("局域网", 10).unwrap();
+            assert_eq!(hits_lan.len(), 2);
+
+            // 3. Single-character Chinese query matches.
+            let hits_single = store.search_messages("极", 10).unwrap();
+            assert_eq!(hits_single.len(), 1);
+            assert_eq!(hits_single[0].msg_id, m2);
+
+            // 4. Mixed ASCII + Chinese without spaces matches both spaced and unspaced queries.
+            let hits_mixed1 = store.search_messages("BlinkIM 传输", 10).unwrap();
+            assert_eq!(hits_mixed1.len(), 1);
+            assert_eq!(hits_mixed1[0].msg_id, m2);
+            let hits_mixed2 = store.search_messages("BlinkIM局域网", 10).unwrap();
+            assert_eq!(hits_mixed2.len(), 1);
+            assert_eq!(hits_mixed2[0].msg_id, m2);
+
+            // 5. Japanese Hiragana & Korean Hangul substring queries match.
+            assert_eq!(store.search_messages("こんにちは", 10).unwrap().len(), 1);
+            assert_eq!(store.search_messages("테스트", 10).unwrap().len(), 1);
+
+            // 6. Recalling removes message from CJK FTS index.
+            store.recall_message(m1).unwrap();
+            assert!(store.search_messages("即时通讯", 10).unwrap().is_empty());
+        }
+
+        // 7. Reopening encrypted DB hydrates CJK tokens cleanly.
+        {
+            let reopened = BlinkStore::open_with_key(&tmp, key).unwrap();
+            let hits = reopened.search_messages("文件传输", 10).unwrap();
+            assert_eq!(hits.len(), 1);
+            assert_eq!(hits[0].msg_id, m2);
+        }
+
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(tmp.with_extension("db-wal"));
+        let _ = std::fs::remove_file(tmp.with_extension("db-shm"));
     }
 }
