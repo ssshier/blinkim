@@ -962,7 +962,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_from_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`issuerOverride`: RustBuffer.ByValue,`accountOverride`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(`ptr`: Pointer,`issuer`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`secretBase32`: RustBuffer.ByValue,`algorithm`: Byte,`digits`: Byte,`period`: Int,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(`ptr`: Pointer,`issuer`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`secretBase32`: RustBuffer.ByValue,`algorithm`: RustBuffer.ByValue,`digits`: Byte,`period`: Int,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
@@ -1047,7 +1047,7 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Byte
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1092,7 +1092,7 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(`ptr`: Pointer,`policy`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(`ptr`: Pointer,`policy`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(`ptr`: Pointer,`dir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1413,7 +1413,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_from_uri() != 25658.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_manual() != 28069.toShort()) {
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_manual() != 63441.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync() != 5636.toShort()) {
@@ -1539,7 +1539,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard() != 57702.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 8623.toShort()) {
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 22939.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text() != 13629.toShort()) {
@@ -1608,7 +1608,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name() != 48803.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy() != 37115.toShort()) {
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy() != 2050.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir() != 44041.toShort()) {
@@ -2082,7 +2082,7 @@ public interface FfiBlinkClientInterface {
     
     fun `addTotpFromUri`(`uri`: kotlin.String, `issuerOverride`: kotlin.String?, `accountOverride`: kotlin.String?, `note`: kotlin.String): FfiTotpCodeView
     
-    fun `addTotpManual`(`issuer`: kotlin.String, `account`: kotlin.String, `secretBase32`: kotlin.String, `algorithm`: kotlin.UByte, `digits`: kotlin.UByte, `period`: kotlin.UInt, `note`: kotlin.String): FfiTotpCodeView
+    fun `addTotpManual`(`issuer`: kotlin.String, `account`: kotlin.String, `secretBase32`: kotlin.String, `algorithm`: FfiTotpAlgorithm, `digits`: kotlin.UByte, `period`: kotlin.UInt, `note`: kotlin.String): FfiTotpCodeView
     
     fun `autoClipboardSync`(): kotlin.Boolean
     
@@ -2166,7 +2166,7 @@ public interface FfiBlinkClientInterface {
     
     fun `pushClipboard`(`convId`: kotlin.ByteArray): FfiMessageView
     
-    fun `quickDropReceivePolicy`(): kotlin.UByte
+    fun `quickDropReceivePolicy`(): FfiQuickDropReceivePolicy
     
     fun `readClipboardFullText`(`hash`: kotlin.ByteArray): kotlin.String?
     
@@ -2212,7 +2212,7 @@ public interface FfiBlinkClientInterface {
     
     fun `setDeviceName`(`name`: kotlin.String?): kotlin.String
     
-    fun `setQuickDropReceivePolicy`(`policy`: kotlin.UByte)
+    fun `setQuickDropReceivePolicy`(`policy`: FfiQuickDropReceivePolicy)
     
     fun `setQuickDropSaveDir`(`dir`: kotlin.String?)
     
@@ -2340,12 +2340,12 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
-    @Throws(FfiBlinkException::class)override fun `addTotpManual`(`issuer`: kotlin.String, `account`: kotlin.String, `secretBase32`: kotlin.String, `algorithm`: kotlin.UByte, `digits`: kotlin.UByte, `period`: kotlin.UInt, `note`: kotlin.String): FfiTotpCodeView {
+    @Throws(FfiBlinkException::class)override fun `addTotpManual`(`issuer`: kotlin.String, `account`: kotlin.String, `secretBase32`: kotlin.String, `algorithm`: FfiTotpAlgorithm, `digits`: kotlin.UByte, `period`: kotlin.UInt, `note`: kotlin.String): FfiTotpCodeView {
             return FfiConverterTypeFfiTotpCodeView.lift(
     callWithPointer {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(
-        it, FfiConverterString.lower(`issuer`),FfiConverterString.lower(`account`),FfiConverterString.lower(`secretBase32`),FfiConverterUByte.lower(`algorithm`),FfiConverterUByte.lower(`digits`),FfiConverterUInt.lower(`period`),FfiConverterString.lower(`note`),_status)
+        it, FfiConverterString.lower(`issuer`),FfiConverterString.lower(`account`),FfiConverterString.lower(`secretBase32`),FfiConverterTypeFfiTotpAlgorithm.lower(`algorithm`),FfiConverterUByte.lower(`digits`),FfiConverterUInt.lower(`period`),FfiConverterString.lower(`note`),_status)
 }
     }
     )
@@ -2861,8 +2861,8 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     
 
-    override fun `quickDropReceivePolicy`(): kotlin.UByte {
-            return FfiConverterUByte.lift(
+    override fun `quickDropReceivePolicy`(): FfiQuickDropReceivePolicy {
+            return FfiConverterTypeFfiQuickDropReceivePolicy.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(
@@ -3148,13 +3148,12 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     
 
-    
-    @Throws(FfiBlinkException::class)override fun `setQuickDropReceivePolicy`(`policy`: kotlin.UByte)
+    override fun `setQuickDropReceivePolicy`(`policy`: FfiQuickDropReceivePolicy)
         = 
     callWithPointer {
-    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(
-        it, FfiConverterUByte.lower(`policy`),_status)
+        it, FfiConverterTypeFfiQuickDropReceivePolicy.lower(`policy`),_status)
 }
     }
     
@@ -3496,7 +3495,7 @@ data class FfiClipboardItemRecord (
     var `blake3Hash`: kotlin.ByteArray, 
     var `sourceDevice`: kotlin.ByteArray, 
     var `sourceFingerprint`: kotlin.String, 
-    var `contentType`: kotlin.UByte, 
+    var `contentType`: FfiClipboardContentType, 
     var `previewText`: kotlin.String, 
     var `createdAt`: kotlin.ULong
 ) {
@@ -3514,7 +3513,7 @@ public object FfiConverterTypeFfiClipboardItemRecord: FfiConverterRustBuffer<Ffi
             FfiConverterByteArray.read(buf),
             FfiConverterByteArray.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiClipboardContentType.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
         )
@@ -3525,7 +3524,7 @@ public object FfiConverterTypeFfiClipboardItemRecord: FfiConverterRustBuffer<Ffi
             FfiConverterByteArray.allocationSize(value.`blake3Hash`) +
             FfiConverterByteArray.allocationSize(value.`sourceDevice`) +
             FfiConverterString.allocationSize(value.`sourceFingerprint`) +
-            FfiConverterUByte.allocationSize(value.`contentType`) +
+            FfiConverterTypeFfiClipboardContentType.allocationSize(value.`contentType`) +
             FfiConverterString.allocationSize(value.`previewText`) +
             FfiConverterULong.allocationSize(value.`createdAt`)
     )
@@ -3535,7 +3534,7 @@ public object FfiConverterTypeFfiClipboardItemRecord: FfiConverterRustBuffer<Ffi
             FfiConverterByteArray.write(value.`blake3Hash`, buf)
             FfiConverterByteArray.write(value.`sourceDevice`, buf)
             FfiConverterString.write(value.`sourceFingerprint`, buf)
-            FfiConverterUByte.write(value.`contentType`, buf)
+            FfiConverterTypeFfiClipboardContentType.write(value.`contentType`, buf)
             FfiConverterString.write(value.`previewText`, buf)
             FfiConverterULong.write(value.`createdAt`, buf)
     }
@@ -3545,7 +3544,7 @@ public object FfiConverterTypeFfiClipboardItemRecord: FfiConverterRustBuffer<Ffi
 
 data class FfiConversationSummary (
     var `convId`: kotlin.ByteArray, 
-    var `convType`: kotlin.UByte, 
+    var `convType`: FfiConversationType, 
     var `title`: kotlin.String, 
     var `currentEpoch`: kotlin.ULong, 
     var `pinned`: kotlin.Boolean, 
@@ -3564,7 +3563,7 @@ public object FfiConverterTypeFfiConversationSummary: FfiConverterRustBuffer<Ffi
     override fun read(buf: ByteBuffer): FfiConversationSummary {
         return FfiConversationSummary(
             FfiConverterByteArray.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiConversationType.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterBoolean.read(buf),
@@ -3576,7 +3575,7 @@ public object FfiConverterTypeFfiConversationSummary: FfiConverterRustBuffer<Ffi
 
     override fun allocationSize(value: FfiConversationSummary) = (
             FfiConverterByteArray.allocationSize(value.`convId`) +
-            FfiConverterUByte.allocationSize(value.`convType`) +
+            FfiConverterTypeFfiConversationType.allocationSize(value.`convType`) +
             FfiConverterString.allocationSize(value.`title`) +
             FfiConverterULong.allocationSize(value.`currentEpoch`) +
             FfiConverterBoolean.allocationSize(value.`pinned`) +
@@ -3587,7 +3586,7 @@ public object FfiConverterTypeFfiConversationSummary: FfiConverterRustBuffer<Ffi
 
     override fun write(value: FfiConversationSummary, buf: ByteBuffer) {
             FfiConverterByteArray.write(value.`convId`, buf)
-            FfiConverterUByte.write(value.`convType`, buf)
+            FfiConverterTypeFfiConversationType.write(value.`convType`, buf)
             FfiConverterString.write(value.`title`, buf)
             FfiConverterULong.write(value.`currentEpoch`, buf)
             FfiConverterBoolean.write(value.`pinned`, buf)
@@ -3604,7 +3603,7 @@ data class FfiDeviceInfo (
     var `directChatId`: kotlin.ByteArray, 
     var `shortFingerprint`: kotlin.String, 
     var `nickname`: kotlin.String, 
-    var `trustLevel`: kotlin.UByte, 
+    var `trustLevel`: FfiTrustLevel, 
     var `osName`: kotlin.String, 
     var `lastIp`: kotlin.String?, 
     var `port`: kotlin.UShort, 
@@ -3624,7 +3623,7 @@ public object FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer<FfiDeviceInf
             FfiConverterByteArray.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiTrustLevel.read(buf),
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterUShort.read(buf),
@@ -3637,7 +3636,7 @@ public object FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer<FfiDeviceInf
             FfiConverterByteArray.allocationSize(value.`directChatId`) +
             FfiConverterString.allocationSize(value.`shortFingerprint`) +
             FfiConverterString.allocationSize(value.`nickname`) +
-            FfiConverterUByte.allocationSize(value.`trustLevel`) +
+            FfiConverterTypeFfiTrustLevel.allocationSize(value.`trustLevel`) +
             FfiConverterString.allocationSize(value.`osName`) +
             FfiConverterOptionalString.allocationSize(value.`lastIp`) +
             FfiConverterUShort.allocationSize(value.`port`) +
@@ -3649,7 +3648,7 @@ public object FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer<FfiDeviceInf
             FfiConverterByteArray.write(value.`directChatId`, buf)
             FfiConverterString.write(value.`shortFingerprint`, buf)
             FfiConverterString.write(value.`nickname`, buf)
-            FfiConverterUByte.write(value.`trustLevel`, buf)
+            FfiConverterTypeFfiTrustLevel.write(value.`trustLevel`, buf)
             FfiConverterString.write(value.`osName`, buf)
             FfiConverterOptionalString.write(value.`lastIp`, buf)
             FfiConverterUShort.write(value.`port`, buf)
@@ -3704,10 +3703,10 @@ data class FfiMessageView (
     var `senderId`: kotlin.ByteArray, 
     var `senderFingerprint`: kotlin.String, 
     var `hlcTs`: kotlin.ULong, 
-    var `msgType`: kotlin.UByte, 
+    var `msgType`: FfiMsgType, 
     var `replyToId`: kotlin.ByteArray?, 
     var `plainText`: kotlin.String, 
-    var `state`: kotlin.UByte, 
+    var `state`: FfiDeliveryState, 
     var `isRecalled`: kotlin.Boolean, 
     var `reactionsSummary`: List<kotlin.String>, 
     var `image`: FfiImageAttachment?, 
@@ -3728,10 +3727,10 @@ public object FfiConverterTypeFfiMessageView: FfiConverterRustBuffer<FfiMessageV
             FfiConverterByteArray.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiMsgType.read(buf),
             FfiConverterOptionalByteArray.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiDeliveryState.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterOptionalTypeFfiImageAttachment.read(buf),
@@ -3745,10 +3744,10 @@ public object FfiConverterTypeFfiMessageView: FfiConverterRustBuffer<FfiMessageV
             FfiConverterByteArray.allocationSize(value.`senderId`) +
             FfiConverterString.allocationSize(value.`senderFingerprint`) +
             FfiConverterULong.allocationSize(value.`hlcTs`) +
-            FfiConverterUByte.allocationSize(value.`msgType`) +
+            FfiConverterTypeFfiMsgType.allocationSize(value.`msgType`) +
             FfiConverterOptionalByteArray.allocationSize(value.`replyToId`) +
             FfiConverterString.allocationSize(value.`plainText`) +
-            FfiConverterUByte.allocationSize(value.`state`) +
+            FfiConverterTypeFfiDeliveryState.allocationSize(value.`state`) +
             FfiConverterBoolean.allocationSize(value.`isRecalled`) +
             FfiConverterSequenceString.allocationSize(value.`reactionsSummary`) +
             FfiConverterOptionalTypeFfiImageAttachment.allocationSize(value.`image`) +
@@ -3761,10 +3760,10 @@ public object FfiConverterTypeFfiMessageView: FfiConverterRustBuffer<FfiMessageV
             FfiConverterByteArray.write(value.`senderId`, buf)
             FfiConverterString.write(value.`senderFingerprint`, buf)
             FfiConverterULong.write(value.`hlcTs`, buf)
-            FfiConverterUByte.write(value.`msgType`, buf)
+            FfiConverterTypeFfiMsgType.write(value.`msgType`, buf)
             FfiConverterOptionalByteArray.write(value.`replyToId`, buf)
             FfiConverterString.write(value.`plainText`, buf)
-            FfiConverterUByte.write(value.`state`, buf)
+            FfiConverterTypeFfiDeliveryState.write(value.`state`, buf)
             FfiConverterBoolean.write(value.`isRecalled`, buf)
             FfiConverterSequenceString.write(value.`reactionsSummary`, buf)
             FfiConverterOptionalTypeFfiImageAttachment.write(value.`image`, buf)
@@ -3826,9 +3825,9 @@ data class FfiQuickDropSessionView (
     var `sessionId`: kotlin.ByteArray, 
     var `peerId`: kotlin.ByteArray, 
     var `peerName`: kotlin.String, 
-    var `peerTrust`: kotlin.UByte, 
-    var `direction`: kotlin.UByte, 
-    var `status`: kotlin.UByte, 
+    var `peerTrust`: FfiTrustLevel, 
+    var `direction`: FfiQuickDropDirection, 
+    var `status`: FfiQuickDropStatus, 
     var `files`: List<FfiQuickDropFileMeta>, 
     var `totalBytes`: kotlin.ULong, 
     var `transferredBytes`: kotlin.ULong, 
@@ -3852,9 +3851,9 @@ public object FfiConverterTypeFfiQuickDropSessionView: FfiConverterRustBuffer<Ff
             FfiConverterByteArray.read(buf),
             FfiConverterByteArray.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiTrustLevel.read(buf),
+            FfiConverterTypeFfiQuickDropDirection.read(buf),
+            FfiConverterTypeFfiQuickDropStatus.read(buf),
             FfiConverterSequenceTypeFfiQuickDropFileMeta.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
@@ -3871,9 +3870,9 @@ public object FfiConverterTypeFfiQuickDropSessionView: FfiConverterRustBuffer<Ff
             FfiConverterByteArray.allocationSize(value.`sessionId`) +
             FfiConverterByteArray.allocationSize(value.`peerId`) +
             FfiConverterString.allocationSize(value.`peerName`) +
-            FfiConverterUByte.allocationSize(value.`peerTrust`) +
-            FfiConverterUByte.allocationSize(value.`direction`) +
-            FfiConverterUByte.allocationSize(value.`status`) +
+            FfiConverterTypeFfiTrustLevel.allocationSize(value.`peerTrust`) +
+            FfiConverterTypeFfiQuickDropDirection.allocationSize(value.`direction`) +
+            FfiConverterTypeFfiQuickDropStatus.allocationSize(value.`status`) +
             FfiConverterSequenceTypeFfiQuickDropFileMeta.allocationSize(value.`files`) +
             FfiConverterULong.allocationSize(value.`totalBytes`) +
             FfiConverterULong.allocationSize(value.`transferredBytes`) +
@@ -3889,9 +3888,9 @@ public object FfiConverterTypeFfiQuickDropSessionView: FfiConverterRustBuffer<Ff
             FfiConverterByteArray.write(value.`sessionId`, buf)
             FfiConverterByteArray.write(value.`peerId`, buf)
             FfiConverterString.write(value.`peerName`, buf)
-            FfiConverterUByte.write(value.`peerTrust`, buf)
-            FfiConverterUByte.write(value.`direction`, buf)
-            FfiConverterUByte.write(value.`status`, buf)
+            FfiConverterTypeFfiTrustLevel.write(value.`peerTrust`, buf)
+            FfiConverterTypeFfiQuickDropDirection.write(value.`direction`, buf)
+            FfiConverterTypeFfiQuickDropStatus.write(value.`status`, buf)
             FfiConverterSequenceTypeFfiQuickDropFileMeta.write(value.`files`, buf)
             FfiConverterULong.write(value.`totalBytes`, buf)
             FfiConverterULong.write(value.`transferredBytes`, buf)
@@ -3951,7 +3950,7 @@ data class FfiTotpCodeView (
     var `issuer`: kotlin.String, 
     var `account`: kotlin.String, 
     var `note`: kotlin.String, 
-    var `algorithm`: kotlin.UByte, 
+    var `algorithm`: FfiTotpAlgorithm, 
     var `digits`: kotlin.UByte, 
     var `period`: kotlin.UInt, 
     var `pinned`: kotlin.Boolean, 
@@ -3974,7 +3973,7 @@ public object FfiConverterTypeFfiTotpCodeView: FfiConverterRustBuffer<FfiTotpCod
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiTotpAlgorithm.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
@@ -3990,7 +3989,7 @@ public object FfiConverterTypeFfiTotpCodeView: FfiConverterRustBuffer<FfiTotpCod
             FfiConverterString.allocationSize(value.`issuer`) +
             FfiConverterString.allocationSize(value.`account`) +
             FfiConverterString.allocationSize(value.`note`) +
-            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterTypeFfiTotpAlgorithm.allocationSize(value.`algorithm`) +
             FfiConverterUByte.allocationSize(value.`digits`) +
             FfiConverterUInt.allocationSize(value.`period`) +
             FfiConverterBoolean.allocationSize(value.`pinned`) +
@@ -4005,7 +4004,7 @@ public object FfiConverterTypeFfiTotpCodeView: FfiConverterRustBuffer<FfiTotpCod
             FfiConverterString.write(value.`issuer`, buf)
             FfiConverterString.write(value.`account`, buf)
             FfiConverterString.write(value.`note`, buf)
-            FfiConverterUByte.write(value.`algorithm`, buf)
+            FfiConverterTypeFfiTotpAlgorithm.write(value.`algorithm`, buf)
             FfiConverterUByte.write(value.`digits`, buf)
             FfiConverterUInt.write(value.`period`, buf)
             FfiConverterBoolean.write(value.`pinned`, buf)
@@ -4061,7 +4060,7 @@ public object FfiConverterTypeFfiTotpImportReport: FfiConverterRustBuffer<FfiTot
 data class FfiTotpParsedPreview (
     var `issuer`: kotlin.String, 
     var `account`: kotlin.String, 
-    var `algorithm`: kotlin.UByte, 
+    var `algorithm`: FfiTotpAlgorithm, 
     var `digits`: kotlin.UByte, 
     var `period`: kotlin.UInt, 
     var `currentCode`: kotlin.String, 
@@ -4081,7 +4080,7 @@ public object FfiConverterTypeFfiTotpParsedPreview: FfiConverterRustBuffer<FfiTo
         return FfiTotpParsedPreview(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiTotpAlgorithm.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterString.read(buf),
@@ -4094,7 +4093,7 @@ public object FfiConverterTypeFfiTotpParsedPreview: FfiConverterRustBuffer<FfiTo
     override fun allocationSize(value: FfiTotpParsedPreview) = (
             FfiConverterString.allocationSize(value.`issuer`) +
             FfiConverterString.allocationSize(value.`account`) +
-            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterTypeFfiTotpAlgorithm.allocationSize(value.`algorithm`) +
             FfiConverterUByte.allocationSize(value.`digits`) +
             FfiConverterUInt.allocationSize(value.`period`) +
             FfiConverterString.allocationSize(value.`currentCode`) +
@@ -4106,7 +4105,7 @@ public object FfiConverterTypeFfiTotpParsedPreview: FfiConverterRustBuffer<FfiTo
     override fun write(value: FfiTotpParsedPreview, buf: ByteBuffer) {
             FfiConverterString.write(value.`issuer`, buf)
             FfiConverterString.write(value.`account`, buf)
-            FfiConverterUByte.write(value.`algorithm`, buf)
+            FfiConverterTypeFfiTotpAlgorithm.write(value.`algorithm`, buf)
             FfiConverterUByte.write(value.`digits`, buf)
             FfiConverterUInt.write(value.`period`, buf)
             FfiConverterString.write(value.`currentCode`, buf)
@@ -4153,6 +4152,70 @@ public object FfiConverterTypeFfiAppLifecycleState: FfiConverterRustBuffer<FfiAp
 
 sealed class FfiBlinkException: kotlin.Exception() {
     
+    class InvalidInput(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class NotFound(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class PermissionDenied(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class Crypto(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class Storage(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class Network(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class Pairing(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class Clipboard(
+        
+        val `reason`: kotlin.String
+        ) : FfiBlinkException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
     class Failure(
         
         val `reason`: kotlin.String
@@ -4177,7 +4240,31 @@ public object FfiConverterTypeFfiBlinkError : FfiConverterRustBuffer<FfiBlinkExc
         
 
         return when(buf.getInt()) {
-            1 -> FfiBlinkException.Failure(
+            1 -> FfiBlinkException.InvalidInput(
+                FfiConverterString.read(buf),
+                )
+            2 -> FfiBlinkException.NotFound(
+                FfiConverterString.read(buf),
+                )
+            3 -> FfiBlinkException.PermissionDenied(
+                FfiConverterString.read(buf),
+                )
+            4 -> FfiBlinkException.Crypto(
+                FfiConverterString.read(buf),
+                )
+            5 -> FfiBlinkException.Storage(
+                FfiConverterString.read(buf),
+                )
+            6 -> FfiBlinkException.Network(
+                FfiConverterString.read(buf),
+                )
+            7 -> FfiBlinkException.Pairing(
+                FfiConverterString.read(buf),
+                )
+            8 -> FfiBlinkException.Clipboard(
+                FfiConverterString.read(buf),
+                )
+            9 -> FfiBlinkException.Failure(
                 FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
@@ -4186,6 +4273,46 @@ public object FfiConverterTypeFfiBlinkError : FfiConverterRustBuffer<FfiBlinkExc
 
     override fun allocationSize(value: FfiBlinkException): ULong {
         return when(value) {
+            is FfiBlinkException.InvalidInput -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is FfiBlinkException.NotFound -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is FfiBlinkException.PermissionDenied -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is FfiBlinkException.Crypto -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is FfiBlinkException.Storage -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is FfiBlinkException.Network -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is FfiBlinkException.Pairing -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is FfiBlinkException.Clipboard -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
             is FfiBlinkException.Failure -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
@@ -4196,8 +4323,48 @@ public object FfiConverterTypeFfiBlinkError : FfiConverterRustBuffer<FfiBlinkExc
 
     override fun write(value: FfiBlinkException, buf: ByteBuffer) {
         when(value) {
-            is FfiBlinkException.Failure -> {
+            is FfiBlinkException.InvalidInput -> {
                 buf.putInt(1)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.NotFound -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.PermissionDenied -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.Crypto -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.Storage -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.Network -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.Pairing -> {
+                buf.putInt(7)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.Clipboard -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiBlinkException.Failure -> {
+                buf.putInt(9)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
@@ -4233,7 +4400,7 @@ sealed class FfiBlinkEvent {
     
     data class DeviceVerified(
         val `deviceId`: kotlin.ByteArray, 
-        val `trustLevel`: kotlin.UByte) : FfiBlinkEvent() {
+        val `trustLevel`: FfiTrustLevel) : FfiBlinkEvent() {
         companion object
     }
     
@@ -4250,7 +4417,7 @@ sealed class FfiBlinkEvent {
     data class MessageStateChanged(
         val `convId`: kotlin.ByteArray, 
         val `msgId`: kotlin.ByteArray, 
-        val `state`: kotlin.UByte) : FfiBlinkEvent() {
+        val `state`: FfiDeliveryState) : FfiBlinkEvent() {
         companion object
     }
     
@@ -4353,7 +4520,7 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 )
             5 -> FfiBlinkEvent.DeviceVerified(
                 FfiConverterByteArray.read(buf),
-                FfiConverterUByte.read(buf),
+                FfiConverterTypeFfiTrustLevel.read(buf),
                 )
             6 -> FfiBlinkEvent.ConversationUpdated(
                 FfiConverterTypeFfiConversationSummary.read(buf),
@@ -4364,7 +4531,7 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
             8 -> FfiBlinkEvent.MessageStateChanged(
                 FfiConverterByteArray.read(buf),
                 FfiConverterByteArray.read(buf),
-                FfiConverterUByte.read(buf),
+                FfiConverterTypeFfiDeliveryState.read(buf),
                 )
             9 -> FfiBlinkEvent.MessageRecalled(
                 FfiConverterByteArray.read(buf),
@@ -4454,7 +4621,7 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
             (
                 4UL
                 + FfiConverterByteArray.allocationSize(value.`deviceId`)
-                + FfiConverterUByte.allocationSize(value.`trustLevel`)
+                + FfiConverterTypeFfiTrustLevel.allocationSize(value.`trustLevel`)
             )
         }
         is FfiBlinkEvent.ConversationUpdated -> {
@@ -4477,7 +4644,7 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 4UL
                 + FfiConverterByteArray.allocationSize(value.`convId`)
                 + FfiConverterByteArray.allocationSize(value.`msgId`)
-                + FfiConverterUByte.allocationSize(value.`state`)
+                + FfiConverterTypeFfiDeliveryState.allocationSize(value.`state`)
             )
         }
         is FfiBlinkEvent.MessageRecalled -> {
@@ -4606,7 +4773,7 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
             is FfiBlinkEvent.DeviceVerified -> {
                 buf.putInt(5)
                 FfiConverterByteArray.write(value.`deviceId`, buf)
-                FfiConverterUByte.write(value.`trustLevel`, buf)
+                FfiConverterTypeFfiTrustLevel.write(value.`trustLevel`, buf)
                 Unit
             }
             is FfiBlinkEvent.ConversationUpdated -> {
@@ -4623,7 +4790,7 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 buf.putInt(8)
                 FfiConverterByteArray.write(value.`convId`, buf)
                 FfiConverterByteArray.write(value.`msgId`, buf)
-                FfiConverterUByte.write(value.`state`, buf)
+                FfiConverterTypeFfiDeliveryState.write(value.`state`, buf)
                 Unit
             }
             is FfiBlinkEvent.MessageRecalled -> {
@@ -4701,6 +4868,291 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+
+enum class FfiClipboardContentType {
+    
+    TEXT,
+    IMAGE,
+    FILE_REF;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiClipboardContentType: FfiConverterRustBuffer<FfiClipboardContentType> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiClipboardContentType.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiClipboardContentType) = 4UL
+
+    override fun write(value: FfiClipboardContentType, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiConversationType {
+    
+    CHAT,
+    GROUP,
+    SELF_CLUSTER;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiConversationType: FfiConverterRustBuffer<FfiConversationType> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiConversationType.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiConversationType) = 4UL
+
+    override fun write(value: FfiConversationType, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiDeliveryState {
+    
+    SENDING,
+    SENT,
+    DELIVERED,
+    READ,
+    FAILED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDeliveryState: FfiConverterRustBuffer<FfiDeliveryState> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiDeliveryState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiDeliveryState) = 4UL
+
+    override fun write(value: FfiDeliveryState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiMsgType {
+    
+    TEXT,
+    IMAGE,
+    FILE,
+    CLIPBOARD,
+    SYSTEM;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMsgType: FfiConverterRustBuffer<FfiMsgType> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiMsgType.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiMsgType) = 4UL
+
+    override fun write(value: FfiMsgType, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiQuickDropDirection {
+    
+    SENDING,
+    RECEIVING;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiQuickDropDirection: FfiConverterRustBuffer<FfiQuickDropDirection> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiQuickDropDirection.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiQuickDropDirection) = 4UL
+
+    override fun write(value: FfiQuickDropDirection, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiQuickDropReceivePolicy {
+    
+    AUTO_ACCEPT_SELF,
+    AUTO_ACCEPT_ALL,
+    ALWAYS_ASK;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiQuickDropReceivePolicy: FfiConverterRustBuffer<FfiQuickDropReceivePolicy> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiQuickDropReceivePolicy.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiQuickDropReceivePolicy) = 4UL
+
+    override fun write(value: FfiQuickDropReceivePolicy, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiQuickDropStatus {
+    
+    PENDING_OFFER,
+    TRANSFERRING,
+    COMPLETED,
+    DECLINED,
+    CANCELLED,
+    FAILED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiQuickDropStatus: FfiConverterRustBuffer<FfiQuickDropStatus> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiQuickDropStatus.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiQuickDropStatus) = 4UL
+
+    override fun write(value: FfiQuickDropStatus, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiTotpAlgorithm {
+    
+    SHA1,
+    SHA256,
+    SHA512;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiTotpAlgorithm: FfiConverterRustBuffer<FfiTotpAlgorithm> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiTotpAlgorithm.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiTotpAlgorithm) = 4UL
+
+    override fun write(value: FfiTotpAlgorithm, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiTrustLevel {
+    
+    UNVERIFIED,
+    VERIFIED,
+    SELF_CLUSTER;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiTrustLevel: FfiConverterRustBuffer<FfiTrustLevel> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiTrustLevel.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiTrustLevel) = 4UL
+
+    override fun write(value: FfiTrustLevel, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 

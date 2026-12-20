@@ -57,6 +57,7 @@ import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiClipboardItemRecord
+import uniffi.blink_ffi.FfiClipboardContentType
 
 @Composable
 fun ClipboardScreen(
@@ -75,7 +76,7 @@ fun ClipboardScreen(
     val filteredItems = remember(state.clipboardItems, state.clipFilter, state.clipSearchQuery) {
         val q = state.clipSearchQuery.trim().lowercase()
         state.clipboardItems.filter { item ->
-            val isFileRef = item.contentType == 2.toUByte()
+            val isFileRef = item.contentType == FfiClipboardContentType.FILE_REF
             val matchesFilter = when (state.clipFilter) {
                 ClipboardFilter.ALL -> true
                 ClipboardFilter.TEXT -> !isFileRef
@@ -254,7 +255,7 @@ private fun ClipboardSnapshotCard(
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
-    val isFileRef = item.contentType == 2.toUByte()
+    val isFileRef = item.contentType == FfiClipboardContentType.FILE_REF
     val timeLabel = formatTimestamp(item.createdAt)
 
     GlassCard(

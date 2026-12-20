@@ -1,13 +1,12 @@
 //! `xtask`: Automated test, check, LOC gate, UniFFI Kotlin/Swift binding generation,
 //! and Android (.aar) / iOS (BlinkFFI.xcframework) build pipelines.
 
+mod bindings;
 mod check_loc;
 mod lucide_icons;
 mod windows_icon;
 
 use std::env;
-use std::fs;
-use std::path::Path;
 use std::process::{Command, ExitCode};
 
 fn run(cmd: &str, args: &[&str]) -> bool {
@@ -21,21 +20,6 @@ fn run(cmd: &str, args: &[&str]) -> bool {
     }
 }
 
-fn find_ffi_cdylib() -> Option<String> {
-    for candidate in [
-        "target/debug/libblink_ffi.so",
-        "target/debug/libblink_ffi.dylib",
-        "target/debug/blink_ffi.dll",
-        "target/release/libblink_ffi.so",
-        "target/release/libblink_ffi.dylib",
-        "target/release/blink_ffi.dll",
-    ] {
-        if Path::new(candidate).exists() {
-            return Some(candidate.to_string());
-        }
-    }
-    None
-}
 
 fn main() -> ExitCode {
     let task = env::args().nth(1).unwrap_or_else(|| "help".to_string());
@@ -96,6 +80,8 @@ fn main() -> ExitCode {
                     "blink-store",
                     "-p",
                     "blink-sdk",
+                    "-p",
+                    "blink-ffi",
                     "--all-targets",
                     "--",
                     "-D",
@@ -107,7 +93,18 @@ fn main() -> ExitCode {
             }
             let ok_fast_tests = run(
                 "cargo",
-                &["test", "-q", "-p", "xtask", "-p", "blink-core", "-p", "blink-store"],
+                &[
+                    "test",
+                    "-q",
+                    "-p",
+                    "xtask",
+                    "-p",
+                    "blink-core",
+                    "-p",
+                    "blink-store",
+                    "-p",
+                    "blink-ffi",
+                ],
             );
             if ok_fast_tests {
                 ExitCode::SUCCESS
@@ -117,6 +114,10 @@ fn main() -> ExitCode {
         }
         "ci" => {
             if let Err(err) = check_loc::run(false) {
+                eprintln!("{err}");
+                return ExitCode::FAILURE;
+            }
+            if let Err(err) = bindings::check() {
                 eprintln!("{err}");
                 return ExitCode::FAILURE;
             }
@@ -132,6 +133,8 @@ fn main() -> ExitCode {
                     "blink-store",
                     "-p",
                     "blink-sdk",
+                    "-p",
+                    "blink-ffi",
                     "--all-targets",
                     "--",
                     "-D",
@@ -148,59 +151,20 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
-        "gen-bindings" => {
-            if !run("cargo", &["build", "-p", "blink-ffi", "--lib"]) {
-                return ExitCode::FAILURE;
-            }
-            let Some(lib_path) = find_ffi_cdylib() else {
-                eprintln!("could not locate compiled blink_ffi shared library in target/");
-                return ExitCode::FAILURE;
-            };
-            let _ = fs::create_dir_all("mobile/android/generated");
-            let _ = fs::create_dir_all("mobile/ios/generated");
-            let ok_kt = run(
-                "cargo",
-                &[
-                    "run",
-                    "-p",
-                    "blink-ffi",
-                    "--bin",
-                    "uniffi-bindgen",
-                    "--",
-                    "generate",
-                    "--library",
-                    &lib_path,
-                    "--language",
-                    "kotlin",
-                    "--out-dir",
-                    "mobile/android/generated",
-                ],
-            );
-            let ok_sw = run(
-                "cargo",
-                &[
-                    "run",
-                    "-p",
-                    "blink-ffi",
-                    "--bin",
-                    "uniffi-bindgen",
-                    "--",
-                    "generate",
-                    "--library",
-                    &lib_path,
-                    "--language",
-                    "swift",
-                    "--out-dir",
-                    "mobile/ios/generated",
-                ],
-            );
-            if ok_kt && ok_sw {
-                println!("Generated Kotlin & Swift bindings under mobile/android/generated and mobile/ios/generated");
-                ExitCode::SUCCESS
-            } else {
+        "gen-bindings" => match bindings::generate() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("{err}");
                 ExitCode::FAILURE
             }
-        }
+        },
+        "check-bindings" => match bindings::check() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("{err}");
+                ExitCode::FAILURE
+            }
+        },
         "build-android" => {
             let ok = run(
                 "cargo",
@@ -254,7 +218,8 @@ fn main() -> ExitCode {
             println!("  cargo xtask test          Run all workspace unit & E2E tests");
             println!("  cargo xtask check         Check entire 11-crate workspace");
             println!("  cargo xtask check-loc     Enforce <=500 LOC limit & ratchet baseline");
-            println!("  cargo xtask gen-bindings  Generate Kotlin & Swift UniFFI bindings");
+            println!("  cargo xtask gen-bindings    Generate Kotlin & Swift UniFFI bindings");
+            println!("  cargo xtask check-bindings  Verify generated Kotlin & Swift bindings match blink-ffi");
             println!("  cargo xtask build-android Build Android JNI libs (.aar pipeline)");
             println!("  cargo xtask build-ios     Build iOS static libs (XCFramework pipeline)");
             println!("  cargo xtask gen-icons     Generate Lucide icon atlas, Rust & Kotlin bindings");

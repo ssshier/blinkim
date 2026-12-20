@@ -50,8 +50,11 @@ import dev.blinkim.android.ui.i18n.BlinkStrings
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.DshPalette
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
+import uniffi.blink_ffi.FfiQuickDropReceivePolicy
+import uniffi.blink_ffi.FfiTotpAlgorithm
+import uniffi.blink_ffi.FfiTrustLevel
 
-private const val TRUST_SELF_CLUSTER: UByte = 2u
+private val TRUST_SELF_CLUSTER = FfiTrustLevel.SELF_CLUSTER
 
 enum class ToolboxCategory {
     SECURITY_SYNC,
@@ -385,7 +388,7 @@ fun ToolboxDetailScreen(
     onRefreshTotpCodes: () -> Unit,
     onCopyTotpCode: (ByteArray, String) -> Unit,
     onTogglePinTotp: (ByteArray, Boolean) -> Unit,
-    onAddTotpManual: (String, String, String, UByte, UByte, UInt, String) -> Unit,
+    onAddTotpManual: (String, String, String, FfiTotpAlgorithm, UByte, UInt, String) -> Unit,
     onConfirmTotpPreview: (String, String, String, Boolean) -> Unit,
     onRefreshTotpPreview: () -> Unit,
     onDismissTotpPreview: () -> Unit,
@@ -403,7 +406,7 @@ fun ToolboxDetailScreen(
     onCopyClipText: (String) -> Unit,
     onForwardClipToChat: (String) -> Unit,
     onQdSelectTarget: (ByteArray) -> Unit,
-    onQdSetPolicy: (UByte) -> Unit,
+    onQdSetPolicy: (FfiQuickDropReceivePolicy) -> Unit,
     onQdSendFiles: (ByteArray, List<Uri>) -> Unit,
     onQdSendFolder: (ByteArray, Uri) -> Unit,
     onQdRespondOffer: (ByteArray, Boolean) -> Unit,

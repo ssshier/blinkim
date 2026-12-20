@@ -23,7 +23,7 @@ public struct QuickDropView: View {
     }
 
     private var incomingOffers: [FfiQuickDropSessionView] {
-        vm.quickDropSessions.filter { $0.direction == 1 && $0.status == 0 }
+        vm.quickDropSessions.filter { $0.direction == .receiving && $0.status == .pendingOffer }
     }
 
     public var body: some View {
@@ -133,9 +133,9 @@ public struct QuickDropView: View {
 
                         BlinkSegmentedControl(
                             options: [
-                                BlinkSegmentedOption(UInt8(0), label: strings.qdPolicyAutoSelf),
-                                BlinkSegmentedOption(UInt8(1), label: strings.qdPolicyAutoAll),
-                                BlinkSegmentedOption(UInt8(2), label: strings.qdPolicyAlwaysAsk)
+                                BlinkSegmentedOption(FfiQuickDropReceivePolicy.autoAcceptSelf, label: strings.qdPolicyAutoSelf),
+                                BlinkSegmentedOption(FfiQuickDropReceivePolicy.autoAcceptAll, label: strings.qdPolicyAutoAll),
+                                BlinkSegmentedOption(FfiQuickDropReceivePolicy.alwaysAsk, label: strings.qdPolicyAlwaysAsk)
                             ],
                             selection: Binding(
                                 get: { vm.quickDropPolicy },
@@ -230,7 +230,7 @@ public struct QuickDropView: View {
     private func peerTile(_ dev: FfiDeviceInfo, selected: Bool) -> some View {
         let iconName = (dev.osName.lowercased().contains("android") || dev.osName.lowercased().contains("ios"))
             ? "iphone" : "laptopcomputer"
-        let badge = dev.trustLevel == 2 ? strings.trustSelf : (dev.trustLevel == 1 ? strings.trustVerified : strings.trustUnverified)
+        let badge = dev.trustLevel == .selfCluster ? strings.trustSelf : (dev.trustLevel == .verified ? strings.trustVerified : strings.trustUnverified)
         return Button {
             vm.quickDropTargetDeviceId = dev.deviceId
         } label: {
@@ -291,18 +291,18 @@ public struct QuickDropView: View {
     }
 
     private func sessionCard(_ sess: FfiQuickDropSessionView) -> some View {
-        let isSending = sess.direction == 0
-        let isDone = sess.status == 2
+        let isSending = sess.direction == .sending
+        let isDone = sess.status == .completed
         let dirLabel = isSending ? (isDone ? strings.qdDirSent : strings.qdDirSending)
                                  : (isDone ? strings.qdDirReceived : strings.qdDirReceiving)
         let (statusText, statusColor): (String, Color) = {
             switch sess.status {
-            case 0: return (strings.qdStatusPending, pal.primary)
-            case 1: return (strings.qdStatusTransferring, pal.primary)
-            case 2: return (strings.qdStatusCompleted, pal.success)
-            case 3: return (strings.qdStatusDeclined, pal.onSurfaceVariant)
-            case 4: return (strings.qdStatusCancelled, pal.onSurfaceVariant)
-            default: return (strings.qdStatusFailed, pal.error)
+            case .pendingOffer: return (strings.qdStatusPending, pal.primary)
+            case .transferring: return (strings.qdStatusTransferring, pal.primary)
+            case .completed: return (strings.qdStatusCompleted, pal.success)
+            case .declined: return (strings.qdStatusDeclined, pal.onSurfaceVariant)
+            case .cancelled: return (strings.qdStatusCancelled, pal.onSurfaceVariant)
+            case .failed: return (strings.qdStatusFailed, pal.error)
             }
         }()
         let fileSummary = sess.files.count == 1
@@ -333,7 +333,7 @@ public struct QuickDropView: View {
                     Spacer()
                     BlinkStatusPill(statusText, foreground: statusColor, background: pal.badgeBg(statusColor))
                 }
-                if sess.status == 1, sess.totalBytes > 0 {
+                if sess.status == .transferring, sess.totalBytes > 0 {
                     ProgressView(value: Double(sess.transferredBytes), total: Double(sess.totalBytes))
                         .tint(pal.primary)
                 }

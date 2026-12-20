@@ -22,8 +22,8 @@ public struct ClipboardView: View {
             let matchFilter: Bool
             switch filter {
             case .all: matchFilter = true
-            case .text: matchFilter = item.contentType == 0
-            case .files: matchFilter = item.contentType != 0
+            case .text: matchFilter = item.contentType == .text
+            case .files: matchFilter = item.contentType != .text
             }
             let q = searchText.trimmingCharacters(in: .whitespaces)
             let matchQ = q.isEmpty || item.previewText.localizedCaseInsensitiveContains(q)
@@ -71,7 +71,7 @@ public struct ClipboardView: View {
                     } else {
                         ForEach(filtered, id: \.itemId) { item in
                             let (lines, chars) = blinkClipStats(item.previewText)
-                            let isLong = item.contentType == 0 && (lines > 8 || chars > 260)
+                            let isLong = item.contentType == .text && (lines > 8 || chars > 260)
                             let isExpanded = expandedIds.contains(item.itemId)
                             let meta = blinkFormatClipMeta(item.previewText, linesUnit: strings.clipMetaLines, charsUnit: strings.clipMetaChars)
                             BlinkGlassCard(cornerRadius: 16, padding: 14) {
@@ -80,7 +80,7 @@ public struct ClipboardView: View {
                                         Text(item.sourceFingerprint)
                                             .font(.system(size: 11, design: .monospaced))
                                             .foregroundStyle(pal.onSurfaceVariant)
-                                        if item.contentType == 0 && !item.previewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        if item.contentType == .text && !item.previewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                             Text(meta)
                                                 .font(.system(size: BlinkType.badge).monospacedDigit())
                                                 .foregroundStyle(pal.onSurfaceVariant)
@@ -88,7 +88,7 @@ public struct ClipboardView: View {
                                                 .padding(.vertical, 1.5)
                                                 .background(Capsule().fill(pal.controlTrack))
                                         }
-                                        if item.contentType == 0 && item.previewText.utf8.count >= 64 * 1024 - 4 {
+                                        if item.contentType == .text && item.previewText.utf8.count >= 64 * 1024 - 4 {
                                             Text(strings.clipFullBlob)
                                                 .font(.system(size: BlinkType.badge, weight: .medium))
                                                 .foregroundStyle(pal.success)
@@ -131,13 +131,13 @@ public struct ClipboardView: View {
                                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(pal.outlineVariant, lineWidth: 0.5))
                                     HStack(spacing: 8) {
                                         Button {
-                                            vm.copyClipboardFullText(hash: item.contentType == 0 ? item.blake3Hash : nil, fallback: item.previewText)
+                                            vm.copyClipboardFullText(hash: item.contentType == .text ? item.blake3Hash : nil, fallback: item.previewText)
                                         } label: {
                                             Label(strings.clipCopyLocal, systemImage: "doc.on.doc")
                                         }
                                         .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
 
-                                        if item.contentType == 0 {
+                                        if item.contentType == .text {
                                             Button {
                                                 forwardingText = item.previewText
                                             } label: {

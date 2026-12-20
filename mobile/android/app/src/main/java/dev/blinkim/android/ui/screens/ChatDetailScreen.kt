@@ -118,6 +118,8 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiMessageView
+import uniffi.blink_ffi.FfiDeliveryState
+import uniffi.blink_ffi.FfiMsgType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1476,7 +1478,7 @@ private fun BottomSheetActionRow(
 }
 
 private const val MESSAGE_GROUP_WINDOW_MS = 5L * 60L * 1000L
-private const val MSG_TYPE_SYSTEM: UByte = 4u
+private val MSG_TYPE_SYSTEM = FfiMsgType.SYSTEM
 
 private fun hlcMillis(hlcTs: ULong): Long {
     if (hlcTs == 0uL) return 0L
@@ -1626,7 +1628,7 @@ private fun messageWithMentions(text: String, names: List<String>, color: Color)
 private fun MessageMetaRow(
     timeText: String,
     isSelf: Boolean,
-    stateCode: Int,
+    deliveryState: FfiDeliveryState,
     palette: DshPalette,
     onImage: Boolean,
 ) {
@@ -1637,7 +1639,7 @@ private fun MessageMetaRow(
         else -> palette.onSurfaceVariant.copy(alpha = 0.68f)
     }
     val iconTint = when {
-        stateCode == 4 -> if (onImage) Color(0xFFFFB4AB) else palette.error
+        deliveryState == FfiDeliveryState.FAILED -> if (onImage) Color(0xFFFFB4AB) else palette.error
         else -> textTint
     }
     Row(
@@ -1654,11 +1656,11 @@ private fun MessageMetaRow(
             )
         }
         if (isSelf) {
-            val icon = when (stateCode) {
-                0 -> BlinkIcons.Clock
-                1 -> BlinkIcons.Check
-                2, 3 -> BlinkIcons.CheckCheck
-                else -> BlinkIcons.CircleAlert
+            val icon = when (deliveryState) {
+                FfiDeliveryState.SENDING -> BlinkIcons.Clock
+                FfiDeliveryState.SENT -> BlinkIcons.Check
+                FfiDeliveryState.DELIVERED, FfiDeliveryState.READ -> BlinkIcons.CheckCheck
+                FfiDeliveryState.FAILED -> BlinkIcons.CircleAlert
             }
             Icon(
                 imageVector = icon,
@@ -1717,7 +1719,7 @@ private fun BubbleFooterRow(
     reactions: List<String>,
     timeText: String,
     isSelf: Boolean,
-    stateCode: Int,
+    deliveryState: FfiDeliveryState,
     palette: DshPalette,
     onReact: ((String) -> Unit)?,
 ) {
@@ -1727,7 +1729,7 @@ private fun BubbleFooterRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                MessageMetaRow(timeText, isSelf, stateCode, palette, onImage = false)
+                MessageMetaRow(timeText, isSelf, deliveryState, palette, onImage = false)
             }
         }
     } else {
@@ -1744,7 +1746,7 @@ private fun BubbleFooterRow(
                 modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
             )
             Box(modifier = Modifier.padding(bottom = 2.dp)) {
-                MessageMetaRow(timeText, isSelf, stateCode, palette, onImage = false)
+                MessageMetaRow(timeText, isSelf, deliveryState, palette, onImage = false)
             }
         }
     }
@@ -1758,7 +1760,7 @@ private fun MessageTextWithMeta(
     color: Color,
     timeText: String,
     isSelf: Boolean,
-    stateCode: Int,
+    deliveryState: FfiDeliveryState,
     palette: DshPalette,
     modifier: Modifier = Modifier,
 ) {
@@ -1834,7 +1836,7 @@ private fun MessageTextWithMeta(
         content = {
             Text(text = styledText, style = style, color = color)
             Box(modifier = Modifier.padding(bottom = 1.dp)) {
-                MessageMetaRow(timeText, isSelf, stateCode, palette, onImage = false)
+                MessageMetaRow(timeText, isSelf, deliveryState, palette, onImage = false)
             }
         },
         measurePolicy = measurePolicy,
@@ -2013,8 +2015,8 @@ internal fun MessageBubbleRow(
     val isRecalled = msg.isRecalled
     val photo = msg.image?.takeUnless { isRecalled }
     val thumbnail = photo?.localPath?.let { rememberChatImage(it, thumbnail = true) }
-    val isFile = msg.msgType.toInt() in 1..2 || photo != null
-    val isClipboard = msg.msgType == 3.toUByte()
+    val isFile = msg.msgType == FfiMsgType.IMAGE || msg.msgType == FfiMsgType.FILE || photo != null
+    val isClipboard = msg.msgType == FfiMsgType.CLIPBOARD
     val (primaryLabel, _) = splitSenderLabel(senderName, msg.senderFingerprint)
     val timeText = formatHlcTime(msg.hlcTs)
     val showInnerHeader = !isSelf && showHeader && isGroup
@@ -2029,7 +2031,7 @@ internal fun MessageBubbleRow(
     val bubbleFg = if (isSelf) palette.onPrimaryContainer else palette.onSurface
     val metaFg = if (isSelf) palette.onPrimaryContainer.copy(alpha = 0.68f) else palette.onSurfaceVariant
     val cardDividerColor = if (isSelf) palette.primary.copy(alpha = 0.18f) else palette.outlineVariant
-    val stateCode = msg.state.toInt()
+    val deliveryState = msg.state
     val reactions = if (isRecalled) emptyList() else msg.reactionsSummary
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -2138,7 +2140,7 @@ internal fun MessageBubbleRow(
                                             .background(Color.Black.copy(alpha = 0.50f))
                                             .padding(horizontal = 7.dp, vertical = 2.dp),
                                     ) {
-                                        MessageMetaRow(timeText, isSelf, stateCode, palette, onImage = true)
+                                        MessageMetaRow(timeText, isSelf, deliveryState, palette, onImage = true)
                                     }
                                 }
                             }
@@ -2472,7 +2474,7 @@ internal fun MessageBubbleRow(
                                     }
                                 }
                             }
-                            BubbleFooterRow(reactions, timeText, isSelf, stateCode, palette, onReact)
+                            BubbleFooterRow(reactions, timeText, isSelf, deliveryState, palette, onReact)
                         }
                     }
                     isClipboard -> {
@@ -2620,7 +2622,7 @@ internal fun MessageBubbleRow(
                                     }
                                 }
                             }
-                            BubbleFooterRow(reactions, timeText, isSelf, stateCode, palette, onReact)
+                            BubbleFooterRow(reactions, timeText, isSelf, deliveryState, palette, onReact)
                         }
                     }
                     else -> {
@@ -2664,7 +2666,7 @@ internal fun MessageBubbleRow(
                                     color = bubbleFg,
                                     timeText = timeText,
                                     isSelf = isSelf,
-                                    stateCode = stateCode,
+                                    deliveryState = deliveryState,
                                     palette = palette,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -2676,7 +2678,7 @@ internal fun MessageBubbleRow(
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = bubbleFg,
                                 )
-                                BubbleFooterRow(reactions, timeText, isSelf, stateCode, palette, onReact)
+                                BubbleFooterRow(reactions, timeText, isSelf, deliveryState, palette, onReact)
                             }
                         }
                     }

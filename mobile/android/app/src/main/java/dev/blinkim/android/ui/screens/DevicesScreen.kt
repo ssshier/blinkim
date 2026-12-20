@@ -64,6 +64,7 @@ import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiDeviceInfo
+import uniffi.blink_ffi.FfiTrustLevel
 
 @Composable
 fun DevicesScreen(
@@ -875,10 +876,10 @@ private fun DeviceGlassCard(
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
 
-    val (trustLabel, trustBg, trustFg) = when (device.trustLevel.toInt()) {
-        2 -> Triple(strings.trustSelf, palette.tintSoft, palette.primary)
-        1 -> Triple(strings.trustVerified, palette.badgeBg(palette.success), palette.success)
-        else -> Triple(strings.trustUnverified, palette.badgeBg(palette.warning), palette.warning)
+    val (trustLabel, trustBg, trustFg) = when (device.trustLevel) {
+        FfiTrustLevel.SELF_CLUSTER -> Triple(strings.trustSelf, palette.tintSoft, palette.primary)
+        FfiTrustLevel.VERIFIED -> Triple(strings.trustVerified, palette.badgeBg(palette.success), palette.success)
+        FfiTrustLevel.UNVERIFIED -> Triple(strings.trustUnverified, palette.badgeBg(palette.warning), palette.warning)
     }
 
     val osIcon = remember(device.osName) { deviceOsIcon(device.osName) }
@@ -928,7 +929,7 @@ private fun DeviceGlassCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (device.trustLevel >= 1u) {
+                    if (device.trustLevel != FfiTrustLevel.UNVERIFIED) {
                         Icon(
                             imageVector = BlinkIcons.ShieldCheck,
                             contentDescription = null,
@@ -987,8 +988,8 @@ private fun DeviceGlassCard(
                 Spacer(Modifier.size(5.dp))
                 Text(strings.actionOpenChat, fontSize = 12.sp, color = palette.primary, maxLines = 1)
             }
-            when (device.trustLevel.toInt()) {
-                0 -> OutlinedButton(
+            when (device.trustLevel) {
+                FfiTrustLevel.UNVERIFIED -> OutlinedButton(
                     onClick = onStartPairing,
                     shape = CircleShape,
                     border = BorderStroke(0.5.dp, palette.outlineVariant),
@@ -1007,7 +1008,7 @@ private fun DeviceGlassCard(
                     Spacer(Modifier.size(5.dp))
                     Text(strings.actionStartPair, fontSize = 12.sp, color = palette.primary, maxLines = 1)
                 }
-                1 -> {
+                FfiTrustLevel.VERIFIED -> {
                     val canUpgrade = device.online && !isUpgradeOutgoing && !isUpgradeIncoming
                     val accent = if (canUpgrade) palette.primary else palette.onSurfaceVariant.copy(alpha = 0.5f)
                     OutlinedButton(
@@ -1038,6 +1039,7 @@ private fun DeviceGlassCard(
                         )
                     }
                 }
+                FfiTrustLevel.SELF_CLUSTER -> Unit
             }
             Spacer(Modifier.weight(1f))
             GlassCircleIconButton(

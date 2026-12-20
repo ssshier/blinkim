@@ -332,7 +332,7 @@ public struct ChatDetailView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if let file = msg.file {
                             fileCard(msg: msg, file: file, isMine: isMine)
-                        } else if msg.msgType == 3 {
+                        } else if msg.msgType == .clipboard {
                             clipboardCard(msg: msg, isMine: isMine)
                         } else if !msg.plainText.isEmpty {
                             Text(msg.plainText)

@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.blinkim.android.ui.i18n.BlinkStrings
+import uniffi.blink_ffi.FfiMsgType
 
 internal enum class MessageAlertAction {
     NONE,
@@ -55,7 +56,7 @@ internal fun decodeHexBytes(hex: String?): ByteArray? {
 
 internal fun formatNotificationPreview(
     plainText: String,
-    msgType: UByte,
+    msgType: FfiMsgType,
     fileName: String?,
     imageLabel: String,
     fileLabel: String,
@@ -67,10 +68,10 @@ internal fun formatNotificationPreview(
         return if (normalized.length > 120) normalized.take(119) + "…" else normalized
     }
     val cleanFile = fileName?.trim().orEmpty()
-    return when (msgType.toInt()) {
-        1 -> if (cleanFile.isNotEmpty()) "$imageLabel $cleanFile" else imageLabel
-        2 -> if (cleanFile.isNotEmpty()) "$fileLabel $cleanFile" else fileLabel
-        3 -> clipboardLabel
+    return when (msgType) {
+        FfiMsgType.IMAGE -> if (cleanFile.isNotEmpty()) "$imageLabel $cleanFile" else imageLabel
+        FfiMsgType.FILE -> if (cleanFile.isNotEmpty()) "$fileLabel $cleanFile" else fileLabel
+        FfiMsgType.CLIPBOARD -> clipboardLabel
         else -> fallbackLabel
     }
 }

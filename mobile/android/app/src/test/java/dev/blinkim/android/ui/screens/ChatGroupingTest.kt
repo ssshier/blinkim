@@ -6,11 +6,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.blink_ffi.FfiMessageView
+import uniffi.blink_ffi.FfiDeliveryState
+import uniffi.blink_ffi.FfiMsgType
 
 class ChatGroupingTest {
-    private fun message(millis: Long, sender: Byte = 1, type: UByte = 0u) = FfiMessageView(
+    private fun message(millis: Long, sender: Byte = 1, type: FfiMsgType = FfiMsgType.TEXT) = FfiMessageView(
         ByteArray(16), ByteArray(32), byteArrayOf(sender), "ABCD-1234",
-        millis.toULong() shl 16, type, null, "test", 2u, false, emptyList(), null, null,
+        millis.toULong() shl 16, type, null, "test", FfiDeliveryState.DELIVERED, false, emptyList(), null, null,
     )
 
     private fun localTime(hour: Int) = Calendar.getInstance().apply {
@@ -21,7 +23,7 @@ class ChatGroupingTest {
     @Test fun sameSenderWithinFiveMinutesSharesHeader() {
         val start = localTime(10)
         val first = message(start)
-        assertTrue(shouldGroupMessages(first, message(start + 300_000, type = 2u)))
+        assertTrue(shouldGroupMessages(first, message(start + 300_000, type = FfiMsgType.FILE)))
         assertFalse(shouldGroupMessages(first, message(start + 300_001)))
         assertFalse(shouldGroupMessages(first, message(start + 1, sender = 2)))
     }
@@ -29,7 +31,7 @@ class ChatGroupingTest {
     @Test fun localMidnightAndSystemMessagesBreakGroups() {
         val midnight = localTime(0)
         assertFalse(shouldGroupMessages(message(midnight - 1), message(midnight)))
-        val system = message(midnight + 1, type = 4u)
+        val system = message(midnight + 1, type = FfiMsgType.SYSTEM)
         assertFalse(shouldGroupMessages(message(midnight), system))
         assertFalse(shouldGroupMessages(system, message(midnight + 2)))
     }

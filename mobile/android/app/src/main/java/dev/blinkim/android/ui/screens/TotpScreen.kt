@@ -106,8 +106,10 @@ import kotlinx.coroutines.delay
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiTotpCodeView
 import kotlin.math.abs
+import uniffi.blink_ffi.FfiTotpAlgorithm
+import uniffi.blink_ffi.FfiTrustLevel
 
-private const val TRUST_SELF_CLUSTER: UByte = 2u
+private val TRUST_SELF_CLUSTER = FfiTrustLevel.SELF_CLUSTER
 private const val NEXT_CODE_PREVIEW_SECS = 5L
 private const val CRITICAL_SECS = 3L
 
@@ -120,10 +122,10 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private fun maskTotpCode(digits: Int): String =
     if (digits == 8) "•••• ••••" else "••• •••"
 
-private fun algorithmLabel(algorithm: UByte): String = when (algorithm.toInt()) {
-    1 -> "SHA-256"
-    2 -> "SHA-512"
-    else -> "SHA-1"
+private fun algorithmLabel(algorithm: FfiTotpAlgorithm): String = when (algorithm) {
+    FfiTotpAlgorithm.SHA256 -> "SHA-256"
+    FfiTotpAlgorithm.SHA512 -> "SHA-512"
+    FfiTotpAlgorithm.SHA1 -> "SHA-1"
 }
 
 private fun entryDisplayTitle(entry: FfiTotpCodeView): String =
@@ -160,7 +162,7 @@ fun TotpScreen(
     onRefreshCodes: () -> Unit,
     onCopyCode: (ByteArray, String) -> Unit,
     onTogglePin: (ByteArray, Boolean) -> Unit,
-    onAddManual: (String, String, String, UByte, UByte, UInt, String) -> Unit,
+    onAddManual: (String, String, String, FfiTotpAlgorithm, UByte, UInt, String) -> Unit,
     onConfirmPreview: (String, String, String, Boolean) -> Unit,
     onRefreshPreview: () -> Unit,
     onDismissPreview: () -> Unit,
@@ -1149,7 +1151,7 @@ private fun FieldLabel(text: String) {
 private fun TotpFormDialog(
     editing: FfiTotpCodeView?,
     onDismiss: () -> Unit,
-    onSubmitAdd: (String, String, String, UByte, UByte, UInt, String) -> Unit,
+    onSubmitAdd: (String, String, String, FfiTotpAlgorithm, UByte, UInt, String) -> Unit,
     onSubmitEdit: (String, String, String) -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
@@ -1160,7 +1162,7 @@ private fun TotpFormDialog(
     var account by remember(editing) { mutableStateOf(editing?.account.orEmpty()) }
     var secretOrUri by remember(editing) { mutableStateOf("") }
     var note by remember(editing) { mutableStateOf(editing?.note.orEmpty()) }
-    var algorithm by remember(editing) { mutableStateOf(editing?.algorithm ?: 0.toUByte()) }
+    var algorithm by remember(editing) { mutableStateOf(editing?.algorithm ?: FfiTotpAlgorithm.SHA1) }
     var digits by remember(editing) { mutableStateOf(editing?.digits ?: 6.toUByte()) }
     var period by remember(editing) { mutableStateOf(editing?.period ?: 30u) }
 
@@ -1269,7 +1271,7 @@ private fun TotpFormDialog(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     FieldLabel(strings.totpFieldAlgorithm)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0.toUByte() to "SHA-1", 1.toUByte() to "SHA-256", 2.toUByte() to "SHA-512")
+                        listOf(FfiTotpAlgorithm.SHA1 to "SHA-1", FfiTotpAlgorithm.SHA256 to "SHA-256", FfiTotpAlgorithm.SHA512 to "SHA-512")
                             .forEach { (value, label) ->
                                 GlassFilterChip(
                                     label = label,

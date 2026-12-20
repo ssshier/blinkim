@@ -29,8 +29,8 @@ public struct ChatListView: View {
             switch filter {
             case .all: matchesFilter = true
             case .unread: matchesFilter = conv.unreadCount > 0
-            case .groups: matchesFilter = conv.convType == 1
-            case .myDevices: matchesFilter = conv.convType == 2
+            case .groups: matchesFilter = conv.convType == .group
+            case .myDevices: matchesFilter = conv.convType == .selfCluster
             }
             let matchesQuery = searchText.trimmingCharacters(in: .whitespaces).isEmpty
                 || conv.title.localizedCaseInsensitiveContains(searchText)
@@ -198,8 +198,8 @@ public struct ChatListView: View {
     }
 
     private func conversationRow(_ conv: FfiConversationSummary) -> some View {
-        let isGroup = conv.convType == 1
-        let isSelf = conv.convType == 2
+        let isGroup = conv.convType == .group
+        let isSelf = conv.convType == .selfCluster
         return HStack(spacing: 12) {
             ZStack {
                 Circle()

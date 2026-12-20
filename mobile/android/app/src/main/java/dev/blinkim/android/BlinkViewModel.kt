@@ -50,12 +50,19 @@ import java.util.Date
 import java.util.LinkedHashMap
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+import uniffi.blink_ffi.FfiConversationType
+import uniffi.blink_ffi.FfiMsgType
+import uniffi.blink_ffi.FfiQuickDropDirection
+import uniffi.blink_ffi.FfiQuickDropReceivePolicy
+import uniffi.blink_ffi.FfiQuickDropStatus
+import uniffi.blink_ffi.FfiTotpAlgorithm
+import uniffi.blink_ffi.FfiTrustLevel
 
 // Raw values exported by blink_core::ConversationType via UniFFI.
 internal object ConversationType {
-    const val CHAT: UByte = 0u
-    const val GROUP: UByte = 1u
-    const val SELF_CLUSTER: UByte = 2u
+    val CHAT = FfiConversationType.CHAT
+    val GROUP = FfiConversationType.GROUP
+    val SELF_CLUSTER = FfiConversationType.SELF_CLUSTER
 }
 
 enum class ChatFilter { ALL, UNREAD, GROUPS, SELF_DEVICES }
@@ -134,7 +141,7 @@ data class BlinkUiState(
     val isProcessingBackup: Boolean = false,
     val activeToolboxTool: ToolboxTool? = null,
     val quickDropSessions: List<FfiQuickDropSessionView> = emptyList(),
-    val quickDropPolicy: UByte = 0u,
+    val quickDropPolicy: FfiQuickDropReceivePolicy = FfiQuickDropReceivePolicy.AUTO_ACCEPT_SELF,
     val quickDropTargetDeviceId: ByteArray? = null,
     val isSendingQuickDrop: Boolean = false,
     val totpCodes: List<FfiTotpCodeView> = emptyList(),
@@ -538,13 +545,13 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             is FfiBlinkEvent.DeviceVerified -> {
                 refreshDevices()
                 refreshConversations()
-                if (event.trustLevel.toInt() == 2) {
+                if (event.trustLevel == FfiTrustLevel.SELF_CLUSTER) {
                     refreshTotpCodes()
                 }
                 _uiState.update { state ->
                     val wasSelfUpgrade = state.incomingSelfUpgrade?.deviceId?.contentEquals(event.deviceId) == true ||
                         state.outgoingSelfUpgrade?.deviceId?.contentEquals(event.deviceId) == true
-                    val toast = if (wasSelfUpgrade && event.trustLevel.toInt() == 2) {
+                    val toast = if (wasSelfUpgrade && event.trustLevel == FfiTrustLevel.SELF_CLUSTER) {
                         strings().toastSelfUpgradeSuccess
                     } else {
                         strings().toastPairVerified
@@ -884,7 +891,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         val engine = client ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val sessions = runCatching { engine.listQuickDropSessions() }.getOrDefault(emptyList())
-            val policy = runCatching { engine.quickDropReceivePolicy() }.getOrDefault(0u)
+            val policy = runCatching { engine.quickDropReceivePolicy() }.getOrDefault(FfiQuickDropReceivePolicy.AUTO_ACCEPT_SELF)
             _uiState.update { it.copy(quickDropSessions = sessions, quickDropPolicy = policy) }
         }
     }
@@ -893,7 +900,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(quickDropTargetDeviceId = deviceId) }
     }
 
-    fun setQuickDropPolicy(policy: UByte) {
+    fun setQuickDropPolicy(policy: FfiQuickDropReceivePolicy) {
         val engine = client ?: return
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { engine.setQuickDropReceivePolicy(policy) }.onSuccess {
@@ -1047,10 +1054,10 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun handleQuickDropTerminal(session: FfiQuickDropSessionView) {
         val key = cacheKey(session.sessionId)
-        if (session.direction == 0u.toUByte() && session.status >= 2u.toUByte()) {
+        if (session.direction == FfiQuickDropDirection.SENDING && session.status != FfiQuickDropStatus.PENDING_OFFER && session.status != FfiQuickDropStatus.TRANSFERRING) {
             quickDropStagingDirs.remove(key)?.deleteRecursively()
         }
-        if (session.direction == 1u.toUByte() && session.status == 2u.toUByte() && quickDropExportedSessions.add(key)) {
+        if (session.direction == FfiQuickDropDirection.RECEIVING && session.status == FfiQuickDropStatus.COMPLETED && quickDropExportedSessions.add(key)) {
             viewModelScope.launch(Dispatchers.IO) {
                 exportQuickDropFilesToDownloads(session.savedPaths, session.saveDir)
             }
@@ -1203,7 +1210,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         issuer: String,
         account: String,
         secretOrUri: String,
-        algorithm: UByte,
+        algorithm: FfiTotpAlgorithm,
         digits: UByte,
         period: UInt,
         note: String,
@@ -2455,7 +2462,7 @@ internal fun <T, K> prependOlderMessages(older: List<T>, existing: List<T>, keyO
     }
 }
 private const val MAX_CACHED_CONVERSATIONS = 16
-private val MSG_TYPE_SYSTEM: UByte = 4u
+private val MSG_TYPE_SYSTEM = FfiMsgType.SYSTEM
 internal const val PREFS_DRAFTS = "chat_drafts"
 internal const val KEY_THEME_MODE = "theme_mode"
 internal const val KEY_ACCENT = "accent"
@@ -2669,10 +2676,10 @@ internal fun sortQuickDropOnlinePeers(
         .filter { it.online && !it.deviceId.contentEquals(selfDeviceId) }
         .sortedWith(
             compareBy<FfiDeviceInfo> {
-                when (it.trustLevel.toInt()) {
-                    2 -> 0
-                    1 -> 1
-                    else -> 2
+                when (it.trustLevel) {
+                    FfiTrustLevel.SELF_CLUSTER -> 0
+                    FfiTrustLevel.VERIFIED -> 1
+                    FfiTrustLevel.UNVERIFIED -> 2
                 }
             }.thenBy { it.nickname.lowercase() },
         )

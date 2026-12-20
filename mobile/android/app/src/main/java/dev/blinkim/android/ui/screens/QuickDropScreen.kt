@@ -63,15 +63,12 @@ import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiQuickDropSessionView
+import uniffi.blink_ffi.FfiQuickDropDirection
+import uniffi.blink_ffi.FfiQuickDropReceivePolicy
+import uniffi.blink_ffi.FfiQuickDropStatus
+import uniffi.blink_ffi.FfiTrustLevel
 
-private const val QD_DIR_SENDING: UByte = 0u
-private const val QD_DIR_RECEIVING: UByte = 1u
 
-private const val QD_STATUS_PENDING: UByte = 0u
-private const val QD_STATUS_TRANSFERRING: UByte = 1u
-private const val QD_STATUS_COMPLETED: UByte = 2u
-private const val QD_STATUS_DECLINED: UByte = 3u
-private const val QD_STATUS_CANCELLED: UByte = 4u
 private const val QD_STATUS_FAILED: UByte = 5u
 
 @Composable
@@ -79,7 +76,7 @@ fun QuickDropScreen(
     state: BlinkUiState,
     onBack: () -> Unit,
     onSelectTarget: (ByteArray) -> Unit,
-    onSetPolicy: (UByte) -> Unit,
+    onSetPolicy: (FfiQuickDropReceivePolicy) -> Unit,
     onSendFiles: (ByteArray, List<Uri>) -> Unit,
     onSendFolder: (ByteArray, Uri) -> Unit,
     onRespondOffer: (ByteArray, Boolean) -> Unit,
@@ -121,7 +118,7 @@ fun QuickDropScreen(
 
     val incomingOffers = remember(state.quickDropSessions) {
         state.quickDropSessions.filter {
-            it.direction == QD_DIR_RECEIVING && it.status == QD_STATUS_PENDING
+            it.direction == FfiQuickDropDirection.RECEIVING && it.status == FfiQuickDropStatus.PENDING_OFFER
         }
     }
 
@@ -403,9 +400,9 @@ fun QuickDropScreen(
                     )
                     BlinkSegmentedControl(
                         options = listOf(
-                            BlinkSegmentedOption(0u.toUByte(), strings.qdPolicyAutoSelf),
-                            BlinkSegmentedOption(1u.toUByte(), strings.qdPolicyAutoAll),
-                            BlinkSegmentedOption(2u.toUByte(), strings.qdPolicyAlwaysAsk),
+                            BlinkSegmentedOption(FfiQuickDropReceivePolicy.AUTO_ACCEPT_SELF, strings.qdPolicyAutoSelf),
+                            BlinkSegmentedOption(FfiQuickDropReceivePolicy.AUTO_ACCEPT_ALL, strings.qdPolicyAutoAll),
+                            BlinkSegmentedOption(FfiQuickDropReceivePolicy.ALWAYS_ASK, strings.qdPolicyAlwaysAsk),
                         ),
                         selected = state.quickDropPolicy,
                         onSelect = onSetPolicy,
@@ -528,10 +525,10 @@ private fun QuickDropPeerTile(
 ) {
     val pal = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
-    val badge = when (device.trustLevel.toInt()) {
-        2 -> strings.qdSelfBadge
-        1 -> strings.qdVerifiedBadge
-        else -> strings.qdUnverifiedBadge
+    val badge = when (device.trustLevel) {
+        FfiTrustLevel.SELF_CLUSTER -> strings.qdSelfBadge
+        FfiTrustLevel.VERIFIED -> strings.qdVerifiedBadge
+        FfiTrustLevel.UNVERIFIED -> strings.qdUnverifiedBadge
     }
     val icon = when (device.osName.lowercase()) {
         "android", "ios" -> BlinkIcons.Smartphone
@@ -702,22 +699,22 @@ private fun QuickDropSessionCard(
     val pal = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
     val dirLabel = when {
-        session.direction == QD_DIR_SENDING && session.status == QD_STATUS_COMPLETED -> strings.qdDirSent
-        session.direction == QD_DIR_RECEIVING && session.status == QD_STATUS_COMPLETED -> strings.qdDirReceived
-        session.direction == QD_DIR_SENDING -> strings.qdDirSending
+        session.direction == FfiQuickDropDirection.SENDING && session.status == FfiQuickDropStatus.COMPLETED -> strings.qdDirSent
+        session.direction == FfiQuickDropDirection.RECEIVING && session.status == FfiQuickDropStatus.COMPLETED -> strings.qdDirReceived
+        session.direction == FfiQuickDropDirection.SENDING -> strings.qdDirSending
         else -> strings.qdDirReceiving
     }
-    val dirIcon = if (session.direction == QD_DIR_SENDING) BlinkIcons.ArrowUp else BlinkIcons.ArrowDown
+    val dirIcon = if (session.direction == FfiQuickDropDirection.SENDING) BlinkIcons.ArrowUp else BlinkIcons.ArrowDown
     val (statusLabel, statusColor) = when (session.status) {
-        QD_STATUS_PENDING -> strings.qdStatusPending to pal.primary
-        QD_STATUS_TRANSFERRING -> strings.qdStatusTransferring to pal.primary
-        QD_STATUS_COMPLETED -> strings.qdStatusCompleted to pal.success
-        QD_STATUS_DECLINED -> strings.qdStatusDeclined to pal.onSurfaceVariant
-        QD_STATUS_CANCELLED -> strings.qdStatusCancelled to pal.onSurfaceVariant
+        FfiQuickDropStatus.PENDING_OFFER -> strings.qdStatusPending to pal.primary
+        FfiQuickDropStatus.TRANSFERRING -> strings.qdStatusTransferring to pal.primary
+        FfiQuickDropStatus.COMPLETED -> strings.qdStatusCompleted to pal.success
+        FfiQuickDropStatus.DECLINED -> strings.qdStatusDeclined to pal.onSurfaceVariant
+        FfiQuickDropStatus.CANCELLED -> strings.qdStatusCancelled to pal.onSurfaceVariant
         else -> strings.qdStatusFailed to pal.error
     }
     val summary = summarizeQuickDropFiles(session, strings.qdFilesCount(session.files.size))
-    val sizeLabel = if (session.status == QD_STATUS_COMPLETED) {
+    val sizeLabel = if (session.status == FfiQuickDropStatus.COMPLETED) {
         formatQuickDropBytes(session.totalBytes)
     } else {
         "${formatQuickDropBytes(session.transferredBytes)} / ${formatQuickDropBytes(session.totalBytes)}"
@@ -771,7 +768,7 @@ private fun QuickDropSessionCard(
                 )
             }
 
-            if (session.status == QD_STATUS_TRANSFERRING) {
+            if (session.status == FfiQuickDropStatus.TRANSFERRING) {
                 val pct = if (session.totalBytes > 0uL) {
                     (session.transferredBytes.toFloat() / session.totalBytes.toFloat()).coerceIn(0f, 1f)
                 } else 0f
@@ -798,7 +795,7 @@ private fun QuickDropSessionCard(
                 }
             }
 
-            if (session.status == QD_STATUS_PENDING || session.status == QD_STATUS_TRANSFERRING) {
+            if (session.status == FfiQuickDropStatus.PENDING_OFFER || session.status == FfiQuickDropStatus.TRANSFERRING) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(
                         onClick = onCancel,
@@ -807,7 +804,7 @@ private fun QuickDropSessionCard(
                         Text(strings.qdCancel, color = pal.error, fontSize = 12.sp)
                     }
                 }
-            } else if (session.status == QD_STATUS_COMPLETED && session.direction == QD_DIR_RECEIVING) {
+            } else if (session.status == FfiQuickDropStatus.COMPLETED && session.direction == FfiQuickDropDirection.RECEIVING) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),

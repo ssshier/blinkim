@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uniffi.blink_ffi.FfiMsgType
 
 class BlinkNotificationsTest {
 
@@ -73,22 +74,22 @@ class BlinkNotificationsTest {
     fun formatNotificationPreviewUsesTextOrFallback() {
         assertEquals(
             "hello world",
-            formatNotificationPreview("  hello\n   world  ", 0u, null, "[Image]", "[File]", "[Clipboard]", "New"),
+            formatNotificationPreview("  hello\n   world  ", FfiMsgType.TEXT, null, "[Image]", "[File]", "[Clipboard]", "New"),
         )
         assertEquals(
             "[Image] cat.png",
-            formatNotificationPreview("", 1u, "cat.png", "[Image]", "[File]", "[Clipboard]", "New"),
+            formatNotificationPreview("", FfiMsgType.IMAGE, "cat.png", "[Image]", "[File]", "[Clipboard]", "New"),
         )
         assertEquals(
             "[File]",
-            formatNotificationPreview(" ", 2u, null, "[Image]", "[File]", "[Clipboard]", "New"),
+            formatNotificationPreview(" ", FfiMsgType.FILE, null, "[Image]", "[File]", "[Clipboard]", "New"),
         )
         assertEquals(
             "[Clipboard]",
-            formatNotificationPreview("", 3u, null, "[Image]", "[File]", "[Clipboard]", "New"),
+            formatNotificationPreview("", FfiMsgType.CLIPBOARD, null, "[Image]", "[File]", "[Clipboard]", "New"),
         )
         val long = "a".repeat(150)
-        val preview = formatNotificationPreview(long, 0u, null, "[Image]", "[File]", "[Clipboard]", "New")
+        val preview = formatNotificationPreview(long, FfiMsgType.TEXT, null, "[Image]", "[File]", "[Clipboard]", "New")
         assertEquals(120, preview.length)
         assertTrue(preview.endsWith("…"))
     }

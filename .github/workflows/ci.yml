@@ -41,8 +41,10 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev pkg-config
       - name: Check single-file LOC & ratchet baseline
         run: cargo run -p xtask -- check-loc
-      - name: Clippy on core & engine crates (M1+ gate)
-        run: cargo clippy -p xtask -p blink-core -p blink-store -p blink-sdk --all-targets -- -D warnings
+      - name: Check UniFFI Kotlin & Swift bindings sync (M2+ gate)
+        run: cargo run -p xtask -- check-bindings
+      - name: Clippy on core, engine & FFI crates (M2+ gate)
+        run: cargo clippy -p xtask -p blink-core -p blink-store -p blink-sdk -p blink-ffi --all-targets -- -D warnings
       - name: Check & test workspace (all targets)
         run: cargo test --workspace --locked --all-targets
 

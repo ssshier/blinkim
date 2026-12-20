@@ -332,7 +332,7 @@ RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_from_uri(void*_Non
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_ADD_TOTP_MANUAL
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_ADD_TOTP_MANUAL
-RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(void*_Nonnull ptr, RustBuffer issuer, RustBuffer account, RustBuffer secret_base32, uint8_t algorithm, uint8_t digits, uint32_t period, RustBuffer note, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(void*_Nonnull ptr, RustBuffer issuer, RustBuffer account, RustBuffer secret_base32, RustBuffer algorithm, uint8_t digits, uint32_t period, RustBuffer note, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_AUTO_CLIPBOARD_SYNC
@@ -542,7 +542,7 @@ RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(void*_Nonnul
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_QUICK_DROP_RECEIVE_POLICY
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_QUICK_DROP_RECEIVE_POLICY
-uint8_t uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_READ_CLIPBOARD_FULL_TEXT
@@ -657,7 +657,7 @@ RustBuffer uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(void*_Nonnu
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_QUICK_DROP_RECEIVE_POLICY
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_QUICK_DROP_RECEIVE_POLICY
-void uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(void*_Nonnull ptr, uint8_t policy, RustCallStatus *_Nonnull out_status
+void uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(void*_Nonnull ptr, RustBuffer policy, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_METHOD_FFIBLINKCLIENT_SET_QUICK_DROP_SAVE_DIR

@@ -103,7 +103,7 @@ public final class BlinkViewModel: ObservableObject {
 
     // Quick Drop
     @Published public var quickDropSessions: [FfiQuickDropSessionView] = []
-    @Published public var quickDropPolicy: UInt8 = 0
+    @Published public var quickDropPolicy: FfiQuickDropReceivePolicy = .autoAcceptSelf
     @Published public var quickDropTargetDeviceId: Data?
     @Published public var isSendingQuickDrop: Bool = false
 
@@ -143,7 +143,14 @@ public final class BlinkViewModel: ObservableObject {
             .filter { $0.online && $0.deviceId != selfDeviceId }
             .sorted { a, b in
                 if a.trustLevel != b.trustLevel {
-                    return a.trustLevel > b.trustLevel
+                    let rank: (FfiTrustLevel) -> Int = { level in
+                        switch level {
+                        case .selfCluster: return 2
+                        case .verified: return 1
+                        case .unverified: return 0
+                        }
+                    }
+                    return rank(a.trustLevel) > rank(b.trustLevel)
                 }
                 return a.nickname.localizedCaseInsensitiveCompare(b.nickname) == .orderedAscending
             }
@@ -590,11 +597,9 @@ public final class BlinkViewModel: ObservableObject {
 
     // MARK: - Quick Drop
 
-    public func setQuickDropPolicy(_ policy: UInt8) {
-        do {
-            try client?.setQuickDropReceivePolicy(policy: policy)
-            quickDropPolicy = policy
-        } catch { showToast(error.localizedDescription) }
+    public func setQuickDropPolicy(_ policy: FfiQuickDropReceivePolicy) {
+        client?.setQuickDropReceivePolicy(policy: policy)
+        quickDropPolicy = policy
     }
 
     public func sendQuickDrop(targetDeviceId: Data, urls: [URL]) {
@@ -650,7 +655,7 @@ public final class BlinkViewModel: ObservableObject {
                 issuer: issuer,
                 account: account,
                 secretBase32: secret,
-                algorithm: 0,
+                algorithm: .sha1,
                 digits: 6,
                 period: 30,
                 note: note

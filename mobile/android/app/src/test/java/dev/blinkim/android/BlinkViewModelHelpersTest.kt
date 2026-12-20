@@ -10,6 +10,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uniffi.blink_ffi.FfiQuickDropDirection
+import uniffi.blink_ffi.FfiQuickDropStatus
+import uniffi.blink_ffi.FfiTrustLevel
 
 class BlinkViewModelHelpersTest {
 
@@ -187,7 +190,7 @@ class BlinkViewModelHelpersTest {
     @Test
     fun sortQuickDropOnlinePeersPinsSelfClusterAndFiltersOfflineAndSelf() {
         val selfId = byteArrayOf(1, 1, 1, 1)
-        fun dev(id: Byte, name: String, trust: UByte, online: Boolean) = uniffi.blink_ffi.FfiDeviceInfo(
+        fun dev(id: Byte, name: String, trust: FfiTrustLevel, online: Boolean) = uniffi.blink_ffi.FfiDeviceInfo(
             deviceId = byteArrayOf(id, id, id, id),
             directChatId = byteArrayOf(id),
             shortFingerprint = "FP$id",
@@ -200,11 +203,11 @@ class BlinkViewModelHelpersTest {
         )
         val sorted = sortQuickDropOnlinePeers(
             listOf(
-                dev(1, "Me", 2u, true),
-                dev(2, "Guest", 0u, true),
-                dev(3, "OfflineSelf", 2u, false),
-                dev(4, "Friend", 1u, true),
-                dev(5, "MyMac", 2u, true),
+                dev(1, "Me", FfiTrustLevel.SELF_CLUSTER, true),
+                dev(2, "Guest", FfiTrustLevel.UNVERIFIED, true),
+                dev(3, "OfflineSelf", FfiTrustLevel.SELF_CLUSTER, false),
+                dev(4, "Friend", FfiTrustLevel.VERIFIED, true),
+                dev(5, "MyMac", FfiTrustLevel.SELF_CLUSTER, true),
             ),
             selfId,
         )
@@ -225,9 +228,9 @@ class BlinkViewModelHelpersTest {
             sessionId = ByteArray(16),
             peerId = ByteArray(32),
             peerName = "Mac",
-            peerTrust = 2u,
-            direction = 0u,
-            status = 1u,
+            peerTrust = FfiTrustLevel.SELF_CLUSTER,
+            direction = FfiQuickDropDirection.SENDING,
+            status = FfiQuickDropStatus.TRANSFERRING,
             files = files,
             totalBytes = 1024u,
             transferredBytes = 0u,

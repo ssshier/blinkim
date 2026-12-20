@@ -234,9 +234,9 @@ public struct DevicesView: View {
     private func deviceCard(_ dev: FfiDeviceInfo) -> some View {
         let trustTuple: (String, Color, Color) = {
             switch dev.trustLevel {
-            case 2: return (strings.trustSelf, pal.primary, pal.tintSoft)
-            case 1: return (strings.trustVerified, pal.success, pal.badgeBg(pal.success))
-            default: return (strings.trustUnverified, pal.warning, pal.badgeBg(pal.warning))
+            case .selfCluster: return (strings.trustSelf, pal.primary, pal.tintSoft)
+            case .verified: return (strings.trustVerified, pal.success, pal.badgeBg(pal.success))
+            case .unverified: return (strings.trustUnverified, pal.warning, pal.badgeBg(pal.warning))
             }
         }()
         let iconName = (dev.osName.lowercased().contains("android") || dev.osName.lowercased().contains("ios"))
@@ -283,14 +283,14 @@ public struct DevicesView: View {
                     }
                     .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
 
-                    if dev.trustLevel == 0 {
+                    if dev.trustLevel == .unverified {
                         Button {
                             vm.startPairing(deviceId: dev.deviceId)
                         } label: {
                             Label(strings.startPair, systemImage: "key")
                         }
                         .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
-                    } else if dev.trustLevel == 1 {
+                    } else if dev.trustLevel == .verified {
                         Button {
                             vm.requestSelfUpgrade(deviceId: dev.deviceId, shortFp: dev.shortFingerprint)
                         } label: {

@@ -568,7 +568,7 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func addTotpFromUri(uri: String, issuerOverride: String?, accountOverride: String?, note: String) throws  -> FfiTotpCodeView
     
-    func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: UInt8, digits: UInt8, period: UInt32, note: String) throws  -> FfiTotpCodeView
+    func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: FfiTotpAlgorithm, digits: UInt8, period: UInt32, note: String) throws  -> FfiTotpCodeView
     
     func autoClipboardSync()  -> Bool
     
@@ -652,7 +652,7 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func pushClipboard(convId: Data) throws  -> FfiMessageView
     
-    func quickDropReceivePolicy()  -> UInt8
+    func quickDropReceivePolicy()  -> FfiQuickDropReceivePolicy
     
     func readClipboardFullText(hash: Data) throws  -> String?
     
@@ -698,7 +698,7 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func setDeviceName(name: String?) throws  -> String
     
-    func setQuickDropReceivePolicy(policy: UInt8) throws 
+    func setQuickDropReceivePolicy(policy: FfiQuickDropReceivePolicy) 
     
     func setQuickDropSaveDir(dir: String?) 
     
@@ -796,13 +796,13 @@ open func addTotpFromUri(uri: String, issuerOverride: String?, accountOverride: 
 })
 }
     
-open func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: UInt8, digits: UInt8, period: UInt32, note: String)throws  -> FfiTotpCodeView {
+open func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: FfiTotpAlgorithm, digits: UInt8, period: UInt32, note: String)throws  -> FfiTotpCodeView {
     return try  FfiConverterTypeFfiTotpCodeView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(self.uniffiClonePointer(),
         FfiConverterString.lower(issuer),
         FfiConverterString.lower(account),
         FfiConverterString.lower(secretBase32),
-        FfiConverterUInt8.lower(algorithm),
+        FfiConverterTypeFfiTotpAlgorithm.lower(algorithm),
         FfiConverterUInt8.lower(digits),
         FfiConverterUInt32.lower(period),
         FfiConverterString.lower(note),$0
@@ -1127,8 +1127,8 @@ open func pushClipboard(convId: Data)throws  -> FfiMessageView {
 })
 }
     
-open func quickDropReceivePolicy() -> UInt8 {
-    return try!  FfiConverterUInt8.lift(try! rustCall() {
+open func quickDropReceivePolicy() -> FfiQuickDropReceivePolicy {
+    return try!  FfiConverterTypeFfiQuickDropReceivePolicy.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(self.uniffiClonePointer(),$0
     )
 })
@@ -1320,9 +1320,9 @@ open func setDeviceName(name: String?)throws  -> String {
 })
 }
     
-open func setQuickDropReceivePolicy(policy: UInt8)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func setQuickDropReceivePolicy(policy: FfiQuickDropReceivePolicy) {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(self.uniffiClonePointer(),
-        FfiConverterUInt8.lower(policy),$0
+        FfiConverterTypeFfiQuickDropReceivePolicy.lower(policy),$0
     )
 }
 }
@@ -1831,13 +1831,13 @@ public struct FfiClipboardItemRecord {
     public var blake3Hash: Data
     public var sourceDevice: Data
     public var sourceFingerprint: String
-    public var contentType: UInt8
+    public var contentType: FfiClipboardContentType
     public var previewText: String
     public var createdAt: UInt64
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(itemId: Data, blake3Hash: Data, sourceDevice: Data, sourceFingerprint: String, contentType: UInt8, previewText: String, createdAt: UInt64) {
+    public init(itemId: Data, blake3Hash: Data, sourceDevice: Data, sourceFingerprint: String, contentType: FfiClipboardContentType, previewText: String, createdAt: UInt64) {
         self.itemId = itemId
         self.blake3Hash = blake3Hash
         self.sourceDevice = sourceDevice
@@ -1899,7 +1899,7 @@ public struct FfiConverterTypeFfiClipboardItemRecord: FfiConverterRustBuffer {
                 blake3Hash: FfiConverterData.read(from: &buf), 
                 sourceDevice: FfiConverterData.read(from: &buf), 
                 sourceFingerprint: FfiConverterString.read(from: &buf), 
-                contentType: FfiConverterUInt8.read(from: &buf), 
+                contentType: FfiConverterTypeFfiClipboardContentType.read(from: &buf), 
                 previewText: FfiConverterString.read(from: &buf), 
                 createdAt: FfiConverterUInt64.read(from: &buf)
         )
@@ -1910,7 +1910,7 @@ public struct FfiConverterTypeFfiClipboardItemRecord: FfiConverterRustBuffer {
         FfiConverterData.write(value.blake3Hash, into: &buf)
         FfiConverterData.write(value.sourceDevice, into: &buf)
         FfiConverterString.write(value.sourceFingerprint, into: &buf)
-        FfiConverterUInt8.write(value.contentType, into: &buf)
+        FfiConverterTypeFfiClipboardContentType.write(value.contentType, into: &buf)
         FfiConverterString.write(value.previewText, into: &buf)
         FfiConverterUInt64.write(value.createdAt, into: &buf)
     }
@@ -1934,7 +1934,7 @@ public func FfiConverterTypeFfiClipboardItemRecord_lower(_ value: FfiClipboardIt
 
 public struct FfiConversationSummary {
     public var convId: Data
-    public var convType: UInt8
+    public var convType: FfiConversationType
     public var title: String
     public var currentEpoch: UInt64
     public var pinned: Bool
@@ -1944,7 +1944,7 @@ public struct FfiConversationSummary {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(convId: Data, convType: UInt8, title: String, currentEpoch: UInt64, pinned: Bool, unreadCount: UInt32, lastMsgHlc: UInt64, lastPreview: String?) {
+    public init(convId: Data, convType: FfiConversationType, title: String, currentEpoch: UInt64, pinned: Bool, unreadCount: UInt32, lastMsgHlc: UInt64, lastPreview: String?) {
         self.convId = convId
         self.convType = convType
         self.title = title
@@ -2008,7 +2008,7 @@ public struct FfiConverterTypeFfiConversationSummary: FfiConverterRustBuffer {
         return
             try FfiConversationSummary(
                 convId: FfiConverterData.read(from: &buf), 
-                convType: FfiConverterUInt8.read(from: &buf), 
+                convType: FfiConverterTypeFfiConversationType.read(from: &buf), 
                 title: FfiConverterString.read(from: &buf), 
                 currentEpoch: FfiConverterUInt64.read(from: &buf), 
                 pinned: FfiConverterBool.read(from: &buf), 
@@ -2020,7 +2020,7 @@ public struct FfiConverterTypeFfiConversationSummary: FfiConverterRustBuffer {
 
     public static func write(_ value: FfiConversationSummary, into buf: inout [UInt8]) {
         FfiConverterData.write(value.convId, into: &buf)
-        FfiConverterUInt8.write(value.convType, into: &buf)
+        FfiConverterTypeFfiConversationType.write(value.convType, into: &buf)
         FfiConverterString.write(value.title, into: &buf)
         FfiConverterUInt64.write(value.currentEpoch, into: &buf)
         FfiConverterBool.write(value.pinned, into: &buf)
@@ -2051,7 +2051,7 @@ public struct FfiDeviceInfo {
     public var directChatId: Data
     public var shortFingerprint: String
     public var nickname: String
-    public var trustLevel: UInt8
+    public var trustLevel: FfiTrustLevel
     public var osName: String
     public var lastIp: String?
     public var port: UInt16
@@ -2059,7 +2059,7 @@ public struct FfiDeviceInfo {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(deviceId: Data, directChatId: Data, shortFingerprint: String, nickname: String, trustLevel: UInt8, osName: String, lastIp: String?, port: UInt16, online: Bool) {
+    public init(deviceId: Data, directChatId: Data, shortFingerprint: String, nickname: String, trustLevel: FfiTrustLevel, osName: String, lastIp: String?, port: UInt16, online: Bool) {
         self.deviceId = deviceId
         self.directChatId = directChatId
         self.shortFingerprint = shortFingerprint
@@ -2131,7 +2131,7 @@ public struct FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer {
                 directChatId: FfiConverterData.read(from: &buf), 
                 shortFingerprint: FfiConverterString.read(from: &buf), 
                 nickname: FfiConverterString.read(from: &buf), 
-                trustLevel: FfiConverterUInt8.read(from: &buf), 
+                trustLevel: FfiConverterTypeFfiTrustLevel.read(from: &buf), 
                 osName: FfiConverterString.read(from: &buf), 
                 lastIp: FfiConverterOptionString.read(from: &buf), 
                 port: FfiConverterUInt16.read(from: &buf), 
@@ -2144,7 +2144,7 @@ public struct FfiConverterTypeFfiDeviceInfo: FfiConverterRustBuffer {
         FfiConverterData.write(value.directChatId, into: &buf)
         FfiConverterString.write(value.shortFingerprint, into: &buf)
         FfiConverterString.write(value.nickname, into: &buf)
-        FfiConverterUInt8.write(value.trustLevel, into: &buf)
+        FfiConverterTypeFfiTrustLevel.write(value.trustLevel, into: &buf)
         FfiConverterString.write(value.osName, into: &buf)
         FfiConverterOptionString.write(value.lastIp, into: &buf)
         FfiConverterUInt16.write(value.port, into: &buf)
@@ -2254,10 +2254,10 @@ public struct FfiMessageView {
     public var senderId: Data
     public var senderFingerprint: String
     public var hlcTs: UInt64
-    public var msgType: UInt8
+    public var msgType: FfiMsgType
     public var replyToId: Data?
     public var plainText: String
-    public var state: UInt8
+    public var state: FfiDeliveryState
     public var isRecalled: Bool
     public var reactionsSummary: [String]
     public var image: FfiImageAttachment?
@@ -2265,7 +2265,7 @@ public struct FfiMessageView {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(msgId: Data, convId: Data, senderId: Data, senderFingerprint: String, hlcTs: UInt64, msgType: UInt8, replyToId: Data?, plainText: String, state: UInt8, isRecalled: Bool, reactionsSummary: [String], image: FfiImageAttachment?, file: FfiBlobRecord?) {
+    public init(msgId: Data, convId: Data, senderId: Data, senderFingerprint: String, hlcTs: UInt64, msgType: FfiMsgType, replyToId: Data?, plainText: String, state: FfiDeliveryState, isRecalled: Bool, reactionsSummary: [String], image: FfiImageAttachment?, file: FfiBlobRecord?) {
         self.msgId = msgId
         self.convId = convId
         self.senderId = senderId
@@ -2358,10 +2358,10 @@ public struct FfiConverterTypeFfiMessageView: FfiConverterRustBuffer {
                 senderId: FfiConverterData.read(from: &buf), 
                 senderFingerprint: FfiConverterString.read(from: &buf), 
                 hlcTs: FfiConverterUInt64.read(from: &buf), 
-                msgType: FfiConverterUInt8.read(from: &buf), 
+                msgType: FfiConverterTypeFfiMsgType.read(from: &buf), 
                 replyToId: FfiConverterOptionData.read(from: &buf), 
                 plainText: FfiConverterString.read(from: &buf), 
-                state: FfiConverterUInt8.read(from: &buf), 
+                state: FfiConverterTypeFfiDeliveryState.read(from: &buf), 
                 isRecalled: FfiConverterBool.read(from: &buf), 
                 reactionsSummary: FfiConverterSequenceString.read(from: &buf), 
                 image: FfiConverterOptionTypeFfiImageAttachment.read(from: &buf), 
@@ -2375,10 +2375,10 @@ public struct FfiConverterTypeFfiMessageView: FfiConverterRustBuffer {
         FfiConverterData.write(value.senderId, into: &buf)
         FfiConverterString.write(value.senderFingerprint, into: &buf)
         FfiConverterUInt64.write(value.hlcTs, into: &buf)
-        FfiConverterUInt8.write(value.msgType, into: &buf)
+        FfiConverterTypeFfiMsgType.write(value.msgType, into: &buf)
         FfiConverterOptionData.write(value.replyToId, into: &buf)
         FfiConverterString.write(value.plainText, into: &buf)
-        FfiConverterUInt8.write(value.state, into: &buf)
+        FfiConverterTypeFfiDeliveryState.write(value.state, into: &buf)
         FfiConverterBool.write(value.isRecalled, into: &buf)
         FfiConverterSequenceString.write(value.reactionsSummary, into: &buf)
         FfiConverterOptionTypeFfiImageAttachment.write(value.image, into: &buf)
@@ -2504,9 +2504,9 @@ public struct FfiQuickDropSessionView {
     public var sessionId: Data
     public var peerId: Data
     public var peerName: String
-    public var peerTrust: UInt8
-    public var direction: UInt8
-    public var status: UInt8
+    public var peerTrust: FfiTrustLevel
+    public var direction: FfiQuickDropDirection
+    public var status: FfiQuickDropStatus
     public var files: [FfiQuickDropFileMeta]
     public var totalBytes: UInt64
     public var transferredBytes: UInt64
@@ -2519,7 +2519,7 @@ public struct FfiQuickDropSessionView {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(sessionId: Data, peerId: Data, peerName: String, peerTrust: UInt8, direction: UInt8, status: UInt8, files: [FfiQuickDropFileMeta], totalBytes: UInt64, transferredBytes: UInt64, completedFiles: UInt32, saveDir: String?, savedPaths: [String], error: String?, createdAtMs: UInt64, updatedAtMs: UInt64) {
+    public init(sessionId: Data, peerId: Data, peerName: String, peerTrust: FfiTrustLevel, direction: FfiQuickDropDirection, status: FfiQuickDropStatus, files: [FfiQuickDropFileMeta], totalBytes: UInt64, transferredBytes: UInt64, completedFiles: UInt32, saveDir: String?, savedPaths: [String], error: String?, createdAtMs: UInt64, updatedAtMs: UInt64) {
         self.sessionId = sessionId
         self.peerId = peerId
         self.peerName = peerName
@@ -2620,9 +2620,9 @@ public struct FfiConverterTypeFfiQuickDropSessionView: FfiConverterRustBuffer {
                 sessionId: FfiConverterData.read(from: &buf), 
                 peerId: FfiConverterData.read(from: &buf), 
                 peerName: FfiConverterString.read(from: &buf), 
-                peerTrust: FfiConverterUInt8.read(from: &buf), 
-                direction: FfiConverterUInt8.read(from: &buf), 
-                status: FfiConverterUInt8.read(from: &buf), 
+                peerTrust: FfiConverterTypeFfiTrustLevel.read(from: &buf), 
+                direction: FfiConverterTypeFfiQuickDropDirection.read(from: &buf), 
+                status: FfiConverterTypeFfiQuickDropStatus.read(from: &buf), 
                 files: FfiConverterSequenceTypeFfiQuickDropFileMeta.read(from: &buf), 
                 totalBytes: FfiConverterUInt64.read(from: &buf), 
                 transferredBytes: FfiConverterUInt64.read(from: &buf), 
@@ -2639,9 +2639,9 @@ public struct FfiConverterTypeFfiQuickDropSessionView: FfiConverterRustBuffer {
         FfiConverterData.write(value.sessionId, into: &buf)
         FfiConverterData.write(value.peerId, into: &buf)
         FfiConverterString.write(value.peerName, into: &buf)
-        FfiConverterUInt8.write(value.peerTrust, into: &buf)
-        FfiConverterUInt8.write(value.direction, into: &buf)
-        FfiConverterUInt8.write(value.status, into: &buf)
+        FfiConverterTypeFfiTrustLevel.write(value.peerTrust, into: &buf)
+        FfiConverterTypeFfiQuickDropDirection.write(value.direction, into: &buf)
+        FfiConverterTypeFfiQuickDropStatus.write(value.status, into: &buf)
         FfiConverterSequenceTypeFfiQuickDropFileMeta.write(value.files, into: &buf)
         FfiConverterUInt64.write(value.totalBytes, into: &buf)
         FfiConverterUInt64.write(value.transferredBytes, into: &buf)
@@ -2757,7 +2757,7 @@ public struct FfiTotpCodeView {
     public var issuer: String
     public var account: String
     public var note: String
-    public var algorithm: UInt8
+    public var algorithm: FfiTotpAlgorithm
     public var digits: UInt8
     public var period: UInt32
     public var pinned: Bool
@@ -2768,7 +2768,7 @@ public struct FfiTotpCodeView {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: Data, issuer: String, account: String, note: String, algorithm: UInt8, digits: UInt8, period: UInt32, pinned: Bool, sortOrder: Int32, code: String, nextCode: String, remainingSecs: UInt32) {
+    public init(id: Data, issuer: String, account: String, note: String, algorithm: FfiTotpAlgorithm, digits: UInt8, period: UInt32, pinned: Bool, sortOrder: Int32, code: String, nextCode: String, remainingSecs: UInt32) {
         self.id = id
         self.issuer = issuer
         self.account = account
@@ -2855,7 +2855,7 @@ public struct FfiConverterTypeFfiTotpCodeView: FfiConverterRustBuffer {
                 issuer: FfiConverterString.read(from: &buf), 
                 account: FfiConverterString.read(from: &buf), 
                 note: FfiConverterString.read(from: &buf), 
-                algorithm: FfiConverterUInt8.read(from: &buf), 
+                algorithm: FfiConverterTypeFfiTotpAlgorithm.read(from: &buf), 
                 digits: FfiConverterUInt8.read(from: &buf), 
                 period: FfiConverterUInt32.read(from: &buf), 
                 pinned: FfiConverterBool.read(from: &buf), 
@@ -2871,7 +2871,7 @@ public struct FfiConverterTypeFfiTotpCodeView: FfiConverterRustBuffer {
         FfiConverterString.write(value.issuer, into: &buf)
         FfiConverterString.write(value.account, into: &buf)
         FfiConverterString.write(value.note, into: &buf)
-        FfiConverterUInt8.write(value.algorithm, into: &buf)
+        FfiConverterTypeFfiTotpAlgorithm.write(value.algorithm, into: &buf)
         FfiConverterUInt8.write(value.digits, into: &buf)
         FfiConverterUInt32.write(value.period, into: &buf)
         FfiConverterBool.write(value.pinned, into: &buf)
@@ -2983,7 +2983,7 @@ public func FfiConverterTypeFfiTotpImportReport_lower(_ value: FfiTotpImportRepo
 public struct FfiTotpParsedPreview {
     public var issuer: String
     public var account: String
-    public var algorithm: UInt8
+    public var algorithm: FfiTotpAlgorithm
     public var digits: UInt8
     public var period: UInt32
     public var currentCode: String
@@ -2993,7 +2993,7 @@ public struct FfiTotpParsedPreview {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(issuer: String, account: String, algorithm: UInt8, digits: UInt8, period: UInt32, currentCode: String, remainingSecs: UInt32, duplicateEntryId: Data?, duplicateLabel: String?) {
+    public init(issuer: String, account: String, algorithm: FfiTotpAlgorithm, digits: UInt8, period: UInt32, currentCode: String, remainingSecs: UInt32, duplicateEntryId: Data?, duplicateLabel: String?) {
         self.issuer = issuer
         self.account = account
         self.algorithm = algorithm
@@ -3063,7 +3063,7 @@ public struct FfiConverterTypeFfiTotpParsedPreview: FfiConverterRustBuffer {
             try FfiTotpParsedPreview(
                 issuer: FfiConverterString.read(from: &buf), 
                 account: FfiConverterString.read(from: &buf), 
-                algorithm: FfiConverterUInt8.read(from: &buf), 
+                algorithm: FfiConverterTypeFfiTotpAlgorithm.read(from: &buf), 
                 digits: FfiConverterUInt8.read(from: &buf), 
                 period: FfiConverterUInt32.read(from: &buf), 
                 currentCode: FfiConverterString.read(from: &buf), 
@@ -3076,7 +3076,7 @@ public struct FfiConverterTypeFfiTotpParsedPreview: FfiConverterRustBuffer {
     public static func write(_ value: FfiTotpParsedPreview, into buf: inout [UInt8]) {
         FfiConverterString.write(value.issuer, into: &buf)
         FfiConverterString.write(value.account, into: &buf)
-        FfiConverterUInt8.write(value.algorithm, into: &buf)
+        FfiConverterTypeFfiTotpAlgorithm.write(value.algorithm, into: &buf)
         FfiConverterUInt8.write(value.digits, into: &buf)
         FfiConverterUInt32.write(value.period, into: &buf)
         FfiConverterString.write(value.currentCode, into: &buf)
@@ -3177,6 +3177,22 @@ public enum FfiBlinkError {
 
     
     
+    case InvalidInput(reason: String
+    )
+    case NotFound(reason: String
+    )
+    case PermissionDenied(reason: String
+    )
+    case Crypto(reason: String
+    )
+    case Storage(reason: String
+    )
+    case Network(reason: String
+    )
+    case Pairing(reason: String
+    )
+    case Clipboard(reason: String
+    )
     case Failure(reason: String
     )
 }
@@ -3195,7 +3211,31 @@ public struct FfiConverterTypeFfiBlinkError: FfiConverterRustBuffer {
         
 
         
-        case 1: return .Failure(
+        case 1: return .InvalidInput(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 2: return .NotFound(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 3: return .PermissionDenied(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 4: return .Crypto(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 5: return .Storage(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 6: return .Network(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 7: return .Pairing(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 8: return .Clipboard(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 9: return .Failure(
             reason: try FfiConverterString.read(from: &buf)
             )
 
@@ -3210,8 +3250,48 @@ public struct FfiConverterTypeFfiBlinkError: FfiConverterRustBuffer {
 
         
         
-        case let .Failure(reason):
+        case let .InvalidInput(reason):
             writeInt(&buf, Int32(1))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .NotFound(reason):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .PermissionDenied(reason):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Crypto(reason):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Storage(reason):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Network(reason):
+            writeInt(&buf, Int32(6))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Pairing(reason):
+            writeInt(&buf, Int32(7))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Clipboard(reason):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Failure(reason):
+            writeInt(&buf, Int32(9))
             FfiConverterString.write(reason, into: &buf)
             
         }
@@ -3240,13 +3320,13 @@ public enum FfiBlinkEvent {
     )
     case pairingFailed(deviceId: Data
     )
-    case deviceVerified(deviceId: Data, trustLevel: UInt8
+    case deviceVerified(deviceId: Data, trustLevel: FfiTrustLevel
     )
     case conversationUpdated(conversation: FfiConversationSummary
     )
     case messageReceived(message: FfiMessageView
     )
-    case messageStateChanged(convId: Data, msgId: Data, state: UInt8
+    case messageStateChanged(convId: Data, msgId: Data, state: FfiDeliveryState
     )
     case messageRecalled(convId: Data, msgId: Data
     )
@@ -3296,7 +3376,7 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         case 4: return .pairingFailed(deviceId: try FfiConverterData.read(from: &buf)
         )
         
-        case 5: return .deviceVerified(deviceId: try FfiConverterData.read(from: &buf), trustLevel: try FfiConverterUInt8.read(from: &buf)
+        case 5: return .deviceVerified(deviceId: try FfiConverterData.read(from: &buf), trustLevel: try FfiConverterTypeFfiTrustLevel.read(from: &buf)
         )
         
         case 6: return .conversationUpdated(conversation: try FfiConverterTypeFfiConversationSummary.read(from: &buf)
@@ -3305,7 +3385,7 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         case 7: return .messageReceived(message: try FfiConverterTypeFfiMessageView.read(from: &buf)
         )
         
-        case 8: return .messageStateChanged(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf), state: try FfiConverterUInt8.read(from: &buf)
+        case 8: return .messageStateChanged(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf), state: try FfiConverterTypeFfiDeliveryState.read(from: &buf)
         )
         
         case 9: return .messageRecalled(convId: try FfiConverterData.read(from: &buf), msgId: try FfiConverterData.read(from: &buf)
@@ -3375,7 +3455,7 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         case let .deviceVerified(deviceId,trustLevel):
             writeInt(&buf, Int32(5))
             FfiConverterData.write(deviceId, into: &buf)
-            FfiConverterUInt8.write(trustLevel, into: &buf)
+            FfiConverterTypeFfiTrustLevel.write(trustLevel, into: &buf)
             
         
         case let .conversationUpdated(conversation):
@@ -3392,7 +3472,7 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
             writeInt(&buf, Int32(8))
             FfiConverterData.write(convId, into: &buf)
             FfiConverterData.write(msgId, into: &buf)
-            FfiConverterUInt8.write(state, into: &buf)
+            FfiConverterTypeFfiDeliveryState.write(state, into: &buf)
             
         
         case let .messageRecalled(convId,msgId):
@@ -3490,6 +3570,687 @@ public func FfiConverterTypeFfiBlinkEvent_lower(_ value: FfiBlinkEvent) -> RustB
 
 
 extension FfiBlinkEvent: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiClipboardContentType {
+    
+    case text
+    case image
+    case fileRef
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiClipboardContentType: FfiConverterRustBuffer {
+    typealias SwiftType = FfiClipboardContentType
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiClipboardContentType {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .text
+        
+        case 2: return .image
+        
+        case 3: return .fileRef
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiClipboardContentType, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .text:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .image:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .fileRef:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiClipboardContentType_lift(_ buf: RustBuffer) throws -> FfiClipboardContentType {
+    return try FfiConverterTypeFfiClipboardContentType.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiClipboardContentType_lower(_ value: FfiClipboardContentType) -> RustBuffer {
+    return FfiConverterTypeFfiClipboardContentType.lower(value)
+}
+
+
+
+extension FfiClipboardContentType: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiConversationType {
+    
+    case chat
+    case group
+    case selfCluster
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiConversationType: FfiConverterRustBuffer {
+    typealias SwiftType = FfiConversationType
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiConversationType {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .chat
+        
+        case 2: return .group
+        
+        case 3: return .selfCluster
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiConversationType, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .chat:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .group:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .selfCluster:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiConversationType_lift(_ buf: RustBuffer) throws -> FfiConversationType {
+    return try FfiConverterTypeFfiConversationType.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiConversationType_lower(_ value: FfiConversationType) -> RustBuffer {
+    return FfiConverterTypeFfiConversationType.lower(value)
+}
+
+
+
+extension FfiConversationType: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiDeliveryState {
+    
+    case sending
+    case sent
+    case delivered
+    case read
+    case failed
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiDeliveryState: FfiConverterRustBuffer {
+    typealias SwiftType = FfiDeliveryState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiDeliveryState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .sending
+        
+        case 2: return .sent
+        
+        case 3: return .delivered
+        
+        case 4: return .read
+        
+        case 5: return .failed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiDeliveryState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .sending:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .sent:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .delivered:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .read:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .failed:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiDeliveryState_lift(_ buf: RustBuffer) throws -> FfiDeliveryState {
+    return try FfiConverterTypeFfiDeliveryState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiDeliveryState_lower(_ value: FfiDeliveryState) -> RustBuffer {
+    return FfiConverterTypeFfiDeliveryState.lower(value)
+}
+
+
+
+extension FfiDeliveryState: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiMsgType {
+    
+    case text
+    case image
+    case file
+    case clipboard
+    case system
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiMsgType: FfiConverterRustBuffer {
+    typealias SwiftType = FfiMsgType
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiMsgType {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .text
+        
+        case 2: return .image
+        
+        case 3: return .file
+        
+        case 4: return .clipboard
+        
+        case 5: return .system
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiMsgType, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .text:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .image:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .file:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .clipboard:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .system:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiMsgType_lift(_ buf: RustBuffer) throws -> FfiMsgType {
+    return try FfiConverterTypeFfiMsgType.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiMsgType_lower(_ value: FfiMsgType) -> RustBuffer {
+    return FfiConverterTypeFfiMsgType.lower(value)
+}
+
+
+
+extension FfiMsgType: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiQuickDropDirection {
+    
+    case sending
+    case receiving
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiQuickDropDirection: FfiConverterRustBuffer {
+    typealias SwiftType = FfiQuickDropDirection
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiQuickDropDirection {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .sending
+        
+        case 2: return .receiving
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiQuickDropDirection, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .sending:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .receiving:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropDirection_lift(_ buf: RustBuffer) throws -> FfiQuickDropDirection {
+    return try FfiConverterTypeFfiQuickDropDirection.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropDirection_lower(_ value: FfiQuickDropDirection) -> RustBuffer {
+    return FfiConverterTypeFfiQuickDropDirection.lower(value)
+}
+
+
+
+extension FfiQuickDropDirection: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiQuickDropReceivePolicy {
+    
+    case autoAcceptSelf
+    case autoAcceptAll
+    case alwaysAsk
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiQuickDropReceivePolicy: FfiConverterRustBuffer {
+    typealias SwiftType = FfiQuickDropReceivePolicy
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiQuickDropReceivePolicy {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .autoAcceptSelf
+        
+        case 2: return .autoAcceptAll
+        
+        case 3: return .alwaysAsk
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiQuickDropReceivePolicy, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .autoAcceptSelf:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .autoAcceptAll:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .alwaysAsk:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropReceivePolicy_lift(_ buf: RustBuffer) throws -> FfiQuickDropReceivePolicy {
+    return try FfiConverterTypeFfiQuickDropReceivePolicy.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropReceivePolicy_lower(_ value: FfiQuickDropReceivePolicy) -> RustBuffer {
+    return FfiConverterTypeFfiQuickDropReceivePolicy.lower(value)
+}
+
+
+
+extension FfiQuickDropReceivePolicy: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiQuickDropStatus {
+    
+    case pendingOffer
+    case transferring
+    case completed
+    case declined
+    case cancelled
+    case failed
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiQuickDropStatus: FfiConverterRustBuffer {
+    typealias SwiftType = FfiQuickDropStatus
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiQuickDropStatus {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .pendingOffer
+        
+        case 2: return .transferring
+        
+        case 3: return .completed
+        
+        case 4: return .declined
+        
+        case 5: return .cancelled
+        
+        case 6: return .failed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiQuickDropStatus, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .pendingOffer:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .transferring:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .completed:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .declined:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .cancelled:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .failed:
+            writeInt(&buf, Int32(6))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropStatus_lift(_ buf: RustBuffer) throws -> FfiQuickDropStatus {
+    return try FfiConverterTypeFfiQuickDropStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiQuickDropStatus_lower(_ value: FfiQuickDropStatus) -> RustBuffer {
+    return FfiConverterTypeFfiQuickDropStatus.lower(value)
+}
+
+
+
+extension FfiQuickDropStatus: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiTotpAlgorithm {
+    
+    case sha1
+    case sha256
+    case sha512
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiTotpAlgorithm: FfiConverterRustBuffer {
+    typealias SwiftType = FfiTotpAlgorithm
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiTotpAlgorithm {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .sha1
+        
+        case 2: return .sha256
+        
+        case 3: return .sha512
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiTotpAlgorithm, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .sha1:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .sha256:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .sha512:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpAlgorithm_lift(_ buf: RustBuffer) throws -> FfiTotpAlgorithm {
+    return try FfiConverterTypeFfiTotpAlgorithm.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTotpAlgorithm_lower(_ value: FfiTotpAlgorithm) -> RustBuffer {
+    return FfiConverterTypeFfiTotpAlgorithm.lower(value)
+}
+
+
+
+extension FfiTotpAlgorithm: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiTrustLevel {
+    
+    case unverified
+    case verified
+    case selfCluster
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiTrustLevel: FfiConverterRustBuffer {
+    typealias SwiftType = FfiTrustLevel
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiTrustLevel {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .unverified
+        
+        case 2: return .verified
+        
+        case 3: return .selfCluster
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiTrustLevel, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .unverified:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .verified:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .selfCluster:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTrustLevel_lift(_ buf: RustBuffer) throws -> FfiTrustLevel {
+    return try FfiConverterTypeFfiTrustLevel.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiTrustLevel_lower(_ value: FfiTrustLevel) -> RustBuffer {
+    return FfiConverterTypeFfiTrustLevel.lower(value)
+}
+
+
+
+extension FfiTrustLevel: Equatable, Hashable {}
 
 
 
@@ -4190,7 +4951,7 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_from_uri() != 25658) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_manual() != 28069) {
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_manual() != 63441) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync() != 5636) {
@@ -4316,7 +5077,7 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard() != 57702) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 8623) {
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 22939) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text() != 13629) {
@@ -4385,7 +5146,7 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name() != 48803) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy() != 37115) {
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy() != 2050) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir() != 44041) {
