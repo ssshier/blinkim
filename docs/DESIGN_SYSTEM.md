@@ -1,6 +1,6 @@
 # BlinkIM 设计规范（Floating Mist Glass · 60-30-10）
 
-本文档定义 BlinkIM **PC（`crates/blink-app`，`cpui 0.3`）、Android（`mobile/android`，Jetpack Compose + Material 3）、iOS（`mobile/ios`，SwiftUI）** 三端统一的视觉与交互规范，所有色值、字阶、圆角、描边与组件规则均以当前源码为准：
+本文档定义 BlinkIM **PC（`crates/blink-app`，`cpui 0.4`）、Android（`mobile/android`，Jetpack Compose + Material 3）、iOS（`mobile/ios`，SwiftUI）** 三端统一的视觉与交互规范，所有色值、字阶、圆角、描边与组件规则均以当前源码为准：
 
 - PC：[crates/blink-app/src/theme.rs](../crates/blink-app/src/theme.rs)
 - Android：[BlinkTheme.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/theme/BlinkTheme.kt) / [GlassComponents.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/components/GlassComponents.kt)

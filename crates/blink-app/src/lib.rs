@@ -1,6 +1,6 @@
 //! `blink-app`: Native desktop IM workbench implementing the
 //! **BlinkIM — Floating Mist Glass** design system
-//! on top of `cpui 0.3` + unified Lucide icons + `blink-sdk` + `blink-i18n`.
+//! on top of `cpui 0.4` + unified Lucide icons + `blink-sdk` + `blink-i18n`.
 
 mod desktop_os;
 mod desktop_prefs;

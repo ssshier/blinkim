@@ -11,7 +11,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 ```text
 +-------------------------------------------------------------------+
 | 表现层                                                             |
-|  - blink / blink-app (Rust, cpui 0.3 桌面端)                       |
+|  - blink / blink-app (Rust, cpui 0.4 桌面端)                       |
 |  - mobile/android (Kotlin, Jetpack Compose + Material 3)          |
 |  - mobile/ios (SwiftUI 原生客户端 + BlinkFFI.xcframework)         |
 +-------------------------------------------------------------------+
@@ -145,7 +145,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 ## 5. 跨平台 UI 与 FFI 架构
 
 - **UniFFI 边界（`crates/blink-ffi`）**：通过 UniFFI 0.28 将 `BlinkClient` 暴露为线程安全的对象接口与事件回调，支持分页消息读取（批量关联 `blobs` 避免 N+1）、文件下载/取消、缓存统计/GC、TOTP 完整 CRUD、SelfCluster 管理与剪贴板操作。
-- **桌面端（`crates/blink-app`）**：基于 `cpui 0.3` 构建，主要视图位于 `crates/blink-app/src/views/`（`chat.rs`、`devices.rs`、`clipboard.rs`、`quick_drop.rs`、`totp.rs`、`settings.rs`），配合 `palette.rs`（`Cmd/Ctrl+K`）、`dialogs.rs`、`desktop_os.rs`（macOS/Windows 通知与系统集成）及磁盘缓存 JPEG 缩略图。
+- **桌面端（`crates/blink-app`）**：基于 `cpui 0.4` 构建，主要视图位于 `crates/blink-app/src/views/`（`chat.rs`、`devices.rs`、`clipboard.rs`、`quick_drop.rs`、`totp.rs`、`settings.rs`），配合 `palette.rs`（`Cmd/Ctrl+K`）、`dialogs.rs`、`desktop_os.rs`（macOS/Windows 通知与系统集成）及磁盘缓存 JPEG 缩略图。
 - **Android 端（`mobile/android`）**：基于 Jetpack Compose + Material 3，`BlinkViewModel.kt` 统一桥接 `blink-ffi` 状态；`MainActivity.kt` 管理四主标签（`ChatListScreen`、`DevicesScreen`、`ToolboxScreen`、`SettingsScreen`）及全屏叠层（`ChatDetailScreen`、`ToolboxDetailScreen`、图片全屏预览）。
   - **可扩展工具箱设计**：`ToolboxScreen.kt` 通过 `ToolboxRegistry` 以 2 列功能卡片网格呈现工具入口，点击后以独立全屏叠层打开对应详情页（如 `QuickDropScreen`、`TotpScreen` / `TotpScannerOverlay`、`ClipboardScreen`），便于后续平滑扩展新工具。
   - **Mist Glass 60-30-10 视觉系统**：`BlinkTheme.kt`（`DshPalette`）统一维护 `tintSoft`、`tintBorder`、`controlTrack`、`badgeBg`、`outline`（浅色 10% / 深色 12%）与 `onError` 语义令牌；主页面与子页面统一使用无边框悬浮顶栏（`GlassHeader`、`ToolboxDetailHeader`、`ChatDetailScreen`、`QuickDropScreen`），筛选胶囊（`GlassFilterChip`）与分段控件（`BlinkSegmentedControl`）统一使用 `controlTrack` 轨道底色；全量 `GlassDialog` 配备右上角圆形关闭按钮与 50/50 等宽 `CircleShape` 胶囊底栏，`ModalBottomSheet` 采用晨雾底色（`palette.background`）搭配抬升 `surfaceHigh` 卡片。

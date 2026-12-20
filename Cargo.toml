@@ -71,4 +71,4 @@ fluent-bundle = "0.16"
 unic-langid = "0.9"
 
 # Desktop UI
-cpui = { version = "0.3", features = ["jpeg"] }
+cpui = { version = "0.4", features = ["jpeg"] }
