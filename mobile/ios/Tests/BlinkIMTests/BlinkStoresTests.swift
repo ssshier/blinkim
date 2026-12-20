@@ -1,0 +1,153 @@
+import Foundation
+#if canImport(XCTest)
+import XCTest
+#endif
+#if canImport(BlinkIM)
+@testable import BlinkIM
+#endif
+
+#if canImport(XCTest)
+@MainActor
+final class BlinkStoresTests: XCTestCase {
+
+    private func makeDevice(id: UInt8, name: String, trust: FfiTrustLevel, online: Bool = true) -> FfiDeviceInfo {
+        FfiDeviceInfo(
+            deviceId: Data([id]), directChatId: Data([id]), shortFingerprint: "FP\(id)",
+            nickname: name, trustLevel: trust, osName: "macOS", lastIp: "192.168.1.\(id)",
+            port: 4433, online: online
+        )
+    }
+
+    func testDevicesStoreSortingAndPairingLifecycle() {
+        let gw = MockBlinkEngineGateway()
+        let selfId = gw.stubSelfDeviceId
+        gw.devices = [
+            makeDevice(id: 1, name: "Zeta", trust: .unverified),
+            makeDevice(id: 2, name: "Beta", trust: .selfCluster),
+            makeDevice(id: 3, name: "Alpha", trust: .verified),
+            makeDevice(id: 4, name: "Offline", trust: .selfCluster, online: false),
+        ]
+
+        let vm = BlinkViewModel(gateway: gw)
+        XCTAssertTrue(vm.isReady)
+        XCTAssertEqual(vm.onlinePeerCount, 3)
+        XCTAssertEqual(vm.onlinePeersSorted.map(\.nickname), ["Beta", "Alpha", "Zeta"])
+
+        let peerId = Data([1])
+        vm.startPairing(deviceId: peerId)
+        XCTAssertEqual(vm.outgoingPairing?.pin, "654321")
+
+        vm.confirmPairing(deviceId: peerId, pin: "654321", markAsSelf: true)
+        XCTAssertNil(vm.outgoingPairing)
+        XCTAssertEqual(gw.confirmedPairings.count, 1)
+        XCTAssertTrue(gw.confirmedPairings[0].2)
+
+        vm.handleEvent(.pairingRequested(deviceId: peerId, shortFingerprint: "1122"))
+        XCTAssertEqual(vm.incomingPairing?.shortFingerprint, "1122")
+        XCTAssertEqual(vm.selectedTab, .devices)
+
+        vm.handleEvent(.deviceVerified(deviceId: peerId, trustLevel: .selfCluster))
+        XCTAssertNil(vm.incomingPairing)
+    }
+
+    func testChatStoreMessagingReactionsAndTransfers() {
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+
+        vm.createGroup(title: "LAN Team", memberIds: [Data([1])])
+        XCTAssertEqual(vm.conversations.count, 1)
+        guard let convId = vm.conversations.first?.convId else {
+            return XCTFail("Expected group conversation")
+        }
+        XCTAssertEqual(vm.activeConvId, convId)
+
+        vm.sendText(convId: convId, text: "  Hello BlinkIM  ")
+        XCTAssertEqual(vm.activeMessages.count, 1)
+        XCTAssertEqual(vm.activeMessages[0].plainText, "Hello BlinkIM")
+
+        let msgId = vm.activeMessages[0].msgId
+        vm.addReaction(msgId: msgId, emoji: "👍", convId: convId)
+        XCTAssertEqual(vm.activeMessages[0].reactionsSummary, ["👍"])
+
+        vm.recallMessage(msgId, convId: convId)
+        XCTAssertTrue(vm.activeMessages[0].isRecalled)
+
+        vm.togglePinConversation(convId: convId, pinned: true)
+        XCTAssertTrue(vm.conversations[0].pinned)
+
+        let hash = Data([0xDE, 0xAD])
+        let t0 = Date(timeIntervalSince1970: 1000)
+        vm.chatStore.onTransferProgress(hash: hash, receivedChunks: 1, totalChunks: 4, now: t0)
+        XCTAssertTrue(vm.activeDownloads.contains(hash))
+        XCTAssertEqual(vm.transferProgress[hash]?.0, 1)
+
+        vm.chatStore.onTransferProgress(hash: hash, receivedChunks: 3, totalChunks: 4, now: t0.addingTimeInterval(1.0))
+        XCTAssertNotNil(vm.transferSpeed[hash])
+
+        vm.chatStore.onTransferProgress(hash: hash, receivedChunks: 4, totalChunks: 4, now: t0.addingTimeInterval(2.0))
+        XCTAssertFalse(vm.activeDownloads.contains(hash))
+        XCTAssertNil(vm.transferProgress[hash])
+    }
+
+    func testTotpStoreCrudAndSensitiveCopy() {
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+
+        vm.addTotpManual(issuer: "GitHub", account: "dev@example.com", secret: "JBSWY3DPEHPK3PXP", note: "work")
+        XCTAssertEqual(vm.totpCodes.count, 1)
+        XCTAssertFalse(vm.totpCodes[0].pinned)
+
+        vm.togglePinTotp(vm.totpCodes[0])
+        XCTAssertTrue(vm.totpCodes[0].pinned)
+
+        vm.copySensitiveTotpCode("123456")
+        XCTAssertEqual(gw.suppressedClipboardTexts, ["123456"])
+
+        vm.syncTotpNow()
+        XCTAssertEqual(gw.syncedTotpCount, 1)
+
+        vm.deleteTotp(id: vm.totpCodes[0].id)
+        XCTAssertTrue(vm.totpCodes.isEmpty)
+    }
+
+    func testQuickDropAndClipboardStores() {
+        let gw = MockBlinkEngineGateway()
+        let hash = Data([0x01, 0x02])
+        gw.clipboardFullTextByHash[hash] = "Full clipboard content"
+        let vm = BlinkViewModel(gateway: gw)
+
+        vm.setQuickDropPolicy(.alwaysAsk)
+        XCTAssertEqual(vm.quickDropPolicy, .alwaysAsk)
+        XCTAssertEqual(gw.quickDropPolicyValue, .alwaysAsk)
+
+        vm.respondQuickDrop(sessionId: Data([0x42]), accept: true)
+        XCTAssertEqual(vm.quickDropSessions.count, 1)
+        XCTAssertEqual(vm.quickDropSessions[0].status, .transferring)
+
+        vm.clearQuickDropHistory()
+        XCTAssertTrue(vm.quickDropSessions.isEmpty)
+        XCTAssertEqual(gw.clearQuickDropCount, 1)
+
+        vm.setAutoClipboardSync(true)
+        XCTAssertTrue(vm.autoClipboardSync)
+        vm.setDeviceName("Studio Mac")
+        XCTAssertEqual(vm.deviceName, "Studio Mac")
+    }
+
+    func testChatFormatHelpersAndToolboxRegistry() {
+        XCTAssertEqual(blinkClipStats("a\nb\nc").lines, 3)
+        XCTAssertEqual(blinkClipStats("a\nb\nc").chars, 5)
+        XCTAssertEqual(blinkFormatEta(45), "45s")
+        XCTAssertEqual(blinkFormatEta(125), "2m 05s")
+        XCTAssertEqual(blinkFormatEta(3660), "1h 1m")
+        XCTAssertEqual(blinkFileExtBadge("archive.tar.gz"), "GZ")
+        XCTAssertEqual(blinkFileExtBadge("README"), "FILE")
+        XCTAssertEqual(blinkFileIconName("main.swift"), "chevron.left.forwardslash.chevron.right")
+        XCTAssertEqual(blinkFileIconName("backup.zip"), "doc.zipper")
+
+        XCTAssertEqual(BlinkToolboxRegistry.tools.map(\.id), [.quickDrop, .totp, .clipboard])
+        XCTAssertEqual(BlinkToolboxRegistry.descriptor(for: "totp")?.id, .totp)
+        XCTAssertNil(BlinkToolboxRegistry.descriptor(for: "unknown"))
+    }
+}
+#endif

@@ -58,4 +58,20 @@ targets:
         ENABLE_BITCODE: false
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
     scheme:
-      testTargets: []
+      testTargets:
+        - BlinkIMTests
+
+  BlinkIMTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/BlinkIMTests
+    dependencies:
+      - target: BlinkIM
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: dev.blinkim.ios.tests
+        SWIFT_OBJC_BRIDGING_HEADER: generated/blink_ffiFFI.h
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/generated"

@@ -20,25 +20,6 @@ extension FfiDeviceInfo: @retroactive Identifiable {
 
 extension FfiTotpCodeView: @retroactive Identifiable {}
 
-public struct IncomingPairingPrompt: Identifiable {
-    public let deviceId: Data
-    public let shortFingerprint: String
-    public var id: Data { deviceId }
-}
-
-public struct OutgoingPairingPrompt: Identifiable {
-    public let deviceId: Data
-    public let pin: String
-    public var id: Data { deviceId }
-}
-
-public struct SelfUpgradePrompt: Identifiable {
-    public let deviceId: Data
-    public let shortFingerprint: String
-    public let incoming: Bool
-    public var id: Data { deviceId }
-}
-
 private final class BlinkEventProxy: FfiBlinkEventListener {
     private weak var owner: BlinkViewModel?
 
@@ -53,6 +34,7 @@ private final class BlinkEventProxy: FfiBlinkEventListener {
     }
 }
 
+/// Thin `@MainActor` coordinator composing the 5 domain stores and `BlinkEngineGateway`.
 @MainActor
 public final class BlinkViewModel: ObservableObject {
     // Preferences
@@ -71,46 +53,27 @@ public final class BlinkViewModel: ObservableObject {
     @Published public var selectedTab: BlinkTab = .messages
     @Published public var isReady: Bool = false
     @Published public var toastMessage: String?
+    @Published public var hideTabBar: Bool = false
 
     // Identity & Engine info
     @Published public var selfDeviceId: Data = Data()
     @Published public var selfFingerprint: String = "----"
-    @Published public var deviceName: String = "iPhone"
     @Published public var listenPort: UInt16 = 0
-    @Published public var autoClipboardSync: Bool = false
-    @Published public var storageStats: FfiBlobStorageStats?
-    @Published public var isCleaningCache: Bool = false
 
-    // Domain collections
-    @Published public var conversations: [FfiConversationSummary] = []
-    @Published public var devices: [FfiDeviceInfo] = []
-    @Published public var activeConvId: Data?
-    @Published public var hideTabBar: Bool = false
-    @Published public var activeMessages: [FfiMessageView] = []
-    @Published public var activeTypingSender: Data?
-    @Published public var transferProgress: [Data: (UInt32, UInt32)] = [:]
-    @Published public var transferSpeed: [Data: Double] = [:]
-    @Published public var activeDownloads: Set<Data> = []
-    private var lastTransferSample: [Data: (UInt32, Date)] = [:]
-    @Published public var clipboardItems: [FfiClipboardItemRecord] = []
-    @Published public var totpCodes: [FfiTotpCodeView] = []
+    // Domain Stores
+    public private(set) var devicesStore: DevicesStore!
+    public private(set) var chatStore: ChatStore!
+    public private(set) var quickDropStore: QuickDropStore!
+    public private(set) var totpStore: TotpStore!
+    public private(set) var clipboardStore: ClipboardStore!
 
-    // Pairing & Upgrades
-    @Published public var incomingPairing: IncomingPairingPrompt?
-    @Published public var outgoingPairing: OutgoingPairingPrompt?
-    @Published public var incomingUpgrade: SelfUpgradePrompt?
-    @Published public var outgoingUpgrade: SelfUpgradePrompt?
-
-    // Quick Drop
-    @Published public var quickDropSessions: [FfiQuickDropSessionView] = []
-    @Published public var quickDropPolicy: FfiQuickDropReceivePolicy = .autoAcceptSelf
-    @Published public var quickDropTargetDeviceId: Data?
-    @Published public var isSendingQuickDrop: Bool = false
-
-    private var client: FfiBlinkClient?
+    private var gateway: BlinkEngineGateway?
     private var eventProxy: BlinkEventProxy?
     private var toastTask: Task<Void, Never>?
     private var totpTicker: AnyCancellable?
+    private var storeCancellables: Set<AnyCancellable> = []
+
+    // MARK: - Computed Theme & I18n
 
     public var palette: BlinkPalette {
         let dark: Bool
@@ -130,33 +93,67 @@ public final class BlinkViewModel: ObservableObject {
         }
     }
 
-    public var strings: BlinkStrings {
-        BlinkStrings.forLocale(locale)
+    public var strings: BlinkStrings { BlinkStrings.forLocale(locale) }
+
+    // MARK: - Store-Backed State Forwarding (preserves existing SwiftUI View API)
+
+    public var deviceName: String {
+        get { clipboardStore.deviceName }
+        set { clipboardStore.deviceName = newValue }
+    }
+    public var autoClipboardSync: Bool {
+        get { clipboardStore.autoSync }
+        set { clipboardStore.autoSync = newValue }
+    }
+    public var storageStats: FfiBlobStorageStats? { clipboardStore.storageStats }
+    public var isCleaningCache: Bool { clipboardStore.isCleaningCache }
+    public var clipboardItems: [FfiClipboardItemRecord] { clipboardStore.items }
+
+    public var conversations: [FfiConversationSummary] { chatStore.conversations }
+    public var activeConvId: Data? {
+        get { chatStore.activeConvId }
+        set { chatStore.activeConvId = newValue }
+    }
+    public var activeMessages: [FfiMessageView] { chatStore.activeMessages }
+    public var activeTypingSender: Data? { chatStore.activeTypingSender }
+    public var transferProgress: [Data: (UInt32, UInt32)] { chatStore.transferProgress }
+    public var transferSpeed: [Data: Double] { chatStore.transferSpeed }
+    public var activeDownloads: Set<Data> { chatStore.activeDownloads }
+
+    public var devices: [FfiDeviceInfo] { devicesStore.devices }
+    public var incomingPairing: IncomingPairingPrompt? {
+        get { devicesStore.incomingPairing }
+        set { devicesStore.incomingPairing = newValue }
+    }
+    public var outgoingPairing: OutgoingPairingPrompt? {
+        get { devicesStore.outgoingPairing }
+        set { devicesStore.outgoingPairing = newValue }
+    }
+    public var incomingUpgrade: SelfUpgradePrompt? {
+        get { devicesStore.incomingUpgrade }
+        set { devicesStore.incomingUpgrade = newValue }
+    }
+    public var outgoingUpgrade: SelfUpgradePrompt? {
+        get { devicesStore.outgoingUpgrade }
+        set { devicesStore.outgoingUpgrade = newValue }
     }
 
-    public var onlinePeerCount: Int {
-        devices.filter { $0.online && $0.deviceId != selfDeviceId }.count
-    }
+    public var totpCodes: [FfiTotpCodeView] { totpStore.codes }
 
-    public var onlinePeersSorted: [FfiDeviceInfo] {
-        devices
-            .filter { $0.online && $0.deviceId != selfDeviceId }
-            .sorted { a, b in
-                if a.trustLevel != b.trustLevel {
-                    let rank: (FfiTrustLevel) -> Int = { level in
-                        switch level {
-                        case .selfCluster: return 2
-                        case .verified: return 1
-                        case .unverified: return 0
-                        }
-                    }
-                    return rank(a.trustLevel) > rank(b.trustLevel)
-                }
-                return a.nickname.localizedCaseInsensitiveCompare(b.nickname) == .orderedAscending
-            }
+    public var quickDropSessions: [FfiQuickDropSessionView] { quickDropStore.sessions }
+    public var quickDropPolicy: FfiQuickDropReceivePolicy { quickDropStore.policy }
+    public var quickDropTargetDeviceId: Data? {
+        get { quickDropStore.targetDeviceId }
+        set { quickDropStore.targetDeviceId = newValue }
     }
+    public var isSendingQuickDrop: Bool { quickDropStore.isSending }
 
-    public init() {
+    public var onlinePeerCount: Int { devicesStore.onlinePeerCount(selfDeviceId: selfDeviceId) }
+    public var onlinePeersSorted: [FfiDeviceInfo] { devicesStore.onlinePeersSorted(selfDeviceId: selfDeviceId) }
+
+    // MARK: - Init & Lifecycle
+
+    public init(gateway: BlinkEngineGateway? = nil) {
         let savedMode = UserDefaults.standard.string(forKey: "blink.themeMode")
         self.themeMode = BlinkThemeMode(rawValue: savedMode ?? "") ?? .system
 
@@ -165,10 +162,49 @@ public final class BlinkViewModel: ObservableObject {
 
         let savedLocale = UserDefaults.standard.string(forKey: "blink.locale")
         self.locale = BlinkLocale(rawValue: savedLocale ?? "") ?? .zhCN
+
+        let gw: () -> BlinkEngineGateway? = { [weak self] in self?.gateway }
+        let toast: (String) -> Void = { [weak self] msg in self?.showToast(msg) }
+        let copy: (String) -> Void = { [weak self] text in self?.copyLocal(text) }
+
+        self.devicesStore = DevicesStore(gatewayProvider: gw, onToast: toast)
+        self.chatStore = ChatStore(gatewayProvider: gw, stringsProvider: { [weak self] in self?.strings ?? .zhCN }, onToast: toast)
+        self.quickDropStore = QuickDropStore(gatewayProvider: gw, onToast: toast)
+        self.totpStore = TotpStore(gatewayProvider: gw, onCopyLocal: copy, onToast: toast)
+        self.clipboardStore = ClipboardStore(gatewayProvider: gw, onCopyLocal: copy, onToast: toast)
+
+        bindStoreChanges()
+
+        if let injected = gateway {
+            attachGateway(injected, startTicker: false)
+        }
+    }
+
+    private func bindStoreChanges() {
+        let forward: () -> Void = { [weak self] in self?.objectWillChange.send() }
+        devicesStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
+        chatStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
+        quickDropStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
+        totpStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
+        clipboardStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
+    }
+
+    private func attachGateway(_ engine: BlinkEngineGateway, startTicker: Bool) {
+        let proxy = BlinkEventProxy(owner: self)
+        engine.subscribeEvents(listener: proxy)
+        self.gateway = engine
+        self.eventProxy = proxy
+        self.selfDeviceId = engine.selfDeviceId()
+        self.selfFingerprint = engine.selfFingerprint()
+        self.listenPort = engine.localPort()
+        self.clipboardStore.loadInitialSettings()
+        self.isReady = true
+        refreshAll()
+        if startTicker { startTotpTicker() }
     }
 
     public func startIfNeeded() {
-        guard client == nil else { return }
+        guard gateway == nil else { return }
         let fm = FileManager.default
         let appSupport = (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
             ?? fm.temporaryDirectory
@@ -192,43 +228,26 @@ public final class BlinkViewModel: ObservableObject {
             listenPort: 0,
             autoDownloadLimit: 5 * 1024 * 1024
         )
-        let adapters = BlinkIosAdapters()
-
         do {
-            let engine = try FfiBlinkClient.start(config: cfg, adapters: adapters)
-            engine.setQuickDropSaveDir(dir: quickDropDir.path)
-            let proxy = BlinkEventProxy(owner: self)
-            engine.subscribeEvents(listener: proxy)
-            self.client = engine
-            self.eventProxy = proxy
-            self.selfDeviceId = engine.selfDeviceId()
-            self.selfFingerprint = engine.selfFingerprint()
-            self.deviceName = engine.deviceName()
-            self.listenPort = engine.localPort()
-            self.autoClipboardSync = engine.autoClipboardSync()
-            self.isReady = true
+            let client = try FfiBlinkClient.start(config: cfg, adapters: BlinkIosAdapters())
+            client.setQuickDropSaveDir(dir: quickDropDir.path)
+            attachGateway(UniFfiBlinkGateway(client: client), startTicker: true)
             NSLog("[BlinkIM] started fp=%@ port=%u", self.selfFingerprint, self.listenPort)
-            refreshAll()
-            startTotpTicker()
         } catch {
             showToast(error.localizedDescription)
         }
     }
 
     public func handleLifecycle(_ state: FfiAppLifecycleState) {
-        client?.onAppLifecycle(state: state)
-        if state == .foreground {
-            refreshAll()
-        }
+        gateway?.onAppLifecycle(state: state)
+        if state == .foreground { refreshAll() }
     }
 
     private func startTotpTicker() {
         totpTicker?.cancel()
         totpTicker = Timer.publish(every: 1.0, on: .main, in: .common)
             .autoconnect()
-            .sink { [weak self] _ in
-                self?.refreshTotp()
-            }
+            .sink { [weak self] _ in self?.refreshTotp() }
     }
 
     public func showToast(_ message: String) {
@@ -236,599 +255,131 @@ public final class BlinkViewModel: ObservableObject {
         toastMessage = message
         toastTask = Task {
             try? await Task.sleep(nanoseconds: 2_400_000_000)
-            if !Task.isCancelled {
-                toastMessage = nil
-            }
+            if !Task.isCancelled { toastMessage = nil }
         }
     }
 
     public func refreshAll() {
-        guard let engine = client else { return }
-        devices = engine.listDiscoveredDevices()
-        conversations = (try? engine.listConversations()) ?? []
-        clipboardItems = (try? engine.listClipboardItems(limit: 200)) ?? []
-        quickDropSessions = engine.listQuickDropSessions()
-        quickDropPolicy = engine.quickDropReceivePolicy()
-        storageStats = try? engine.blobStorageStats()
-        refreshTotp()
-        if let cid = activeConvId {
-            refreshMessages(convId: cid)
-        }
+        guard gateway != nil else { return }
+        devicesStore.refresh()
+        chatStore.refreshConversations()
+        clipboardStore.refresh()
+        quickDropStore.refresh()
+        totpStore.refresh()
+        if let cid = chatStore.activeConvId { chatStore.refreshMessages(convId: cid) }
     }
 
-    public func refreshMessages(convId: Data) {
-        guard let engine = client else { return }
-        activeMessages = (try? engine.listMessages(convId: convId, beforeHlc: nil, limit: 100)) ?? []
-    }
+    public func refreshMessages(convId: Data) { chatStore.refreshMessages(convId: convId) }
+    public func refreshTotp() { totpStore.refresh() }
+    public func refreshQuickDrop() { quickDropStore.refresh() }
 
-    public func refreshTotp() {
-        guard let engine = client else { return }
-        let now = UInt64(Date().timeIntervalSince1970)
-        totpCodes = engine.listTotpCodes(nowSecs: now)
-    }
+    // MARK: - Event Dispatch
 
-    public func refreshQuickDrop() {
-        guard let engine = client else { return }
-        quickDropSessions = engine.listQuickDropSessions()
-        quickDropPolicy = engine.quickDropReceivePolicy()
-    }
-
-    // MARK: - Event Handling
-
-    fileprivate func handleEvent(_ event: FfiBlinkEvent) {
-        guard let engine = client else { return }
+    public func handleEvent(_ event: FfiBlinkEvent) {
+        guard gateway != nil else { return }
         switch event {
-        case .deviceDiscovered, .deviceOffline, .deviceVerified:
-            devices = engine.listDiscoveredDevices()
-            if case .deviceVerified(let id, _) = event {
-                if incomingPairing?.deviceId == id { incomingPairing = nil }
-                if outgoingPairing?.deviceId == id { outgoingPairing = nil }
-                if incomingUpgrade?.deviceId == id { incomingUpgrade = nil }
-                if outgoingUpgrade?.deviceId == id { outgoingUpgrade = nil }
-            }
+        case .deviceDiscovered, .deviceOffline:
+            devicesStore.refresh()
+        case .deviceVerified(let id, _):
+            devicesStore.onDeviceVerified(deviceId: id)
         case .pairingRequested(let deviceId, let shortFp):
-            incomingPairing = IncomingPairingPrompt(deviceId: deviceId, shortFingerprint: shortFp)
+            devicesStore.onPairingRequested(deviceId: deviceId, shortFp: shortFp)
             selectedTab = .devices
         case .pairingFailed(let deviceId):
-            if incomingPairing?.deviceId == deviceId { incomingPairing = nil }
-            if outgoingPairing?.deviceId == deviceId { outgoingPairing = nil }
-            showToast("Pairing failed")
+            devicesStore.onPairingFailed(deviceId: deviceId)
         case .selfUpgradeRequested(let deviceId, let shortFp):
-            incomingUpgrade = SelfUpgradePrompt(deviceId: deviceId, shortFingerprint: shortFp, incoming: true)
+            devicesStore.onSelfUpgradeRequested(deviceId: deviceId, shortFp: shortFp)
             selectedTab = .devices
         case .selfUpgradeDeclined(let deviceId):
-            if outgoingUpgrade?.deviceId == deviceId { outgoingUpgrade = nil }
-            showToast("Upgrade declined")
+            devicesStore.onSelfUpgradeDeclined(deviceId: deviceId)
         case .conversationUpdated:
-            conversations = (try? engine.listConversations()) ?? conversations
+            chatStore.refreshConversations()
         case .messageReceived(let msg):
-            conversations = (try? engine.listConversations()) ?? conversations
-            if activeConvId == msg.convId {
-                refreshMessages(convId: msg.convId)
-                try? engine.markRead(convId: msg.convId, upToHlc: msg.hlcTs)
-            }
+            chatStore.onMessageReceived(msg)
         case .messageStateChanged(let convId, _, _), .messageRecalled(let convId, _), .reactionUpdated(let convId, _, _, _):
-            if activeConvId == convId {
-                refreshMessages(convId: convId)
-            }
+            if chatStore.activeConvId == convId { chatStore.refreshMessages(convId: convId) }
         case .clipboardSynced:
-            clipboardItems = (try? engine.listClipboardItems(limit: 200)) ?? clipboardItems
+            clipboardStore.refresh()
         case .transferProgress(let hash, let recv, let total):
-            if recv >= total && total > 0 {
-                transferProgress.removeValue(forKey: hash)
-                transferSpeed.removeValue(forKey: hash)
-                activeDownloads.remove(hash)
-                lastTransferSample.removeValue(forKey: hash)
-                if let cid = activeConvId { refreshMessages(convId: cid) }
-            } else {
-                let now = Date()
-                if let prev = lastTransferSample[hash], recv > prev.0 {
-                    let dt = now.timeIntervalSince(prev.1)
-                    if dt >= 0.25 {
-                        let chunkDelta = Double(recv - prev.0)
-                        // Assume 1 MiB chunk size default for live speed estimation on mobile UI.
-                        let inst = (chunkDelta * 1_048_576.0) / dt
-                        if let old = transferSpeed[hash] {
-                            transferSpeed[hash] = old * 0.65 + inst * 0.35
-                        } else {
-                            transferSpeed[hash] = inst
-                        }
-                        lastTransferSample[hash] = (recv, now)
-                    }
-                } else if lastTransferSample[hash] == nil {
-                    lastTransferSample[hash] = (recv, now)
-                }
-                transferProgress[hash] = (recv, total)
-                activeDownloads.insert(hash)
-            }
+            chatStore.onTransferProgress(hash: hash, receivedChunks: recv, totalChunks: total)
         case .typingIndicator(let convId, let senderId, let isTyping):
-            if activeConvId == convId {
-                activeTypingSender = isTyping ? senderId : nil
-            }
+            chatStore.onTypingIndicator(convId: convId, senderId: senderId, isTyping: isTyping)
         case .totpVaultUpdated:
-            refreshTotp()
+            totpStore.refresh()
         case .quickDropOffered(let session):
-            refreshQuickDrop()
+            quickDropStore.refresh()
             showToast("\(strings.qdIncomingTitle) · \(session.peerName)")
         case .quickDropUpdated:
-            refreshQuickDrop()
+            quickDropStore.refresh()
         case .selfClusterAutoLinked(_, let devName, _, _):
-            devices = engine.listDiscoveredDevices()
+            devicesStore.refresh()
             showToast("Auto-linked \(devName)")
         case .selfClusterMemberRevoked(_, let devName, _, _):
-            devices = engine.listDiscoveredDevices()
+            devicesStore.refresh()
             showToast("Removed \(devName)")
         }
     }
 
-    // MARK: - Conversations & Messages
+    // MARK: - Action Forwarding
 
-    public func openConversation(_ convId: Data) {
-        activeConvId = convId
-        activeTypingSender = nil
-        refreshMessages(convId: convId)
-        if let last = activeMessages.last {
-            try? client?.markRead(convId: convId, upToHlc: last.hlcTs)
-        }
-        conversations = (try? client?.listConversations()) ?? conversations
-    }
-
+    public func openConversation(_ convId: Data) { chatStore.openConversation(convId) }
     public func openDirectChat(peerId: Data) -> FfiConversationSummary? {
-        guard let engine = client else { return nil }
-        do {
-            let conv = try engine.openDirectChat(peerDeviceId: peerId)
-            conversations = (try? engine.listConversations()) ?? conversations
-            openConversation(conv.convId)
-            selectedTab = .messages
-            return conv
-        } catch {
-            showToast(error.localizedDescription)
-            return nil
-        }
+        let conv = chatStore.openDirectChat(peerId: peerId)
+        if conv != nil { selectedTab = .messages }
+        return conv
     }
+    public func sendText(convId: Data, text: String, replyTo: Data? = nil) { chatStore.sendText(convId: convId, text: text, replyTo: replyTo) }
+    public func sendFile(convId: Data, url: URL) { chatStore.sendFile(convId: convId, url: url) }
+    public func recallMessage(_ msgId: Data, convId: Data) { chatStore.recallMessage(msgId, convId: convId) }
+    public func addReaction(msgId: Data, emoji: String, convId: Data) { chatStore.addReaction(msgId: msgId, emoji: emoji, convId: convId) }
+    public func forwardMessage(msgId: Data, targetConvId: Data) { chatStore.forwardMessage(msgId: msgId, targetConvId: targetConvId) }
+    public func forwardMessage(_ msgId: Data, to targetConvId: Data) { chatStore.forwardMessage(msgId, to: targetConvId) }
+    public func forwardText(_ text: String, to targetConvId: Data) { chatStore.forwardText(text, to: targetConvId) }
+    public func togglePin(_ conv: FfiConversationSummary) { chatStore.togglePin(conv) }
+    public func togglePinConversation(convId: Data, pinned: Bool) { chatStore.togglePinConversation(convId: convId, pinned: pinned) }
+    public func deleteConversation(_ convId: Data) { chatStore.deleteConversation(convId) }
+    public func createGroup(title: String, memberIds: [Data]) { chatStore.createGroup(title: title, memberIds: memberIds) }
+    public func requestMessageDownload(_ msgId: Data) { chatStore.requestMessageDownload(msgId) }
+    public func cancelDownload(_ hash: Data) { chatStore.cancelDownload(hash) }
+    public func pushClipboard(convId: Data) { chatStore.pushClipboard(convId: convId) }
 
-    public func sendText(convId: Data, text: String, replyTo: Data? = nil) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let engine = client else { return }
-        do {
-            _ = try engine.sendText(convId: convId, text: trimmed, replyTo: replyTo, mentions: [])
-            refreshMessages(convId: convId)
-            conversations = (try? engine.listConversations()) ?? conversations
-        } catch {
-            showToast(error.localizedDescription)
-        }
-    }
+    public func connectManualAddress(_ addr: String) { devicesStore.connectManualAddress(addr) }
+    public func startPairing(deviceId: Data) { devicesStore.startPairing(deviceId: deviceId) }
+    public func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool) { devicesStore.confirmPairing(deviceId: deviceId, pin: pin, markAsSelf: markAsSelf) }
+    public func cancelPairing(deviceId: Data) { devicesStore.cancelPairing(deviceId: deviceId) }
+    public func createPairingQr(allowSelf: Bool) -> String? { devicesStore.createPairingQr(allowSelf: allowSelf) }
+    public func cancelPairingQr() { devicesStore.cancelPairingQr() }
+    public func connectAndPairViaQr(uri: String, markAsSelf: Bool) { devicesStore.connectAndPairViaQr(uri: uri, markAsSelf: markAsSelf) }
+    public func requestSelfUpgrade(deviceId: Data, shortFp: String) { devicesStore.requestSelfUpgrade(deviceId: deviceId, shortFp: shortFp) }
+    public func respondSelfUpgrade(deviceId: Data, accept: Bool) { devicesStore.respondSelfUpgrade(deviceId: deviceId, accept: accept) }
+    public func cancelSelfUpgrade(deviceId: Data) { devicesStore.cancelSelfUpgrade(deviceId: deviceId) }
+    public func removeDevice(deviceId: Data) { devicesStore.removeDevice(deviceId: deviceId) }
 
-    public func sendFile(convId: Data, url: URL) {
-        guard let engine = client else { return }
-        Task.detached {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                _ = try engine.sendFile(convId: convId, filePath: url.path)
-                await MainActor.run {
-                    self.refreshMessages(convId: convId)
-                    self.conversations = (try? engine.listConversations()) ?? self.conversations
-                }
-            } catch {
-                await MainActor.run { self.showToast(error.localizedDescription) }
-            }
-        }
-    }
+    public func setQuickDropPolicy(_ policy: FfiQuickDropReceivePolicy) { quickDropStore.setPolicy(policy) }
+    public func sendQuickDrop(targetDeviceId: Data, urls: [URL]) { quickDropStore.send(targetDeviceId: targetDeviceId, urls: urls) }
+    public func respondQuickDrop(sessionId: Data, accept: Bool) { quickDropStore.respond(sessionId: sessionId, accept: accept) }
+    public func cancelQuickDrop(sessionId: Data) { quickDropStore.cancel(sessionId: sessionId) }
+    public func clearQuickDropHistory() { quickDropStore.clearHistory() }
 
-    public func recallMessage(_ msgId: Data, convId: Data) {
-        do {
-            try client?.recallMessage(msgId: msgId)
-            refreshMessages(convId: convId)
-        } catch { showToast(error.localizedDescription) }
-    }
+    public func addTotpManual(issuer: String, account: String, secret: String, note: String) { totpStore.addManual(issuer: issuer, account: account, secret: secret, note: note) }
+    public func addTotpFromUri(_ uri: String) { totpStore.addFromUri(uri) }
+    public func deleteTotp(id: Data) { totpStore.delete(id: id) }
+    public func togglePinTotp(_ item: FfiTotpCodeView) { totpStore.togglePin(item) }
+    public func copySensitiveTotpCode(_ code: String) { totpStore.copySensitiveCode(code) }
+    public func syncTotpNow() { totpStore.syncNow() }
+    public func exportTotpBackupURL(passphrase: String, includeIdentity: Bool) -> URL? { totpStore.exportBackupURL(passphrase: passphrase, includeIdentity: includeIdentity) }
+    public func importTotpBackupFile(url: URL, passphrase: String) { totpStore.importBackupFile(url: url, passphrase: passphrase) }
+    public func exportTotpUrisToClipboard() { totpStore.exportUrisToClipboard() }
+    public func importTotpBatchText(_ raw: String) { totpStore.importBatchText(raw) }
 
-    public func addReaction(msgId: Data, emoji: String, convId: Data) {
-        do {
-            try client?.addReaction(msgId: msgId, emoji: emoji)
-            refreshMessages(convId: convId)
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func forwardMessage(msgId: Data, targetConvId: Data) {
-        do {
-            _ = try client?.forwardMessage(msgId: msgId, targetConvId: targetConvId)
-            showToast(strings.actionForward)
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func togglePin(_ conv: FfiConversationSummary) {
-        do {
-            _ = try client?.setConversationPinned(convId: conv.convId, pinned: !conv.pinned)
-            conversations = (try? client?.listConversations()) ?? conversations
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func deleteConversation(_ convId: Data) {
-        do {
-            try client?.deleteConversation(convId: convId)
-            if activeConvId == convId { activeConvId = nil; activeMessages = [] }
-            conversations = (try? client?.listConversations()) ?? conversations
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func createGroup(title: String, memberIds: [Data]) {
-        guard let engine = client, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        do {
-            let conv = try engine.createGroup(title: title, memberIds: memberIds)
-            conversations = (try? engine.listConversations()) ?? conversations
-            openConversation(conv.convId)
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func connectManualAddress(_ addr: String) {
-        do {
-            try client?.connectManualAddress(ipPort: addr.trimmingCharacters(in: .whitespacesAndNewlines))
-            showToast("Connecting \(addr)")
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func requestMessageDownload(_ msgId: Data) {
-        if let hash = activeMessages.first(where: { $0.msgId == msgId })?.file?.blake3Hash {
-            activeDownloads.insert(hash)
-        }
-        do { try client?.requestMessageDownload(msgId: msgId) }
-        catch {
-            if let hash = activeMessages.first(where: { $0.msgId == msgId })?.file?.blake3Hash {
-                activeDownloads.remove(hash)
-            }
-            showToast(error.localizedDescription)
-        }
-    }
-
-    public func cancelDownload(_ hash: Data) {
-        do {
-            _ = try client?.cancelDownload(blake3Hash: hash, keepPartial: true)
-            transferProgress.removeValue(forKey: hash)
-            transferSpeed.removeValue(forKey: hash)
-            activeDownloads.remove(hash)
-            lastTransferSample.removeValue(forKey: hash)
-            if let cid = activeConvId { refreshMessages(convId: cid) }
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func forwardMessage(_ msgId: Data, to targetConvId: Data) {
-        do {
-            _ = try client?.forwardMessage(msgId: msgId, targetConvId: targetConvId)
-            showToast(strings.copiedToast == "已复制" ? "已转发" : "Forwarded")
-            if activeConvId == targetConvId { refreshMessages(convId: targetConvId) }
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func forwardText(_ text: String, to targetConvId: Data) {
-        do {
-            _ = try client?.sendText(convId: targetConvId, text: text, replyTo: nil, mentions: [])
-            showToast(strings.copiedToast == "已复制" ? "已转发" : "Forwarded")
-            if activeConvId == targetConvId { refreshMessages(convId: targetConvId) }
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func copyClipboardFullText(hash: Data?, fallback: String) {
-        if let hash = hash, let full = try? client?.readClipboardFullText(hash: hash), !full.isEmpty {
-            copyLocal(full)
-        } else {
-            copyLocal(fallback)
-        }
-    }
+    public func copyClipboardFullText(hash: Data?, fallback: String) { clipboardStore.copyFullText(hash: hash, fallback: fallback) }
+    public func setAutoClipboardSync(_ enabled: Bool) { clipboardStore.setAutoSync(enabled) }
+    public func setDeviceName(_ newName: String?) { clipboardStore.setDeviceName(newName) }
+    public func cleanCache() { clipboardStore.cleanCache() }
 
     public func syncKeysNow() {
         refreshAll()
         showToast(strings.actionSyncKeys)
-    }
-
-    public func pushClipboard(convId: Data) {
-        do {
-            _ = try client?.pushClipboard(convId: convId)
-            refreshMessages(convId: convId)
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    // MARK: - Pairing & Devices
-
-    public func startPairing(deviceId: Data) {
-        do {
-            if let pin = try client?.startPairing(deviceId: deviceId) {
-                outgoingPairing = OutgoingPairingPrompt(deviceId: deviceId, pin: pin)
-            }
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool) {
-        do {
-            try client?.confirmPairing(deviceId: deviceId, pin: pin, markAsSelf: markAsSelf)
-            incomingPairing = nil
-            outgoingPairing = nil
-            devices = client?.listDiscoveredDevices() ?? devices
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func cancelPairing(deviceId: Data) {
-        try? client?.cancelPairing(deviceId: deviceId)
-        incomingPairing = nil
-        outgoingPairing = nil
-    }
-
-    public func createPairingQr(allowSelf: Bool) -> String? {
-        try? client?.createPairingQr(addrOverride: nil, allowSelf: allowSelf)
-    }
-
-    public func cancelPairingQr() {
-        client?.cancelPairingQr()
-    }
-
-    public func connectAndPairViaQr(uri: String, markAsSelf: Bool) {
-        do {
-            _ = try client?.connectAndPairViaUri(uri: uri, markAsSelf: markAsSelf)
-            showToast("Pairing started")
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func requestSelfUpgrade(deviceId: Data, shortFp: String) {
-        do {
-            try client?.requestSelfUpgrade(deviceId: deviceId)
-            outgoingUpgrade = SelfUpgradePrompt(deviceId: deviceId, shortFingerprint: shortFp, incoming: false)
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func respondSelfUpgrade(deviceId: Data, accept: Bool) {
-        do {
-            try client?.respondSelfUpgrade(deviceId: deviceId, accept: accept)
-            incomingUpgrade = nil
-            devices = client?.listDiscoveredDevices() ?? devices
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func cancelSelfUpgrade(deviceId: Data) {
-        try? client?.cancelSelfUpgrade(deviceId: deviceId)
-        outgoingUpgrade = nil
-    }
-
-    public func removeDevice(deviceId: Data) {
-        do {
-            try client?.removeDevice(deviceId: deviceId)
-            devices = client?.listDiscoveredDevices() ?? devices
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    // MARK: - Quick Drop
-
-    public func setQuickDropPolicy(_ policy: FfiQuickDropReceivePolicy) {
-        client?.setQuickDropReceivePolicy(policy: policy)
-        quickDropPolicy = policy
-    }
-
-    public func sendQuickDrop(targetDeviceId: Data, urls: [URL]) {
-        guard let engine = client, !urls.isEmpty else { return }
-        isSendingQuickDrop = true
-        Task.detached {
-            var scopedUrls: [URL] = []
-            defer {
-                for u in scopedUrls { u.stopAccessingSecurityScopedResource() }
-            }
-            var paths: [String] = []
-            for u in urls {
-                if u.startAccessingSecurityScopedResource() { scopedUrls.append(u) }
-                paths.append(u.path)
-            }
-            do {
-                _ = try engine.sendQuickDrop(targetDeviceId: targetDeviceId, paths: paths)
-                await MainActor.run {
-                    self.isSendingQuickDrop = false
-                    self.refreshQuickDrop()
-                }
-            } catch {
-                await MainActor.run {
-                    self.isSendingQuickDrop = false
-                    self.showToast(error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    public func respondQuickDrop(sessionId: Data, accept: Bool) {
-        do {
-            _ = try client?.respondQuickDrop(sessionId: sessionId, accept: accept, saveDir: nil)
-            refreshQuickDrop()
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func cancelQuickDrop(sessionId: Data) {
-        try? client?.cancelQuickDrop(sessionId: sessionId)
-        refreshQuickDrop()
-    }
-
-    public func clearQuickDropHistory() {
-        client?.clearQuickDropHistory()
-        refreshQuickDrop()
-    }
-
-    // MARK: - TOTP
-
-    public func addTotpManual(issuer: String, account: String, secret: String, note: String) {
-        do {
-            _ = try client?.addTotpManual(
-                issuer: issuer,
-                account: account,
-                secretBase32: secret,
-                algorithm: .sha1,
-                digits: 6,
-                period: 30,
-                note: note
-            )
-            refreshTotp()
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func addTotpFromUri(_ uri: String) {
-        do {
-            if uri.lowercased().hasPrefix("otpauth-migration://") {
-                let report = try client?.importGoogleAuthenticatorMigration(uri: uri)
-                showToast("Imported \(report?.imported ?? 0)")
-            } else {
-                _ = try client?.addTotpFromUri(uri: uri, issuerOverride: nil, accountOverride: nil, note: "")
-            }
-            refreshTotp()
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func deleteTotp(id: Data) {
-        do {
-            try client?.deleteTotpEntry(id: id)
-            refreshTotp()
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func togglePinTotp(_ item: FfiTotpCodeView) {
-        do {
-            _ = try client?.updateTotpEntry(
-                id: item.id,
-                issuer: item.issuer,
-                account: item.account,
-                note: item.note,
-                pinned: !item.pinned
-            )
-            refreshTotp()
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func copySensitiveTotpCode(_ code: String) {
-        client?.suppressClipboardSyncText(text: code)
-        copyLocal(code)
-    }
-
-    public func syncTotpNow() {
-        client?.syncTotpVaultNow()
-        refreshTotp()
-    }
-
-    public func togglePinConversation(convId: Data, pinned: Bool) {
-        guard let engine = client else { return }
-        do {
-            _ = try engine.setConversationPinned(convId: convId, pinned: pinned)
-            conversations = (try? engine.listConversations()) ?? conversations
-        } catch {
-            showToast(error.localizedDescription)
-        }
-    }
-
-    public func exportTotpBackupURL(passphrase: String, includeIdentity: Bool) -> URL? {
-        guard let engine = client else { return nil }
-        do {
-            let data = try engine.exportTotpBackup(passphrase: passphrase, includeIdentity: includeIdentity)
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("blinkim-2fa-backup.blinkbackup")
-            try data.write(to: url, options: .atomic)
-            return url
-        } catch {
-            showToast(error.localizedDescription)
-            return nil
-        }
-    }
-
-    public func importTotpBackupFile(url: URL, passphrase: String) {
-        guard let engine = client else { return }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let data = try Data(contentsOf: url)
-            let report = try engine.importTotpBackup(archive: data, passphrase: passphrase)
-            refreshTotp()
-            showToast("Imported \(report.imported) · dup \(report.skippedDuplicates) · invalid \(report.skippedInvalid)")
-        } catch {
-            showToast(error.localizedDescription)
-        }
-    }
-
-    public func exportTotpUrisToClipboard() {
-        guard let engine = client else { return }
-        do {
-            let uris = try engine.exportTotpUris()
-            if uris.isEmpty {
-                showToast("No TOTP entries")
-                return
-            }
-            copyLocal(uris.joined(separator: "\n"))
-        } catch {
-            showToast(error.localizedDescription)
-        }
-    }
-
-    public func importTotpBatchText(_ raw: String) {
-        guard let engine = client else { return }
-        let lines = raw
-            .split(whereSeparator: { $0.isNewline || $0.isWhitespace })
-            .map(String.init)
-            .filter { !$0.isEmpty }
-        guard !lines.isEmpty else { return }
-        var imported: UInt32 = 0
-        var dup: UInt32 = 0
-        var invalid: UInt32 = 0
-        var plainUris: [String] = []
-        for line in lines {
-            if line.lowercased().hasPrefix("otpauth-migration://") {
-                if let r = try? engine.importGoogleAuthenticatorMigration(uri: line) {
-                    imported += r.imported
-                    dup += r.skippedDuplicates
-                    invalid += r.skippedInvalid
-                } else {
-                    invalid += 1
-                }
-            } else {
-                plainUris.append(line)
-            }
-        }
-        if !plainUris.isEmpty {
-            if let r = try? engine.importTotpUris(uris: plainUris) {
-                imported += r.imported
-                dup += r.skippedDuplicates
-                invalid += r.skippedInvalid
-            } else {
-                invalid += UInt32(plainUris.count)
-            }
-        }
-        refreshTotp()
-        showToast("Imported \(imported) · dup \(dup) · invalid \(invalid)")
-    }
-
-    // MARK: - Clipboard & Settings
-
-    public func setAutoClipboardSync(_ enabled: Bool) {
-        client?.setAutoClipboardSync(enabled: enabled)
-        autoClipboardSync = enabled
-    }
-
-    public func setDeviceName(_ newName: String?) {
-        do {
-            if let updated = try client?.setDeviceName(name: newName) {
-                deviceName = updated
-            }
-        } catch { showToast(error.localizedDescription) }
-    }
-
-    public func cleanCache() {
-        guard let engine = client else { return }
-        isCleaningCache = true
-        Task.detached {
-            do {
-                let report = try engine.runBlobGc(maxManagedBytes: 1024 * 1024 * 1024, minOrphanAgeSecs: 0)
-                let stats = try engine.blobStorageStats()
-                await MainActor.run {
-                    self.storageStats = stats
-                    self.isCleaningCache = false
-                    self.showToast("Freed \(formatBlinkBytes(report.freedBytes))")
-                }
-            } catch {
-                await MainActor.run {
-                    self.isCleaningCache = false
-                    self.showToast(error.localizedDescription)
-                }
-            }
-        }
     }
 
     public func copyLocal(_ text: String) {
