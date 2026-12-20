@@ -39,6 +39,10 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev pkg-config
+      - name: Check single-file LOC & ratchet baseline
+        run: cargo run -p xtask -- check-loc
+      - name: Clippy on core & engine crates (M1+ gate)
+        run: cargo clippy -p xtask -p blink-core -p blink-store -p blink-sdk --all-targets -- -D warnings
       - name: Check & test workspace (all targets)
         run: cargo test --workspace --locked --all-targets
 

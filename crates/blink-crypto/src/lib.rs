@@ -413,7 +413,7 @@ pub fn hash_stream<R: Read>(mut reader: R, chunk_size: usize) -> BlinkResult<([u
         hasher.update(&buf[..n]);
         total_bytes += n as u64;
     }
-    let chunks = ((total_bytes + chunk_size as u64 - 1) / chunk_size as u64).max(1) as u32;
+    let chunks = total_bytes.div_ceil(chunk_size as u64).max(1) as u32;
     Ok((*hasher.finalize().as_bytes(), total_bytes, chunks))
 }
 
