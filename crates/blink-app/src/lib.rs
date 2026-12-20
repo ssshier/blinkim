@@ -832,6 +832,16 @@ impl BlinkApp {
             let _ = self.client.write_clipboard_text(&txt);
             self.toast_msg = Some(self.i18n.t("toast-copied"));
         }
+        if let Some(mid) = act.toggle_clip_msg {
+            if !self.expanded_clip_msgs.remove(&mid) {
+                self.expanded_clip_msgs.insert(mid);
+            }
+        }
+        if let Some(cid) = act.toggle_clip_item {
+            if !self.expanded_clip_items.remove(&cid) {
+                self.expanded_clip_items.insert(cid);
+            }
+        }
         if let Some((id, code)) = act.copy_totp_code {
             self.client.suppress_clipboard_sync_text(&code);
             let _ = self.client.write_sensitive_clipboard_text(&code);

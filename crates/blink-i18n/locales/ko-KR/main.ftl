@@ -167,6 +167,10 @@ toast-group-created = 암호화 그룹을 만들었습니다
 toast-pin-generated = 6자리 확인 코드를 생성했습니다
 toast-pair-failed = 페어링에 실패했거나 만료되었습니다. 다시 시도하세요.
 clip-confirm-target = 현재 클립보드를 보낼 대상
+clip-expand = 전체 보기
+clip-collapse = 접기
+clip-meta-lines = 줄
+clip-meta-chars = 자
 toast-pair-trusted = 페어링 완료: 신뢰 기기로 등록됨
 toast-pair-self = 페어링 완료: 내 기기에 추가됨
 
@@ -297,6 +301,11 @@ action-clean-cache = 캐시 정리
 toast-cache-cleaned = 캐시 정리 완료, 확보됨
 toast-cache-nothing = 정리할 캐시가 없습니다
 action-cancel-download = 다운로드 취소
+file-preparing = 준비 중…
+file-paused = 일시정지됨
+file-ready = 저장됨
+action-resume-download = 이어받기
+file-eta-prefix = 남음
 toast-download-cancelled = 다운로드가 취소되었습니다
 
 pair-qr-show = 페어링 QR 표시

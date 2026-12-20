@@ -1,8 +1,11 @@
 //! VIEW 3: 跨端剪贴板中心 (2-Pane Floating Mist Glass)
 
 use crate::icons::{self, BlinkIcon};
-use crate::state::{fit_image_size, format_hlc_time, BlinkApp, ClipFilter, ImagePreviewState, UiActions};
-use crate::theme::{primary_pill_button, tonal_pill_button, DshPalette};
+use crate::state::{
+    clip_text_stats, fit_image_size, format_clip_meta, format_hlc_time, BlinkApp, ClipFilter,
+    ImagePreviewState, UiActions, CLIP_COLLAPSE_CHARS, CLIP_COLLAPSE_LINES,
+};
+use crate::theme::{primary_pill_button, tonal_pill_button, typo, DshPalette};
 use blink_core::{ClipboardContentType, ClipboardItemRecord};
 use cpui::{CursorIcon, Ui};
 
@@ -31,6 +34,10 @@ impl BlinkApp {
         let clip_from_device = self.i18n.t("clip-from-device");
         let action_write_clip_short = self.i18n.t("action-write-clip-short");
         let action_forward_chat = self.i18n.t("action-forward-chat");
+        let clip_expand = self.i18n.t("clip-expand");
+        let clip_collapse = self.i18n.t("clip-collapse");
+        let clip_meta_lines = self.i18n.t("clip-meta-lines");
+        let clip_meta_chars = self.i18n.t("clip-meta-chars");
 
         ui.column()
             .w(284)
@@ -223,6 +230,25 @@ impl BlinkApp {
                                     .text_size(12)
                                     .font_medium()
                                     .text_color(pal.on_surface_variant);
+                                if !is_img && !item.preview_text.trim().is_empty() {
+                                    let meta = format_clip_meta(
+                                        &item.preview_text,
+                                        &clip_meta_lines,
+                                        &clip_meta_chars,
+                                    );
+                                    ui.row()
+                                        .px(6)
+                                        .py(1.5)
+                                        .rounded_full()
+                                        .bg(pal.control_track(pal.is_dark()))
+                                        .items_center()
+                                        .children(|ui| {
+                                            ui.text(&meta)
+                                                .text_size(typo::CAPTION)
+                                                .tabular_nums(true)
+                                                .text_color(pal.on_surface_variant);
+                                        });
+                                }
                                 ui.spacer();
                                 ui.text(format_hlc_time(item.created_at))
                                     .text_size(11)
@@ -284,20 +310,61 @@ impl BlinkApp {
                                     });
                                 }
                             } else {
+                                let (line_count, char_count) = clip_text_stats(&item.preview_text);
+                                let is_long = line_count > CLIP_COLLAPSE_LINES
+                                    || char_count > CLIP_COLLAPSE_CHARS;
+                                let is_expanded = self.expanded_clip_items.contains(&item.item_id);
                                 ui.column()
                                     .w_fill()
                                     .min_w(0)
                                     .p(10)
+                                    .gap(6)
                                     .rounded(12)
                                     .bg(pal.surface_container)
+                                    .border(0.5, pal.outline_variant)
                                     .children(|ui| {
-                                        ui.text(&item.preview_text)
+                                        let t = ui
+                                            .text(&item.preview_text)
                                             .w_fill()
-                                            .line_clamp(8)
                                             .mono()
                                             .selectable()
                                             .text_size(12.5)
                                             .line_height(19.0);
+                                        if is_long && !is_expanded {
+                                            let _ = t.line_clamp(CLIP_COLLAPSE_LINES as u32);
+                                        } else {
+                                            drop(t);
+                                        }
+                                        if is_long {
+                                            let toggle_label = if is_expanded {
+                                                &clip_collapse
+                                            } else {
+                                                &clip_expand
+                                            };
+                                            let toggle_icon = if is_expanded {
+                                                BlinkIcon::ArrowUp
+                                            } else {
+                                                BlinkIcon::ArrowDown
+                                            };
+                                            let (_, t_resp) = ui
+                                                .row()
+                                                .pt(2)
+                                                .gap(4)
+                                                .items_center()
+                                                .children_with_response(|ui| {
+                                                    icons::draw(ui, toggle_icon, 12.0, pal.primary);
+                                                    ui.text(toggle_label)
+                                                        .text_size(typo::CAPTION)
+                                                        .font_medium()
+                                                        .text_color(pal.primary);
+                                                });
+                                            if t_resp.hovered() {
+                                                ui.set_cursor(CursorIcon::Pointer);
+                                            }
+                                            if t_resp.clicked() {
+                                                act.toggle_clip_item = Some(item.item_id);
+                                            }
+                                        }
                                     });
                             }
                         });

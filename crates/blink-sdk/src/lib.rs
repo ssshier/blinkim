@@ -2432,7 +2432,7 @@ impl BlinkClient {
         let (content_type, preview_text, raw_bytes, mime_type) = match self.adapters.read_clipboard_text() {
             Ok(text) if !text.trim().is_empty() => (
                 ClipboardContentType::Text,
-                text.chars().take(120).collect::<String>(),
+                Self::clipboard_text_preview(&text),
                 text.into_bytes(),
                 "text/plain",
             ),
@@ -2506,7 +2506,23 @@ impl BlinkClient {
         }
     }
 
-    /// Resolve only the intended recipient devices for a given conversation
+    /// Max inline UTF-8 byte length preserved in `MessageBody::Clipboard::preview_text`.
+/// Keeps normal/long clipboard text snapshots completely intact across devices
+/// while bounding SQLite rows and wire frames for huge dumps.
+const CLIPBOARD_PREVIEW_MAX_BYTES: usize = 64 * 1024;
+
+fn clipboard_text_preview(text: &str) -> String {
+    if text.len() <= Self::CLIPBOARD_PREVIEW_MAX_BYTES {
+        return text.to_string();
+    }
+    let mut end = Self::CLIPBOARD_PREVIEW_MAX_BYTES;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text[..end].to_string()
+}
+
+/// Resolve only the intended recipient devices for a given conversation
     /// (never broadcast 1v1 or group payloads to unrelated LAN peers).
     fn target_peers_for_conversation(&self, conv_id: ConversationId) -> Vec<DeviceInfo> {
         let self_id = self.identity.device_id();
@@ -4884,6 +4900,19 @@ mod tests {
 
         client_a.shutdown();
         client_b.shutdown();
+    }
+
+    #[test]
+    fn clipboard_text_preview_preserves_long_cjk_and_truncates_utf8_safely() {
+        let long_cjk = "生日: 1/1 测试角色\n".repeat(40); // > 120 chars, < 64 KiB
+        assert!(long_cjk.chars().count() > 120);
+        assert_eq!(BlinkClient::clipboard_text_preview(&long_cjk), long_cjk);
+
+        let huge_cjk = "测".repeat(BlinkClient::CLIPBOARD_PREVIEW_MAX_BYTES); // 3 bytes/char
+        let truncated = BlinkClient::clipboard_text_preview(&huge_cjk);
+        assert!(truncated.len() <= BlinkClient::CLIPBOARD_PREVIEW_MAX_BYTES);
+        assert!(truncated.is_char_boundary(truncated.len()));
+        assert!(!truncated.is_empty());
     }
 
     #[test]

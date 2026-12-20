@@ -167,6 +167,10 @@ toast-group-created = 已创建加密群聊
 toast-pin-generated = 已生成 6 位配对码
 toast-pair-failed = 配对失败或已过期，请重试
 clip-confirm-target = 将当前剪贴板发送给
+clip-expand = 展开全文
+clip-collapse = 收起
+clip-meta-lines = 行
+clip-meta-chars = 字
 toast-pair-trusted = 配对成功，已设为信任设备
 toast-pair-self = 配对成功，已加入「我的设备」
 
@@ -297,6 +301,11 @@ action-clean-cache = 一键清理缓存
 toast-cache-cleaned = 已清理缓存，释放
 toast-cache-nothing = 暂无可清理的冗余缓存
 action-cancel-download = 取消下载
+file-preparing = 准备接收…
+file-paused = 已暂停
+file-ready = 已保存
+action-resume-download = 继续下载
+file-eta-prefix = 剩余
 toast-download-cancelled = 已取消下载
 
 pair-qr-show = 配对二维码

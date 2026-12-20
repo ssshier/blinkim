@@ -167,6 +167,10 @@ toast-group-created = Created encrypted group
 toast-pin-generated = Generated 6-digit pairing code
 toast-pair-failed = Pairing failed or expired. Try again.
 clip-confirm-target = Send the current clipboard to
+clip-expand = Show full text
+clip-collapse = Collapse
+clip-meta-lines = lines
+clip-meta-chars = chars
 toast-pair-trusted = Pairing verified; device trusted
 toast-pair-self = Pairing verified; added to My Devices
 
@@ -297,6 +301,11 @@ action-clean-cache = Clean Cache
 toast-cache-cleaned = Cache cleaned, freed
 toast-cache-nothing = No reclaimable cache to clean
 action-cancel-download = Cancel download
+file-preparing = Preparing…
+file-paused = Paused
+file-ready = Saved
+action-resume-download = Resume
+file-eta-prefix = ETA
 toast-download-cancelled = Download cancelled
 
 pair-qr-show = Pairing QR

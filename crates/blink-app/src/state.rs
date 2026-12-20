@@ -158,6 +158,8 @@ pub(crate) struct UiActions {
     pub remove_attachment: Option<(ConversationId, usize)>,
     pub forward_clip_text: Option<String>,
     pub copy_text: Option<String>,
+    pub toggle_clip_msg: Option<MessageId>,
+    pub toggle_clip_item: Option<[u8; 16]>,
     pub recall_msg: Option<MessageId>,
     pub react_msg: Option<(MessageId, String)>,
     pub set_reply: Option<(MessageId, String)>,
@@ -214,6 +216,8 @@ pub struct BlinkApp {
     pub has_more_messages: bool,
     pub blobs: Vec<BlobRecord>,
     pub clipboard_items: Vec<ClipboardItemRecord>,
+    pub expanded_clip_msgs: HashSet<MessageId>,
+    pub expanded_clip_items: HashSet<[u8; 16]>,
     pub active_members: Vec<DeviceId>,
     pub composer_text: String,
     pub(crate) pending_attachments: std::collections::HashMap<ConversationId, Vec<PendingAttachment>>,
@@ -362,6 +366,8 @@ impl BlinkApp {
             has_more_messages: false,
             blobs: Vec::new(),
             clipboard_items: Vec::new(),
+            expanded_clip_msgs: HashSet::new(),
+            expanded_clip_items: HashSet::new(),
             active_members: Vec::new(),
             composer_text,
             pending_attachments: std::collections::HashMap::new(),
@@ -1772,6 +1778,30 @@ fn notification_preview(body: &MessageBody) -> String {
     }
 }
 
+pub(crate) const CLIP_COLLAPSE_LINES: usize = 8;
+pub(crate) const CLIP_COLLAPSE_CHARS: usize = 260;
+
+/// Returns `(line_count, char_count)` for a clipboard text snapshot.
+pub(crate) fn clip_text_stats(text: &str) -> (usize, usize) {
+    let chars = text.chars().count();
+    let lines = if text.is_empty() {
+        0
+    } else {
+        text.lines().count().max(1)
+    };
+    (lines, chars)
+}
+
+/// Formats compact metadata such as `12 行 · 382 字` or `7 字`.
+pub(crate) fn format_clip_meta(text: &str, lines_unit: &str, chars_unit: &str) -> String {
+    let (lines, chars) = clip_text_stats(text);
+    if lines > 1 {
+        format!("{lines} {lines_unit} · {chars} {chars_unit}")
+    } else {
+        format!("{chars} {chars_unit}")
+    }
+}
+
 pub(crate) fn format_bytes(bytes: u64) -> String {
     if bytes >= 1024 * 1024 {
         format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
@@ -1789,6 +1819,36 @@ pub(crate) fn format_speed(bytes_per_sec: f64) -> String {
         format!("{:.1} KB/s", bytes_per_sec / 1024.0)
     } else {
         format!("{:.0} B/s", bytes_per_sec.max(0.0))
+    }
+}
+
+pub(crate) fn format_eta(remaining_secs: u64) -> String {
+    if remaining_secs >= 3600 {
+        let h = remaining_secs / 3600;
+        let m = (remaining_secs % 3600) / 60;
+        format!("{h}h {m}m")
+    } else if remaining_secs >= 60 {
+        let m = remaining_secs / 60;
+        let s = remaining_secs % 60;
+        format!("{m}m {s:02}s")
+    } else {
+        format!("{}s", remaining_secs.max(1))
+    }
+}
+
+pub(crate) fn file_type_icon_kind(file_name: &str) -> &'static str {
+    let ext = std::path::Path::new(file_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "zip" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "7z" | "rar" | "dmg" | "iso" => "archive",
+        "rs" | "js" | "mjs" | "ts" | "tsx" | "jsx" | "py" | "go" | "java" | "kt" | "swift"
+        | "c" | "cc" | "cpp" | "h" | "hpp" | "json" | "toml" | "yaml" | "yml" | "xml"
+        | "html" | "css" | "sql" | "sh" | "zsh" => "code",
+        "txt" | "md" | "pdf" | "doc" | "docx" | "csv" | "log" | "rtf" | "ftl" => "text",
+        _ => "file",
     }
 }
 
@@ -2362,6 +2422,31 @@ mod preview_tests {
             false,
             8 * 3_600,
         ));
+    }
+
+    #[test]
+    fn format_eta_and_file_type_kind() {
+        assert_eq!(format_eta(0), "1s");
+        assert_eq!(format_eta(42), "42s");
+        assert_eq!(format_eta(75), "1m 15s");
+        assert_eq!(format_eta(3661), "1h 1m");
+        assert_eq!(file_type_icon_kind("backup.tar.gz"), "archive");
+        assert_eq!(file_type_icon_kind("main.rs"), "code");
+        assert_eq!(file_type_icon_kind("report.pdf"), "text");
+        assert_eq!(file_type_icon_kind("blob.bin"), "file");
+    }
+
+    #[test]
+    fn clip_text_stats_and_meta_format() {
+        assert_eq!(clip_text_stats(""), (0, 0));
+        assert_eq!(clip_text_stats("Phase 1"), (1, 7));
+        assert_eq!(format_clip_meta("Phase 1", "行", "字"), "7 字");
+        let multi = "生日:\n1/1\n测试角色";
+        assert_eq!(clip_text_stats(multi), (3, multi.chars().count()));
+        assert_eq!(
+            format_clip_meta(multi, "行", "字"),
+            format!("3 行 · {} 字", multi.chars().count())
+        );
     }
 
     #[test]

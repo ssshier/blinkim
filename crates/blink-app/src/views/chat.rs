@@ -2,19 +2,19 @@
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{
-    current_local_day_and_year, file_extension_badge, fit_image_size, format_bytes,
-    format_hlc_date, format_hlc_time, format_sender_parts, format_speed, hlc_day_key,
-    is_image_extension, os_icon, short_initial, should_group_messages, BlinkApp, DrawerTab,
-    ImagePreviewState, NavView, SavedScroll, UiActions,
+    clip_text_stats, current_local_day_and_year, file_extension_badge, file_type_icon_kind,
+    fit_image_size, format_bytes, format_clip_meta, format_eta, format_hlc_date, format_hlc_time,
+    format_sender_parts, format_speed, hlc_day_key, is_image_extension, os_icon, short_initial,
+    should_group_messages, BlinkApp, DrawerTab, ImagePreviewState, NavView, SavedScroll,
+    UiActions, CLIP_COLLAPSE_CHARS, CLIP_COLLAPSE_LINES,
 };
-use crate::theme::{primary_pill_button, segmented_option, tonal_pill_button, DshPalette};
+use crate::theme::{primary_pill_button, segmented_option, tonal_pill_button, typo, DshPalette};
 use blink_core::{
     ClipboardContentType, ConversationType, DeliveryState, DeviceId, MessageBody, MessageId,
     TrustLevel,
 };
 use cpui::{
-    Color, CursorIcon, FileDialog, FileDialogOutcome, FillRule, Key, LineCap, Path, Rect, Response,
-    Shortcut, StrokeStyle, Ui,
+    Color, CursorIcon, FileDialog, FileDialogOutcome, Key, Response, Shortcut, Ui,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -404,8 +404,18 @@ impl BlinkApp {
         let action_open_file = self.i18n.t("action-open-file");
         let action_download_file = self.i18n.t("action-download-file");
         let action_cancel_download = self.i18n.t("action-cancel-download");
+        let action_cancel_short = self.i18n.t("action-cancel");
+        let action_resume_download = self.i18n.t("action-resume-download");
+        let file_preparing = self.i18n.t("file-preparing");
+        let file_paused = self.i18n.t("file-paused");
+        let file_ready = self.i18n.t("file-ready");
+        let file_eta_prefix = self.i18n.t("file-eta-prefix");
         let action_copy_image = self.i18n.t("action-copy-image");
         let clip_snapshot = self.i18n.t("clip-snapshot");
+        let clip_expand = self.i18n.t("clip-expand");
+        let clip_collapse = self.i18n.t("clip-collapse");
+        let clip_meta_lines = self.i18n.t("clip-meta-lines");
+        let clip_meta_chars = self.i18n.t("clip-meta-chars");
         let action_write_clip = self.i18n.t("action-write-clip-short");
         let action_copy_msg = self.i18n.t("action-copy-msg");
         let action_reply = self.i18n.t("action-reply");
@@ -869,11 +879,6 @@ impl BlinkApp {
                     } else {
                         pal.on_surface_variant.alpha(0.68)
                     };
-                    let card_divider_col = if is_self {
-                        pal.primary.alpha(0.18)
-                    } else {
-                        pal.outline_variant
-                    };
                     let status_color = match m.state {
                         DeliveryState::Failed => pal.error,
                         _ => time_color,
@@ -913,10 +918,7 @@ impl BlinkApp {
                         FileCard {
                             file_name: String,
                             size_label: String,
-                            is_transferring: bool,
-                            progress_pct: Option<u64>,
-                            speed_label: Option<String>,
-                            local_ready: Option<PathBuf>,
+                            dl_state: FileDlState,
                             download_args: (DeviceId, [u8; 32], String, u64, u32, [u8; 32]),
                         },
                         PendingImage {
@@ -952,27 +954,67 @@ impl BlinkApp {
                             });
                             let stat = self.transfer_stats.get(blake3_hash).copied();
                             let is_active_dl = self.active_downloads.contains(blake3_hash);
-                            let (progress_pct, speed_label) = if local_ready.is_some() {
-                                (None, None)
+                            let dl_state = if let Some(lp) = local_ready.clone() {
+                                FileDlState::Ready(lp)
                             } else if let Some(st) = stat.filter(|s| s.total_chunks > 0) {
-                                let pct = ((st.received_chunks as u64 * 100)
-                                    / st.total_chunks as u64)
-                                    .min(99);
-                                (Some(pct), st.bytes_per_sec.map(format_speed))
+                                let received = st.received_chunks.min(st.total_chunks);
+                                let pct = ((received as u64 * 100) / st.total_chunks as u64).min(99);
+                                let frac = (received as f64 / st.total_chunks as f64).clamp(0.0, 0.99);
+                                let recv_bytes =
+                                    ((*size_bytes as u128 * received as u128) / st.total_chunks as u128)
+                                        .min(*size_bytes as u128) as u64;
+                                let eta_label = st.bytes_per_sec.filter(|&v| v > 1.0).map(|bps| {
+                                    let rem = size_bytes.saturating_sub(recv_bytes) as f64;
+                                    format_eta((rem / bps).ceil() as u64)
+                                });
+                                if is_active_dl {
+                                    FileDlState::Downloading {
+                                        pct,
+                                        frac,
+                                        recv_label: format_bytes(recv_bytes),
+                                        speed_label: st.bytes_per_sec.map(format_speed),
+                                        eta_label,
+                                    }
+                                } else if received > 0 {
+                                    FileDlState::Paused {
+                                        pct,
+                                        frac,
+                                        recv_label: format_bytes(recv_bytes),
+                                    }
+                                } else {
+                                    FileDlState::NotDownloaded
+                                }
                             } else if let Some(b) = blob_info.as_ref().filter(|b| {
                                 b.total_chunks > 0
                                     && b.received_chunks > 0
                                     && b.received_chunks < b.total_chunks
                             }) {
-                                let pct =
-                                    ((b.received_chunks as u64 * 100) / b.total_chunks as u64)
-                                        .min(99);
-                                (Some(pct), None)
+                                let received = b.received_chunks.min(b.total_chunks);
+                                let pct = ((received as u64 * 100) / b.total_chunks as u64).min(99);
+                                let frac = (received as f64 / b.total_chunks as f64).clamp(0.0, 0.99);
+                                let recv_bytes =
+                                    ((*size_bytes as u128 * received as u128) / b.total_chunks as u128)
+                                        .min(*size_bytes as u128) as u64;
+                                if is_active_dl {
+                                    FileDlState::Downloading {
+                                        pct,
+                                        frac,
+                                        recv_label: format_bytes(recv_bytes),
+                                        speed_label: None,
+                                        eta_label: None,
+                                    }
+                                } else {
+                                    FileDlState::Paused {
+                                        pct,
+                                        frac,
+                                        recv_label: format_bytes(recv_bytes),
+                                    }
+                                }
+                            } else if is_active_dl {
+                                FileDlState::Preparing
                             } else {
-                                (None, None)
+                                FileDlState::NotDownloaded
                             };
-                            let is_transferring =
-                                local_ready.is_none() && (progress_pct.is_some() || is_active_dl);
                             let is_img = is_image_extension(std::path::Path::new(file_name));
                             let decoded = if is_img && local_ready.is_some() {
                                 self.get_or_load_bitmap(blake3_hash)
@@ -1008,10 +1050,7 @@ impl BlinkApp {
                                 PreparedBody::FileCard {
                                     file_name: file_name.clone(),
                                     size_label: format_bytes(*size_bytes),
-                                    is_transferring,
-                                    progress_pct,
-                                    speed_label,
-                                    local_ready,
+                                    dl_state,
                                     download_args,
                                 }
                             }
@@ -1286,21 +1325,30 @@ impl BlinkApp {
                                 PreparedBody::FileCard {
                                     file_name,
                                     size_label,
-                                    is_transferring,
-                                    progress_pct,
-                                    speed_label,
-                                    local_ready,
+                                    dl_state,
                                     download_args,
                                 } => {
                                     let badge = file_extension_badge(file_name);
-                                    let progress_frac = progress_pct.map(|p| p as f32 / 100.0);
+                                    let file_icon = match file_type_icon_kind(file_name) {
+                                        "archive" => BlinkIcon::FileArchive,
+                                        "code" => BlinkIcon::FileCode,
+                                        "text" => BlinkIcon::FileText,
+                                        _ => BlinkIcon::File,
+                                    };
+                                    let pill_bg = if dark_mode {
+                                        pal.control_track(true)
+                                    } else if is_self {
+                                        Color::hex(0xFFFFFF).alpha(0.78)
+                                    } else {
+                                        pal.control_track(false)
+                                    };
                                     let (name_resp, card_resp) = ui
                                         .column()
-                                        .min_w(MSG_CARD_MIN_W)
-                                        .max_w(MSG_CARD_MAX_W)
+                                        .min_w(280)
+                                        .max_w(420)
                                         .px(12)
                                         .py(10)
-                                        .gap(6)
+                                        .gap(8)
                                         .rounded_tl(r_tl)
                                         .rounded_tr(r_tr)
                                         .rounded_br(r_br)
@@ -1324,109 +1372,292 @@ impl BlinkApp {
                                                     is_group,
                                                     self_id,
                                                     info,
-                                                    MSG_CARD_MAX_W - 24.0,
+                                                    396.0,
                                                     true,
                                                 );
                                             }
                                             let mut nr: Option<Response> = None;
-                                            ui.row().w_fill().gap(10).items_center().children(
-                                                |ui| {
-                                                    render_file_badge(ui, &badge, pal, dark_mode);
+                                            ui.row()
+                                                .w_fill()
+                                                .min_w(0)
+                                                .gap(10)
+                                                .items_center()
+                                                .children(|ui| {
+                                                    // Light Mist Glass icon tile
+                                                    ui.column()
+                                                        .w(40)
+                                                        .h(40)
+                                                        .rounded(10)
+                                                        .bg(pal.tint_soft(dark_mode))
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .children(|ui| {
+                                                            icons::draw(
+                                                                ui,
+                                                                file_icon,
+                                                                19.0,
+                                                                pal.primary,
+                                                            );
+                                                        });
+                                                    // File name & compact status pills
                                                     ui.column()
                                                         .w_fill()
                                                         .min_w(0)
-                                                        .max_w(MSG_CARD_BODY_MAX_W)
-                                                        .gap(3)
+                                                        .gap(4)
                                                         .children(|ui| {
                                                             nr = Some(
                                                                 ui.text(file_name)
                                                                     .w_fill()
-                                                                    .truncate()
+                                                                    .line_clamp(2)
                                                                     .selectable()
-                                                                    .text_size(MSG_BODY_FONT_SIZE)
+                                                                    .text_size(typo::UI)
+                                                                    .line_height(18.5)
                                                                     .font_medium()
                                                                     .text_color(bubble_fg)
                                                                     .response(),
                                                             );
                                                             ui.row()
-                                                                .gap(6)
+                                                                .w_fill()
+                                                                .min_w(0)
+                                                                .gap(5)
                                                                 .items_center()
                                                                 .children(|ui| {
-                                                                    if *is_transferring {
-                                                                        let status = match progress_pct {
-                                                                            Some(pct) => format!("{pct} %"),
-                                                                            None => format!("{action_download_file}…"),
-                                                                        };
-                                                                        ui.text(status)
-                                                                            .text_size(11.5)
-                                                                            .tabular_nums(true)
-                                                                            .text_color(pal.primary);
-                                                                        if let Some(ref spd) = speed_label {
-                                                                            ui.text(format!("↓{spd}"))
-                                                                                .text_size(11.5)
+                                                                    ui.row()
+                                                                        .px(5)
+                                                                        .py(1)
+                                                                        .rounded(5)
+                                                                        .bg(pal.control_track(dark_mode))
+                                                                        .items_center()
+                                                                        .children(|ui| {
+                                                                            ui.text(&badge)
+                                                                                .text_size(typo::CAPTION)
+                                                                                .font_semibold()
+                                                                                .text_color(meta_fg);
+                                                                        });
+                                                                    match dl_state {
+                                                                        FileDlState::NotDownloaded => {
+                                                                            ui.text(size_label)
+                                                                                .text_size(typo::CAPTION)
                                                                                 .tabular_nums(true)
+                                                                                .text_color(meta_fg);
+                                                                        }
+                                                                        FileDlState::Ready(_) => {
+                                                                            ui.text(size_label)
+                                                                                .text_size(typo::CAPTION)
+                                                                                .tabular_nums(true)
+                                                                                .text_color(meta_fg);
+                                                                            ui.row()
+                                                                                .px(6)
+                                                                                .py(1)
+                                                                                .gap(3)
+                                                                                .rounded_full()
+                                                                                .bg(pal.badge_bg(pal.success, dark_mode))
+                                                                                .items_center()
+                                                                                .children(|ui| {
+                                                                                    icons::draw(ui, BlinkIcon::Check, 10.5, pal.success);
+                                                                                    ui.text(&file_ready)
+                                                                                        .text_size(typo::CAPTION)
+                                                                                        .font_medium()
+                                                                                        .text_color(pal.success);
+                                                                                });
+                                                                        }
+                                                                        FileDlState::Preparing => {
+                                                                            ui.text(&file_preparing)
+                                                                                .text_size(typo::CAPTION)
+                                                                                .font_medium()
                                                                                 .text_color(pal.primary);
                                                                         }
-                                                                        let cancel_resp = ui
-                                                                            .text(&action_cancel_download)
-                                                                            .text_size(11.5)
-                                                                            .font_medium()
-                                                                            .text_color(pal.error)
-                                                                            .response();
-                                                                        if cancel_resp.hovered() {
-                                                                            ui.set_cursor(CursorIcon::Pointer);
-                                                                        }
-                                                                        if cancel_resp.clicked() {
-                                                                            act.cancel_download = Some(download_args.1);
-                                                                        }
-                                                                    } else {
-                                                                        ui.text(size_label)
-                                                                            .text_size(11.5)
-                                                                            .tabular_nums(true)
-                                                                            .text_color(meta_fg);
-                                                                        let link_label = if local_ready.is_some() {
-                                                                            action_open_file.as_str()
-                                                                        } else {
-                                                                            action_download_file.as_str()
-                                                                        };
-                                                                        let link_resp = ui
-                                                                            .text(link_label)
-                                                                            .text_size(11.5)
-                                                                            .font_medium()
-                                                                            .text_color(pal.primary)
-                                                                            .response();
-                                                                        if link_resp.hovered() {
-                                                                            ui.set_cursor(CursorIcon::Pointer);
-                                                                        }
-                                                                        if link_resp.clicked() {
-                                                                            if let Some(lp) = local_ready {
-                                                                                act.open_path = Some(lp.clone());
-                                                                            } else {
-                                                                                act.download_file = Some(download_args.clone());
+                                                                        FileDlState::Downloading { pct, speed_label, .. } => {
+                                                                            ui.text(format!("{pct}%"))
+                                                                                .text_size(typo::CAPTION)
+                                                                                .font_semibold()
+                                                                                .tabular_nums(true)
+                                                                                .text_color(pal.primary);
+                                                                            if let Some(ref spd) = speed_label {
+                                                                                ui.text(format!("↓ {spd}"))
+                                                                                    .text_size(typo::CAPTION)
+                                                                                    .tabular_nums(true)
+                                                                                    .text_color(pal.primary);
                                                                             }
+                                                                        }
+                                                                        FileDlState::Paused { .. } => {
+                                                                            ui.row()
+                                                                                .px(6)
+                                                                                .py(1)
+                                                                                .rounded_full()
+                                                                                .bg(pal.badge_bg(pal.warning, dark_mode))
+                                                                                .items_center()
+                                                                                .children(|ui| {
+                                                                                    ui.text(&file_paused)
+                                                                                        .text_size(typo::CAPTION)
+                                                                                        .font_medium()
+                                                                                        .text_color(pal.warning);
+                                                                                });
                                                                         }
                                                                     }
                                                                 });
                                                         });
-                                                    ui.column()
-                                                        .w(1)
-                                                        .h(26)
-                                                        .bg(card_divider_col)
-                                                        .children(|_| {});
-                                                    render_file_action_circle(
-                                                        ui,
-                                                        pal,
-                                                        *is_transferring,
-                                                        progress_frac,
-                                                        local_ready.as_ref(),
-                                                        download_args,
-                                                        &action_open_file,
-                                                        &action_download_file,
-                                                        &action_cancel_download,
-                                                        act,
-                                                    );
-                                                },
-                                            );
+                                                    // Single clean capsule action button
+                                                    match dl_state {
+                                                        FileDlState::Downloading { .. }
+                                                        | FileDlState::Preparing => {
+                                                            let (_, act_resp) = ui
+                                                                .row()
+                                                                .px(9)
+                                                                .py(4.5)
+                                                                .gap(4)
+                                                                .rounded_full()
+                                                                .bg(pal.badge_bg(pal.error, dark_mode))
+                                                                .items_center()
+                                                                .justify_center()
+                                                                .hover(|s| {
+                                                                    s.bg(pal.error.alpha(if dark_mode { 0.28 } else { 0.18 }))
+                                                                })
+                                                                .children_with_response(|ui| {
+                                                                    icons::draw(ui, BlinkIcon::X, 11.5, pal.error);
+                                                                    ui.text(&action_cancel_short)
+                                                                        .text_size(typo::CAPTION)
+                                                                        .font_medium()
+                                                                        .text_color(pal.error);
+                                                                });
+                                                            ui.tooltip_with(&act_resp, &action_cancel_download);
+                                                            if act_resp.hovered() {
+                                                                ui.set_cursor(CursorIcon::Pointer);
+                                                            }
+                                                            if act_resp.clicked() {
+                                                                act.cancel_download = Some(download_args.1);
+                                                            }
+                                                        }
+                                                        FileDlState::Ready(lp) => {
+                                                            let (_, act_resp) = ui
+                                                                .row()
+                                                                .px(9)
+                                                                .py(4.5)
+                                                                .gap(4)
+                                                                .rounded_full()
+                                                                .bg(pill_bg)
+                                                                .border(0.5, pal.outline_variant)
+                                                                .items_center()
+                                                                .justify_center()
+                                                                .hover(|s| s.bg(pal.tint_soft(dark_mode)))
+                                                                .children_with_response(|ui| {
+                                                                    icons::draw(ui, BlinkIcon::FolderOpen, 12.0, pal.primary);
+                                                                    ui.text(&action_open_file)
+                                                                        .text_size(typo::CAPTION)
+                                                                        .font_medium()
+                                                                        .text_color(pal.primary);
+                                                                });
+                                                            if act_resp.hovered() {
+                                                                ui.set_cursor(CursorIcon::Pointer);
+                                                            }
+                                                            if act_resp.clicked() {
+                                                                act.open_path = Some(lp.clone());
+                                                            }
+                                                        }
+                                                        FileDlState::Paused { .. } => {
+                                                            let (_, act_resp) = ui
+                                                                .row()
+                                                                .px(9)
+                                                                .py(4.5)
+                                                                .gap(4)
+                                                                .rounded_full()
+                                                                .bg(pal.tint_soft(dark_mode))
+                                                                .border(0.5, pal.tint_border(dark_mode))
+                                                                .items_center()
+                                                                .justify_center()
+                                                                .children_with_response(|ui| {
+                                                                    icons::draw(ui, BlinkIcon::Download, 12.0, pal.primary);
+                                                                    ui.text(&action_resume_download)
+                                                                        .text_size(typo::CAPTION)
+                                                                        .font_medium()
+                                                                        .text_color(pal.primary);
+                                                                });
+                                                            if act_resp.hovered() {
+                                                                ui.set_cursor(CursorIcon::Pointer);
+                                                            }
+                                                            if act_resp.clicked() {
+                                                                act.download_file = Some(download_args.clone());
+                                                            }
+                                                        }
+                                                        FileDlState::NotDownloaded => {
+                                                            let (_, act_resp) = ui
+                                                                .row()
+                                                                .px(9)
+                                                                .py(4.5)
+                                                                .gap(4)
+                                                                .rounded_full()
+                                                                .bg(pill_bg)
+                                                                .border(0.5, pal.outline_variant)
+                                                                .items_center()
+                                                                .justify_center()
+                                                                .hover(|s| s.bg(pal.tint_soft(dark_mode)))
+                                                                .children_with_response(|ui| {
+                                                                    icons::draw(ui, BlinkIcon::Download, 12.0, pal.primary);
+                                                                    ui.text(&action_download_file)
+                                                                        .text_size(typo::CAPTION)
+                                                                        .font_medium()
+                                                                        .text_color(pal.primary);
+                                                                });
+                                                            if act_resp.hovered() {
+                                                                ui.set_cursor(CursorIcon::Pointer);
+                                                            }
+                                                            if act_resp.clicked() {
+                                                                act.download_file = Some(download_args.clone());
+                                                            }
+                                                        }
+                                                    }
+                                                });
+                                            // Full-width transfer progress bar + byte/ETA stats
+                                            match dl_state {
+                                                FileDlState::Preparing => {
+                                                    ui.column().w_fill().gap(4).children(|ui| {
+                                                        ui.progress(None).w_fill();
+                                                        ui.row().w_fill().justify_between().children(|ui| {
+                                                            ui.text(format!("0 B / {size_label}"))
+                                                                .text_size(typo::CAPTION)
+                                                                .tabular_nums(true)
+                                                                .text_color(meta_fg);
+                                                            ui.text(&file_preparing)
+                                                                .text_size(typo::CAPTION)
+                                                                .text_color(meta_fg);
+                                                        });
+                                                    });
+                                                }
+                                                FileDlState::Downloading { frac, recv_label, eta_label, .. } => {
+                                                    ui.column().w_fill().gap(4).children(|ui| {
+                                                        ui.progress(*frac).w_fill();
+                                                        ui.row().w_fill().justify_between().children(|ui| {
+                                                            ui.text(format!("{recv_label} / {size_label}"))
+                                                                .text_size(typo::CAPTION)
+                                                                .tabular_nums(true)
+                                                                .text_color(meta_fg);
+                                                            if let Some(ref eta) = eta_label {
+                                                                ui.text(format!("{file_eta_prefix} {eta}"))
+                                                                    .text_size(typo::CAPTION)
+                                                                    .tabular_nums(true)
+                                                                    .text_color(meta_fg);
+                                                            }
+                                                        });
+                                                    });
+                                                }
+                                                FileDlState::Paused { frac, recv_label, pct } => {
+                                                    ui.column().w_fill().gap(4).children(|ui| {
+                                                        ui.progress(*frac).w_fill();
+                                                        ui.row().w_fill().justify_between().children(|ui| {
+                                                            ui.text(format!("{recv_label} / {size_label}"))
+                                                                .text_size(typo::CAPTION)
+                                                                .tabular_nums(true)
+                                                                .text_color(meta_fg);
+                                                            ui.text(format!("{pct}%"))
+                                                                .text_size(typo::CAPTION)
+                                                                .font_medium()
+                                                                .tabular_nums(true)
+                                                                .text_color(pal.warning);
+                                                        });
+                                                    });
+                                                }
+                                                _ => {}
+                                            }
                                             render_bubble_footer(
                                                 ui,
                                                 &reaction_pills,
@@ -1530,13 +1761,34 @@ impl BlinkApp {
                                     raw,
                                     is_empty,
                                 } => {
+                                    let (line_count, char_count) = clip_text_stats(raw);
+                                    let is_long = !*is_empty
+                                        && (line_count > CLIP_COLLAPSE_LINES
+                                            || char_count > CLIP_COLLAPSE_CHARS);
+                                    let is_expanded = self.expanded_clip_msgs.contains(&m.msg_id);
+                                    let clip_meta =
+                                        format_clip_meta(raw, &clip_meta_lines, &clip_meta_chars);
+                                    let inset_bg = if dark_mode {
+                                        pal.background.alpha(0.55)
+                                    } else if is_self {
+                                        Color::hex(0xFFFFFF).alpha(0.72)
+                                    } else {
+                                        pal.surface_low
+                                    };
+                                    let copy_pill_bg = if dark_mode {
+                                        pal.control_track(true)
+                                    } else if is_self {
+                                        Color::hex(0xFFFFFF).alpha(0.78)
+                                    } else {
+                                        pal.control_track(false)
+                                    };
                                     let (text_resp, card_resp) = ui
                                         .column()
-                                        .min_w(MSG_CARD_MIN_W)
-                                        .max_w(MSG_CARD_MAX_W)
+                                        .min_w(280)
+                                        .max_w(460)
                                         .px(12)
                                         .py(10)
-                                        .gap(6)
+                                        .gap(8)
                                         .rounded_tl(r_tl)
                                         .rounded_tr(r_tr)
                                         .rounded_br(r_br)
@@ -1560,77 +1812,153 @@ impl BlinkApp {
                                                     is_group,
                                                     self_id,
                                                     info,
-                                                    MSG_CARD_MAX_W - 24.0,
+                                                    436.0,
                                                     true,
                                                 );
                                             }
-                                            let mut tr: Option<Response> = None;
-                                            ui.row().w_fill().gap(10).items_center().children(
-                                                |ui| {
-                                                    render_clipboard_badge(ui, pal, dark_mode);
+                                            // Compact header: subtle icon + title + meta pill + single Copy pill
+                                            ui.row()
+                                                .w_fill()
+                                                .min_w(0)
+                                                .gap(7)
+                                                .items_center()
+                                                .children(|ui| {
                                                     ui.column()
-                                                        .w_fill()
-                                                        .min_w(0)
-                                                        .max_w(MSG_CARD_BODY_MAX_W)
-                                                        .gap(3)
+                                                        .w(24)
+                                                        .h(24)
+                                                        .rounded(7)
+                                                        .bg(pal.tint_soft(dark_mode))
+                                                        .items_center()
+                                                        .justify_center()
                                                         .children(|ui| {
-                                                            tr = Some(
-                                                                ui.text(display)
-                                                                    .w_fill()
-                                                                    .line_clamp(6)
-                                                                    .selectable()
-                                                                    .text_size(MSG_BODY_FONT_SIZE)
-                                                                    .text_color(if *is_empty {
-                                                                        meta_fg
-                                                                    } else {
-                                                                        bubble_fg
-                                                                    })
-                                                                    .response(),
+                                                            icons::draw(
+                                                                ui,
+                                                                BlinkIcon::Clipboard,
+                                                                13.5,
+                                                                pal.primary,
                                                             );
-                                                            ui.row()
-                                                                .w_fill()
-                                                                .min_w(0)
-                                                                .gap(6)
-                                                                .items_center()
-                                                                .children(|ui| {
-                                                                    ui.text(&clip_snapshot)
-                                                                        .truncate()
-                                                                        .text_size(11.5)
-                                                                        .text_color(meta_fg);
-                                                                    if !*is_empty {
-                                                                        let link_resp = ui
-                                                                            .text(&action_write_clip)
-                                                                            .text_size(11.5)
-                                                                            .font_medium()
-                                                                            .text_color(pal.primary)
-                                                                            .response();
-                                                                        if link_resp.hovered() {
-                                                                            ui.set_cursor(CursorIcon::Pointer);
-                                                                        }
-                                                                        if link_resp.clicked() {
-                                                                            act.copy_text = Some(raw.clone());
-                                                                        }
-                                                                    }
-                                                                });
                                                         });
-                                                    ui.column()
-                                                        .w(1)
-                                                        .h(26)
-                                                        .bg(card_divider_col)
-                                                        .children(|_| {});
-                                                    if render_card_action_circle(
-                                                        ui,
-                                                        pal,
-                                                        BlinkIcon::Copy,
-                                                        &action_write_clip,
-                                                    )
-                                                    .clicked()
-                                                        && !*is_empty
-                                                    {
-                                                        act.copy_text = Some(raw.clone());
+                                                    ui.text(&clip_snapshot)
+                                                        .truncate()
+                                                        .text_size(typo::META)
+                                                        .font_semibold()
+                                                        .text_color(bubble_fg);
+                                                    if !*is_empty {
+                                                        ui.row()
+                                                            .px(6)
+                                                            .py(1.5)
+                                                            .rounded_full()
+                                                            .bg(pal.control_track(dark_mode))
+                                                            .items_center()
+                                                            .children(|ui| {
+                                                                ui.text(&clip_meta)
+                                                                    .text_size(typo::CAPTION)
+                                                                    .tabular_nums(true)
+                                                                    .text_color(meta_fg);
+                                                            });
                                                     }
-                                                },
-                                            );
+                                                    ui.spacer();
+                                                    if !*is_empty {
+                                                        let (_, copy_resp) = ui
+                                                            .row()
+                                                            .px(8)
+                                                            .py(3.5)
+                                                            .gap(4)
+                                                            .rounded_full()
+                                                            .bg(copy_pill_bg)
+                                                            .border(0.5, pal.outline_variant)
+                                                            .items_center()
+                                                            .justify_center()
+                                                            .hover(|s| {
+                                                                s.bg(pal.tint_soft(dark_mode))
+                                                            })
+                                                            .children_with_response(|ui| {
+                                                                icons::draw(
+                                                                    ui,
+                                                                    BlinkIcon::Copy,
+                                                                    12.0,
+                                                                    pal.primary,
+                                                                );
+                                                                ui.text(&action_write_clip)
+                                                                    .text_size(typo::CAPTION)
+                                                                    .font_medium()
+                                                                    .text_color(pal.primary);
+                                                            });
+                                                        if copy_resp.hovered() {
+                                                            ui.set_cursor(CursorIcon::Pointer);
+                                                        }
+                                                        if copy_resp.clicked() {
+                                                            act.copy_text = Some(raw.clone());
+                                                        }
+                                                    }
+                                                });
+                                            // Full-width embedded preview block with optional expand/collapse
+                                            let mut tr: Option<Response> = None;
+                                            ui.column()
+                                                .w_fill()
+                                                .min_w(0)
+                                                .px(11)
+                                                .py(8)
+                                                .gap(6)
+                                                .rounded(10)
+                                                .bg(inset_bg)
+                                                .border(0.5, pal.outline_variant)
+                                                .children(|ui| {
+                                                    let t = ui
+                                                        .text(display)
+                                                        .w_fill()
+                                                        .selectable()
+                                                        .text_size(typo::UI)
+                                                        .line_height(20.0)
+                                                        .text_color(if *is_empty {
+                                                            meta_fg
+                                                        } else {
+                                                            bubble_fg
+                                                        });
+                                                    tr = Some(
+                                                        if is_long && !is_expanded {
+                                                            t.line_clamp(CLIP_COLLAPSE_LINES as u32)
+                                                                .response()
+                                                        } else {
+                                                            t.response()
+                                                        },
+                                                    );
+                                                    if is_long {
+                                                        let toggle_label = if is_expanded {
+                                                            &clip_collapse
+                                                        } else {
+                                                            &clip_expand
+                                                        };
+                                                        let toggle_icon = if is_expanded {
+                                                            BlinkIcon::ArrowUp
+                                                        } else {
+                                                            BlinkIcon::ArrowDown
+                                                        };
+                                                        let (_, t_resp) = ui
+                                                            .row()
+                                                            .pt(2)
+                                                            .gap(4)
+                                                            .items_center()
+                                                            .children_with_response(|ui| {
+                                                                icons::draw(
+                                                                    ui,
+                                                                    toggle_icon,
+                                                                    12.0,
+                                                                    pal.primary,
+                                                                );
+                                                                ui.text(toggle_label)
+                                                                    .text_size(typo::CAPTION)
+                                                                    .font_medium()
+                                                                    .text_color(pal.primary);
+                                                            });
+                                                        if t_resp.hovered() {
+                                                            ui.set_cursor(CursorIcon::Pointer);
+                                                        }
+                                                        if t_resp.clicked() {
+                                                            act.toggle_clip_msg = Some(m.msg_id);
+                                                        }
+                                                    }
+                                                });
                                             render_bubble_footer(
                                                 ui,
                                                 &reaction_pills,
@@ -2343,13 +2671,26 @@ struct ReactionPill {
     single_reactor: Option<(DeviceId, String)>,
 }
 
+enum FileDlState {
+    NotDownloaded,
+    Preparing,
+    Downloading {
+        pct: u64,
+        frac: f64,
+        recv_label: String,
+        speed_label: Option<String>,
+        eta_label: Option<String>,
+    },
+    Paused {
+        pct: u64,
+        frac: f64,
+        recv_label: String,
+    },
+    Ready(PathBuf),
+}
+
 const MSG_BODY_FONT_SIZE: f32 = crate::theme::typo::BODY;
 const MSG_BODY_LINE_HEIGHT: f32 = crate::theme::typo::BODY_LH;
-const MSG_CARD_MIN_W: f32 = 268.0;
-const MSG_CARD_MAX_W: f32 = 380.0;
-// Max width of the middle text column inside a message card:
-// card max width minus px(12)*2, 34px badge, 1px divider, 36px action circle, and gap(10)*3.
-const MSG_CARD_BODY_MAX_W: f32 = MSG_CARD_MAX_W - 24.0 - 34.0 - 1.0 - 36.0 - 30.0;
 
 fn bubble_corner_radii(is_self: bool, is_group_start: bool, is_group_end: bool) -> (f32, f32, f32, f32) {
     const R: f32 = 12.0;
@@ -2633,52 +2974,6 @@ fn render_bubble_footer(
     }
 }
 
-fn render_file_badge(ui: &mut Ui<'_>, badge: &str, pal: DshPalette, dark_mode: bool) {
-    let body_col = if dark_mode {
-        pal.surface_highest.mix(pal.primary, 0.30)
-    } else {
-        pal.on_surface_variant
-            .mix(pal.primary, 0.24)
-            .mix(pal.surface_high, 0.16)
-    };
-    let fold_col = Color::hex(0xFFFFFF).alpha(if dark_mode { 0.26 } else { 0.44 });
-    let label = badge.to_string();
-    let font_sz = if label.len() >= 4 { 8.0 } else { 9.0 };
-    ui.stack().w(34).h(40).children(|ui| {
-        ui.canvas(34, 40).pointer_events_none().paint(move |p| {
-            let mut body = Path::new();
-            body.move_to(4.0, 2.0)
-                .line_to(22.0, 2.0)
-                .line_to(31.0, 11.0)
-                .line_to(31.0, 35.0)
-                .line_to(28.0, 38.0)
-                .line_to(6.0, 38.0)
-                .line_to(3.0, 35.0)
-                .line_to(3.0, 5.0)
-                .close();
-            p.fill_path(&body, FillRule::NonZero, body_col);
-            let mut fold = Path::new();
-            fold.move_to(22.0, 2.0)
-                .line_to(31.0, 11.0)
-                .line_to(22.0, 11.0)
-                .close();
-            p.fill_path(&fold, FillRule::NonZero, fold_col);
-        });
-        ui.column()
-            .w(34)
-            .h(40)
-            .pt(12)
-            .items_center()
-            .justify_center()
-            .children(|ui| {
-                ui.text(label)
-                    .text_size(font_sz)
-                    .font_semibold()
-                    .text_color(Color::hex(0xFFFFFF));
-            });
-    });
-}
-
 fn clipboard_send_button(ui: &mut Ui<'_>, pal: DshPalette, tip: &str, enabled: bool) -> bool {
     ui.button("")
         .icon(&icons::bmp(BlinkIcon::ClipboardPaste, pal.on_surface))
@@ -2687,132 +2982,6 @@ fn clipboard_send_button(ui: &mut Ui<'_>, pal: DshPalette, tip: &str, enabled: b
         .disabled(!enabled)
         .tooltip(tip)
         .clicked()
-}
-
-fn render_clipboard_badge(ui: &mut Ui<'_>, pal: DshPalette, dark_mode: bool) {
-    let body_col = if dark_mode {
-        pal.primary.mix(pal.surface_container, 0.20)
-    } else {
-        pal.primary.mix(pal.surface_high, 0.08)
-    };
-    let clip_col = if dark_mode {
-        pal.primary.mix(pal.on_primary, 0.24)
-    } else {
-        pal.primary.mix(pal.on_surface, 0.24)
-    };
-    let fg = pal.on_primary;
-    ui.stack().w(34).h(40).children(|ui| {
-        ui.canvas(34, 40).pointer_events_none().paint(move |p| {
-            p.rounded(Rect::new(3.0, 6.0, 28.0, 32.0), 3.0, body_col);
-            p.rounded(Rect::new(10.0, 2.0, 14.0, 8.0), 2.5, clip_col);
-            p.rounded(Rect::new(14.0, 4.5, 6.0, 2.0), 1.0, fg.alpha(0.65));
-        });
-        ui.column()
-            .w(34)
-            .h(40)
-            .pt(11)
-            .items_center()
-            .justify_center()
-            .children(|ui| {
-                ui.text("CLIP")
-                    .text_size(8.0)
-                    .font_semibold()
-                    .text_color(fg);
-            });
-    });
-}
-
-fn render_card_action_circle(
-    ui: &mut Ui<'_>,
-    pal: DshPalette,
-    icon: BlinkIcon,
-    tip: &str,
-) -> Response {
-    let (_, resp) = ui
-        .column()
-        .w(36)
-        .h(36)
-        .rounded_full()
-        .bg(pal.primary)
-        .items_center()
-        .justify_center()
-        .children_with_response(|ui| {
-            icons::draw(ui, icon, 17.0, pal.on_primary);
-        });
-    ui.tooltip_with(&resp, tip);
-    if resp.hovered() {
-        ui.set_cursor(CursorIcon::Pointer);
-    }
-    resp
-}
-
-#[allow(clippy::too_many_arguments)]
-fn render_file_action_circle(
-    ui: &mut Ui<'_>,
-    pal: DshPalette,
-    is_transferring: bool,
-    progress_frac: Option<f32>,
-    local_ready: Option<&PathBuf>,
-    download_args: &(DeviceId, [u8; 32], String, u64, u32, [u8; 32]),
-    action_open_file: &str,
-    action_download_file: &str,
-    action_cancel_download: &str,
-    act: &mut UiActions,
-) {
-    if is_transferring {
-        let (_, resp) = ui
-            .stack()
-            .w(36)
-            .h(36)
-            .rounded_full()
-            .bg(pal.primary)
-            .children_with_response(|ui| {
-                let fg = pal.on_primary;
-                ui.canvas(36, 36).pointer_events_none().paint(move |p| {
-                    p.circle((18.0, 18.0), 13.5, 2.0, fg.alpha(0.28));
-                    if let Some(frac) = progress_frac {
-                        let start = -std::f32::consts::FRAC_PI_2;
-                        let sweep = frac.clamp(0.05, 1.0) * std::f32::consts::TAU;
-                        let mut arc = Path::new();
-                        arc.arc((18.0, 18.0), 13.5, start, start + sweep);
-                        p.stroke_path(&arc, StrokeStyle::new(2.2).cap(LineCap::Round), fg);
-                    }
-                });
-                ui.column()
-                    .w(36)
-                    .h(36)
-                    .items_center()
-                    .justify_center()
-                    .children(|ui| {
-                        icons::draw(ui, BlinkIcon::X, 14.0, pal.on_primary);
-                    });
-            });
-        ui.tooltip_with(&resp, action_cancel_download);
-        if resp.hovered() {
-            ui.set_cursor(CursorIcon::Pointer);
-        }
-        if resp.clicked() {
-            act.cancel_download = Some(download_args.1);
-        }
-        return;
-    }
-    let icon = if local_ready.is_some() {
-        BlinkIcon::FolderOpen
-    } else {
-        BlinkIcon::Download
-    };
-    let tip = if local_ready.is_some() {
-        action_open_file
-    } else {
-        action_download_file
-    };
-    if render_card_action_circle(ui, pal, icon, tip).clicked() {
-        if let Some(lp) = local_ready {
-            act.open_path = Some(lp.clone());
-        } else {
-            act.download_file = Some(download_args.clone());
-        }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]

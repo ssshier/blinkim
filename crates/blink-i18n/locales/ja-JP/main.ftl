@@ -167,6 +167,10 @@ toast-group-created = 暗号化グループを作成しました
 toast-pin-generated = 6 桁の確認コードを生成しました
 toast-pair-failed = ペアリングに失敗したか期限が切れました。もう一度お試しください。
 clip-confirm-target = クリップボードの送信先
+clip-expand = 全文を表示
+clip-collapse = 折りたたむ
+clip-meta-lines = 行
+clip-meta-chars = 文字
 toast-pair-trusted = ペアリング完了：信頼済み端末に登録しました
 toast-pair-self = ペアリング完了：自分の端末に追加しました
 
@@ -297,6 +301,11 @@ action-clean-cache = キャッシュを削除
 toast-cache-cleaned = キャッシュを削除しました · 解放
 toast-cache-nothing = 削除可能なキャッシュはありません
 action-cancel-download = キャンセル
+file-preparing = 準備中…
+file-paused = 一時停止
+file-ready = 保存済み
+action-resume-download = 再開
+file-eta-prefix = 残り
 toast-download-cancelled = ダウンロードをキャンセルしました
 
 pair-qr-show = ペアリングQRを表示
