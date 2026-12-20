@@ -16,10 +16,10 @@
 | **结构体/状态类字段** | ≤ 12 个 | ≤ 15 个 | 超限时按业务域聚合成子结构体（如 `QuickDropUiState`、`TotpUiState` / `QuickDropStore`）。 |
 | **编译告警** | 0 | 0 | Rust 启用 `cargo clippy --workspace --all-targets -- -D warnings`；Swift 启用 `-warnings-as-errors`（针对手写 target）。 |
 
-### 存量超大文件「棘轮（Ratchet）」机制
-对于重构前的历史超大文件（如 `blink-sdk/src/lib.rs`、`blink-store/src/lib.rs`、`BlinkViewModel.kt`、iOS `ChatDetailView.swift` / `BlinkViewModel.swift` / `BlinkTheme.swift` / `BlinkStrings.swift` 等），通过 `xtask check-loc` 维护基线白名单：
-1. **新建文件**一律严格限制 `≤ 500` 行。
-2. **白名单内的历史文件**只允许行数减少、不允许净增长；每完成一个重构 Milestone，即从白名单中移除对应文件。
+### 全仓零超标基线（Zero-Legacy Ratchet）
+所有历史超大文件已完成重构清零，`xtask/loc_baseline.txt` 当前为 **0 条历史豁免项**，全仓库所有手写 `.rs` / `.kt` / `.swift` 文件均严格满足 `≤ 500` 行红线：
+1. **新建与修改文件**一律严格限制 `≤ 500` 行，禁止向 `xtask/loc_baseline.txt` 重新引入豁免条目。
+2. 每次提交前须通过 `cargo run -p xtask -- check-loc` 校验。
 
 ---
 
@@ -94,11 +94,12 @@
 - `quick_drop.rs`：`QuickDrop*` 类型与状态枚举
 - `protocol.rs`：`ControlFrame`、`BlinkEvent`
 
-#### B. `crates/blink-store/src/`
-- `lib.rs`：`BlinkStore` 初始化、静态加密加解密封装、事务辅助
-- `schema.rs` & `migrations.rs`：DDL 与版本迁移
-- `fts.rs`：内存 FTS5 + CJK bigram 索引与查询
-- `devices.rs` / `conversations.rs` / `messages.rs` / `blobs.rs` / `clipboard.rs` / `totp.rs` / `self_cluster.rs`：按表域独立 DAO，单文件控制在 200–450 行
+#### B. `crates/blink-crypto/src/`、`crates/blink-net/src/`、`crates/blink-store/src/` 与工具 crate
+- `blink-crypto/src/`：`lib.rs`（设备身份/ECDH/SPAKE2 门面）、`group.rs`（群 Epoch 密钥管理）、`chunk.rs`（`FileChunkCipher` 与流式哈希）、`backup.rs`、`totp/{mod.rs, otpauth.rs, migration.rs, tests.rs}`
+- `blink-net/src/`：`lib.rs`（QUIC 端点与节点管理）、`stream.rs`（拆分通道流编解码）、`discovery.rs`（mDNS + UDP 广播发现）、`tls.rs`（自签证书与校验）、`tests.rs`
+- `blink-store/src/`：`lib.rs`（初始化、二进制静态加密与事务辅助）、`schema.rs` & `migrations.rs`、`fts.rs`（内存 FTS5 + 异步水合）、`devices.rs` / `conversations.rs` / `messages.rs` / `blobs.rs` / `clipboard.rs` / `totp.rs` / `self_cluster.rs`
+- `blink-bench/src/`：`main.rs`、`harness.rs`、`bench_crypto.rs`、`bench_store.rs`、`bench_store_fixture.rs`、`bench_net.rs`、`bench_sdk.rs`、`bench_app.rs`
+- `xtask/src/`：`main.rs`、`check_loc.rs`、`check_bindings.rs`、`lucide_icons/{mod.rs, render_rust.rs, render_kotlin.rs}`
 
 #### C. `crates/blink-sdk/src/`
 - `lib.rs`：薄门面 `BlinkClient`、`BlinkConfig`、`start()`/`shutdown()` 与 `pub use`（目标 < 400 行）
@@ -193,28 +194,29 @@
 
 ## 6. 工程化与 CI 质量门禁
 
-### 6.1 `xtask` 工程脚本扩展
-在现有 `xtask/`（目前含 `gen-icons`）中新增两项检查命令：
-- `cargo run -p xtask -- check-loc`：扫描所有手写 `.rs` / `.kt` / `.swift` 文件，校验 `≤ 500` 行上限与存量文件棘轮基线。
-- `cargo run -p xtask -- check-bindings`：校验 `mobile/android/generated/uniffi/blink_ffi/blink_ffi.kt` 与 `mobile/ios/generated/blink_ffi.swift` 均与当前 `crates/blink-ffi` 源码一致，防止双端 FFI 漂移。
+### 6.1 `xtask` 工程脚本命令
+`xtask/` 统一封装以下工程检查与代码生成任务：
+- `cargo run -p xtask -- ci`：本地一键运行完整 Rust 门禁（`check-loc` + `check-bindings` + `cargo clippy --workspace --all-targets -- -D warnings` + `cargo test --workspace`）。
+- `cargo run -p xtask -- check-loc`（可选 `--update-baseline`）：扫描所有手写 `.rs` / `.kt` / `.swift` 文件，校验 `≤ 500` 行上限（当前基线为 0 豁免）。
+- `cargo run -p xtask -- check-bindings` / `gen-bindings`：校验或重新生成 `mobile/android/generated/uniffi/blink_ffi/blink_ffi.kt` 与 `mobile/ios/generated/blink_ffi.swift`，防止双端 FFI 漂移。
+- `cargo run -p xtask -- gen-icons`：统一生成 Lucide Rust / Kotlin 图标绑定。
 
-### 6.2 CI 门禁流水线（`.github/workflows/ci.yml`）
-每次 PR / Push 自动执行：
-1. **静态与规范门禁**：`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo run -p xtask -- check-loc`、`cargo run -p xtask -- check-bindings`。
-2. **Rust 全量测试**：`cargo test --workspace`（涵盖 L1 + L2 + L3）。
-3. **Android 构建与单测**：`./gradlew :app:testDebugUnitTest :app:assembleDebug`（后续可接入 `ktlintCheck`）。
-4. **iOS 构建与单测（macOS Runner，无签名）**：`xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO`（或纯逻辑 `swift test`）。
-5. **性能回归卡点**：复用 `scripts/run-benchmarks.sh --compare <baseline.json> --threshold 15`。
+### 6.2 CI 门禁流水线与本地验证
+1. **静态与规范门禁**：`cargo run -p xtask -- ci`（涵盖 `check-loc`、`check-bindings`、`clippy -D warnings`、Rust 全量测试）。
+2. **Android 构建与单测**：`gradle -p mobile/android :app:testDebugUnitTest :app:assembleDebug`。
+3. **iOS 构建与单测（macOS，无签名）**：`xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO`（在受限沙盒环境构建测试目标时可使用 `build-for-testing` 并按需附加 `OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox'`）。
+4. **性能回归卡点（本地按需）**：`./scripts/run-benchmarks.sh --compare <baseline.json> --threshold 15`。
 
 ---
 
-## 7. 渐进式重构实施路线图（零破坏、分 PR 落地）
+## 7. 重构实施路线图与完成状态（M0–M5 + 历史文件清零全部完成）
 
-| 阶段 | 目标范围 | 核心产出 | 验收门禁 |
-|---|---|---|---|
-| **M0 基建先行** | `xtask/`、`docs/specs/`、`.github/workflows/ci.yml` | 落地 `xtask check-loc`（覆盖 `.rs`/`.kt`/`.swift` 与存量棘轮基线）与 Spec 模板 | CI 新增行数与 clippy 门禁通过 |
-| **M1 Rust 引擎与存储拆分** | `blink-core`、`blink-store`、`blink-sdk` | 拆分 `blink-core/src/*`、`blink-store/src/*`、`blink-sdk/src/*` 与 `blink-sdk/tests/*`；单文件全部 ≤ 500 行 | `cargo test --workspace` 全绿，零告警 |
-| **M2 FFI 强类型接口化** | `blink-ffi`、`mobile/android/generated/`、`mobile/ios/generated/` | `blink-ffi` 拆分并全面升级 `uniffi::Enum` + 结构化错误；同步重新生成 Kotlin & Swift 绑定；新增 `xtask check-bindings` | Rust + Android + iOS 消灭裸 `u8` 状态码，绑定一致 |
-| **M3 桌面端状态与组件化** | `crates/blink-app` | 拆分 `state/*`、`components/*`、`views/chat/*`、`views/quick_drop/*`、`dialogs/*`，引入桌面端 `ToolboxRegistry` | `blink-app` 所有手写文件 ≤ 500 行，单测全绿 |
-| **M4 Android Controller 与 UI 组件化** | `mobile/android/app` | 抽离 `BlinkEngineGateway` + 5 个 `Controller` + 分域 `UiState`；拆分 `ChatDetailScreen`、`TotpScreen`、`BlinkI18n`、`GlassComponents`；补齐 Controller 协程单测 | Android 所有手写文件 ≤ 500 行，`:app:testDebugUnitTest` + `:app:assembleDebug` 全绿 |
-| **M5 iOS Gateway/Store 与 UI 组件化** | `mobile/ios/` | 抽离 `BlinkEngineGateway` 协议 + 5 个分域 `Store`；拆分 `ChatDetailView`、`BlinkTheme`（L0/L1 分离）、`BlinkStrings`；引入 `ToolboxRegistry`；在 `Package.swift`/`project.yml` 补齐 `BlinkIMTests` 单元测试目标 | iOS 所有手写 Swift 文件 ≤ 500 行，`BlinkIMTests` 全绿，无签名 Simulator 构建通过 |
+| 阶段 | 状态 | 目标范围 | 核心产出与验收 |
+|---|---|---|---| 
+| **M0 基建先行** | ✅ 已完成 | `xtask/`、`docs/specs/`、`.github/workflows/ci.yml` | 落地 `xtask check-loc`（覆盖 `.rs`/`.kt`/`.swift`）与 Spec 模板，CI 接入行数与 clippy 门禁 |
+| **M1 Rust 引擎与存储拆分** | ✅ 已完成 | `blink-core`、`blink-store`、`blink-sdk` | 拆分 `blink-core/src/*`、`blink-store/src/*`、`blink-sdk/src/*` 与 `blink-sdk/tests/*`；单文件全部 ≤ 500 行 |
+| **M2 FFI 强类型接口化** | ✅ 已完成 | `blink-ffi`、`mobile/android/generated/`、`mobile/ios/generated/` | `blink-ffi` 拆分并全面升级 `uniffi::Enum` + 结构化错误；同步重新生成 Kotlin & Swift 绑定；落地 `xtask check-bindings` |
+| **M3 桌面端状态与组件化** | ✅ 已完成 | `crates/blink-app` | 拆分 `state/*`、`components/*`、`views/chat/*`、`views/quick_drop/*`、`dialogs/*`，引入桌面端 `toolbox_registry.rs` |
+| **M4 Android Controller 与 UI 组件化** | ✅ 已完成 | `mobile/android/app` | 抽离 `BlinkEngineGateway` + 5 个 `Controller` + 分域 `UiState`；拆分 `ChatDetailScreen`、`TotpScreen`、`BlinkI18n`、`ui/components/`；补齐 `BlinkControllersTest` 协程单测 |
+| **M5 iOS Gateway/Store 与 UI 组件化** | ✅ 已完成 | `mobile/ios/` | 抽离 `BlinkEngineGateway` 协议 + 5 个分域 `Stores/`；拆分 `Views/Chat/`、`Theme/BlinkPalette.swift` + `Components/`、`I18n/`；引入 `BlinkToolboxRegistry`；补齐 `Tests/BlinkIMTests/` 与无签名 Simulator `build-for-testing` |
+| **历史文件清零** | ✅ 已完成 | `blink-crypto`、`blink-net`、`blink-bench`、`xtask` | 拆分最后 5 个底层历史超标文件，`xtask/loc_baseline.txt` 归零，新增 `AGENTS.md` |

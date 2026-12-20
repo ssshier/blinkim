@@ -2,7 +2,7 @@
 
 局域网优先（LAN-first）、本地优先（Local-first）、端到端加密（E2EE）跨平台即时通讯应用与多语言 SDK。
 
-> 详细的数据架构、加密与同步协议、分片传输引擎以及基准测试说明，请参阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；跨端视觉与交互规范（PC / Android / iOS）请参阅 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)。
+> 详细的数据架构、加密与同步协议、分片传输引擎以及基准测试说明，请参阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；工程化、单文件体量与 SDD+TDD 规范请参阅 [docs/ENGINEERING_SPEC.md](docs/ENGINEERING_SPEC.md)；跨端视觉与交互规范（PC / Android / iOS）请参阅 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)；AI 协作与开发约定请参阅 [AGENTS.md](AGENTS.md)。
 
 ## 核心特性（v0.2）
 
@@ -52,10 +52,14 @@ blinkim/
 │   ├── android/          # Jetpack Compose + Material 3 Android 客户端工程
 │   └── ios/              # SwiftUI iOS 原生客户端工程（XcodeGen + XCFramework 脚本 + UniFFI 绑定）
 ├── docs/
-│   └── ARCHITECTURE.md   # 系统架构、协议与数据存储设计文档
+│   ├── ARCHITECTURE.md      # 系统架构、协议与数据存储设计文档
+│   ├── ENGINEERING_SPEC.md  # 工程化、单文件 ≤ 500 行、模块化与 SDD+TDD 规范
+│   ├── DESIGN_SYSTEM.md     # 三端统一 Mist Glass 60-30-10 设计规范
+│   └── specs/               # 新功能与重构 Spec 文档（含 TEMPLATE.md）
 ├── scripts/              # macOS / Windows 打包、Android JNI 构建与基准测试脚本
 ├── assets/               # 应用图标资源
-└── xtask/                # 测试、检查、绑定生成、图标生成与移动端构建自动化任务
+├── xtask/                # CI 门禁（check-loc / check-bindings / clippy / test）、绑定与图标生成
+└── AGENTS.md             # AI 编程助手与贡献者开发约定
 ```
 
 ## 快速开始
@@ -63,13 +67,20 @@ blinkim/
 ### 运行测试与检查
 
 ```bash
-# 检查整个工作区
-cargo check --workspace
+# 运行本地完整 CI 门禁（check-loc + check-bindings + clippy -D warnings + 全量测试）
+cargo run -p xtask -- ci
 
-# 运行全量单元与端到端集成测试
-cargo test --workspace
-# 或通过 xtask 运行
-cargo run -p xtask -- test
+# 单项检查
+cargo run -p xtask -- check-loc       # 校验全仓手写 .rs/.kt/.swift 文件 ≤ 500 行
+cargo run -p xtask -- check-bindings  # 校验 Kotlin / Swift UniFFI 绑定与 blink-ffi 一致
+cargo test --workspace                # 运行 Rust 全量单元与端到端集成测试
+
+# Android 单元测试与 Debug 构建
+gradle -p mobile/android :app:testDebugUnitTest :app:assembleDebug
+
+# iOS 无签名 Simulator 编译与单元测试（需 Xcode）
+xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM \
+  -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
 ```
 
 ### 运行性能基准测试（本地按需）

@@ -2,9 +2,9 @@
 
 本文档定义 BlinkIM **PC（`crates/blink-app`，`cpui 0.4`）、Android（`mobile/android`，Jetpack Compose + Material 3）、iOS（`mobile/ios`，SwiftUI）** 三端统一的视觉与交互规范，所有色值、字阶、圆角、描边与组件规则均以当前源码为准：
 
-- PC：[crates/blink-app/src/theme.rs](../crates/blink-app/src/theme.rs)
-- Android：[BlinkTheme.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/theme/BlinkTheme.kt) / [GlassComponents.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/components/GlassComponents.kt)
-- iOS：[BlinkTheme.swift](../mobile/ios/Sources/BlinkIM/Theme/BlinkTheme.swift)
+- PC：[crates/blink-app/src/theme.rs](../crates/blink-app/src/theme.rs) / [crates/blink-app/src/components/](../crates/blink-app/src/components/)
+- Android：[BlinkTheme.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/theme/BlinkTheme.kt) / [ui/components/](../mobile/android/app/src/main/java/dev/blinkim/android/ui/components/)
+- iOS：[BlinkPalette.swift](../mobile/ios/Sources/BlinkIM/Theme/BlinkPalette.swift) / [Components/](../mobile/ios/Sources/BlinkIM/Components/)
 
 ---
 
@@ -115,18 +115,18 @@
 
 ## 5. 核心组件规范
 
-| 组件 | PC（`theme.rs`） | Android（`GlassComponents.kt`） | iOS（`BlinkTheme.swift`） | 关键规则 |
+| 组件 | PC（`theme.rs` / `components/`） | Android（`ui/components/`） | iOS（`Theme/` / `Components/`） | 关键规则 |
 | --- | --- | --- | --- | --- |
 | 主/次/危险按钮 | `primary_pill_button` / `tonal_pill_button` / `destructive_pill_button` | `Button` / `OutlinedButton`（`CircleShape`，`42.dp`） | `BlinkPrimaryButtonStyle` / `BlinkTonalButtonStyle` / `BlinkDestructiveButtonStyle`（支持 `fullWidth`） | 统一全圆角胶囊；次要按钮用 `controlTrack` + `0.5` `outlineVariant`；禁止 `.outline()` 矩形描边；iOS 全宽胶囊必须在背景之前施加 `.frame(maxWidth: .infinity)` |
-| 弹窗 / 抽屉 | `ui.dialog(...)` + `surface_high` 内卡 | `GlassDialog`（`22.dp`） / `ModalBottomSheet`（`24.dp`） | `BlinkSheetScaffold`（`24pt`） | 晨雾底色（`background` / `backdropGradient`）+ 抬升 `surfaceHigh` 内卡片；顶部 `36×4` `outline` 胶囊拖手（抽屉）；右上角 `30` `controlTrack` 无边框圆形关闭钮；底部对称 **50/50 等宽胶囊按钮对**（左 tonal 右 primary/destructive） |
-| 分段控件 | `control_track` + `segmented_option` | `BlinkSegmentedControl` | `BlinkSegmentedControl` | `controlTrack` 轨道 + `3` 内边距；选中项为纯白（深色 `surfaceHigh`）抬升滑块 + `primary` 文字 + `0.5` `outlineVariant` |
+| 弹窗 / 抽屉 | `ui.dialog(...)` + `surface_high` 内卡 | `GlassDialog`（`GlassDialog.kt`，`22.dp`） / `ModalBottomSheet`（`24.dp`） | `BlinkSheetScaffold`（`BlinkSheetScaffold.swift`，`24pt`） | 晨雾底色（`background` / `backdropGradient`）+ 抬升 `surfaceHigh` 内卡片；顶部 `36×4` `outline` 胶囊拖手（抽屉）；右上角 `30` `controlTrack` 无边框圆形关闭钮；底部对称 **50/50 等宽胶囊按钮对**（左 tonal 右 primary/destructive） |
+| 分段控件 | `control_track` + `segmented_option` | `BlinkSegmentedControl`（`GlassInputs.kt`） | `BlinkSegmentedControl`（`BlinkControls.swift`） | `controlTrack` 轨道 + `3` 内边距；选中项为纯白（深色 `surfaceHigh`）抬升滑块 + `primary` 文字 + `0.5` `outlineVariant` |
 | 开关 | `toggle_switch`（`42×24`） | Material 3 `Switch`（`primary`） | SwiftUI `Toggle`（`.tint(pal.primary)`） | 统一胶囊轨道 + 白色圆形滑块，禁止用 `On/Off` 按钮代替 |
-| 输入框 / 搜索栏 | `ui.text_input` | `GlassTextField` / `GlassSearchBar` | `BlinkTextField` / `BlinkSearchField` | 默认 `controlTrack` 填充 + `0.5` `outlineVariant`；聚焦切 `1.0` `tintBorder`；占位符 `onSurfaceVariant @ 65%` |
-| 圆形勾选 | `check_circle`（`20`） | `SelectionCheckIndicator`（`22.dp`） | `BlinkCheckCircle`（`22pt`） | 统一圆形，选中 `primary` 实心白勾，未选 `1.5` `outline` 空心圆 |
-| 状态徽章 | `status_badge` + `badge_bg` | `StatusBadgePill` + `badgeBg` | `BlinkStatusPill` + `badgeBg` | 无边框圆胶囊，`badgeBg(color)` 底 + 同色文字 |
-| 顶栏 Header | 无边框标题 + 胶囊徽章 | `GlassHeader` / `ToolboxDetailHeader` / `ChatDetailScreen` | 无边框标题 + `.toolbarBackground(.hidden, for: .navigationBar)` | **严禁不透明白底顶栏或底部分割线**；返回/操作按钮统一为 `34–36` 无边框 `controlTrack` 或 `tintSoft` 圆形按钮 |
+| 输入框 / 搜索栏 | `ui.text_input` | `GlassTextField` / `GlassSearchBar`（`GlassInputs.kt`） | `BlinkTextField` / `BlinkSearchField`（`BlinkControls.swift`） | 默认 `controlTrack` 填充 + `0.5` `outlineVariant`；聚焦切 `1.0` `tintBorder`；占位符 `onSurfaceVariant @ 65%` |
+| 圆形勾选 | `check_circle`（`20`） | `SelectionCheckIndicator` | `BlinkCheckCircle` | 统一圆形，选中 `primary` 实心白勾，未选 `1.5` `outline` 空心圆 |
+| 状态徽章 | `status_badge` + `badge_bg` | `StatusBadgePill`（`StatusBadge.kt`）+ `badgeBg` | `BlinkStatusPill`（`BlinkStatusBadge.swift`）+ `badgeBg` | 无边框圆胶囊，`badgeBg(color)` 底 + 同色文字 |
+| 顶栏 Header | 无边框标题 + 胶囊徽章 | `GlassHeader`（`GlassHeader.kt`）/ `ToolboxDetailHeader` / `ChatDetailScreen` | 无边框标题 + `.toolbarBackground(.hidden, for: .navigationBar)` | **严禁不透明白底顶栏或底部分割线**；返回/操作按钮统一为 `34–36` 无边框 `controlTrack` 或 `tintSoft` 圆形按钮 |
 | 导航栏 | 左侧悬浮竖栏（`lib.rs`） | `FloatingGlassNavBar` | `RootTabView.floatingTabBar` | 选中态统一为 `tintSoft` 胶囊 + `primary` 图标；「消息」「设备」显示 `primary` 数字胶囊角标；子页面/会话详情自动隐藏移动端悬浮底栏 |
-| 聊天气泡与输入栏 | `views/chat.rs` 悬浮胶囊输入栏 | `ChatDetailScreen` 悬浮胶囊输入栏 | `ChatDetailView` 悬浮胶囊输入栏 | 对方气泡 `glassGradient` + `0.5` 描边，己方气泡 `userBubbleGradient`；底部统一悬浮胶囊输入区，无硬分割线 |
+| 聊天气泡与输入栏 | `views/chat/` 悬浮胶囊输入栏 | `ui/screens/chat/` 悬浮胶囊输入栏 | `Views/Chat/` 悬浮胶囊输入栏 | 对方气泡 `glassGradient` + `0.5` 描边，己方气泡 `userBubbleGradient`；底部统一悬浮胶囊输入区，无硬分割线 |
 
 ---
 
@@ -142,6 +142,8 @@
 ## 7. 相关文档与演进建议
 
 - 系统架构与协议：[docs/ARCHITECTURE.md](./ARCHITECTURE.md)
+- 工程化与研发规范：[docs/ENGINEERING_SPEC.md](./ENGINEERING_SPEC.md)
+- Agent 与贡献者指南：[AGENTS.md](../AGENTS.md)
 - 项目概览与构建：[README.md](../README.md)
 - 已完成迭代项：
   - **Android**：存量业务视图中的 `primaryContainer` / `onPrimaryContainer` / `surfaceContainer` 已收敛至 `tintSoft` / `primary` / `controlTrack`（保留 `userBubbleBg`/`userBubbleBot` 渐变与 `BlinkTheme.kt` M3 基础映射）；三端统一剪贴板卡片与 5 态文件卡片（含持久化断点续传状态、连续无圆点进度条、`完整文本` 徽章及解密失败诊断胶囊）。

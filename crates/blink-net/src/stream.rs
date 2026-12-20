@@ -1,0 +1,142 @@
+//! Inbound QUIC stream reader and bounded bincode decoding.
+
+use bincode::Options;
+use blink_core::{BlobFrame, ControlFrame, EncryptedMessageEnvelope};
+use parking_lot::RwLock;
+use quinn::Connection;
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use tokio::sync::Semaphore;
+
+use crate::{
+    InboundSink, NetInbound, PeerConnection, StreamKind, MAX_CONCURRENT_BLOB_READS,
+    MAX_CONCURRENT_CONTROL_READS, MAX_FRAME_BYTES, RAW_CHUNK_HEADER_BYTES,
+};
+
+pub(crate) fn bincode_decode_bounded<'a, T: Deserialize<'a>>(payload: &'a [u8]) -> bincode::Result<T> {
+    // Matches `bincode::serialize` wire format (fixint + trailing bytes) with an explicit size limit.
+    bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .allow_trailing_bytes()
+        .with_limit(MAX_FRAME_BYTES as u64)
+        .deserialize(payload)
+}
+
+pub(crate) fn spawn_stream_reader(
+    conn: Connection,
+    sink: InboundSink,
+    connections: Arc<RwLock<HashMap<SocketAddr, PeerConnection>>>,
+) {
+    let peer_addr = conn.remote_address();
+    let stable_id = conn.stable_id();
+    let control_sem = Arc::new(Semaphore::new(MAX_CONCURRENT_CONTROL_READS));
+    let blob_sem = Arc::new(Semaphore::new(MAX_CONCURRENT_BLOB_READS));
+    tokio::spawn(async move {
+        while let Ok(mut recv) = conn.accept_uni().await {
+            let sink_s = sink.clone();
+            let control_sem_s = control_sem.clone();
+            let blob_sem_s = blob_sem.clone();
+            tokio::spawn(async move {
+                let mut hdr = [0u8; 5];
+                if recv.read_exact(&mut hdr).await.is_err() {
+                    return;
+                }
+                let Ok(kind) = StreamKind::from_byte(hdr[0]) else {
+                    return;
+                };
+                let len = u32::from_be_bytes([hdr[1], hdr[2], hdr[3], hdr[4]]) as usize;
+                if len > MAX_FRAME_BYTES {
+                    return;
+                }
+                if kind == StreamKind::BlobChunkRaw && len < RAW_CHUNK_HEADER_BYTES {
+                    return;
+                }
+                // Acquire stream-kind permit before allocating the payload buffer so bulk blob
+                // traffic cannot starve control/message frames or spike memory.
+                let _permit = match kind {
+                    StreamKind::BlobTransfer | StreamKind::BlobChunkRaw => {
+                        match blob_sem_s.acquire_owned().await {
+                            Ok(p) => p,
+                            Err(_) => return,
+                        }
+                    }
+                    StreamKind::Control | StreamKind::MessageAndClipboard => {
+                        match control_sem_s.acquire_owned().await {
+                            Ok(p) => p,
+                            Err(_) => return,
+                        }
+                    }
+                };
+                if kind == StreamKind::BlobChunkRaw {
+                    let mut meta = [0u8; RAW_CHUNK_HEADER_BYTES];
+                    if recv.read_exact(&mut meta).await.is_err() {
+                        return;
+                    }
+                    let mut ciphertext = vec![0u8; len - RAW_CHUNK_HEADER_BYTES];
+                    if !ciphertext.is_empty() && recv.read_exact(&mut ciphertext).await.is_err() {
+                        return;
+                    }
+                    let mut blake3_hash = [0u8; 32];
+                    blake3_hash.copy_from_slice(&meta[0..32]);
+                    let chunk_index = u32::from_be_bytes([meta[32], meta[33], meta[34], meta[35]]);
+                    let total_chunks = u32::from_be_bytes([meta[36], meta[37], meta[38], meta[39]]);
+                    let mut nonce = [0u8; 24];
+                    nonce.copy_from_slice(&meta[40..64]);
+                    sink_s
+                        .send_blob(NetInbound::Blob {
+                            peer_addr,
+                            frame: BlobFrame::ChunkData {
+                                blake3_hash,
+                                chunk_index,
+                                total_chunks,
+                                nonce,
+                                ciphertext,
+                            },
+                        })
+                        .await;
+                    return;
+                }
+                let mut payload = vec![0u8; len];
+                if recv.read_exact(&mut payload).await.is_err() {
+                    return;
+                }
+                match kind {
+                    StreamKind::Control => {
+                        if let Ok(frame) = bincode_decode_bounded::<ControlFrame>(&payload) {
+                            sink_s
+                                .send_control(NetInbound::Control { peer_addr, frame })
+                                .await;
+                        }
+                    }
+                    StreamKind::MessageAndClipboard => {
+                        if let Ok(envelope) =
+                            bincode_decode_bounded::<EncryptedMessageEnvelope>(&payload)
+                        {
+                            sink_s
+                                .send_control(NetInbound::Message {
+                                    peer_addr,
+                                    envelope,
+                                })
+                                .await;
+                        }
+                    }
+                    StreamKind::BlobTransfer => {
+                        if let Ok(frame) = bincode_decode_bounded::<BlobFrame>(&payload) {
+                            sink_s.send_blob(NetInbound::Blob { peer_addr, frame }).await;
+                        }
+                    }
+                    StreamKind::BlobChunkRaw => unreachable!(),
+                }
+            });
+        }
+        let mut conns = connections.write();
+        if conns
+            .get(&peer_addr)
+            .is_some_and(|entry| entry.conn.stable_id() == stable_id)
+        {
+            conns.remove(&peer_addr);
+        }
+    });
+}
