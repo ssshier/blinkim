@@ -331,6 +331,11 @@ pub(crate) fn dsh_theme_scaled(dark: bool, accent: DshAccent, scale: FontScale) 
     t.radius_sm = 8.0;
     t.radius = 12.0;
     t.radius_lg = 18.0;
+    t.switch_thumb_off = if dark {
+        Color::hex(0xE6E9F0)
+    } else {
+        Color::hex(0xFFFFFF)
+    };
     if (scale.factor() - 1.0).abs() > f32::EPSILON {
         t = t.with_text_scale(scale.factor());
     }

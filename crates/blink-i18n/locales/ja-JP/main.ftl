@@ -306,6 +306,9 @@ file-paused = 一時停止
 file-ready = 保存済み
 action-resume-download = 再開
 file-eta-prefix = 残り
+msg-decrypt-failed = 復号できません（旧鍵または未同期のデバイス鍵）
+action-sync-keys = 鍵を同期
+clip-full-blob = 全文保存
 toast-download-cancelled = ダウンロードをキャンセルしました
 
 pair-qr-show = ペアリングQRを表示

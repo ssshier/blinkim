@@ -2450,7 +2450,9 @@ impl BlinkClient {
         let raw_hash = *blake3::hash(&raw_bytes).as_bytes();
         let raw_len = raw_bytes.len() as u64;
         let total_chunks = ((raw_bytes.len().max(1) + DEFAULT_CHUNK_SIZE - 1) / DEFAULT_CHUNK_SIZE) as u32;
-        if content_type == ClipboardContentType::Image || raw_len > blink_core::CLIPBOARD_INLINE_LIMIT {
+        if content_type == ClipboardContentType::Image
+            || raw_len > blink_core::CLIPBOARD_PREVIEW_MAX_BYTES as u64
+        {
             let cached_path = self.cache_clipboard_bytes(&raw_hash, &raw_bytes)?;
             let ext = if content_type == ClipboardContentType::Image { "png" } else { "txt" };
             let file_name = format!("clipboard-{}.{ext}", hex::encode(&raw_hash[..4]));
@@ -2506,10 +2508,25 @@ impl BlinkClient {
         }
     }
 
+        /// Returns the full UTF-8 text from a cached managed clipboard blob if present locally.
+    pub fn read_clipboard_full_text(&self, blake3_hash: &[u8; 32]) -> BlinkResult<Option<String>> {
+        let Some(blob) = self.store.find_blob(blake3_hash)? else {
+            return Ok(None);
+        };
+        let Some(path) = blob.local_path else {
+            return Ok(None);
+        };
+        if blob.total_chunks > 0 && blob.received_chunks < blob.total_chunks {
+            return Ok(None);
+        }
+        let bytes = std::fs::read(path).map_err(|e| BlinkError::Storage(e.to_string()))?;
+        Ok(String::from_utf8(bytes).ok())
+    }
+
     /// Max inline UTF-8 byte length preserved in `MessageBody::Clipboard::preview_text`.
-/// Keeps normal/long clipboard text snapshots completely intact across devices
-/// while bounding SQLite rows and wire frames for huge dumps.
-const CLIPBOARD_PREVIEW_MAX_BYTES: usize = 64 * 1024;
+    /// Keeps normal/long clipboard text snapshots completely intact across devices
+    /// while bounding SQLite rows and wire frames for huge dumps.
+    const CLIPBOARD_PREVIEW_MAX_BYTES: usize = blink_core::CLIPBOARD_PREVIEW_MAX_BYTES;
 
 fn clipboard_text_preview(text: &str) -> String {
     if text.len() <= Self::CLIPBOARD_PREVIEW_MAX_BYTES {

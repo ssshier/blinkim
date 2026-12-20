@@ -74,6 +74,7 @@ public struct RootTabView: View {
         .onChange(of: colorScheme) { _, newScheme in
             vm.systemIsDark = (newScheme == .dark)
         }
+        .dynamicTypeSize(.xSmall ... .accessibility1)
     }
 
     private var floatingTabBar: some View {

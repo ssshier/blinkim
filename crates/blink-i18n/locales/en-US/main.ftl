@@ -306,6 +306,9 @@ file-paused = Paused
 file-ready = Saved
 action-resume-download = Resume
 file-eta-prefix = ETA
+msg-decrypt-failed = Unable to decrypt (older key or unsynced device key)
+action-sync-keys = Sync Keys
+clip-full-blob = Full text
 toast-download-cancelled = Download cancelled
 
 pair-qr-show = Pairing QR

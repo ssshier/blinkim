@@ -144,8 +144,8 @@
 - 系统架构与协议：[docs/ARCHITECTURE.md](./ARCHITECTURE.md)
 - 项目概览与构建：[README.md](../README.md)
 - 已完成迭代项：
-  - **Android**：存量业务视图中的 `primaryContainer` / `onPrimaryContainer` / `surfaceContainer` 已收敛至 `tintSoft` / `primary` / `controlTrack`（保留 `userBubbleBg`/`userBubbleBot` 渐变与 `BlinkTheme.kt` M3 基础映射）。
-  - **iOS**：`ChatDetailView` 已补齐可折叠会话内搜索栏（实时匹配计数）与安全/共享文件详情抽屉；`TotpView` 已补齐加密备份与迁移抽屉（导出 / 导入 / 迁移）及全宽等宽操作按钮；已完成 **Dynamic Type 评估**（建议后续以 `@ScaledMetric` / `Font.TextStyle` 包装 `BlinkType` 并限制 `.dynamicTypeSize(.xSmall ... .accessibility1)` 以保护胶囊与悬浮底栏不溢出）。
-  - **PC**：设置页「外观」已接入 `cpui` 的 `Theme::with_text_scale(...)`，提供「紧凑（0.92×）/ 标准（1.0×）/ 舒适（1.12×）」字号档位并持久化至 `desktop_prefs.json`（含中/英/日/韩 4 语）。
+  - **Android**：存量业务视图中的 `primaryContainer` / `onPrimaryContainer` / `surfaceContainer` 已收敛至 `tintSoft` / `primary` / `controlTrack`（保留 `userBubbleBg`/`userBubbleBot` 渐变与 `BlinkTheme.kt` M3 基础映射）；三端统一剪贴板卡片与 5 态文件卡片（含持久化断点续传状态、连续无圆点进度条、`完整文本` 徽章及解密失败诊断胶囊）。
+  - **iOS**：`ChatDetailView` 已补齐自定义无边框悬浮顶栏（解决 iOS 27.3 Liquid Glass 顶栏吞没安全按钮问题）、会话内搜索栏与安全/共享文件详情抽屉、原生 QuickLook 文件预览、消息转发抽屉与解密失败诊断胶囊；`ClipboardView` 已补齐转发到会话与 `完整文本` 徽章；`TotpView` 已补齐加密备份与迁移抽屉；已在 `RootTabView` 与正文接入 **Dynamic Type**（`.dynamicTypeSize(.xSmall ... .accessibility1)` 上限 + `@ScaledMetric` 正文字阶）。
+  - **PC**：设置页「外观」已接入 `cpui 0.4` 的 `Theme::with_text_scale(...)`（`紧凑 0.92× / 标准 1.0× / 舒适 1.12×`，持久化至 `desktop_prefs.json`），「身份」页接入 `Ui::description_list()`，`dsh_theme_scaled` 接入 `switch_thumb_off`，聊天页支持 `> 64 KiB` 剪贴板完整文本 blob 兜底与解密失败「同步密钥」诊断胶囊。
 - 后续可选迭代项：
-  - iOS：按上述评估方案渐进接入 Dynamic Type 缩放（加 `.accessibility1` 上限并回归多语言布局）。
+  - iOS：继续将 `BlinkType` 其余辅助字阶渐进迁至 `@ScaledMetric` 并回归中/英/日/韩 4 语布局；持续完善 `v0.3.0` 跨端发布流水线。

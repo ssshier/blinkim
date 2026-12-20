@@ -929,6 +929,8 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1046,6 +1048,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_remove_device(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1312,6 +1316,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device(
@@ -1534,6 +1540,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 8623.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text() != 13629.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message() != 15526.toShort()) {
@@ -2158,6 +2167,8 @@ public interface FfiBlinkClientInterface {
     fun `pushClipboard`(`convId`: kotlin.ByteArray): FfiMessageView
     
     fun `quickDropReceivePolicy`(): kotlin.UByte
+    
+    fun `readClipboardFullText`(`hash`: kotlin.ByteArray): kotlin.String?
     
     fun `recallMessage`(`msgId`: kotlin.ByteArray)
     
@@ -2856,6 +2867,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(
         it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `readClipboardFullText`(`hash`: kotlin.ByteArray): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(
+        it, FfiConverterByteArray.lower(`hash`),_status)
 }
     }
     )

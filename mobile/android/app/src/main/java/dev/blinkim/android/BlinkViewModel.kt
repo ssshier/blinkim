@@ -2063,6 +2063,25 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun copyClipboardFullText(hash: ByteArray?, fallback: String) {
+        val engine = client ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val full = if (hash != null) {
+                runCatching { engine.readClipboardFullText(hash) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            } ?: fallback
+            runCatching { engine.writeClipboardText(full) }
+                .onSuccess { showToast(strings().toastCopied) }
+                .onFailure { err -> showToast(err.message ?: "Copy failed") }
+        }
+    }
+
+    fun syncKeysNow() {
+        refreshAll()
+        showToast(strings().actionSyncKeys)
+    }
+
     fun addReaction(msgId: ByteArray, emoji: String = "👍") {
         val engine = client ?: return
         val convId = _uiState.value.activeConvId ?: return

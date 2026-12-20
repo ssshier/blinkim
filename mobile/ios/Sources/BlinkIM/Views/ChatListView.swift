@@ -14,6 +14,9 @@ public struct ChatListView: View {
     @State private var filter: ChatFilter = .all
     @State private var showNewGroup = false
     @State private var showManualConnect = false
+    #if DEBUG
+    @State private var debugOpenConvId: Data?
+    #endif
     @State private var newGroupTitle = ""
     @State private var selectedMembers: Set<Data> = []
     @State private var manualAddress = ""
@@ -141,6 +144,13 @@ public struct ChatListView: View {
                     .onAppear { vm.openConversation(convId) }
                     .onDisappear { vm.activeConvId = nil }
             }
+            #if DEBUG
+            .navigationDestination(item: $debugOpenConvId) { convId in
+                ChatDetailView(convId: convId)
+                    .onAppear { vm.openConversation(convId) }
+                    .onDisappear { vm.activeConvId = nil }
+            }
+            #endif
             .sheet(isPresented: $showNewGroup) {
                 newGroupSheet
                     .presentationDetents([.medium, .large])
@@ -154,6 +164,10 @@ public struct ChatListView: View {
                 let sheet = ProcessInfo.processInfo.environment["BLINK_SHEET"]
                 if sheet == "newgroup" { showNewGroup = true }
                 if sheet == "manual" { showManualConnect = true }
+                if ProcessInfo.processInfo.environment["BLINK_OPEN_FIRST_CHAT"] == "1",
+                   let first = vm.conversations.first?.convId {
+                    debugOpenConvId = first
+                }
                 #endif
             }
         }

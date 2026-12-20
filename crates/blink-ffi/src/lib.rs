@@ -1070,6 +1070,13 @@ impl FfiBlinkClient {
         Ok(self.inner.find_blob(&hash)?.as_ref().map(map_blob))
     }
 
+    pub fn read_clipboard_full_text(&self, hash: Vec<u8>) -> Result<Option<String>, FfiBlinkError> {
+        let hash: [u8; 32] = hash.try_into().map_err(|_| FfiBlinkError::Failure {
+            reason: "blake3_hash must be 32 bytes".into(),
+        })?;
+        Ok(self.inner.read_clipboard_full_text(&hash)?)
+    }
+
     pub fn list_blobs(&self, limit: u32) -> Result<Vec<FfiBlobRecord>, FfiBlinkError> {
         Ok(self.inner.list_blobs(limit)?.iter().map(map_blob).collect())
     }

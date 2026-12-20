@@ -416,6 +416,9 @@ impl BlinkApp {
         let clip_collapse = self.i18n.t("clip-collapse");
         let clip_meta_lines = self.i18n.t("clip-meta-lines");
         let clip_meta_chars = self.i18n.t("clip-meta-chars");
+        let clip_full_blob = self.i18n.t("clip-full-blob");
+        let msg_decrypt_failed = self.i18n.t("msg-decrypt-failed");
+        let action_sync_keys = self.i18n.t("action-sync-keys");
         let action_write_clip = self.i18n.t("action-write-clip-short");
         let action_copy_msg = self.i18n.t("action-copy-msg");
         let action_reply = self.i18n.t("action-reply");
@@ -754,22 +757,64 @@ impl BlinkApp {
                     }
 
                     if is_system {
+                        let is_decrypt_failed = matches!(
+                            &m.body,
+                            MessageBody::System { action, .. } if action == "decrypt_failed"
+                        );
                         ui.row()
                             .w_fill()
                             .pt(if idx == 0 || show_date_divider { 4 } else { 12 })
                             .pb(2)
                             .justify_center()
                             .children(|ui| {
-                                ui.row()
-                                    .px(10)
-                                    .py(3)
-                                    .rounded_full()
-                                    .bg(pal.surface_container.alpha(0.72))
-                                    .children(|ui| {
-                                        ui.text(&plain_text)
-                                            .text_size(11)
-                                            .text_color(pal.on_surface_variant);
-                                    });
+                                if is_decrypt_failed {
+                                    ui.row()
+                                        .px(12)
+                                        .py(6)
+                                        .gap(8)
+                                        .rounded_full()
+                                        .bg(pal.badge_bg(pal.warning, dark_mode))
+                                        .border(0.5, pal.warning.alpha(0.28))
+                                        .items_center()
+                                        .children(|ui| {
+                                            icons::draw(ui, BlinkIcon::Shield, 13.0, pal.warning);
+                                            ui.text(&msg_decrypt_failed)
+                                                .text_size(typo::CAPTION)
+                                                .text_color(pal.warning);
+                                            let (_, sync_resp) = ui
+                                                .row()
+                                                .px(8)
+                                                .py(2.5)
+                                                .gap(4)
+                                                .rounded_full()
+                                                .bg(pal.surface_high.alpha(if dark_mode { 0.85 } else { 0.92 }))
+                                                .items_center()
+                                                .children_with_response(|ui| {
+                                                    icons::draw(ui, BlinkIcon::RefreshCw, 11.0, pal.primary);
+                                                    ui.text(&action_sync_keys)
+                                                        .text_size(typo::CAPTION)
+                                                        .font_medium()
+                                                        .text_color(pal.primary);
+                                                });
+                                            if sync_resp.hovered() {
+                                                ui.set_cursor(CursorIcon::Pointer);
+                                            }
+                                            if sync_resp.clicked() {
+                                                act.sync_keys = true;
+                                            }
+                                        });
+                                } else {
+                                    ui.row()
+                                        .px(10)
+                                        .py(3)
+                                        .rounded_full()
+                                        .bg(pal.surface_container.alpha(0.72))
+                                        .children(|ui| {
+                                            ui.text(&plain_text)
+                                                .text_size(11)
+                                                .text_color(pal.on_surface_variant);
+                                        });
+                                }
                             });
                         continue;
                     }
@@ -929,6 +974,7 @@ impl BlinkApp {
                             display: String,
                             raw: String,
                             is_empty: bool,
+                            full_blob_hash: Option<[u8; 32]>,
                         },
                         Recalled,
                         Text,
@@ -1156,6 +1202,7 @@ impl BlinkApp {
                                     },
                                     raw: preview_text.clone(),
                                     is_empty,
+                                    full_blob_hash: *blob_hash,
                                 }
                             }
                         }
@@ -1760,6 +1807,7 @@ impl BlinkApp {
                                     display,
                                     raw,
                                     is_empty,
+                                    full_blob_hash,
                                 } => {
                                     let (line_count, char_count) = clip_text_stats(raw);
                                     let is_long = !*is_empty
@@ -1856,6 +1904,20 @@ impl BlinkApp {
                                                                     .tabular_nums(true)
                                                                     .text_color(meta_fg);
                                                             });
+                                                        if full_blob_hash.is_some() {
+                                                            ui.row()
+                                                                .px(6)
+                                                                .py(1.5)
+                                                                .rounded_full()
+                                                                .bg(pal.badge_bg(pal.success, dark_mode))
+                                                                .items_center()
+                                                                .children(|ui| {
+                                                                    ui.text(&clip_full_blob)
+                                                                        .text_size(typo::CAPTION)
+                                                                        .font_medium()
+                                                                        .text_color(pal.success);
+                                                                });
+                                                        }
                                                     }
                                                     ui.spacer();
                                                     if !*is_empty {
@@ -1888,7 +1950,11 @@ impl BlinkApp {
                                                             ui.set_cursor(CursorIcon::Pointer);
                                                         }
                                                         if copy_resp.clicked() {
-                                                            act.copy_text = Some(raw.clone());
+                                                            if let Some(h) = full_blob_hash {
+                                                                act.copy_clip_blob = Some((*h, raw.clone()));
+                                                            } else {
+                                                                act.copy_text = Some(raw.clone());
+                                                            }
                                                         }
                                                     }
                                                 });

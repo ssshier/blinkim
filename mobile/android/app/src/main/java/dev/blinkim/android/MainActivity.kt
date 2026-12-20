@@ -669,6 +669,7 @@ private fun BlinkRootApp(
                                     },
                                     onPushClipboard = { vm.pushClipboardToActiveChat() },
                                     onCopyText = { vm.copyToSystemClipboard(it) },
+                                    onSyncKeys = { vm.syncKeysNow() },
                                     onReply = { vm.setReplyTarget(it) },
                                     onReact = { msgId, emoji -> vm.addReaction(msgId, emoji) },
                                     onRecall = { vm.recallMessage(it) },

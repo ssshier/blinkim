@@ -95,6 +95,9 @@ interface BlinkStrings {
     val fileReadyShort: String
     val actionResumeDownload: String
     val fileEtaPrefix: String
+    val msgDecryptFailed: String
+    val actionSyncKeys: String
+    val clipFullBlob: String
     val actionWriteClip: String
     val actionWriteClipShort: String
     val actionCopyMsg: String
@@ -491,6 +494,9 @@ private object ZhCnStrings : BlinkStrings {
     override val fileReadyShort = "已保存"
     override val actionResumeDownload = "继续下载"
     override val fileEtaPrefix = "剩余"
+    override val msgDecryptFailed = "暂无法解密（旧密钥或未同步设备密钥）"
+    override val actionSyncKeys = "同步密钥"
+    override val clipFullBlob = "完整文本"
     override val actionWriteClip = "写入本机剪贴板"
     override val actionWriteClipShort = "写入"
     override val actionCopyMsg = "直接复制"
@@ -870,6 +876,9 @@ private object EnUsStrings : BlinkStrings {
     override val fileReadyShort = "Saved"
     override val actionResumeDownload = "Resume"
     override val fileEtaPrefix = "ETA"
+    override val msgDecryptFailed = "Unable to decrypt (older or unsynced key)"
+    override val actionSyncKeys = "Sync Keys"
+    override val clipFullBlob = "Full text"
     override val actionWriteClip = "Copy to Local Clipboard"
     override val actionWriteClipShort = "Copy"
     override val actionCopyMsg = "Direct Copy"
@@ -1261,6 +1270,9 @@ private object JaJpStrings : BlinkStrings {
     override val fileReadyShort = "保存済み"
     override val actionResumeDownload = "再開"
     override val fileEtaPrefix = "残り"
+    override val msgDecryptFailed = "復号できません（旧鍵または未同期）"
+    override val actionSyncKeys = "鍵を同期"
+    override val clipFullBlob = "全文保存"
     override val actionWriteClip = "ローカルにコピー"
     override val actionWriteClipShort = "コピー"
     override val actionCopyMsg = "そのままコピー"
@@ -1640,6 +1652,9 @@ private object KoKrStrings : BlinkStrings {
     override val fileReadyShort = "저장됨"
     override val actionResumeDownload = "이어받기"
     override val fileEtaPrefix = "남음"
+    override val msgDecryptFailed = "복호화할 수 없음 (이전/미동기화 키)"
+    override val actionSyncKeys = "키 동기화"
+    override val clipFullBlob = "전체 텍스트"
     override val actionWriteClip = "로컬 클립보드에 복사"
     override val actionWriteClipShort = "복사"
     override val actionCopyMsg = "바로 복사"

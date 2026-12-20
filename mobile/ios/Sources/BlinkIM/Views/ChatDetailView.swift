@@ -1,4 +1,5 @@
 import PhotosUI
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -6,6 +7,8 @@ public struct ChatDetailView: View {
     @EnvironmentObject private var vm: BlinkViewModel
     @Environment(\.blinkPalette) private var pal
     @Environment(\.blinkStrings) private var strings
+    @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .body) private var bodyFontSize: CGFloat = BlinkType.body
 
     let convId: Data
 
@@ -17,6 +20,8 @@ public struct ChatDetailView: View {
     @State private var searchQuery = ""
     @State private var showDetailsSheet = false
     @State private var expandedClipIds: Set<Data> = []
+    @State private var previewURL: URL?
+    @State private var forwardingMsg: FfiMessageView?
 
     public init(convId: Data) {
         self.convId = convId
@@ -49,6 +54,62 @@ public struct ChatDetailView: View {
     public var body: some View {
         BlinkBackdrop {
             VStack(spacing: 0) {
+                // Custom borderless Mist Glass header (fixes iOS 27.3 Liquid Glass toolbar hiding shield button)
+                HStack(spacing: 10) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(pal.onSurface)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(pal.controlTrack))
+                    }
+                    .buttonStyle(.plain)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text(conversation?.title ?? strings.chatTitle)
+                                .font(.system(size: BlinkType.heading, weight: .semibold))
+                                .foregroundStyle(pal.onSurface)
+                                .lineLimit(1)
+                            Image(systemName: "checkmark.shield.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(pal.success)
+                        }
+                        Text(isZh ? "端到端加密会话" : "End-to-end encrypted")
+                            .font(.system(size: BlinkType.badge))
+                            .foregroundStyle(pal.onSurfaceVariant)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            searchOpen.toggle()
+                            if !searchOpen { searchQuery = "" }
+                        }
+                    } label: {
+                        Image(systemName: searchOpen ? "xmark" : "magnifyingglass")
+                            .font(.system(size: 14.5, weight: .medium))
+                            .foregroundStyle(searchOpen ? pal.primary : pal.onSurface)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(searchOpen ? pal.tintSoft : pal.controlTrack))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button { showDetailsSheet = true } label: {
+                        Image(systemName: "checkmark.shield")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(pal.onSurface)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(pal.controlTrack))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 6)
+
                 if searchOpen {
                     HStack(spacing: 8) {
                         BlinkSearchField(
@@ -183,37 +244,23 @@ public struct ChatDetailView: View {
                 .padding(.vertical, 8)
             }
         }
-        .navigationTitle(conversation?.title ?? strings.chatTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 14) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            searchOpen.toggle()
-                            if !searchOpen { searchQuery = "" }
-                        }
-                    } label: {
-                        Image(systemName: searchOpen ? "xmark.circle" : "magnifyingglass")
-                            .foregroundStyle(searchOpen ? pal.primary : pal.onSurface)
-                    }
-                    Button { showDetailsSheet = true } label: {
-                        Image(systemName: "shield.checkmark")
-                            .foregroundStyle(pal.onSurface)
-                    }
-                }
-                .fixedSize()
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             vm.hideTabBar = true
         }
         .onDisappear {
             vm.hideTabBar = false
         }
+        .quickLookPreview($previewURL)
         .sheet(isPresented: $showDetailsSheet) {
             chatDetailsSheet
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(item: Binding(
+            get: { forwardingMsg.map { ForwardMsgItem(msg: $0) } },
+            set: { forwardingMsg = $0?.msg }
+        )) { entry in
+            forwardSheet(entry.msg)
                 .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showFilePicker) {
@@ -253,6 +300,34 @@ public struct ChatDetailView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 14).fill(pal.controlTrack))
+                } else if msg.plainText == "[Message could not be decrypted]" {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.shield")
+                            .font(.system(size: 14))
+                            .foregroundStyle(pal.warning)
+                        Text(strings.msgDecryptFailed)
+                            .font(.system(size: BlinkType.caption))
+                            .foregroundStyle(pal.warning)
+                        Button {
+                            vm.syncKeysNow()
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text(strings.actionSyncKeys)
+                                    .font(.system(size: BlinkType.caption, weight: .medium))
+                            }
+                            .foregroundStyle(pal.primary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(pal.surfaceHigh.opacity(0.9)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(pal.badgeBg(pal.warning)))
+                    .overlay(Capsule().strokeBorder(pal.warning.opacity(0.28), lineWidth: 0.5))
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         if let file = msg.file {
@@ -261,7 +336,7 @@ public struct ChatDetailView: View {
                             clipboardCard(msg: msg, isMine: isMine)
                         } else if !msg.plainText.isEmpty {
                             Text(msg.plainText)
-                                .font(.system(size: BlinkType.body))
+                                .font(.system(size: bodyFontSize))
                                 .lineSpacing(3)
                                 .foregroundStyle(pal.onSurface)
                                 .textSelection(.enabled)
@@ -287,6 +362,11 @@ public struct ChatDetailView: View {
                             replyTo = msg
                         } label: {
                             Label(strings.replyAction, systemImage: "arrowshape.turn.up.left")
+                        }
+                        Button {
+                            forwardingMsg = msg
+                        } label: {
+                            Label(strings.actionForward, systemImage: "arrowshape.turn.up.right")
                         }
                         Button {
                             vm.addReaction(msgId: msg.msgId, emoji: "👍", convId: convId)
@@ -320,7 +400,11 @@ public struct ChatDetailView: View {
     }
 
     private func fileCard(msg: FfiMessageView, file: FfiBlobRecord, isMine: Bool) -> some View {
-        let progress = vm.transferProgress[file.blake3Hash]
+        let liveProgress = vm.transferProgress[file.blake3Hash]
+        let persistedProgress: (UInt32, UInt32)? = (file.totalChunks > 0 && file.receivedChunks > 0 && file.receivedChunks < file.totalChunks)
+            ? (file.receivedChunks, file.totalChunks)
+            : nil
+        let progress = liveProgress ?? persistedProgress
         let speedBps = vm.transferSpeed[file.blake3Hash]
         let isActive = vm.activeDownloads.contains(file.blake3Hash)
         let isSaved = file.localPath != nil
@@ -444,9 +528,11 @@ public struct ChatDetailView: View {
                     }
                     .buttonStyle(.plain)
                 } else if isSaved, let lp = file.localPath {
-                    ShareLink(item: URL(fileURLWithPath: lp)) {
+                    Button {
+                        previewURL = URL(fileURLWithPath: lp)
+                    } label: {
                         HStack(spacing: 3) {
-                            Image(systemName: "folder")
+                            Image(systemName: "eye")
                                 .font(.system(size: 10.5, weight: .medium))
                             Text(strings.actionOpenFile)
                                 .font(.system(size: BlinkType.caption, weight: .medium))
@@ -600,6 +686,50 @@ public struct ChatDetailView: View {
         .frame(minWidth: 236, idealWidth: 280, maxWidth: 320, alignment: .leading)
     }
 
+    private func forwardSheet(_ msg: FfiMessageView) -> some View {
+        BlinkSheetScaffold(
+            title: strings.forwardToChatTitle,
+            subtitle: msg.file?.fileName ?? String(msg.plainText.prefix(40))
+        ) {
+            BlinkGlassCard(cornerRadius: 16, padding: 6) {
+                VStack(spacing: 0) {
+                    ForEach(Array(vm.conversations.enumerated()), id: \.element.convId) { idx, c in
+                        Button {
+                            vm.forwardMessage(msg.msgId, to: c.convId)
+                            forwardingMsg = nil
+                        } label: {
+                            HStack(spacing: 10) {
+                                Text(String(c.title.prefix(1)).uppercased())
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(pal.primary)
+                                    .frame(width: 32, height: 32)
+                                    .background(Circle().fill(pal.tintSoft))
+                                Text(c.title)
+                                    .font(.system(size: BlinkType.body, weight: .medium))
+                                    .foregroundStyle(pal.onSurface)
+                                    .lineLimit(1)
+                                Spacer()
+                                Image(systemName: "arrowshape.turn.up.right")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(pal.onSurfaceVariant)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 9)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if idx < vm.conversations.count - 1 {
+                            Divider().padding(.leading, 52).overlay(pal.outlineVariant)
+                        }
+                    }
+                }
+            }
+        } footer: {
+            Button(strings.actionCancel) { forwardingMsg = nil }
+                .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+        }
+    }
+
     private var chatDetailsSheet: some View {
         BlinkSheetScaffold(
             title: isZh ? "会话安全与文件" : "Security & Files",
@@ -668,6 +798,11 @@ public struct ChatDetailView: View {
                 .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
         }
     }
+}
+
+private struct ForwardMsgItem: Identifiable {
+    let msg: FfiMessageView
+    var id: Data { msg.msgId }
 }
 
 func blinkClipStats(_ text: String) -> (lines: Int, chars: Int) {

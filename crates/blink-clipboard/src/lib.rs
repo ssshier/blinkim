@@ -3,7 +3,7 @@
 
 use blink_core::{
     current_wall_ms, ClipboardContentType, ClipboardItemRecord, DeviceId,
-    CLIPBOARD_INLINE_LIMIT,
+    CLIPBOARD_INLINE_LIMIT, CLIPBOARD_PREVIEW_MAX_BYTES,
 };
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use blink_core::{BlinkError, BlinkResult};
@@ -117,7 +117,9 @@ pub fn prepare_clipboard_payload(
         source_device,
         content_type,
         preview_text,
-        blob_hash: if matches!(content_type, ClipboardContentType::Text) {
+        blob_hash: if matches!(content_type, ClipboardContentType::Text)
+            && size <= CLIPBOARD_PREVIEW_MAX_BYTES as u64
+        {
             None
         } else {
             Some(hash)
@@ -277,6 +279,31 @@ mod tests {
         }
         assert_eq!(guard.len(), RING_BUFFER_CAPACITY);
         assert!(!guard.should_ignore_local_event(&h0));
+    }
+
+    #[test]
+    fn large_text_clipboard_keeps_blob_hash() {
+        let small = vec![b'a'; 128];
+        let PreparedClipboard::Inline { record, .. } = prepare_clipboard_payload(
+            DeviceId([1u8; 32]),
+            ClipboardContentType::Text,
+            "small".into(),
+            small,
+        ) else {
+            panic!("expected inline small text");
+        };
+        assert!(record.blob_hash.is_none());
+
+        let large = vec![b'b'; CLIPBOARD_PREVIEW_MAX_BYTES + 64];
+        let PreparedClipboard::Inline { record, .. } = prepare_clipboard_payload(
+            DeviceId([1u8; 32]),
+            ClipboardContentType::Text,
+            "preview".into(),
+            large,
+        ) else {
+            panic!("expected inline large text with blob_hash");
+        };
+        assert_eq!(record.blob_hash, Some(record.blake3_hash));
     }
 
     #[test]

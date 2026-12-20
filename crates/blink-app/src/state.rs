@@ -158,6 +158,8 @@ pub(crate) struct UiActions {
     pub remove_attachment: Option<(ConversationId, usize)>,
     pub forward_clip_text: Option<String>,
     pub copy_text: Option<String>,
+    pub copy_clip_blob: Option<([u8; 32], String)>,
+    pub sync_keys: bool,
     pub toggle_clip_msg: Option<MessageId>,
     pub toggle_clip_item: Option<[u8; 16]>,
     pub recall_msg: Option<MessageId>,

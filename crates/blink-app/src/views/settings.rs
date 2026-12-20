@@ -692,53 +692,33 @@ impl BlinkApp {
                                 }
                             });
 
-                            ui.row()
+                            ui.column()
                                 .w_fill()
                                 .px(14)
                                 .py(12)
-                                .items_center()
+                                .gap(10)
                                 .rounded(14)
                                 .bg(pal.surface_low)
-                                .border(1, pal.outline_variant)
+                                .border(0.5, pal.outline_variant)
                                 .children(|ui| {
-                                    ui.column().fill().gap(2).children(|ui| {
-                                        ui.text(&identity_title)
-                                            .text_size(12)
-                                            .text_color(pal.on_surface_variant);
-                                        ui.text(format!("Ed25519 · {self_fp}"))
-                                            .mono()
-                                            .text_size(12)
-                                            .font_semibold()
-                                            .text_color(pal.on_surface);
+                                    ui.description_list().children(|list| {
+                                        list.item(&identity_title)
+                                            .text(format!("Ed25519 · {self_fp}"));
+                                        list.item(&protocol_version)
+                                            .text("_blinkim._udp v0.2 · Noise_IK + SPAKE2");
                                     });
-                                    ui.spacer();
-                                    if tonal_pill_button(
-                                        ui,
-                                        &action_copy_fp,
-                                        Some(BlinkIcon::Copy),
-                                        pal,
-                                        Some(pal.primary),
-                                        false,
-                                    ) {
-                                        act.copy_text = Some(self_fp.to_string());
-                                    }
-                                });
-
-                            ui.row()
-                                .w_fill()
-                                .px(14)
-                                .py(12)
-                                .items_center()
-                                .rounded(14)
-                                .bg(pal.surface_low)
-                                .border(1, pal.outline_variant)
-                                .children(|ui| {
-                                    ui.text(&protocol_version).text_size(13);
-                                    ui.spacer();
-                                    ui.text("_blinkim._udp v0.2 · Noise_IK + SPAKE2")
-                                        .mono()
-                                        .text_size(12)
-                                        .text_color(pal.primary);
+                                    ui.row().w_fill().justify_end().children(|ui| {
+                                        if tonal_pill_button(
+                                            ui,
+                                            &action_copy_fp,
+                                            Some(BlinkIcon::Copy),
+                                            pal,
+                                            Some(pal.primary),
+                                            false,
+                                        ) {
+                                            act.copy_text = Some(self_fp.to_string());
+                                        }
+                                    });
                                 });
                         });
                 }

@@ -306,6 +306,9 @@ file-paused = 일시정지됨
 file-ready = 저장됨
 action-resume-download = 이어받기
 file-eta-prefix = 남음
+msg-decrypt-failed = 복호화할 수 없음 (이전 키 또는 미동기화 기기 키)
+action-sync-keys = 키 동기화
+clip-full-blob = 전체 텍스트
 toast-download-cancelled = 다운로드가 취소되었습니다
 
 pair-qr-show = 페어링 QR 표시

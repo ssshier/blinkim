@@ -476,12 +476,42 @@ public final class BlinkViewModel: ObservableObject {
 
     public func cancelDownload(_ hash: Data) {
         do {
-            _ = try client?.cancelDownload(blake3Hash: hash, keepPartial: false)
+            _ = try client?.cancelDownload(blake3Hash: hash, keepPartial: true)
             transferProgress.removeValue(forKey: hash)
             transferSpeed.removeValue(forKey: hash)
             activeDownloads.remove(hash)
             lastTransferSample.removeValue(forKey: hash)
+            if let cid = activeConvId { refreshMessages(convId: cid) }
         } catch { showToast(error.localizedDescription) }
+    }
+
+    public func forwardMessage(_ msgId: Data, to targetConvId: Data) {
+        do {
+            _ = try client?.forwardMessage(msgId: msgId, targetConvId: targetConvId)
+            showToast(strings.copiedToast == "已复制" ? "已转发" : "Forwarded")
+            if activeConvId == targetConvId { refreshMessages(convId: targetConvId) }
+        } catch { showToast(error.localizedDescription) }
+    }
+
+    public func forwardText(_ text: String, to targetConvId: Data) {
+        do {
+            _ = try client?.sendText(convId: targetConvId, text: text, replyTo: nil, mentions: [])
+            showToast(strings.copiedToast == "已复制" ? "已转发" : "Forwarded")
+            if activeConvId == targetConvId { refreshMessages(convId: targetConvId) }
+        } catch { showToast(error.localizedDescription) }
+    }
+
+    public func copyClipboardFullText(hash: Data?, fallback: String) {
+        if let hash = hash, let full = try? client?.readClipboardFullText(hash: hash), !full.isEmpty {
+            copyLocal(full)
+        } else {
+            copyLocal(fallback)
+        }
+    }
+
+    public func syncKeysNow() {
+        refreshAll()
+        showToast(strings.actionSyncKeys)
     }
 
     public func pushClipboard(convId: Data) {

@@ -142,6 +142,7 @@ fun ChatDetailScreen(
     onOpenGroupMembers: () -> Unit = {},
     onTypingChange: (Boolean) -> Unit = {},
     onLoadOlder: () -> Unit = {},
+    onSyncKeys: () -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -724,23 +725,75 @@ fun ChatDetailScreen(
                         }
 
                         if (msg.msgType == MSG_TYPE_SYSTEM && !msg.isRecalled) {
+                            val isDecryptFailed = msg.plainText == "[Message could not be decrypted]"
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = if (index == 0 || dateDivider != null) 4.dp else 10.dp, bottom = 2.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(palette.surfaceContainer.copy(alpha = 0.72f))
-                                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        text = msg.plainText,
-                                        fontSize = 11.sp,
-                                        color = palette.onSurfaceVariant,
-                                    )
+                                if (isDecryptFailed) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(palette.badgeBg(palette.warning))
+                                            .border(0.5.dp, palette.warning.copy(alpha = 0.28f), CircleShape)
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = BlinkIcons.Shield,
+                                            contentDescription = null,
+                                            tint = palette.warning,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Text(
+                                            text = strings.msgDecryptFailed,
+                                            fontSize = 11.sp,
+                                            color = palette.warning,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(palette.surfaceHigh.copy(alpha = if (palette.isDark) 0.85f else 0.92f))
+                                                .clickable(onClick = onSyncKeys)
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = BlinkIcons.RefreshCw,
+                                                contentDescription = null,
+                                                tint = palette.primary,
+                                                modifier = Modifier.size(11.dp),
+                                            )
+                                            Text(
+                                                text = strings.actionSyncKeys,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.primary,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(palette.surfaceContainer.copy(alpha = 0.72f))
+                                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    ) {
+                                        Text(
+                                            text = msg.plainText,
+                                            fontSize = 11.sp,
+                                            color = palette.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -2104,8 +2157,12 @@ internal fun MessageBubbleRow(
                         val displayName = file?.fileName ?: photo?.fileName ?: msg.plainText
                         val extBadge = remember(displayName) { fileExtensionBadge(displayName) }
                         val iconVec = remember(displayName) { fileTypeIcon(displayName) }
-                        val totalChunks = progress?.second ?: 0
-                        val recvChunks = progress?.first?.coerceAtMost(totalChunks) ?: 0
+                        val persistedProgress = file?.takeIf {
+                            it.totalChunks > 0u && it.receivedChunks > 0u && it.receivedChunks < it.totalChunks
+                        }?.let { it.receivedChunks.toInt() to it.totalChunks.toInt() }
+                        val effectiveProgress = progress ?: persistedProgress
+                        val totalChunks = effectiveProgress?.second ?: 0
+                        val recvChunks = effectiveProgress?.first?.coerceAtMost(totalChunks) ?: 0
                         val hasPartial = totalChunks > 0 && recvChunks in 1 until totalChunks
                         val pct = if (totalChunks > 0) (recvChunks * 100L / totalChunks).toInt().coerceIn(0, 99) else null
                         val frac = if (totalChunks > 0) (recvChunks.toFloat() / totalChunks.toFloat()).coerceIn(0f, 0.99f) else null

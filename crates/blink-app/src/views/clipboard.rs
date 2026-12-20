@@ -264,6 +264,8 @@ impl BlinkApp {
                                 ) {
                                     if is_img {
                                         act.copy_image_blob = Some(target_hash);
+                                    } else if let Some(h) = item.blob_hash {
+                                        act.copy_clip_blob = Some((h, item.preview_text.clone()));
                                     } else {
                                         act.copy_text = Some(item.preview_text.clone());
                                     }

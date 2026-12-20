@@ -21,6 +21,10 @@ pub const MAX_SELF_CLUSTER_ROSTER_ENTRIES: usize = 128;
 pub const MDNS_SERVICE_TYPE: &str = "_blinkim._udp.local.";
 pub const DEFAULT_AUTO_DOWNLOAD_LIMIT: u64 = 5 * 1024 * 1024; // 5 MiB
 pub const CLIPBOARD_INLINE_LIMIT: u64 = 10 * 1024 * 1024; // 10 MiB
+/// Max inline UTF-8 byte length preserved in `MessageBody::Clipboard::preview_text`.
+/// Payloads larger than this (up to `CLIPBOARD_INLINE_LIMIT`) also store the full
+/// bytes as a managed `text/plain` blob so nothing is silently lost.
+pub const CLIPBOARD_PREVIEW_MAX_BYTES: usize = 64 * 1024; // 64 KiB
 
 #[derive(Debug, Error)]
 pub enum BlinkError {

@@ -306,6 +306,9 @@ file-paused = 已暂停
 file-ready = 已保存
 action-resume-download = 继续下载
 file-eta-prefix = 剩余
+msg-decrypt-failed = 暂无法解密（可能来自旧密钥或尚未同步设备密钥）
+action-sync-keys = 同步密钥
+clip-full-blob = 完整文本
 toast-download-cancelled = 已取消下载
 
 pair-qr-show = 配对二维码

@@ -181,6 +181,10 @@ public struct BlinkStrings {
     public let actionResumeDownload: String
     public let fileEtaPrefix: String
     public let actionOpenFile: String
+    public let msgDecryptFailed: String
+    public let actionSyncKeys: String
+    public let clipFullBlob: String
+    public let forwardToChatTitle: String
 
     // Settings
     public let settingsTitle: String
@@ -300,6 +304,8 @@ public struct BlinkStrings {
                 clipMetaLines: "行", clipMetaChars: "字",
                 filePreparing: "准备接收…", filePaused: "已暂停", fileReadyShort: "已保存",
                 actionResumeDownload: "继续下载", fileEtaPrefix: "剩余", actionOpenFile: "打开",
+                msgDecryptFailed: "暂无法解密（旧密钥或未同步设备密钥）", actionSyncKeys: "同步密钥",
+                clipFullBlob: "完整文本", forwardToChatTitle: "转发到会话",
                 settingsTitle: "系统设置", settingsThisDevice: "本机设备", settingsDeviceName: "本机设备名",
                 settingsCopyFingerprint: "复制指纹", settingsAppearanceTitle: "外观与主题色",
                 settingsAppearanceDesc: "选择浅色、深色或跟随系统，以及主题色。",
@@ -365,6 +371,8 @@ public struct BlinkStrings {
                 clipMetaLines: "lines", clipMetaChars: "chars",
                 filePreparing: "Preparing…", filePaused: "Paused", fileReadyShort: "Saved",
                 actionResumeDownload: "Resume", fileEtaPrefix: "ETA", actionOpenFile: "Open",
+                msgDecryptFailed: "Unable to decrypt (older or unsynced key)", actionSyncKeys: "Sync Keys",
+                clipFullBlob: "Full text", forwardToChatTitle: "Forward to Chat",
                 settingsTitle: "Settings", settingsThisDevice: "This Device", settingsDeviceName: "Device Name",
                 settingsCopyFingerprint: "Copy Fingerprint", settingsAppearanceTitle: "Appearance & Accent",
                 settingsAppearanceDesc: "Choose light, dark or system mode and accent palette.",
@@ -430,6 +438,8 @@ public struct BlinkStrings {
                 clipMetaLines: "行", clipMetaChars: "文字",
                 filePreparing: "準備中…", filePaused: "一時停止", fileReadyShort: "保存済み",
                 actionResumeDownload: "再開", fileEtaPrefix: "残り", actionOpenFile: "開く",
+                msgDecryptFailed: "復号できません（旧鍵または未同期）", actionSyncKeys: "鍵を同期",
+                clipFullBlob: "全文保存", forwardToChatTitle: "チャットへ転送",
                 settingsTitle: "設定", settingsThisDevice: "このデバイス", settingsDeviceName: "デバイス名",
                 settingsCopyFingerprint: "指紋をコピー", settingsAppearanceTitle: "外観とアクセント",
                 settingsAppearanceDesc: "ライト・ダーク・システム設定とテーマ色。",
@@ -495,6 +505,8 @@ public struct BlinkStrings {
                 clipMetaLines: "줄", clipMetaChars: "자",
                 filePreparing: "준비 중…", filePaused: "일시정지됨", fileReadyShort: "저장됨",
                 actionResumeDownload: "이어받기", fileEtaPrefix: "남음", actionOpenFile: "열기",
+                msgDecryptFailed: "복호화할 수 없음 (이전/미동기화 키)", actionSyncKeys: "키 동기화",
+                clipFullBlob: "전체 텍스트", forwardToChatTitle: "대화로 전달",
                 settingsTitle: "설정", settingsThisDevice: "이 기기", settingsDeviceName: "기기 이름",
                 settingsCopyFingerprint: "지문 복사", settingsAppearanceTitle: "외관 및 강조색",
                 settingsAppearanceDesc: "라이트, 다크, 시스템 모드 및 강조색 선택.",

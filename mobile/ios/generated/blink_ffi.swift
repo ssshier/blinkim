@@ -654,6 +654,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func quickDropReceivePolicy()  -> UInt8
     
+    func readClipboardFullText(hash: Data) throws  -> String?
+    
     func recallMessage(msgId: Data) throws 
     
     func removeDevice(deviceId: Data) throws 
@@ -1128,6 +1130,14 @@ open func pushClipboard(convId: Data)throws  -> FfiMessageView {
 open func quickDropReceivePolicy() -> UInt8 {
     return try!  FfiConverterUInt8.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func readClipboardFullText(hash: Data)throws  -> String? {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(self.uniffiClonePointer(),
+        FfiConverterData.lower(hash),$0
     )
 })
 }
@@ -4307,6 +4317,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy() != 8623) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text() != 13629) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message() != 15526) {

@@ -13,6 +13,7 @@ public struct ClipboardView: View {
     @State private var searchText = ""
     @State private var filter: ClipFilter = .all
     @State private var expandedIds: Set<Data> = []
+    @State private var forwardingText: String?
 
     public init() {}
 
@@ -87,6 +88,14 @@ public struct ClipboardView: View {
                                                 .padding(.vertical, 1.5)
                                                 .background(Capsule().fill(pal.controlTrack))
                                         }
+                                        if item.contentType == 0 && item.previewText.utf8.count >= 64 * 1024 - 4 {
+                                            Text(strings.clipFullBlob)
+                                                .font(.system(size: BlinkType.badge, weight: .medium))
+                                                .foregroundStyle(pal.success)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 1.5)
+                                                .background(Capsule().fill(pal.badgeBg(pal.success)))
+                                        }
                                         Spacer()
                                     }
                                     VStack(alignment: .leading, spacing: 6) {
@@ -120,12 +129,23 @@ public struct ClipboardView: View {
                                     .padding(10)
                                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.surfaceLow))
                                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(pal.outlineVariant, lineWidth: 0.5))
-                                    Button {
-                                        vm.copyLocal(item.previewText)
-                                    } label: {
-                                        Label(strings.clipCopyLocal, systemImage: "doc.on.doc")
+                                    HStack(spacing: 8) {
+                                        Button {
+                                            vm.copyClipboardFullText(hash: item.contentType == 0 ? item.blake3Hash : nil, fallback: item.previewText)
+                                        } label: {
+                                            Label(strings.clipCopyLocal, systemImage: "doc.on.doc")
+                                        }
+                                        .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
+
+                                        if item.contentType == 0 {
+                                            Button {
+                                                forwardingText = item.previewText
+                                            } label: {
+                                                Label(strings.actionForward, systemImage: "arrowshape.turn.up.right")
+                                            }
+                                            .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+                                        }
                                     }
-                                    .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
                                 }
                             }
                         }
@@ -140,5 +160,54 @@ public struct ClipboardView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .onAppear { vm.hideTabBar = true }
         .onDisappear { vm.hideTabBar = false }
+        .sheet(item: Binding(
+            get: { forwardingText.map { ForwardTextItem(text: $0) } },
+            set: { forwardingText = $0?.text }
+        )) { entry in
+            BlinkSheetScaffold(
+                title: strings.forwardToChatTitle,
+                subtitle: String(entry.text.prefix(40))
+            ) {
+                BlinkGlassCard(cornerRadius: 16, padding: 6) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(vm.conversations.enumerated()), id: \.element.convId) { idx, c in
+                            Button {
+                                vm.forwardText(entry.text, to: c.convId)
+                                forwardingText = nil
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text(String(c.title.prefix(1)).uppercased())
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(pal.primary)
+                                        .frame(width: 32, height: 32)
+                                        .background(Circle().fill(pal.tintSoft))
+                                    Text(c.title)
+                                        .font(.system(size: BlinkType.body, weight: .medium))
+                                        .foregroundStyle(pal.onSurface)
+                                        .lineLimit(1)
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 9)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if idx < vm.conversations.count - 1 {
+                                Divider().padding(.leading, 52).overlay(pal.outlineVariant)
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                Button(strings.actionCancel) { forwardingText = nil }
+                    .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+            }
+            .presentationDetents([.medium, .large])
+        }
     }
+}
+
+private struct ForwardTextItem: Identifiable {
+    let text: String
+    var id: String { text }
 }

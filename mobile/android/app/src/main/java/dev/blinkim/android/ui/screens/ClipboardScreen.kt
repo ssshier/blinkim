@@ -313,6 +313,22 @@ private fun ClipboardSnapshotCard(
                             color = palette.onSurfaceVariant,
                         )
                     }
+                    if (!isFileRef && item.previewText.toByteArray(Charsets.UTF_8).size >= 64 * 1024 - 4) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(palette.badgeBg(palette.success))
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        ) {
+                            Text(
+                                text = strings.clipFullBlob,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.success,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
             GlassCircleIconButton(
