@@ -20,7 +20,7 @@ use blink_sdk::BlinkConfig;
 use cpui::{App, AppControl, Attention, Options, Shortcut, Ui, Window};
 use icons::BlinkIcon;
 use state::{format_bytes, open_in_file_manager, read_system_clipboard_files, UiActions};
-use theme::{dsh_theme_scaled, DshPalette};
+use theme::{dsh_theme_scaled, typo, DshPalette};
 
 impl App for BlinkApp {
     fn update(&mut self, app: &mut AppControl<'_>) {
@@ -271,10 +271,10 @@ impl App for BlinkApp {
 
                 ui.row().fill().px(10).pb(10).gap(10).children(|ui| {
                     // ================================================================
-                    // ZONE 1: 56px Floating Frosted Glass Navigation Rail
+                    // ZONE 1: 60px Floating Frosted Glass Navigation Rail
                     // ================================================================
                     ui.column()
-                        .w(56)
+                        .w(60)
                         .h_fill()
                         .py(14)
                         .gap(18)
@@ -335,34 +335,42 @@ impl App for BlinkApp {
                                         pal.control_track(dark)
                                     };
                                     let (_, resp) = ui
-                                        .column()
-                                        .w(42)
-                                        .h(42)
+                                        .stack()
+                                        .w(44)
+                                        .h(44)
                                         .rounded(12)
                                         .bg(bg)
-                                        .items_center()
-                                        .justify_center()
-                                        .gap(2)
                                         .hover(|s| s.bg(hover_bg))
                                         .children_with_response(|ui| {
-                                            icons::draw(ui, icon, 19.0, fg);
+                                            ui.row()
+                                                .fill()
+                                                .items_center()
+                                                .justify_center()
+                                                .children(|ui| {
+                                                    icons::draw(ui, icon, 19.0, fg);
+                                                });
                                             if badge > 0 {
                                                 let badge_text = if badge > 99 {
                                                     "99+".to_string()
                                                 } else {
                                                     badge.to_string()
                                                 };
+                                                let pad_x = if badge_text.len() <= 1 { 0.0 } else { 4.0 };
                                                 ui.row()
-                                                    .px(4)
-                                                    .py(1)
+                                                    .absolute()
+                                                    .top(-4)
+                                                    .right(-4)
+                                                    .min_w(16)
+                                                    .h(16)
+                                                    .px(pad_x)
                                                     .rounded_full()
                                                     .bg(pal.primary)
                                                     .items_center()
                                                     .justify_center()
                                                     .children(|ui| {
                                                         ui.text(&badge_text)
-                                                            .text_size(9.0)
-                                                            .font_semibold()
+                                                            .text_size(typo::BADGE)
+                                                            .font_bold()
                                                             .tabular_nums(true)
                                                             .text_color(pal.on_primary);
                                                     });
@@ -400,8 +408,8 @@ impl App for BlinkApp {
                             };
                             let (_, s_resp) = ui
                                 .row()
-                                .w(40)
-                                .h(40)
+                                .w(44)
+                                .h(44)
                                 .rounded(12)
                                 .bg(s_bg)
                                 .items_center()
