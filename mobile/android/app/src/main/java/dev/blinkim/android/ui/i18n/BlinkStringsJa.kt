@@ -75,6 +75,7 @@ internal object JaJpStrings : BlinkStrings {
     override val fileEtaPrefix = "残り"
     override val msgDecryptFailed = "復号できません（旧鍵または未同期）"
     override val actionSyncKeys = "鍵を同期"
+    override val actionSend = "送信"
     override val clipFullBlob = "全文保存"
     override val actionWriteClip = "ローカルにコピー"
     override val actionWriteClipShort = "コピー"
@@ -172,6 +173,7 @@ internal object JaJpStrings : BlinkStrings {
     override val accentGraphite = "石墨 Graphite"
 
     override val toastClipPushed = "システムクリップボードを同期しました"
+    override val toastClipEmpty = "システムクリップボードは空です"
     override val toastFileSent = "BLAKE3 分割ストリームでファイルを送信しました"
     override val toastCopied = "クリップボードにコピーしました"
     override val toastFpCopied = "端末の Ed25519 指紋をコピーしました"

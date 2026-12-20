@@ -97,6 +97,7 @@ interface BlinkStrings {
     val fileEtaPrefix: String
     val msgDecryptFailed: String
     val actionSyncKeys: String
+    val actionSend: String
     val clipFullBlob: String
     val actionWriteClip: String
     val actionWriteClipShort: String
@@ -199,6 +200,7 @@ interface BlinkStrings {
 
     // Toasts
     val toastClipPushed: String
+    val toastClipEmpty: String
     val toastFileSent: String
     val toastCopied: String
     val toastFpCopied: String

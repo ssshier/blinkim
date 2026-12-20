@@ -209,9 +209,18 @@ fun FloatingGlassNavBar(
         label = "nav_pill_index",
     )
 
+    val backdropFade = remember(palette) {
+        Brush.verticalGradient(
+            0.0f to Color.Transparent,
+            0.38f to palette.bgBottom.copy(alpha = if (palette.isDark) 0.88f else 0.90f),
+            1.0f to palette.bgBottom.copy(alpha = 0.98f),
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(backdropFade)
             .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,

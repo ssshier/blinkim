@@ -75,6 +75,7 @@ internal object EnUsStrings : BlinkStrings {
     override val fileEtaPrefix = "ETA"
     override val msgDecryptFailed = "Unable to decrypt (older or unsynced key)"
     override val actionSyncKeys = "Sync Keys"
+    override val actionSend = "Send"
     override val clipFullBlob = "Full text"
     override val actionWriteClip = "Copy to Local Clipboard"
     override val actionWriteClipShort = "Copy"
@@ -172,6 +173,7 @@ internal object EnUsStrings : BlinkStrings {
     override val accentGraphite = "Graphite"
 
     override val toastClipPushed = "Synced current system clipboard"
+    override val toastClipEmpty = "System clipboard is empty"
     override val toastFileSent = "File sent securely"
     override val toastCopied = "Copied to local clipboard"
     override val toastFpCopied = "Copied Ed25519 device fingerprint"

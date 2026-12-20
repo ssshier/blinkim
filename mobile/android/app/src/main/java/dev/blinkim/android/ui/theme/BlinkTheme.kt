@@ -121,8 +121,8 @@ data class DshPalette(
 
     private val cachedFloatingNavBarBrush: Brush = Brush.verticalGradient(
         colors = listOf(
-            glassTop.copy(alpha = if (isDark) 0.94f else 0.97f),
-            glassBottom.copy(alpha = if (isDark) 0.90f else 0.94f),
+            glassTop.copy(alpha = if (isDark) 0.98f else 0.99f),
+            glassBottom.copy(alpha = if (isDark) 0.96f else 0.97f),
         ),
     )
 

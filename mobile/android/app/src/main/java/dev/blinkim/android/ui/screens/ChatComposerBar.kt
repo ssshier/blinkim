@@ -200,7 +200,7 @@ internal fun ChatComposerBar(
             ) {
                 Icon(
                     imageVector = BlinkIcons.ArrowUp,
-                    contentDescription = null,
+                    contentDescription = strings.actionSend,
                     tint = if (canSend) palette.onPrimary else palette.onSurfaceVariant,
                     modifier = Modifier.size(19.dp),
                 )

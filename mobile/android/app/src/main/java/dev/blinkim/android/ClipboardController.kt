@@ -41,7 +41,11 @@ internal class ClipboardController(
                     onRefreshConversations()
                     onShowToast(strings().toastClipPushed)
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Push clipboard failed") }
+                .onFailure { err ->
+                    onShowToast(
+                        formatFriendlyClipboardError(err.message, strings(), "Push clipboard failed"),
+                    )
+                }
         }
     }
 
@@ -59,7 +63,11 @@ internal class ClipboardController(
                     }
                     onShowToast(strings().toastForwarded)
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Forward failed") }
+                .onFailure { err ->
+                    onShowToast(
+                        formatFriendlyClipboardError(err.message, strings(), "Forward failed"),
+                    )
+                }
         }
     }
 
@@ -70,7 +78,11 @@ internal class ClipboardController(
                 .onSuccess {
                     onShowToast(if (isFingerprint) strings().toastFpCopied else strings().toastCopied)
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Copy failed") }
+                .onFailure { err ->
+                    onShowToast(
+                        formatFriendlyClipboardError(err.message, strings(), "Copy failed"),
+                    )
+                }
         }
     }
 
@@ -84,7 +96,11 @@ internal class ClipboardController(
             } ?: fallback
             runCatching { engine.writeClipboardText(full) }
                 .onSuccess { onShowToast(strings().toastCopied) }
-                .onFailure { err -> onShowToast(err.message ?: "Copy failed") }
+                .onFailure { err ->
+                    onShowToast(
+                        formatFriendlyClipboardError(err.message, strings(), "Copy failed"),
+                    )
+                }
         }
     }
 

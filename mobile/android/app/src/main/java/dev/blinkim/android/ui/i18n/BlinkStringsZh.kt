@@ -75,6 +75,7 @@ internal object ZhCnStrings : BlinkStrings {
     override val fileEtaPrefix = "剩余"
     override val msgDecryptFailed = "暂无法解密（旧密钥或未同步设备密钥）"
     override val actionSyncKeys = "同步密钥"
+    override val actionSend = "发送"
     override val clipFullBlob = "完整文本"
     override val actionWriteClip = "写入本机剪贴板"
     override val actionWriteClipShort = "写入"
@@ -172,6 +173,7 @@ internal object ZhCnStrings : BlinkStrings {
     override val accentGraphite = "石墨 Graphite"
 
     override val toastClipPushed = "已同步当前系统剪贴板"
+    override val toastClipEmpty = "当前系统剪贴板为空"
     override val toastFileSent = "文件已加密发送"
     override val toastCopied = "已写入本机剪贴板"
     override val toastFpCopied = "已复制本机 Ed25519 指纹"

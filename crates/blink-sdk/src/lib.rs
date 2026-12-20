@@ -19,9 +19,9 @@ mod transfer;
 #[cfg(test)]
 mod tests;
 
-pub use adapters::{
-    BlinkConfig, BlinkEventListener, DesktopAdapters, MemoryAdapters, PlatformAdapters,
-};
+pub use adapters::{BlinkConfig, BlinkEventListener, MemoryAdapters, PlatformAdapters};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub use adapters::DesktopAdapters;
 pub use blink_core::{
     BlobGcReport, BlobStorageStats, PairingQrPayload, QuickDropDirection, QuickDropFileMeta,
     QuickDropReceivePolicy, QuickDropSessionView, QuickDropStatus, TotpImportReport,

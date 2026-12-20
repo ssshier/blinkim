@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import dev.blinkim.android.ui.i18n.BlinkStrings
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMsgType
 import uniffi.blink_ffi.FfiQuickDropSessionView
@@ -337,4 +338,27 @@ internal fun summarizeQuickDropFiles(
     if (session.files.isEmpty()) return ""
     if (session.files.size == 1) return session.files[0].relativePath
     return "${session.files[0].relativePath} · $filesCountText"
+}
+
+/**
+ * Strips UniFFI exception field wrappers (e.g. `reason=clipboard error: ...`) and maps
+ * common clipboard failures to localized user-facing copy.
+ */
+internal fun formatFriendlyClipboardError(
+    rawMessage: String?,
+    strings: BlinkStrings,
+    fallback: String,
+): String {
+    val cleaned = rawMessage
+        ?.trim()
+        ?.removePrefix("reason=")
+        ?.trim()
+        ?.removePrefix("clipboard error:")
+        ?.trim()
+        .orEmpty()
+    if (cleaned.isEmpty()) return fallback
+    if (cleaned.contains("clipboard is empty", ignoreCase = true)) {
+        return strings.toastClipEmpty
+    }
+    return cleaned
 }

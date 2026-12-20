@@ -245,4 +245,23 @@ class BlinkViewModelHelpersTest {
         assertEquals("a.pdf", summarizeQuickDropFiles(session(listOf(file("a.pdf"))), "1 个文件"))
         assertEquals("a.pdf · 2 个文件", summarizeQuickDropFiles(session(listOf(file("a.pdf"), file("b.png"))), "2 个文件"))
     }
+
+    @Test
+    fun formatFriendlyClipboardErrorStripsUniFfiReasonAndLocalizesEmpty() {
+        val zh = dev.blinkim.android.ui.i18n.blinkStringsFor(dev.blinkim.android.ui.i18n.BlinkLocale.ZH_CN)
+        val en = dev.blinkim.android.ui.i18n.blinkStringsFor(dev.blinkim.android.ui.i18n.BlinkLocale.EN_US)
+        assertEquals(
+            zh.toastClipEmpty,
+            formatFriendlyClipboardError("reason=clipboard error: clipboard is empty", zh, "fallback"),
+        )
+        assertEquals(
+            en.toastClipEmpty,
+            formatFriendlyClipboardError("reason=clipboard is empty", en, "fallback"),
+        )
+        assertEquals(
+            "permission denied",
+            formatFriendlyClipboardError("reason=clipboard error: permission denied", en, "fallback"),
+        )
+        assertEquals("fallback", formatFriendlyClipboardError("  ", en, "fallback"))
+    }
 }

@@ -75,6 +75,7 @@ internal object KoKrStrings : BlinkStrings {
     override val fileEtaPrefix = "남음"
     override val msgDecryptFailed = "복호화할 수 없음 (이전/미동기화 키)"
     override val actionSyncKeys = "키 동기화"
+    override val actionSend = "보내기"
     override val clipFullBlob = "전체 텍스트"
     override val actionWriteClip = "로컬 클립보드에 복사"
     override val actionWriteClipShort = "복사"
@@ -172,6 +173,7 @@ internal object KoKrStrings : BlinkStrings {
     override val accentGraphite = "그래파이트 Graphite"
 
     override val toastClipPushed = "현재 시스템 클립보드를 동기화했습니다"
+    override val toastClipEmpty = "시스템 클립보드가 비어 있습니다"
     override val toastFileSent = "BLAKE3 분할 스트림으로 파일을 전송했습니다"
     override val toastCopied = "로컬 클립보드에 복사했습니다"
     override val toastFpCopied = "기기 Ed25519 지문을 복사했습니다"
