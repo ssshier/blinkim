@@ -43,8 +43,8 @@ jobs:
         run: cargo run -p xtask -- check-loc
       - name: Check UniFFI Kotlin & Swift bindings sync (M2+ gate)
         run: cargo run -p xtask -- check-bindings
-      - name: Clippy on core, engine, FFI & desktop crates (M3+ gate)
-        run: cargo clippy -p xtask -p blink-core -p blink-store -p blink-sdk -p blink-ffi -p blink-app --all-targets -- -D warnings
+      - name: Clippy across entire workspace (all targets, zero warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Check & test workspace (all targets)
         run: cargo test --workspace --locked --all-targets
 

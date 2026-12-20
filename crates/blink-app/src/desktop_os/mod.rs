@@ -74,6 +74,7 @@ fn wake_ui() {
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 fn enqueue_open_conversation(conv_id: ConversationId) {
     if let Ok(mut guard) = pending_conv_slot().lock() {
         *guard = Some(conv_id);
@@ -237,6 +238,7 @@ pub(crate) fn sanitize_line(input: &str, max_chars: usize) -> String {
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 fn encode_conv_id(conv_id: ConversationId) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(64);
@@ -247,6 +249,7 @@ fn encode_conv_id(conv_id: ConversationId) -> String {
     out
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 fn decode_conv_id(raw: &str) -> Option<ConversationId> {
     let bytes = raw.trim().as_bytes();
     if bytes.len() != 64 {
@@ -267,12 +270,12 @@ fn decode_conv_id(raw: &str) -> Option<ConversationId> {
     Some(ConversationId(out))
 }
 
-#[allow(dead_code)]
+#[cfg(any(target_os = "windows", test))]
 fn format_toast_launch(conv_id: ConversationId) -> String {
     format!("conv={}", encode_conv_id(conv_id))
 }
 
-#[allow(dead_code)]
+#[cfg(any(target_os = "windows", test))]
 fn parse_toast_launch(args: &str) -> Option<ConversationId> {
     for part in args.trim().split('&') {
         if let Some(val) = part.trim().strip_prefix("conv=") {
@@ -282,17 +285,17 @@ fn parse_toast_launch(args: &str) -> Option<ConversationId> {
     None
 }
 
-#[allow(dead_code)]
+#[cfg(any(target_os = "windows", test))]
 fn toast_group_id(conv_id: ConversationId) -> String {
     encode_conv_id(conv_id).chars().take(16).collect()
 }
 
-#[allow(dead_code)]
+#[cfg(any(target_os = "windows", test))]
 fn toast_tag_id(seq: u64) -> String {
     format!("m{:015x}", seq & 0x0fff_ffff_ffff_ffff)
 }
 
-#[allow(dead_code)]
+#[cfg(any(target_os = "windows", test))]
 fn build_windows_toast_xml(conv_id: ConversationId, title: &str, body: &str) -> String {
     format!(
         "<toast launch=\"{}\" activationType=\"foreground\"><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual></toast>",
@@ -302,6 +305,7 @@ fn build_windows_toast_xml(conv_id: ConversationId, title: &str, body: &str) -> 
     )
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")

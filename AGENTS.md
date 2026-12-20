@@ -96,7 +96,10 @@ xcodebuild build-for-testing \
   -destination 'generic/platform=iOS Simulator' \
   CODE_SIGNING_ALLOWED=NO
 
-# 4. Optional local performance benchmark (not in CI)
+# 4. Full cross-platform E2E verification (Rust CI + Android + iOS; add --live for simulator interop)
+./scripts/e2e-cross-platform.sh
+
+# 5. Optional local performance benchmark (not in CI)
 ./scripts/run-benchmarks.sh --quick
 ```
 

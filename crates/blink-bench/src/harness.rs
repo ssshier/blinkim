@@ -242,8 +242,8 @@ pub fn device_info_from_identity(id: &DeviceIdentity, name: &str, trust: TrustLe
 
 pub fn print_header() {
     println!(
-        "{:<44} {:>5} {:>9} {:>9} {:>9} {:>11} {:>10}  {}",
-        "Benchmark", "Iters", "p50 (ms)", "p95 (ms)", "mean (ms)", "ops/s", "MiB/s", "Extra"
+        "{:<44} {:>5} {:>9} {:>9} {:>9} {:>11} {:>10}  Extra",
+        "Benchmark", "Iters", "p50 (ms)", "p95 (ms)", "mean (ms)", "ops/s", "MiB/s"
     );
 }
 

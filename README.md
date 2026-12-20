@@ -81,6 +81,9 @@ gradle -p mobile/android :app:testDebugUnitTest :app:assembleDebug
 # iOS 无签名 Simulator 编译与单元测试（需 Xcode）
 xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
+
+# 一键端到端跨平台全量验证（Rust 全仓 CI + Android 单测/APK + iOS 无签名构建；加 --live 联调已启动模拟器）
+./scripts/e2e-cross-platform.sh
 ```
 
 ### 运行性能基准测试（本地按需）
