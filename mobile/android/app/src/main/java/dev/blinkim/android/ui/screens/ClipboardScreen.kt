@@ -32,7 +32,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -287,13 +290,29 @@ private fun ClipboardSnapshotCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (timeLabel.isNotEmpty()) {
-                    Text(
-                        text = timeLabel,
-                        fontSize = 10.5.sp,
-                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                        color = palette.onSurfaceVariant,
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (timeLabel.isNotEmpty()) {
+                        Text(
+                            text = timeLabel,
+                            fontSize = 10.5.sp,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
+                    if (!isFileRef && item.previewText.isNotBlank()) {
+                        val meta = remember(item.previewText, strings.clipMetaLines, strings.clipMetaChars) {
+                            formatClipMeta(item.previewText, strings.clipMetaLines, strings.clipMetaChars)
+                        }
+                        Text(
+                            text = meta,
+                            fontSize = 10.5.sp,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             GlassCircleIconButton(
@@ -314,23 +333,53 @@ private fun ClipboardSnapshotCard(
 
         Spacer(Modifier.height(8.dp))
 
-        Box(
+        val (lineCount, charCount) = remember(item.previewText) { clipTextStats(item.previewText) }
+        val isLong = !isFileRef && (lineCount > CLIP_COLLAPSE_LINES || charCount > CLIP_COLLAPSE_CHARS)
+        var expanded by remember(item.itemId) { mutableStateOf(false) }
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(palette.controlTrack)
-                .clickable(onClick = onCopy)
+                .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 text = item.previewText,
                 fontSize = 12.5.sp,
-                lineHeight = 18.sp,
+                lineHeight = 19.sp,
                 fontFamily = FontFamily.Monospace,
                 color = palette.onSurface,
-                maxLines = 4,
+                maxLines = if (isLong && !expanded) CLIP_COLLAPSE_LINES else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onCopy),
             )
+            if (isLong) {
+                Row(
+                    modifier = Modifier
+                        .clickable { expanded = !expanded }
+                        .padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = if (expanded) BlinkIcons.ArrowUp else BlinkIcons.ArrowDown,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = if (expanded) strings.clipCollapse else strings.clipExpand,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.primary,
+                    )
+                }
+            }
         }
     }
 }

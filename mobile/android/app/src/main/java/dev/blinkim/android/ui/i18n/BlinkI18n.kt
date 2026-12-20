@@ -75,6 +75,7 @@ interface BlinkStrings {
     val downloadAgain: String
     val downloading: String
     val openFileLocation: String
+    val openFileShort: String
     val downloadFailed: String
     val fileSaved: String
     val saveFileFailed: String
@@ -85,6 +86,15 @@ interface BlinkStrings {
     val resetZoom: String
     val imageUnavailable: String
     val clipSnapshot: String
+    val clipExpand: String
+    val clipCollapse: String
+    val clipMetaLines: String
+    val clipMetaChars: String
+    val filePreparing: String
+    val filePaused: String
+    val fileReadyShort: String
+    val actionResumeDownload: String
+    val fileEtaPrefix: String
     val actionWriteClip: String
     val actionWriteClipShort: String
     val actionCopyMsg: String
@@ -461,6 +471,7 @@ private object ZhCnStrings : BlinkStrings {
     override val downloadAgain = "重新下载"
     override val downloading = "下载中…"
     override val openFileLocation = "打开文件位置"
+    override val openFileShort = "打开"
     override val downloadFailed = "下载失败，请确认发送设备在线后重试"
     override val fileSaved = "文件已保存"
     override val saveFileFailed = "保存失败，请选择可写入的文件夹重试"
@@ -471,6 +482,15 @@ private object ZhCnStrings : BlinkStrings {
     override val resetZoom = "重置缩放"
     override val imageUnavailable = "无法加载图片"
     override val clipSnapshot = "剪贴板快照"
+    override val clipExpand = "展开全文"
+    override val clipCollapse = "收起"
+    override val clipMetaLines = "行"
+    override val clipMetaChars = "字"
+    override val filePreparing = "准备接收…"
+    override val filePaused = "已暂停"
+    override val fileReadyShort = "已保存"
+    override val actionResumeDownload = "继续下载"
+    override val fileEtaPrefix = "剩余"
     override val actionWriteClip = "写入本机剪贴板"
     override val actionWriteClipShort = "写入"
     override val actionCopyMsg = "直接复制"
@@ -830,6 +850,7 @@ private object EnUsStrings : BlinkStrings {
     override val downloadAgain = "Download again"
     override val downloading = "Downloading…"
     override val openFileLocation = "Open file location"
+    override val openFileShort = "Open"
     override val downloadFailed = "Download failed. Check that the sender is online and try again."
     override val fileSaved = "File saved"
     override val saveFileFailed = "Couldn’t save the file. Try a writable folder."
@@ -840,6 +861,15 @@ private object EnUsStrings : BlinkStrings {
     override val resetZoom = "Reset zoom"
     override val imageUnavailable = "Image unavailable"
     override val clipSnapshot = "Clipboard Snapshot"
+    override val clipExpand = "Show full text"
+    override val clipCollapse = "Collapse"
+    override val clipMetaLines = "lines"
+    override val clipMetaChars = "chars"
+    override val filePreparing = "Preparing…"
+    override val filePaused = "Paused"
+    override val fileReadyShort = "Saved"
+    override val actionResumeDownload = "Resume"
+    override val fileEtaPrefix = "ETA"
     override val actionWriteClip = "Copy to Local Clipboard"
     override val actionWriteClipShort = "Copy"
     override val actionCopyMsg = "Direct Copy"
@@ -1211,6 +1241,7 @@ private object JaJpStrings : BlinkStrings {
     override val downloadAgain = "再ダウンロード"
     override val downloading = "ダウンロード中…"
     override val openFileLocation = "保存先を開く"
+    override val openFileShort = "開く"
     override val downloadFailed = "ダウンロードできません。送信元がオンラインか確認して再試行してください。"
     override val fileSaved = "ファイルを保存しました"
     override val saveFileFailed = "保存できません。書き込み可能なフォルダを選択してください。"
@@ -1221,6 +1252,15 @@ private object JaJpStrings : BlinkStrings {
     override val resetZoom = "倍率をリセット"
     override val imageUnavailable = "画像を読み込めません"
     override val clipSnapshot = "クリップボードスナップショット"
+    override val clipExpand = "全文を表示"
+    override val clipCollapse = "折りたたむ"
+    override val clipMetaLines = "行"
+    override val clipMetaChars = "文字"
+    override val filePreparing = "準備中…"
+    override val filePaused = "一時停止"
+    override val fileReadyShort = "保存済み"
+    override val actionResumeDownload = "再開"
+    override val fileEtaPrefix = "残り"
     override val actionWriteClip = "ローカルにコピー"
     override val actionWriteClipShort = "コピー"
     override val actionCopyMsg = "そのままコピー"
@@ -1580,6 +1620,7 @@ private object KoKrStrings : BlinkStrings {
     override val downloadAgain = "다시 다운로드"
     override val downloading = "다운로드 중…"
     override val openFileLocation = "파일 위치 열기"
+    override val openFileShort = "열기"
     override val downloadFailed = "다운로드에 실패했습니다. 보낸 기기가 온라인인지 확인한 후 다시 시도하세요."
     override val fileSaved = "파일을 저장했습니다"
     override val saveFileFailed = "저장할 수 없습니다. 쓰기 가능한 폴더를 선택하세요."
@@ -1590,6 +1631,15 @@ private object KoKrStrings : BlinkStrings {
     override val resetZoom = "배율 초기화"
     override val imageUnavailable = "이미지를 불러올 수 없습니다"
     override val clipSnapshot = "클립보드 스냅샷"
+    override val clipExpand = "전체 보기"
+    override val clipCollapse = "접기"
+    override val clipMetaLines = "줄"
+    override val clipMetaChars = "자"
+    override val filePreparing = "준비 중…"
+    override val filePaused = "일시정지됨"
+    override val fileReadyShort = "저장됨"
+    override val actionResumeDownload = "이어받기"
+    override val fileEtaPrefix = "남음"
     override val actionWriteClip = "로컬 클립보드에 복사"
     override val actionWriteClipShort = "복사"
     override val actionCopyMsg = "바로 복사"

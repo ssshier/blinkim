@@ -170,6 +170,17 @@ public struct BlinkStrings {
     public let clipAutoSyncDesc: String
     public let clipEmpty: String
     public let clipCopyLocal: String
+    public let clipSnapshot: String
+    public let clipExpand: String
+    public let clipCollapse: String
+    public let clipMetaLines: String
+    public let clipMetaChars: String
+    public let filePreparing: String
+    public let filePaused: String
+    public let fileReadyShort: String
+    public let actionResumeDownload: String
+    public let fileEtaPrefix: String
+    public let actionOpenFile: String
 
     // Settings
     public let settingsTitle: String
@@ -285,6 +296,10 @@ public struct BlinkStrings {
                 clipFilterAll: "全部", clipFilterText: "文本与代码", clipFilterFiles: "文件引用",
                 clipAutoSyncTitle: "前台自动同步", clipAutoSyncDesc: "仅在 Self 簇设备间防回环静默同步",
                 clipEmpty: "暂无剪贴板历史", clipCopyLocal: "复制到本机剪贴板",
+                clipSnapshot: "剪贴板快照", clipExpand: "展开全文", clipCollapse: "收起",
+                clipMetaLines: "行", clipMetaChars: "字",
+                filePreparing: "准备接收…", filePaused: "已暂停", fileReadyShort: "已保存",
+                actionResumeDownload: "继续下载", fileEtaPrefix: "剩余", actionOpenFile: "打开",
                 settingsTitle: "系统设置", settingsThisDevice: "本机设备", settingsDeviceName: "本机设备名",
                 settingsCopyFingerprint: "复制指纹", settingsAppearanceTitle: "外观与主题色",
                 settingsAppearanceDesc: "选择浅色、深色或跟随系统，以及主题色。",
@@ -346,6 +361,10 @@ public struct BlinkStrings {
                 clipFilterAll: "All", clipFilterText: "Text & Code", clipFilterFiles: "File Refs",
                 clipAutoSyncTitle: "Foreground Auto-Sync", clipAutoSyncDesc: "Silent anti-loop sync within Self Cluster",
                 clipEmpty: "No clipboard items yet", clipCopyLocal: "Copy to Clipboard",
+                clipSnapshot: "Clipboard Snapshot", clipExpand: "Show full text", clipCollapse: "Collapse",
+                clipMetaLines: "lines", clipMetaChars: "chars",
+                filePreparing: "Preparing…", filePaused: "Paused", fileReadyShort: "Saved",
+                actionResumeDownload: "Resume", fileEtaPrefix: "ETA", actionOpenFile: "Open",
                 settingsTitle: "Settings", settingsThisDevice: "This Device", settingsDeviceName: "Device Name",
                 settingsCopyFingerprint: "Copy Fingerprint", settingsAppearanceTitle: "Appearance & Accent",
                 settingsAppearanceDesc: "Choose light, dark or system mode and accent palette.",
@@ -407,6 +426,10 @@ public struct BlinkStrings {
                 clipFilterAll: "すべて", clipFilterText: "テキスト", clipFilterFiles: "ファイル",
                 clipAutoSyncTitle: "フォアグラウンド自動同期", clipAutoSyncDesc: "Selfクラスター内でループ防止同期",
                 clipEmpty: "履歴はありません", clipCopyLocal: "コピー",
+                clipSnapshot: "クリップボードスナップショット", clipExpand: "全文を表示", clipCollapse: "折りたたむ",
+                clipMetaLines: "行", clipMetaChars: "文字",
+                filePreparing: "準備中…", filePaused: "一時停止", fileReadyShort: "保存済み",
+                actionResumeDownload: "再開", fileEtaPrefix: "残り", actionOpenFile: "開く",
                 settingsTitle: "設定", settingsThisDevice: "このデバイス", settingsDeviceName: "デバイス名",
                 settingsCopyFingerprint: "指紋をコピー", settingsAppearanceTitle: "外観とアクセント",
                 settingsAppearanceDesc: "ライト・ダーク・システム設定とテーマ色。",
@@ -468,6 +491,10 @@ public struct BlinkStrings {
                 clipFilterAll: "전체", clipFilterText: "텍스트", clipFilterFiles: "파일",
                 clipAutoSyncTitle: "포그라운드 자동 동기화", clipAutoSyncDesc: "Self 클러스터 내 루프 방지 동기화",
                 clipEmpty: "기록이 없습니다", clipCopyLocal: "복사",
+                clipSnapshot: "클립보드 스냅샷", clipExpand: "전체 보기", clipCollapse: "접기",
+                clipMetaLines: "줄", clipMetaChars: "자",
+                filePreparing: "준비 중…", filePaused: "일시정지됨", fileReadyShort: "저장됨",
+                actionResumeDownload: "이어받기", fileEtaPrefix: "남음", actionOpenFile: "열기",
                 settingsTitle: "설정", settingsThisDevice: "이 기기", settingsDeviceName: "기기 이름",
                 settingsCopyFingerprint: "지문 복사", settingsAppearanceTitle: "외관 및 강조색",
                 settingsAppearanceDesc: "라이트, 다크, 시스템 모드 및 강조색 선택.",

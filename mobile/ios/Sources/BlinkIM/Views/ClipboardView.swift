@@ -12,6 +12,7 @@ public struct ClipboardView: View {
 
     @State private var searchText = ""
     @State private var filter: ClipFilter = .all
+    @State private var expandedIds: Set<Data> = []
 
     public init() {}
 
@@ -68,22 +69,57 @@ public struct ClipboardView: View {
                             .padding(.vertical, 36)
                     } else {
                         ForEach(filtered, id: \.itemId) { item in
+                            let (lines, chars) = blinkClipStats(item.previewText)
+                            let isLong = item.contentType == 0 && (lines > 8 || chars > 260)
+                            let isExpanded = expandedIds.contains(item.itemId)
+                            let meta = blinkFormatClipMeta(item.previewText, linesUnit: strings.clipMetaLines, charsUnit: strings.clipMetaChars)
                             BlinkGlassCard(cornerRadius: 16, padding: 14) {
                                 VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
+                                    HStack(spacing: 6) {
                                         Text(item.sourceFingerprint)
                                             .font(.system(size: 11, design: .monospaced))
                                             .foregroundStyle(pal.onSurfaceVariant)
+                                        if item.contentType == 0 && !item.previewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                            Text(meta)
+                                                .font(.system(size: BlinkType.badge).monospacedDigit())
+                                                .foregroundStyle(pal.onSurfaceVariant)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 1.5)
+                                                .background(Capsule().fill(pal.controlTrack))
+                                        }
                                         Spacer()
                                     }
-                                    Text(item.previewText)
-                                        .font(.system(size: BlinkType.ui))
-                                        .lineSpacing(3)
-                                        .foregroundStyle(pal.onSurface)
-                                        .lineLimit(5)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(10)
-                                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.surfaceLow))
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text(item.previewText)
+                                            .font(.system(size: BlinkType.ui))
+                                            .lineSpacing(3)
+                                            .foregroundStyle(pal.onSurface)
+                                            .lineLimit(isLong && !isExpanded ? 8 : nil)
+                                            .textSelection(.enabled)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        if isLong {
+                                            Button {
+                                                if isExpanded {
+                                                    expandedIds.remove(item.itemId)
+                                                } else {
+                                                    expandedIds.insert(item.itemId)
+                                                }
+                                            } label: {
+                                                HStack(spacing: 4) {
+                                                    Image(systemName: isExpanded ? "arrow.up" : "arrow.down")
+                                                        .font(.system(size: 10.5, weight: .medium))
+                                                    Text(isExpanded ? strings.clipCollapse : strings.clipExpand)
+                                                        .font(.system(size: BlinkType.caption, weight: .medium))
+                                                }
+                                                .foregroundStyle(pal.primary)
+                                                .padding(.top, 2)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                    .padding(10)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.surfaceLow))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(pal.outlineVariant, lineWidth: 0.5))
                                     Button {
                                         vm.copyLocal(item.previewText)
                                     } label: {

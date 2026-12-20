@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -49,6 +48,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -67,14 +67,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -1794,184 +1788,72 @@ private fun MessageTextWithMeta(
     )
 }
 
-@Composable
-private fun FileTypeBadge(fileName: String, palette: DshPalette) {
-    val badge = remember(fileName) { fileExtensionBadge(fileName) }
-    val bodyColor = if (palette.isDark) {
-        lerp(palette.surfaceHighest, palette.primary, 0.30f)
-    } else {
-        lerp(lerp(palette.onSurfaceVariant, palette.primary, 0.24f), palette.surfaceHigh, 0.16f)
-    }
-    val foldColor = Color.White.copy(alpha = if (palette.isDark) 0.26f else 0.44f)
-    Box(
-        modifier = Modifier.size(width = 34.dp, height = 40.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val fold = w * 0.28f
-            val c = 3.dp.toPx()
-            val body = Path().apply {
-                moveTo(c, 0f)
-                lineTo(w - fold, 0f)
-                lineTo(w, fold)
-                lineTo(w, h - c)
-                lineTo(w - c, h)
-                lineTo(c, h)
-                lineTo(0f, h - c)
-                lineTo(0f, c)
-                close()
-            }
-            drawPath(body, bodyColor)
-            val ear = Path().apply {
-                moveTo(w - fold, 0f)
-                lineTo(w, fold)
-                lineTo(w - fold, fold)
-                close()
-            }
-            drawPath(ear, foldColor)
-        }
-        Text(
-            text = badge,
-            fontSize = if (badge.length >= 4) 8.sp else 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            maxLines = 1,
-            modifier = Modifier.padding(top = 10.dp),
-        )
+internal const val CLIP_COLLAPSE_LINES = 8
+internal const val CLIP_COLLAPSE_CHARS = 260
+
+internal fun clipTextStats(text: String): Pair<Int, Int> {
+    val chars = text.length
+    val lines = if (text.isEmpty()) 0 else text.count { it == '\n' } + 1
+    return lines to chars
+}
+
+internal fun formatClipMeta(text: String, linesUnit: String, charsUnit: String): String {
+    val (lines, chars) = clipTextStats(text)
+    return if (lines > 1) "$lines $linesUnit · $chars $charsUnit" else "$chars $charsUnit"
+}
+
+internal fun formatEta(remainingSecs: Long): String = when {
+    remainingSecs >= 3600 -> "${remainingSecs / 3600}h ${(remainingSecs % 3600) / 60}m"
+    remainingSecs >= 60 -> "${remainingSecs / 60}m ${(remainingSecs % 60).toString().padStart(2, '0')}s"
+    else -> "${remainingSecs.coerceAtLeast(1)}s"
+}
+
+internal fun fileTypeIcon(fileName: String): ImageVector {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return when (ext) {
+        "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "dmg", "iso", "apk" -> BlinkIcons.FileArchive
+        "rs", "js", "mjs", "ts", "tsx", "jsx", "py", "go", "java", "kt", "swift",
+        "c", "cc", "cpp", "h", "hpp", "json", "toml", "yaml", "yml", "xml",
+        "html", "css", "sql", "sh", "zsh" -> BlinkIcons.FileCode
+        "txt", "md", "pdf", "doc", "docx", "csv", "log", "rtf", "ftl" -> BlinkIcons.FileText
+        else -> BlinkIcons.File
     }
 }
 
 @Composable
-private fun ClipboardBadge(palette: DshPalette) {
-    val bodyColor = if (palette.isDark) {
-        lerp(palette.primary, palette.surfaceContainer, 0.20f)
-    } else {
-        lerp(palette.primary, palette.surfaceHigh, 0.08f)
-    }
-    val clipColor = if (palette.isDark) {
-        lerp(palette.primary, palette.onPrimary, 0.24f)
-    } else {
-        lerp(palette.primary, palette.onSurface, 0.24f)
-    }
-    val fg = palette.onPrimary
-    Box(
-        modifier = Modifier.size(width = 34.dp, height = 40.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val boardTop = 4.dp.toPx()
-            drawRoundRect(
-                color = bodyColor,
-                topLeft = Offset(0f, boardTop),
-                size = Size(w, h - boardTop),
-                cornerRadius = CornerRadius(3.dp.toPx()),
-            )
-            val clipW = 14.dp.toPx()
-            drawRoundRect(
-                color = clipColor,
-                topLeft = Offset((w - clipW) / 2f, 0f),
-                size = Size(clipW, 8.dp.toPx()),
-                cornerRadius = CornerRadius(2.5.dp.toPx()),
-            )
-            val slotW = 6.dp.toPx()
-            drawRoundRect(
-                color = fg.copy(alpha = 0.65f),
-                topLeft = Offset((w - slotW) / 2f, 2.5.dp.toPx()),
-                size = Size(slotW, 2.dp.toPx()),
-                cornerRadius = CornerRadius(1.dp.toPx()),
-            )
-        }
-        Text(
-            text = "CLIP",
-            fontSize = 8.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-            maxLines = 1,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-    }
-}
-
-@Composable
-private fun FileActionCircle(
-    isTransferring: Boolean,
-    progressFraction: Float?,
-    isSaved: Boolean,
-    palette: DshPalette,
-    onClick: (() -> Unit)?,
-    cancelContentDescription: String? = null,
+private fun CompactCardPill(
+    label: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    borderColor: Color? = null,
+    onClick: (() -> Unit)? = null,
 ) {
-    Box(
+    val shape = CircleShape
+    Row(
         modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(palette.primary)
-            .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick)
-                else Modifier
-            ),
-        contentAlignment = Alignment.Center,
+            .clip(shape)
+            .background(containerColor)
+            .then(if (borderColor != null) Modifier.border(0.5.dp, borderColor, shape) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 9.dp, vertical = 4.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (isTransferring) {
-            if (progressFraction != null) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                    val inset = 4.dp.toPx()
-                    val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-                    val topLeft = Offset(inset, inset)
-                    drawArc(
-                        color = palette.onPrimary.copy(alpha = 0.28f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = 2.dp.toPx()),
-                    )
-                    drawArc(
-                        color = palette.onPrimary,
-                        startAngle = -90f,
-                        sweepAngle = progressFraction.coerceIn(0.05f, 1f) * 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = stroke,
-                    )
-                }
-                Icon(
-                    imageVector = if (onClick != null) BlinkIcons.X else BlinkIcons.Download,
-                    contentDescription = if (onClick != null) cancelContentDescription else null,
-                    tint = palette.onPrimary,
-                    modifier = Modifier.size(15.dp),
-                )
-            } else {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(26.dp),
-                    color = palette.onPrimary,
-                    trackColor = palette.onPrimary.copy(alpha = 0.28f),
-                    strokeWidth = 2.dp,
-                )
-                if (onClick != null) {
-                    Icon(
-                        imageVector = BlinkIcons.X,
-                        contentDescription = cancelContentDescription,
-                        tint = palette.onPrimary,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-            }
-        } else {
-            Icon(
-                imageVector = if (isSaved) BlinkIcons.FolderOpen else BlinkIcons.Download,
-                contentDescription = null,
-                tint = palette.onPrimary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(12.dp),
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -2220,20 +2102,34 @@ internal fun MessageBubbleRow(
                     isFile -> {
                         val file = msg.file
                         val displayName = file?.fileName ?: photo?.fileName ?: msg.plainText
-                        val pct = progress?.takeIf { it.second > 0 }?.let { (it.first * 100L / it.second).toInt().coerceIn(0, 99) }
-                        val isTransferring = file != null && (downloading || (pct != null && !isSaved))
-                        val progressFraction = pct?.let { it / 100f }
-                        val circleAction: (() -> Unit)? = when {
-                            file == null -> null
-                            isTransferring -> onCancelDownload
-                            isSaved && onOpenFolder != null -> onOpenFolder
-                            !isSaved && onDownload != null -> onDownload
-                            else -> onTapMessage
+                        val extBadge = remember(displayName) { fileExtensionBadge(displayName) }
+                        val iconVec = remember(displayName) { fileTypeIcon(displayName) }
+                        val totalChunks = progress?.second ?: 0
+                        val recvChunks = progress?.first?.coerceAtMost(totalChunks) ?: 0
+                        val hasPartial = totalChunks > 0 && recvChunks in 1 until totalChunks
+                        val pct = if (totalChunks > 0) (recvChunks * 100L / totalChunks).toInt().coerceIn(0, 99) else null
+                        val frac = if (totalChunks > 0) (recvChunks.toFloat() / totalChunks.toFloat()).coerceIn(0f, 0.99f) else null
+                        val recvBytes = if (file != null && totalChunks > 0) {
+                            ((file.sizeBytes.toLong() * recvChunks) / totalChunks).coerceIn(0L, file.sizeBytes.toLong()).toULong()
+                        } else 0UL
+                        val etaLabel = if (file != null && speedBps != null && speedBps > 0L) {
+                            val rem = file.sizeBytes.toLong() - recvBytes.toLong()
+                            if (rem > 0) formatEta((rem + speedBps - 1) / speedBps) else null
+                        } else null
+                        val isPreparing = file != null && !isSaved && downloading && !hasPartial
+                        val isDownloading = file != null && !isSaved && downloading && hasPartial
+                        val isPaused = file != null && !isSaved && !downloading && hasPartial
+                        val pillBg = if (palette.isDark) {
+                            palette.controlTrack
+                        } else if (isSelf) {
+                            Color.White.copy(alpha = 0.78f)
+                        } else {
+                            palette.controlTrack
                         }
                         // Keep literal "下载" and "打开文件位置" inside the message bottom sheet to preserve UI & test contracts.
                         Column(
                             modifier = Modifier
-                                .widthIn(min = minOf(238.dp, maxBubbleWidth), max = maxBubbleWidth)
+                                .widthIn(min = minOf(280.dp, maxBubbleWidth), max = maxBubbleWidth)
                                 .clip(bubbleShape)
                                 .background(bubbleBg)
                                 .border(0.5.dp, bubbleBorder, bubbleShape)
@@ -2243,7 +2139,7 @@ internal fun MessageBubbleRow(
                                     onLongClick = onTapMessage,
                                 )
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (showInnerHeader) {
                                 InnerSenderHeader(primaryLabel, senderColor)
@@ -2267,60 +2163,141 @@ internal fun MessageBubbleRow(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                FileTypeBadge(displayName, palette)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.tintSoft),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = iconVec,
+                                        contentDescription = null,
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
                                 Column(
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Text(
                                         text = displayName,
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp,
+                                        fontWeight = FontWeight.Medium,
                                         color = bubbleFg,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(5.dp))
+                                                .background(palette.controlTrack)
+                                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                                        ) {
+                                            Text(
+                                                text = extBadge,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = metaFg,
+                                                maxLines = 1,
+                                            )
+                                        }
                                         when {
-                                            isTransferring -> {
+                                            isPreparing -> {
                                                 Text(
-                                                    text = if (pct != null) "$pct %" else strings.downloading,
-                                                    fontSize = 11.5.sp,
+                                                    text = strings.filePreparing,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = palette.primary,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            isDownloading -> {
+                                                Text(
+                                                    text = "${pct ?: 0}%",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                                     color = palette.primary,
                                                     maxLines = 1,
                                                 )
                                                 if (speedBps != null && speedBps > 0L) {
                                                     Text(
-                                                        text = "↓${formatSpeed(speedBps)}",
-                                                        fontSize = 11.5.sp,
+                                                        text = "↓ ${formatSpeed(speedBps)}",
+                                                        fontSize = 11.sp,
+                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                                         color = palette.primary,
                                                         maxLines = 1,
+                                                    )
+                                                }
+                                            }
+                                            isPaused -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(CircleShape)
+                                                        .background(palette.badgeBg(palette.warning))
+                                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                                ) {
+                                                    Text(
+                                                        text = strings.filePaused,
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = palette.warning,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
+                                            file != null && isSaved -> {
+                                                Text(
+                                                    text = formatBytes(file.sizeBytes),
+                                                    fontSize = 11.sp,
+                                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                                    color = metaFg,
+                                                    maxLines = 1,
+                                                )
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(CircleShape)
+                                                        .background(palette.badgeBg(palette.success))
+                                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = BlinkIcons.Check,
+                                                        contentDescription = null,
+                                                        tint = palette.success,
+                                                        modifier = Modifier.size(10.dp),
+                                                    )
+                                                    Text(
+                                                        text = strings.fileReadyShort,
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = palette.success,
+                                                        maxLines = 1,
+                                                        softWrap = false,
                                                     )
                                                 }
                                             }
                                             file != null -> {
                                                 Text(
                                                     text = formatBytes(file.sizeBytes),
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 11.sp,
+                                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                                     color = metaFg,
                                                     maxLines = 1,
                                                 )
-                                                if (isSaved) {
-                                                    Text(
-                                                        text = strings.fileSaved,
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = palette.primary,
-                                                        maxLines = 1,
-                                                    )
-                                                }
                                             }
                                             photo != null -> {
                                                 Text(
                                                     text = strings.previewImage,
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 11.sp,
                                                     color = metaFg,
                                                     maxLines = 1,
                                                 )
@@ -2329,20 +2306,113 @@ internal fun MessageBubbleRow(
                                     }
                                 }
                                 if (file != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(1.dp)
-                                            .height(26.dp)
-                                            .background(cardDividerColor),
-                                    )
-                                    FileActionCircle(
-                                        isTransferring = isTransferring,
-                                        progressFraction = progressFraction,
-                                        isSaved = isSaved,
-                                        palette = palette,
-                                        onClick = circleAction,
-                                        cancelContentDescription = strings.actionCancelDownload,
-                                    )
+                                    when {
+                                        isDownloading || isPreparing -> {
+                                            CompactCardPill(
+                                                label = strings.actionCancel,
+                                                icon = BlinkIcons.X,
+                                                containerColor = palette.badgeBg(palette.error),
+                                                contentColor = palette.error,
+                                                onClick = onCancelDownload,
+                                            )
+                                        }
+                                        isSaved -> {
+                                            CompactCardPill(
+                                                label = strings.openFileShort,
+                                                icon = BlinkIcons.FolderOpen,
+                                                containerColor = pillBg,
+                                                contentColor = palette.primary,
+                                                borderColor = palette.outlineVariant,
+                                                onClick = onOpenFolder ?: onTapMessage,
+                                            )
+                                        }
+                                        isPaused -> {
+                                            CompactCardPill(
+                                                label = strings.actionResumeDownload,
+                                                icon = BlinkIcons.Download,
+                                                containerColor = palette.tintSoft,
+                                                contentColor = palette.primary,
+                                                borderColor = palette.tintBorder,
+                                                onClick = onDownload ?: onTapMessage,
+                                            )
+                                        }
+                                        else -> {
+                                            CompactCardPill(
+                                                label = strings.downloadFile,
+                                                icon = BlinkIcons.Download,
+                                                containerColor = pillBg,
+                                                contentColor = palette.primary,
+                                                borderColor = palette.outlineVariant,
+                                                onClick = onDownload ?: onTapMessage,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (file != null && (isPreparing || isDownloading || isPaused)) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (isPreparing) {
+                                        LinearProgressIndicator(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(4.dp)
+                                                .clip(CircleShape),
+                                            color = palette.primary,
+                                            trackColor = palette.controlTrack,
+                                            gapSize = 0.dp,
+                                        )
+                                    } else {
+                                        LinearProgressIndicator(
+                                            progress = { frac ?: 0f },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(4.dp)
+                                                .clip(CircleShape),
+                                            color = if (isPaused) palette.warning else palette.primary,
+                                            trackColor = palette.controlTrack,
+                                            gapSize = 0.dp,
+                                            drawStopIndicator = {},
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "${formatBytes(recvBytes)} / ${formatBytes(file.sizeBytes)}",
+                                            fontSize = 11.sp,
+                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                            color = metaFg,
+                                            maxLines = 1,
+                                        )
+                                        when {
+                                            isPreparing -> Text(
+                                                text = strings.filePreparing,
+                                                fontSize = 11.sp,
+                                                color = metaFg,
+                                                maxLines = 1,
+                                            )
+                                            isDownloading && etaLabel != null -> Text(
+                                                text = "${strings.fileEtaPrefix} $etaLabel",
+                                                fontSize = 11.sp,
+                                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                                color = metaFg,
+                                                maxLines = 1,
+                                            )
+                                            isPaused && pct != null -> Text(
+                                                text = "$pct%",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                                color = palette.warning,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             BubbleFooterRow(reactions, timeText, isSelf, stateCode, palette, onReact)
@@ -2351,9 +2421,25 @@ internal fun MessageBubbleRow(
                     isClipboard -> {
                         val raw = msg.plainText
                         val trimmed = raw.trim()
+                        val (lineCount, charCount) = remember(raw) { clipTextStats(raw) }
+                        val isLong = trimmed.isNotEmpty() && (lineCount > CLIP_COLLAPSE_LINES || charCount > CLIP_COLLAPSE_CHARS)
+                        var expanded by remember(msg.msgId) { mutableStateOf(false) }
+                        val metaLabel = remember(raw, strings.clipMetaLines, strings.clipMetaChars) {
+                            formatClipMeta(raw, strings.clipMetaLines, strings.clipMetaChars)
+                        }
+                        val insetBg = when {
+                            palette.isDark -> palette.background.copy(alpha = 0.55f)
+                            isSelf -> Color.White.copy(alpha = 0.72f)
+                            else -> palette.surfaceLow
+                        }
+                        val copyPillBg = when {
+                            palette.isDark -> palette.controlTrack
+                            isSelf -> Color.White.copy(alpha = 0.78f)
+                            else -> palette.controlTrack
+                        }
                         Column(
                             modifier = Modifier
-                                .widthIn(min = minOf(238.dp, maxBubbleWidth), max = maxBubbleWidth)
+                                .widthIn(min = minOf(280.dp, maxBubbleWidth), max = maxBubbleWidth)
                                 .clip(bubbleShape)
                                 .background(bubbleBg)
                                 .border(0.5.dp, bubbleBorder, bubbleShape)
@@ -2363,7 +2449,7 @@ internal fun MessageBubbleRow(
                                     onLongClick = onLongPressMessage,
                                 )
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (showInnerHeader) {
                                 InnerSenderHeader(primaryLabel, senderColor)
@@ -2385,67 +2471,96 @@ internal fun MessageBubbleRow(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
                             ) {
-                                ClipboardBadge(palette)
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = trimmed.ifEmpty { "—" },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = if (trimmed.isEmpty()) metaFg else bubbleFg,
-                                        maxLines = 6,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = strings.clipSnapshot,
-                                            fontSize = 11.5.sp,
-                                            color = metaFg,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                        if (trimmed.isNotEmpty()) {
-                                            Text(
-                                                text = strings.actionWriteClipShort,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = palette.primary,
-                                                maxLines = 1,
-                                                modifier = Modifier.clickable { onCopyText(raw) },
-                                            )
-                                        }
-                                    }
-                                }
                                 Box(
                                     modifier = Modifier
-                                        .width(1.dp)
-                                        .height(26.dp)
-                                        .background(cardDividerColor),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.primary)
-                                        .then(
-                                            if (trimmed.isNotEmpty()) Modifier.clickable { onCopyText(raw) }
-                                            else Modifier
-                                        ),
+                                        .size(24.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(palette.tintSoft),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = BlinkIcons.Copy,
-                                        contentDescription = strings.actionWriteClipShort,
-                                        tint = palette.onPrimary,
-                                        modifier = Modifier.size(17.dp),
+                                        imageVector = BlinkIcons.Clipboard,
+                                        contentDescription = null,
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(13.5.dp),
                                     )
+                                }
+                                Text(
+                                    text = strings.clipSnapshot,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = bubbleFg,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (trimmed.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(palette.controlTrack)
+                                            .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                                    ) {
+                                        Text(
+                                            text = metaLabel,
+                                            fontSize = 10.5.sp,
+                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                            color = metaFg,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (trimmed.isNotEmpty()) {
+                                    CompactCardPill(
+                                        label = strings.actionWriteClipShort,
+                                        icon = BlinkIcons.Copy,
+                                        containerColor = copyPillBg,
+                                        contentColor = palette.primary,
+                                        borderColor = palette.outlineVariant,
+                                        onClick = { onCopyText(raw) },
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(insetBg)
+                                    .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = trimmed.ifEmpty { "—" },
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp,
+                                    color = if (trimmed.isEmpty()) metaFg else bubbleFg,
+                                    maxLines = if (isLong && !expanded) CLIP_COLLAPSE_LINES else Int.MAX_VALUE,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (isLong) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clickable { expanded = !expanded }
+                                            .padding(top = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (expanded) BlinkIcons.ArrowUp else BlinkIcons.ArrowDown,
+                                            contentDescription = null,
+                                            tint = palette.primary,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = if (expanded) strings.clipCollapse else strings.clipExpand,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = palette.primary,
+                                        )
+                                    }
                                 }
                             }
                             BubbleFooterRow(reactions, timeText, isSelf, stateCode, palette, onReact)

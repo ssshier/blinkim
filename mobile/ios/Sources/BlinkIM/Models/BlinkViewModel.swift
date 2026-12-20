@@ -89,6 +89,9 @@ public final class BlinkViewModel: ObservableObject {
     @Published public var activeMessages: [FfiMessageView] = []
     @Published public var activeTypingSender: Data?
     @Published public var transferProgress: [Data: (UInt32, UInt32)] = [:]
+    @Published public var transferSpeed: [Data: Double] = [:]
+    @Published public var activeDownloads: Set<Data> = []
+    private var lastTransferSample: [Data: (UInt32, Date)] = [:]
     @Published public var clipboardItems: [FfiClipboardItemRecord] = []
     @Published public var totpCodes: [FfiTotpCodeView] = []
 
@@ -306,9 +309,30 @@ public final class BlinkViewModel: ObservableObject {
         case .transferProgress(let hash, let recv, let total):
             if recv >= total && total > 0 {
                 transferProgress.removeValue(forKey: hash)
+                transferSpeed.removeValue(forKey: hash)
+                activeDownloads.remove(hash)
+                lastTransferSample.removeValue(forKey: hash)
                 if let cid = activeConvId { refreshMessages(convId: cid) }
             } else {
+                let now = Date()
+                if let prev = lastTransferSample[hash], recv > prev.0 {
+                    let dt = now.timeIntervalSince(prev.1)
+                    if dt >= 0.25 {
+                        let chunkDelta = Double(recv - prev.0)
+                        // Assume 1 MiB chunk size default for live speed estimation on mobile UI.
+                        let inst = (chunkDelta * 1_048_576.0) / dt
+                        if let old = transferSpeed[hash] {
+                            transferSpeed[hash] = old * 0.65 + inst * 0.35
+                        } else {
+                            transferSpeed[hash] = inst
+                        }
+                        lastTransferSample[hash] = (recv, now)
+                    }
+                } else if lastTransferSample[hash] == nil {
+                    lastTransferSample[hash] = (recv, now)
+                }
                 transferProgress[hash] = (recv, total)
+                activeDownloads.insert(hash)
             }
         case .typingIndicator(let convId, let senderId, let isTyping):
             if activeConvId == convId {
@@ -438,14 +462,25 @@ public final class BlinkViewModel: ObservableObject {
     }
 
     public func requestMessageDownload(_ msgId: Data) {
+        if let hash = activeMessages.first(where: { $0.msgId == msgId })?.file?.blake3Hash {
+            activeDownloads.insert(hash)
+        }
         do { try client?.requestMessageDownload(msgId: msgId) }
-        catch { showToast(error.localizedDescription) }
+        catch {
+            if let hash = activeMessages.first(where: { $0.msgId == msgId })?.file?.blake3Hash {
+                activeDownloads.remove(hash)
+            }
+            showToast(error.localizedDescription)
+        }
     }
 
     public func cancelDownload(_ hash: Data) {
         do {
             _ = try client?.cancelDownload(blake3Hash: hash, keepPartial: false)
             transferProgress.removeValue(forKey: hash)
+            transferSpeed.removeValue(forKey: hash)
+            activeDownloads.remove(hash)
+            lastTransferSample.removeValue(forKey: hash)
         } catch { showToast(error.localizedDescription) }
     }
 
