@@ -1,57 +1,21 @@
 //! VIEW: 局域网快传 (Quick Drop — 2-Pane Floating Mist Glass)
 
 use crate::icons::{self, BlinkIcon};
-use crate::state::{format_bytes, BlinkApp, UiActions};
+use crate::state::{BlinkApp, UiActions};
 use crate::theme::{primary_pill_button, tonal_pill_button, DshPalette};
 use blink_core::{
-    DeviceId, DeviceInfo, PlatformOs, QuickDropDirection, QuickDropReceivePolicy,
+    DeviceId, DeviceInfo, QuickDropDirection, QuickDropReceivePolicy,
     QuickDropSessionView, QuickDropStatus, TrustLevel,
 };
-use cpui::{CursorIcon, FileDialog, FileDialogOutcome, Ui};
+use cpui::{CursorIcon, FileDialogOutcome, Ui};
+mod sessions;
+pub(crate) use sessions::sorted_online_quick_drop_peers;
+use sessions::{os_icon, QuickDropDeferred};
+
 use std::path::PathBuf;
 
 const QD_FILES_DIALOG_KEY: &str = "quick_drop_open_files";
 const QD_FOLDER_DIALOG_KEY: &str = "quick_drop_open_folder";
-
-pub(crate) fn sorted_online_quick_drop_peers(
-    devices: &[DeviceInfo],
-    self_id: DeviceId,
-) -> Vec<&DeviceInfo> {
-    let mut list: Vec<&DeviceInfo> = devices
-        .iter()
-        .filter(|d| d.online && d.device_id != self_id)
-        .collect();
-    list.sort_by(|a, b| {
-        let rank = |t: TrustLevel| match t {
-            TrustLevel::SelfCluster => 0u8,
-            TrustLevel::Verified => 1u8,
-            TrustLevel::Unverified => 2u8,
-        };
-        rank(a.trust_level)
-            .cmp(&rank(b.trust_level))
-            .then_with(|| a.nickname.to_lowercase().cmp(&b.nickname.to_lowercase()))
-    });
-    list
-}
-
-fn os_icon(os: PlatformOs) -> BlinkIcon {
-    match os {
-        PlatformOs::Android | PlatformOs::Ios => BlinkIcon::Smartphone,
-        PlatformOs::MacOs | PlatformOs::Windows | PlatformOs::Linux => BlinkIcon::Laptop,
-        PlatformOs::Unknown => BlinkIcon::Monitor,
-    }
-}
-
-fn summarize_files(session: &QuickDropSessionView, files_count_tpl: &str) -> String {
-    if session.files.is_empty() {
-        return String::new();
-    }
-    if session.files.len() == 1 {
-        return session.files[0].relative_path.clone();
-    }
-    let first = &session.files[0].relative_path;
-    format!("{first}  ·  {files_count_tpl}")
-}
 
 impl BlinkApp {
     pub(crate) fn render_quick_drop_view(
@@ -463,318 +427,58 @@ impl BlinkApp {
                         }
                     });
 
-                // Incoming Offer Banners
-                for offer in &incoming_offers {
-                    let from_text = self
-                        .i18n
-                        .t_vars("qd-incoming-from", &[("name", offer.peer_name.as_str())]);
-                    let count_str = offer.files.len().to_string();
-                    let files_count_text = self
-                        .i18n
-                        .t_vars("qd-files-count", &[("count", count_str.as_str())]);
-                    let summary = summarize_files(offer, &files_count_text);
-                    ui.row()
-                        .w_fill()
-                        .p(14)
-                        .gap(12)
-                        .items_center()
-                        .rounded(14)
-                        .bg(pal.primary.alpha(0.12))
-                        .border(1, pal.primary.alpha(0.45))
-                        .children(|ui| {
-                            icons::show(ui, BlinkIcon::Download, pal.primary);
-                            ui.column().w_fill().gap(3).children(|ui| {
-                                ui.text(format!("{qd_incoming_title} · {from_text}"))
-                                    .text_size(13)
-                                    .font_semibold();
-                                ui.text(format!("{}  ({})", summary, format_bytes(offer.total_bytes)))
-                                    .text_size(12)
-                                    .text_color(pal.on_surface_variant);
-                            });
-                            if primary_pill_button(ui, &qd_accept, None, pal, true, false) {
-                                accept_session = Some(offer.session_id);
-                            }
-                            if tonal_pill_button(ui, &qd_decline, None, pal, None, false) {
-                                decline_session = Some(offer.session_id);
-                            }
-                        });
+                let sess_act = self.render_quick_drop_sessions(
+                    ui,
+                    pal,
+                    &incoming_offers,
+                    &sessions_snapshot,
+                    &save_dir,
+                    &qd_incoming_title,
+                    &qd_accept,
+                    &qd_decline,
+                    &qd_cancel,
+                    &qd_clear_history,
+                    &qd_sessions_title,
+                    &qd_sessions_empty,
+                    &qd_open_folder,
+                    &qd_dir_sending,
+                    &qd_dir_receiving,
+                    &qd_dir_sent,
+                    &qd_dir_received,
+                    act,
+                );
+                if sess_act.accept_session.is_some() {
+                    accept_session = sess_act.accept_session;
                 }
-
-                // Transfer History Header
-                ui.row().w_fill().items_center().children(|ui| {
-                    ui.text(format!("{} ({})", qd_sessions_title, sessions_snapshot.len()))
-                        .text_size(14)
-                        .font_semibold();
-                    ui.spacer();
-                    if !sessions_snapshot.is_empty()
-                        && ui
-                            .button(&qd_clear_history)
-                            .icon(&icons::bmp(BlinkIcon::Trash2, pal.on_surface_variant))
-                            .ghost()
-                            .clicked()
-                    {
-                        clear_history = true;
-                    }
-                });
-
-                // Transfer Sessions List
-                ui.scroll()
-                    .fill()
-                    .children(|ui| {
-                        if sessions_snapshot.is_empty() {
-                            ui.column()
-                                .w_fill()
-                                .p(28)
-                                .items_center()
-                                .justify_center()
-                                .children(|ui| {
-                                    ui.text(&qd_sessions_empty)
-                                        .text_size(13)
-                                        .text_color(pal.on_surface_variant);
-                                });
-                        } else {
-                            ui.column().w_fill().gap(10).children(|ui| {
-                                for sess in &sessions_snapshot {
-                                    let dir_icon = match sess.direction {
-                                        QuickDropDirection::Sending => BlinkIcon::ArrowUp,
-                                        QuickDropDirection::Receiving => BlinkIcon::ArrowDown,
-                                    };
-                                    let (status_key, status_color) = match sess.status {
-                                        QuickDropStatus::PendingOffer => ("qd-status-pending", pal.primary),
-                                        QuickDropStatus::Transferring => ("qd-status-transferring", pal.primary),
-                                        QuickDropStatus::Completed => ("qd-status-completed", pal.success),
-                                        QuickDropStatus::Declined => ("qd-status-declined", pal.on_surface_variant),
-                                        QuickDropStatus::Cancelled => ("qd-status-cancelled", pal.on_surface_variant),
-                                        QuickDropStatus::Failed => ("qd-status-failed", pal.error),
-                                    };
-                                    let status_label = self.i18n.t(status_key);
-                                    let count_str = sess.files.len().to_string();
-                                    let files_count_text = self
-                                        .i18n
-                                        .t_vars("qd-files-count", &[("count", count_str.as_str())]);
-                                    let file_summary = summarize_files(sess, &files_count_text);
-
-                                    ui.column()
-                                        .w_fill()
-                                        .p(14)
-                                        .gap(8)
-                                        .rounded(14)
-                                        .bg(pal.surface_low)
-                                        .border(1, pal.outline_variant)
-                                        .children(|ui| {
-                                            ui.row().w_fill().items_center().gap(12).children(|ui| {
-                                                ui.row()
-                                                    .w(36)
-                                                    .h(36)
-                                                    .rounded(18)
-                                                    .bg(status_color.alpha(0.12))
-                                                    .items_center()
-                                                    .justify_center()
-                                                    .children(|ui| {
-                                                        icons::show(ui, dir_icon, status_color);
-                                                    });
-                                                ui.column().w_fill().gap(2).children(|ui| {
-                                                    let dir_text = match (sess.direction, sess.status) {
-                                                        (QuickDropDirection::Sending, QuickDropStatus::Completed) => &qd_dir_sent,
-                                                        (QuickDropDirection::Receiving, QuickDropStatus::Completed) => &qd_dir_received,
-                                                        (QuickDropDirection::Sending, _) => &qd_dir_sending,
-                                                        (QuickDropDirection::Receiving, _) => &qd_dir_receiving,
-                                                    };
-                                                    let size_text = if sess.status == QuickDropStatus::Completed {
-                                                        format_bytes(sess.total_bytes)
-                                                    } else {
-                                                        format!(
-                                                            "{} / {}",
-                                                            format_bytes(sess.transferred_bytes),
-                                                            format_bytes(sess.total_bytes),
-                                                        )
-                                                    };
-                                                    ui.text(&file_summary)
-                                                        .text_size(13)
-                                                        .font_semibold();
-                                                    ui.text(format!(
-                                                        "{dir_text} {}  ·  {size_text}",
-                                                        sess.peer_name
-                                                    ))
-                                                    .text_size(11)
-                                                    .text_color(pal.on_surface_variant);
-                                                });
-
-                                                // Status pill badge
-                                                ui.row()
-                                                    .px(10)
-                                                    .py(4)
-                                                    .rounded(12)
-                                                    .bg(status_color.alpha(0.12))
-                                                    .items_center()
-                                                    .children(|ui| {
-                                                        ui.text(&status_label)
-                                                            .text_size(11)
-                                                            .font_semibold()
-                                                            .text_color(status_color);
-                                                    });
-
-                                                if matches!(
-                                                    sess.status,
-                                                    QuickDropStatus::PendingOffer
-                                                        | QuickDropStatus::Transferring
-                                                ) {
-                                                    if ui.button(&qd_cancel).ghost().clicked() {
-                                                        cancel_session = Some(sess.session_id);
-                                                    }
-                                                } else if sess.status == QuickDropStatus::Completed
-                                                    && sess.direction == QuickDropDirection::Receiving
-                                                {
-                                                    let target_path = sess
-                                                        .saved_paths
-                                                        .first()
-                                                        .map(PathBuf::from)
-                                                        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-                                                        .or_else(|| sess.save_dir.as_ref().map(PathBuf::from))
-                                                        .unwrap_or_else(|| save_dir.clone());
-                                                    if tonal_pill_button(
-                                                        ui,
-                                                        &qd_open_folder,
-                                                        None,
-                                                        pal,
-                                                        Some(pal.primary),
-                                                        false,
-                                                    ) {
-                                                        act.open_path = Some(target_path);
-                                                    }
-                                                }
-                                            });
-
-                                            if matches!(
-                                                sess.status,
-                                                QuickDropStatus::Transferring
-                                            ) {
-                                                let pct = if sess.total_bytes > 0 {
-                                                    (sess.transferred_bytes as f64
-                                                        / sess.total_bytes as f64)
-                                                        .clamp(0.0, 1.0)
-                                                } else {
-                                                    1.0
-                                                };
-                                                ui.progress(pct).w_fill();
-                                            }
-                                            if let Some(ref err) = sess.error {
-                                                ui.text(err).text_size(11).text_color(pal.error);
-                                            }
-                                        });
-                                }
-                            });
-                        }
-                    });
+                if sess_act.decline_session.is_some() {
+                    decline_session = sess_act.decline_session;
+                }
+                if sess_act.cancel_session.is_some() {
+                    cancel_session = sess_act.cancel_session;
+                }
+                if sess_act.clear_history {
+                    clear_history = true;
+                }
             });
 
-        // Apply deferred actions
-        if let Some(pol) = new_policy {
-            self.client.set_quick_drop_receive_policy(pol);
-        }
-        if trigger_pick_files {
-            ui.show_file_dialog(
-                QD_FILES_DIALOG_KEY,
-                FileDialog::open_files().title(&qd_pick_files),
-            );
-        }
-        if trigger_pick_folder {
-            ui.show_file_dialog(
-                QD_FOLDER_DIALOG_KEY,
-                FileDialog::open_folder().title(&qd_pick_folder),
-            );
-        }
-        if let Some(sid) = accept_session {
-            match self.client.respond_quick_drop(sid, true, None) {
-                Ok(_) => self.refresh_quick_drop(),
-                Err(e) => self.toast_msg = Some(e.to_string()),
-            }
-        }
-        if let Some(sid) = decline_session {
-            match self.client.respond_quick_drop(sid, false, None) {
-                Ok(_) => self.refresh_quick_drop(),
-                Err(e) => self.toast_msg = Some(e.to_string()),
-            }
-        }
-        if let Some(sid) = cancel_session {
-            match self.client.cancel_quick_drop(sid) {
-                Ok(()) => self.refresh_quick_drop(),
-                Err(e) => self.toast_msg = Some(e.to_string()),
-            }
-        }
-        if clear_history {
-            self.client.clear_quick_drop_history();
-            self.refresh_quick_drop();
-        }
+        self.apply_quick_drop_deferred(
+            ui,
+            QD_FILES_DIALOG_KEY,
+            QD_FOLDER_DIALOG_KEY,
+            &qd_pick_files,
+            &qd_pick_folder,
+            QuickDropDeferred {
+                new_policy,
+                trigger_pick_files,
+                trigger_pick_folder,
+                accept_session,
+                decline_session,
+                cancel_session,
+                clear_history,
+            },
+        );
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use blink_core::QuickDropFileMeta;
-
-    fn make_dev(id: u8, name: &str, trust: TrustLevel, online: bool) -> DeviceInfo {
-        DeviceInfo {
-            device_id: DeviceId::from_slice(&[id; 32]).unwrap(),
-            nickname: name.into(),
-            ed25519_pub: [id; 32],
-            x25519_pub: [id; 32],
-            os: PlatformOs::MacOs,
-            trust_level: trust,
-            is_self: false,
-            last_ip: Some("192.168.1.10".into()),
-            port: 4433,
-            last_seen_at: 0,
-            online,
-        }
-    }
-
-    #[test]
-    fn online_peers_pins_self_cluster_and_excludes_self_and_offline() {
-        let self_id = DeviceId::from_slice(&[1; 32]).unwrap();
-        let devs = vec![
-            make_dev(1, "Me", TrustLevel::SelfCluster, true),
-            make_dev(2, "Guest", TrustLevel::Unverified, true),
-            make_dev(3, "OfflineSelf", TrustLevel::SelfCluster, false),
-            make_dev(4, "Friend", TrustLevel::Verified, true),
-            make_dev(5, "MyPhone", TrustLevel::SelfCluster, true),
-        ];
-        let sorted = sorted_online_quick_drop_peers(&devs, self_id);
-        let names: Vec<&str> = sorted.iter().map(|d| d.nickname.as_str()).collect();
-        assert_eq!(names, vec!["MyPhone", "Friend", "Guest"]);
-    }
-
-    #[test]
-    fn summarize_files_formats_single_and_multi() {
-        let make_file = |name: &str| QuickDropFileMeta {
-            transfer_id: [0; 32],
-            relative_path: name.into(),
-            size_bytes: 128,
-            mime_type: "text/plain".into(),
-            total_chunks: 1,
-            file_key: [0; 32],
-            blake3_verified: true,
-        };
-        let mut sess = QuickDropSessionView {
-            session_id: [0; 16],
-            peer_id: DeviceId::from_slice(&[2; 32]).unwrap(),
-            peer_name: "Phone".into(),
-            peer_trust: TrustLevel::SelfCluster,
-            direction: QuickDropDirection::Sending,
-            status: QuickDropStatus::Transferring,
-            files: vec![make_file("report.pdf")],
-            total_bytes: 128,
-            transferred_bytes: 0,
-            completed_files: 0,
-            save_dir: None,
-            saved_paths: vec![],
-            error: None,
-            created_at_ms: 0,
-            updated_at_ms: 0,
-        };
-        assert_eq!(summarize_files(&sess, "1 个文件"), "report.pdf");
-        sess.files.push(make_file("photo.jpg"));
-        assert_eq!(summarize_files(&sess, "2 个文件"), "report.pdf  ·  2 个文件");
-    }
-}
+mod tests;
