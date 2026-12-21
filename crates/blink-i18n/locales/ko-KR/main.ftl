@@ -426,3 +426,5 @@ webdav-toast-share-exists = 이미 공유 중인 폴더입니다
 webdav-toast-sent-self = 연결 정보를 내 기기로 암호화 전송했습니다
 webdav-err-empty-auth = 사용자 이름과 비밀번호는 비워둘 수 없습니다
 webdav-err-invalid-port = 1024~65535 사이의 유효한 포트 번호를 입력하세요
+webdav-show-pass = 비밀번호 표시
+webdav-hide-pass = 비밀번호 숨기기

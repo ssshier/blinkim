@@ -61,18 +61,17 @@ impl BlinkApp {
         // LEFT PANE: Service Toggle + Read-Only / Read-Write Switch + Port
         // =====================================================================
         ui.column()
-            .w(292)
+            .w(crate::theme::layout::PANEL_SIDEBAR_W)
             .h_fill()
-            .overflow_hidden()
             .p(16)
-            .gap(14)
-            .rounded(18)
+            .gap(12)
+            .rounded(crate::theme::layout::PANEL_RADIUS)
             .bg_gradient(pal.glass_gradient())
             .border(1, pal.glass_border)
             .shadow(18, 4, pal.glass_shadow)
             .children(|ui| {
                 ui.row().w_fill().items_center().gap(8).children(|ui| {
-                    ui.text(&title).text_size(18).font_semibold();
+                    ui.text(&title).truncate().text_size(18).font_semibold();
                     ui.spacer();
                     let status_color = if is_running {
                         pal.success
@@ -101,6 +100,8 @@ impl BlinkApp {
                 ui.text(&subtitle)
                     .text_size(12)
                     .text_color(pal.on_surface_variant);
+
+                ui.scroll().fill().gap(12).children(|ui| {
 
                 // Service On/Off Card
                 ui.column()
@@ -229,8 +230,8 @@ impl BlinkApp {
                             ui.text(err).text_size(11).text_color(pal.error);
                         });
                 }
+                });
 
-                ui.spacer();
                 ui.text(&clients_hint)
                     .text_size(11)
                     .text_color(pal.on_surface_variant);

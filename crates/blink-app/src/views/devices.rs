@@ -53,11 +53,11 @@ impl BlinkApp {
         let status_offline = self.i18n.t("status-offline");
 
         ui.column()
-            .w(284)
+            .w(crate::theme::layout::PANEL_SIDEBAR_W)
             .h_fill()
             .p(16)
             .gap(14)
-            .rounded(18)
+            .rounded(crate::theme::layout::PANEL_RADIUS)
             .bg_gradient(pal.glass_gradient())
             .border(1, pal.glass_border)
             .shadow(18, 4, pal.glass_shadow)

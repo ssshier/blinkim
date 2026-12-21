@@ -110,12 +110,11 @@ impl BlinkApp {
         // LEFT PANE: Online Devices + Receive Policy + Save Directory
         // =====================================================================
         ui.column()
-            .w(292)
+            .w(crate::theme::layout::PANEL_SIDEBAR_W)
             .h_fill()
-            .overflow_hidden()
             .p(16)
             .gap(14)
-            .rounded(18)
+            .rounded(crate::theme::layout::PANEL_RADIUS)
             .bg_gradient(pal.glass_gradient())
             .border(1, pal.glass_border)
             .shadow(18, 4, pal.glass_shadow)
@@ -209,6 +208,7 @@ impl BlinkApp {
                                                 });
                                             ui.column().w_fill().gap(2).children(|ui| {
                                                 ui.text(&dev.nickname)
+                                                    .truncate()
                                                     .text_size(13)
                                                     .font_semibold()
                                                     .text_color(fg);
@@ -216,7 +216,10 @@ impl BlinkApp {
                                                     Some(ip) => format!("{badge} · {ip}"),
                                                     None => badge.to_string(),
                                                 };
-                                                ui.text(meta).text_size(11).text_color(sub_fg);
+                                                ui.text(meta)
+                                                    .truncate()
+                                                    .text_size(11)
+                                                    .text_color(sub_fg);
                                             });
                                             if active {
                                                 icons::show(ui, BlinkIcon::Check, pal.primary);
@@ -319,6 +322,7 @@ impl BlinkApp {
                             }
                         });
                         ui.text(&save_dir_display)
+                            .truncate()
                             .text_size(11)
                             .text_color(pal.on_surface_variant);
                     });
@@ -342,10 +346,9 @@ impl BlinkApp {
 
         ui.column()
             .fill()
-            .overflow_hidden()
             .p(20)
             .gap(16)
-            .rounded(18)
+            .rounded(crate::theme::layout::PANEL_RADIUS)
             .bg_gradient(pal.glass_gradient())
             .border(1, pal.glass_border)
             .shadow(18, 4, pal.glass_shadow)

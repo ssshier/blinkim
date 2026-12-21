@@ -357,6 +357,14 @@ pub(crate) mod typo {
 }
 
 
+/// Unified desktop layout & radius tokens (mirrors Devices reference view).
+#[allow(dead_code)]
+pub(crate) mod layout {
+    pub const PANEL_SIDEBAR_W: f32 = 284.0;
+    pub const PANEL_RADIUS: f32 = 18.0;
+    pub const CARD_RADIUS: f32 = 16.0;
+}
+
 pub(crate) use crate::components::{
     check_circle, destructive_pill_button, primary_pill_button, segmented_option, status_badge,
     toggle_switch, tonal_pill_button,

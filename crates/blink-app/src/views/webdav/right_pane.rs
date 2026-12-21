@@ -36,6 +36,11 @@ impl BlinkApp {
         let shares_title = self.i18n.t("webdav-shares-title");
         let shares_subtitle = self.i18n.t("webdav-shares-subtitle");
         let open_folder_label = self.i18n.t("action-open-dir");
+        let pass_toggle_tip = if self.webdav.show_password {
+            self.i18n.t("webdav-hide-pass")
+        } else {
+            self.i18n.t("webdav-show-pass")
+        };
         let remove_label = self.i18n.t("action-remove-member");
         let empty_title = self.i18n.t("webdav-empty-title");
         let empty_desc = self.i18n.t("webdav-empty-desc");
@@ -43,16 +48,16 @@ impl BlinkApp {
 
         let mut out = WebDavRightActions::default();
 
-        ui.scroll().fill().p(16).gap(14).children(|ui| {
+        ui.scroll().fill().p(16).gap(16).children(|ui| {
             // Connection URL Card
             ui.column()
                 .w_fill()
                 .p(16)
                 .gap(10)
-                .rounded(16)
+                .rounded(crate::theme::layout::PANEL_RADIUS)
                 .bg_gradient(pal.glass_gradient())
                 .border(1, pal.glass_border)
-                .shadow(14, 3, pal.glass_shadow)
+                .shadow(18, 4, pal.glass_shadow)
                 .children(|ui| {
                     ui.row().w_fill().items_center().gap(8).children(|ui| {
                         icons::show(ui, BlinkIcon::Link, pal.primary);
@@ -101,47 +106,17 @@ impl BlinkApp {
                 .w_fill()
                 .p(16)
                 .gap(10)
-                .rounded(16)
-                .bg(pal.surface_high)
-                .border(1, pal.outline_variant)
+                .rounded(crate::theme::layout::PANEL_RADIUS)
+                .bg_gradient(pal.glass_gradient())
+                .border(1, pal.glass_border)
+                .shadow(18, 4, pal.glass_shadow)
                 .children(|ui| {
                     ui.row().w_fill().items_center().gap(8).children(|ui| {
                         icons::show(ui, BlinkIcon::Lock, pal.primary);
-                        ui.text(&auth_title).text_size(14).font_semibold();
-                        ui.spacer();
-                        if tonal_pill_button(
-                            ui,
-                            &copy_auth_label,
-                            Some(BlinkIcon::Copy),
-                            pal,
-                            None,
-                            false,
-                        ) {
-                            act.copy_text = Some(format!(
-                                "URL: {lan_url}\nUser: {}\nPass: {}",
-                                self.webdav.username, self.webdav.password
-                            ));
-                        }
-                        if tonal_pill_button(
-                            ui,
-                            &regen_pass_label,
-                            Some(BlinkIcon::RefreshCw),
-                            pal,
-                            None,
-                            false,
-                        ) {
-                            out.regen_pass = true;
-                        }
-                        if tonal_pill_button(
-                            ui,
-                            apply_label,
-                            Some(BlinkIcon::Check),
-                            pal,
-                            Some(pal.primary),
-                            false,
-                        ) {
-                            out.save_auth = true;
-                        }
+                        ui.text(&auth_title)
+                            .truncate()
+                            .text_size(14)
+                            .font_semibold();
                     });
 
                     ui.row().w_fill().gap(12).items_center().children(|ui| {
@@ -179,12 +154,49 @@ impl BlinkApp {
                                     .icon_only()
                                     .small()
                                     .ghost()
+                                    .tooltip(&pass_toggle_tip)
                                     .clicked()
                                 {
                                     out.toggle_show_pass = true;
                                 }
                             });
                         });
+                    });
+
+                    ui.row().w_fill().justify_end().gap(8).children(|ui| {
+                        if tonal_pill_button(
+                            ui,
+                            &copy_auth_label,
+                            Some(BlinkIcon::Copy),
+                            pal,
+                            None,
+                            false,
+                        ) {
+                            act.copy_text = Some(format!(
+                                "URL: {lan_url}\nUser: {}\nPass: {}",
+                                self.webdav.username, self.webdav.password
+                            ));
+                        }
+                        if tonal_pill_button(
+                            ui,
+                            &regen_pass_label,
+                            Some(BlinkIcon::RefreshCw),
+                            pal,
+                            None,
+                            false,
+                        ) {
+                            out.regen_pass = true;
+                        }
+                        if tonal_pill_button(
+                            ui,
+                            apply_label,
+                            Some(BlinkIcon::Check),
+                            pal,
+                            Some(pal.primary),
+                            false,
+                        ) {
+                            out.save_auth = true;
+                        }
                     });
                 });
 
@@ -193,20 +205,22 @@ impl BlinkApp {
                 .w_fill()
                 .p(16)
                 .gap(12)
-                .rounded(16)
-                .bg(pal.surface_high)
-                .border(1, pal.outline_variant)
+                .rounded(crate::theme::layout::PANEL_RADIUS)
+                .bg_gradient(pal.glass_gradient())
+                .border(1, pal.glass_border)
+                .shadow(18, 4, pal.glass_shadow)
                 .children(|ui| {
                     ui.row().w_fill().items_center().gap(10).children(|ui| {
-                        ui.column().gap(2).children(|ui| {
+                        ui.column().w_fill().gap(2).children(|ui| {
                             ui.text(format!("{shares_title} ({})", shares_snapshot.len()))
+                                .truncate()
                                 .text_size(14)
                                 .font_semibold();
                             ui.text(&shares_subtitle)
+                                .truncate()
                                 .text_size(11.5)
                                 .text_color(pal.on_surface_variant);
                         });
-                        ui.spacer();
                         if primary_pill_button(
                             ui,
                             add_folder_label,

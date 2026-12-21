@@ -426,3 +426,5 @@ webdav-toast-share-exists = 该目录已在共享列表中
 webdav-toast-sent-self = 已加密发送连接信息到我的设备
 webdav-err-empty-auth = 用户名和密码均不能为空
 webdav-err-invalid-port = 请输入 1024–65535 之间的有效端口号
+webdav-show-pass = 显示密码
+webdav-hide-pass = 隐藏密码

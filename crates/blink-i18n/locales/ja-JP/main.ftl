@@ -426,3 +426,5 @@ webdav-toast-share-exists = そのフォルダはすでに共有されていま�
 webdav-toast-sent-self = 接続情報をマイデバイスに暗号化送信しました
 webdav-err-empty-auth = ユーザー名とパスワードは空にできません
 webdav-err-invalid-port = 1024～65535 の有効なポート番号を入力してください
+webdav-show-pass = パスワードを表示
+webdav-hide-pass = パスワードを隠す

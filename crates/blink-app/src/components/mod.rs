@@ -64,6 +64,7 @@ pub(crate) fn tonal_pill_button(
                 crate::icons::draw(ui, ic, 14.0, fg);
             }
             ui.text(label)
+                .truncate()
                 .text_size(typo::META)
                 .font_medium()
                 .text_color(fg);
@@ -113,6 +114,7 @@ pub(crate) fn primary_pill_button(
                 crate::icons::draw(ui, ic, 14.0, fg);
             }
             ui.text(label)
+                .truncate()
                 .text_size(typo::META)
                 .font_medium()
                 .text_color(fg);
@@ -151,6 +153,7 @@ pub(crate) fn destructive_pill_button(
                 crate::icons::draw(ui, ic, 14.0, fg);
             }
             ui.text(label)
+                .truncate()
                 .text_size(typo::META)
                 .font_medium()
                 .text_color(fg);
