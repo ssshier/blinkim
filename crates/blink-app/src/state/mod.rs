@@ -20,6 +20,7 @@ mod formatters;
 mod media;
 mod os_helpers;
 mod quick_drop_and_qr;
+mod webdav;
 #[cfg(test)]
 mod tests;
 
@@ -53,6 +54,7 @@ pub enum NavView {
     Clipboard,
     QuickDrop,
     Totp,
+    WebDav,
     Settings,
 }
 
@@ -329,6 +331,7 @@ pub struct BlinkApp {
     pub(crate) quick_drop_sessions: Vec<blink_core::QuickDropSessionView>,
     pub(crate) quick_drop_result_tx: std_mpsc::Sender<Result<(), String>>,
     pub(crate) quick_drop_result_rx: std_mpsc::Receiver<Result<(), String>>,
+    pub(crate) webdav: webdav::WebDavState,
     #[cfg(test)]
     pub(crate) last_chat_scroll: Option<cpui::ScrollMetrics>,
 }
@@ -476,6 +479,7 @@ impl BlinkApp {
             quick_drop_sessions: Vec::new(),
             quick_drop_result_tx,
             quick_drop_result_rx,
+            webdav: webdav::WebDavState::from_prefs(&prefs.webdav),
             #[cfg(test)]
             last_chat_scroll: None,
         };
@@ -483,6 +487,9 @@ impl BlinkApp {
         app.refresh_scoped(false, true, true, true, true);
         app.refresh_totp();
         app.refresh_quick_drop();
+        if !is_memory && app.webdav.enabled {
+            app.start_webdav();
+        }
         Ok(app)
     }
 

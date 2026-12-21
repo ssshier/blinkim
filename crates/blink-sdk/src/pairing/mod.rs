@@ -250,6 +250,11 @@ impl BlinkClient {
         std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
     }
 
+    /// Returns the best reachable LAN IPv4 address (skipping VPN/virtual adapters).
+    pub fn preferred_lan_ip(&self) -> std::net::IpAddr {
+        self.detect_local_lan_ip()
+    }
+
     /// Generate a single-use `blinkim://pair?...` QR pairing URI valid for 120 seconds.
     /// When another device scans and connects via `connect_and_pair_via_uri`, this node
     /// automatically completes the SPAKE2 handshake without manual PIN entry.

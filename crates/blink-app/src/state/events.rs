@@ -431,6 +431,7 @@ impl BlinkApp {
             close_to_background: self.close_to_background,
             launch_at_login: self.launch_at_login,
             drafts: crate::desktop_prefs::DesktopPrefs::encode_drafts(&self.drafts),
+            webdav: self.webdav.to_prefs(),
         };
         prefs.save(self.prefs_file.as_deref());
     }

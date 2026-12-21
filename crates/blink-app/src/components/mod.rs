@@ -191,8 +191,9 @@ pub(crate) fn segmented_option(
     let (_, resp) = ui
         .row()
         .fill()
+        .min_w(0)
         .h(30)
-        .px(10)
+        .px(6)
         .items_center()
         .justify_center()
         .rounded(9)
@@ -207,6 +208,7 @@ pub(crate) fn segmented_option(
         })
         .children_with_response(|ui| {
             ui.text(label)
+                .truncate()
                 .text_size(typo::META)
                 .font_medium()
                 .text_color(fg);

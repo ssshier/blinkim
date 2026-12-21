@@ -412,36 +412,17 @@ impl App for BlinkApp {
                             }
                         });
 
-                    // ================================================================
                     // MAIN WORKSPACE ROUTER
-                    // ================================================================
                     match self.nav {
-                        NavView::Chat => {
-                            self.render_chat_workspace(
-                                ui,
-                                pal,
-                                self_id,
-                                &self_fp,
-                                local_addr,
-                                files_hovering,
-                                &mut act,
-                            );
-                        }
-                        NavView::Devices => {
-                            self.render_devices_view(ui, pal, &self_fp, local_addr, &mut act);
-                        }
-                        NavView::Clipboard => {
-                            self.render_clipboard_hub(ui, pal, &mut act);
-                        }
-                        NavView::QuickDrop => {
-                            self.render_quick_drop_view(ui, pal, self_id, files_hovering, &mut act);
-                        }
-                        NavView::Totp => {
-                            self.render_totp_view(ui, pal, &mut act);
-                        }
-                        NavView::Settings => {
-                            self.render_settings_view(ui, pal, &self_fp, local_addr, &mut act);
-                        }
+                        NavView::Chat => self.render_chat_workspace(
+                            ui, pal, self_id, &self_fp, local_addr, files_hovering, &mut act,
+                        ),
+                        NavView::Devices => self.render_devices_view(ui, pal, &self_fp, local_addr, &mut act),
+                        NavView::Clipboard => self.render_clipboard_hub(ui, pal, &mut act),
+                        NavView::QuickDrop => self.render_quick_drop_view(ui, pal, self_id, files_hovering, &mut act),
+                        NavView::Totp => self.render_totp_view(ui, pal, &mut act),
+                        NavView::WebDav => self.render_webdav_view(ui, pal, &mut act),
+                        NavView::Settings => self.render_settings_view(ui, pal, &self_fp, local_addr, &mut act),
                     }
                 });
             });

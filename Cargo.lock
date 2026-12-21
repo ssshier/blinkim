@@ -600,6 +600,7 @@ dependencies = [
  "blink-core",
  "blink-i18n",
  "blink-sdk",
+ "blink-webdav",
  "block2",
  "cpui",
  "gif",
@@ -747,6 +748,19 @@ dependencies = [
  "rand 0.8.8",
  "rusqlite",
  "serde_json",
+]
+
+[[package]]
+name = "blink-webdav"
+version = "0.2.0"
+dependencies = [
+ "percent-encoding",
+ "rand 0.8.8",
+ "serde",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

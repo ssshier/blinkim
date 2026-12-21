@@ -1,6 +1,6 @@
 //! Desktop Toolbox plugin registry (`ToolboxRegistry`).
 //!
-//! Centralizes built-in LAN utility tools (Clipboard, Quick Drop, TOTP Vault)
+//! Centralizes built-in LAN utility tools (Clipboard, Quick Drop, TOTP Vault, WebDAV)
 //! so navigation, badges, and future tools share a single metadata contract.
 
 use crate::icons::BlinkIcon;
@@ -11,6 +11,7 @@ pub enum ToolId {
     Clipboard,
     QuickDrop,
     Totp,
+    WebDav,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -44,6 +45,12 @@ impl ToolboxRegistry {
             i18n_label_key: "nav-totp",
             icon: BlinkIcon::KeyRound,
         },
+        ToolDescriptor {
+            id: ToolId::WebDav,
+            nav: NavView::WebDav,
+            i18n_label_key: "nav-webdav",
+            icon: BlinkIcon::FolderOpen,
+        },
     ];
 
     pub fn tools() -> &'static [ToolDescriptor] {
@@ -63,10 +70,23 @@ mod tests {
     #[test]
     fn registry_exposes_all_builtin_tools_with_unique_ids() {
         let tools = ToolboxRegistry::tools();
-        assert_eq!(tools.len(), 3);
-        assert_eq!(ToolboxRegistry::by_nav(NavView::Clipboard).unwrap().id, ToolId::Clipboard);
-        assert_eq!(ToolboxRegistry::by_nav(NavView::QuickDrop).unwrap().id, ToolId::QuickDrop);
-        assert_eq!(ToolboxRegistry::by_nav(NavView::Totp).unwrap().id, ToolId::Totp);
+        assert_eq!(tools.len(), 4);
+        assert_eq!(
+            ToolboxRegistry::by_nav(NavView::Clipboard).unwrap().id,
+            ToolId::Clipboard
+        );
+        assert_eq!(
+            ToolboxRegistry::by_nav(NavView::QuickDrop).unwrap().id,
+            ToolId::QuickDrop
+        );
+        assert_eq!(
+            ToolboxRegistry::by_nav(NavView::Totp).unwrap().id,
+            ToolId::Totp
+        );
+        assert_eq!(
+            ToolboxRegistry::by_nav(NavView::WebDav).unwrap().id,
+            ToolId::WebDav
+        );
         assert!(ToolboxRegistry::by_nav(NavView::Chat).is_none());
     }
 }

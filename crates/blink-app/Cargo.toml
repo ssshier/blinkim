@@ -8,6 +8,7 @@ license.workspace = true
 blink-core.workspace = true
 blink-i18n.workspace = true
 blink-sdk.workspace = true
+blink-webdav.workspace = true
 cpui.workspace = true
 image.workspace = true
 gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }

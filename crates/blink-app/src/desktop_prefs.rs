@@ -10,6 +10,36 @@ use std::path::{Path, PathBuf};
 const PREFS_FILE_NAME: &str = "desktop_prefs.json";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub(crate) struct WebDavSharePref {
+    pub alias: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub(crate) struct WebDavPrefs {
+    pub enabled: bool,
+    pub port: u16,
+    pub username: String,
+    pub password: String,
+    pub allow_write: bool,
+    pub shares: Vec<WebDavSharePref>,
+}
+
+impl Default for WebDavPrefs {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: 18080,
+            username: "blink".to_string(),
+            password: String::new(),
+            allow_write: false,
+            shares: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub(crate) struct DesktopPrefs {
     pub dark_mode: bool,
@@ -21,6 +51,7 @@ pub(crate) struct DesktopPrefs {
     pub close_to_background: bool,
     pub launch_at_login: bool,
     pub drafts: HashMap<String, String>,
+    pub webdav: WebDavPrefs,
 }
 
 impl Default for DesktopPrefs {
@@ -35,6 +66,7 @@ impl Default for DesktopPrefs {
             close_to_background: cfg!(target_os = "macos"),
             launch_at_login: false,
             drafts: HashMap::new(),
+            webdav: WebDavPrefs::default(),
         }
     }
 }
@@ -161,6 +193,17 @@ mod tests {
             close_to_background: true,
             launch_at_login: true,
             drafts: DesktopPrefs::encode_drafts(&drafts),
+            webdav: WebDavPrefs {
+                enabled: true,
+                port: 18081,
+                username: "alice".to_string(),
+                password: "secret-password".to_string(),
+                allow_write: true,
+                shares: vec![WebDavSharePref {
+                    alias: "Movies".to_string(),
+                    path: "/tmp/movies".to_string(),
+                }],
+            },
         };
         prefs.save(Some(&path));
         let loaded = DesktopPrefs::load(Some(&path));
@@ -172,6 +215,17 @@ mod tests {
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed.get(&cid).map(String::as_str), Some("unsent hello"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_prefs_json_defaults_webdav_to_disabled_readonly() {
+        let legacy = r#"{"dark_mode":true,"locale":"en-US"}"#;
+        let parsed: DesktopPrefs = serde_json::from_str(legacy).unwrap();
+        assert!(!parsed.webdav.enabled);
+        assert!(!parsed.webdav.allow_write);
+        assert_eq!(parsed.webdav.port, 18080);
+        assert_eq!(parsed.webdav.username, "blink");
+        assert!(parsed.webdav.shares.is_empty());
     }
 
     #[test]

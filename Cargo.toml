@@ -9,6 +9,7 @@ members = [
     "crates/blink-sdk",
     "crates/blink-ffi",
     "crates/blink-i18n",
+    "crates/blink-webdav",
     "crates/blink-app",
     "crates/blink",
     "crates/blink-bench",
@@ -30,6 +31,7 @@ blink-clipboard = { path = "crates/blink-clipboard" }
 blink-sdk = { path = "crates/blink-sdk" }
 blink-ffi = { path = "crates/blink-ffi" }
 blink-i18n = { path = "crates/blink-i18n" }
+blink-webdav = { path = "crates/blink-webdav" }
 blink-app = { path = "crates/blink-app" }
 
 # Core & serialization
