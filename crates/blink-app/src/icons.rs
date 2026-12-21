@@ -117,36 +117,40 @@ pub(crate) enum BlinkIcon {
     Search = 47,
     /// Lucide `settings`
     Settings = 48,
+    /// Lucide `share-2`
+    Share2 = 49,
     /// Lucide `shield`
-    Shield = 49,
+    Shield = 50,
     /// Lucide `shield-check`
-    ShieldCheck = 50,
+    ShieldCheck = 51,
     /// Lucide `smartphone`
-    Smartphone = 51,
+    Smartphone = 52,
     /// Lucide `square`
-    Square = 52,
+    Square = 53,
     /// Lucide `square-check`
-    SquareCheck = 53,
+    SquareCheck = 54,
     /// Lucide `square-pen`
-    SquarePen = 54,
+    SquarePen = 55,
     /// Lucide `sun`
-    Sun = 55,
+    Sun = 56,
     /// Lucide `sun-moon`
-    SunMoon = 56,
+    SunMoon = 57,
     /// Lucide `text-select`
-    TextSelect = 57,
+    TextSelect = 58,
     /// Lucide `trash-2`
-    Trash2 = 58,
+    Trash2 = 59,
     /// Lucide `user`
-    User = 59,
+    User = 60,
     /// Lucide `user-plus`
-    UserPlus = 60,
+    UserPlus = 61,
     /// Lucide `users`
-    Users = 61,
+    Users = 62,
     /// Lucide `wifi`
-    Wifi = 62,
+    Wifi = 63,
     /// Lucide `x`
-    X = 63,
+    X = 64,
+    /// Lucide `zap`
+    Zap = 65,
 }
 
 #[derive(Clone, Copy)]
@@ -216,6 +220,7 @@ impl BlinkIcon {
         BlinkIcon::ScanQrCode,
         BlinkIcon::Search,
         BlinkIcon::Settings,
+        BlinkIcon::Share2,
         BlinkIcon::Shield,
         BlinkIcon::ShieldCheck,
         BlinkIcon::Smartphone,
@@ -231,6 +236,7 @@ impl BlinkIcon {
         BlinkIcon::Users,
         BlinkIcon::Wifi,
         BlinkIcon::X,
+        BlinkIcon::Zap,
     ];
 
     fn shapes(self) -> &'static [Shape] {
@@ -1300,6 +1306,40 @@ impl BlinkIcon {
                     Z,
                 ] },
             ],
+            BlinkIcon::Share2 => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(21.0, 5.0),
+                    C(21.0, 6.6569, 19.6569, 8.0, 18.0, 8.0),
+                    C(16.3431, 8.0, 15.0, 6.6569, 15.0, 5.0),
+                    C(15.0, 3.3431, 16.3431, 2.0, 18.0, 2.0),
+                    C(19.6569, 2.0, 21.0, 3.3431, 21.0, 5.0),
+                    Z,
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(9.0, 12.0),
+                    C(9.0, 13.6569, 7.6569, 15.0, 6.0, 15.0),
+                    C(4.3431, 15.0, 3.0, 13.6569, 3.0, 12.0),
+                    C(3.0, 10.3431, 4.3431, 9.0, 6.0, 9.0),
+                    C(7.6569, 9.0, 9.0, 10.3431, 9.0, 12.0),
+                    Z,
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(21.0, 19.0),
+                    C(21.0, 20.6569, 19.6569, 22.0, 18.0, 22.0),
+                    C(16.3431, 22.0, 15.0, 20.6569, 15.0, 19.0),
+                    C(15.0, 17.3431, 16.3431, 16.0, 18.0, 16.0),
+                    C(19.6569, 16.0, 21.0, 17.3431, 21.0, 19.0),
+                    Z,
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(8.59, 13.51),
+                    L(15.42, 17.49),
+                ] },
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(15.41, 6.51),
+                    L(8.59, 10.49),
+                ] },
+            ],
             BlinkIcon::Shield => &[
                 Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
                     M(20.0, 13.0),
@@ -1671,6 +1711,29 @@ impl BlinkIcon {
                 Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
                     M(6.0, 6.0),
                     L(18.0, 18.0),
+                ] },
+            ],
+            BlinkIcon::Zap => &[
+                Shape { fill: false, stroke: true, stroke_width: 2.0, ops: &[
+                    M(4.0, 14.0),
+                    C(3.6137, 14.0013, 3.2613, 13.7801, 3.0945, 13.4317),
+                    C(2.9278, 13.0832, 2.9767, 12.67, 3.22, 12.37),
+                    L(13.12, 2.17),
+                    C(13.273, 1.9935, 13.5278, 1.9463, 13.7337, 2.0565),
+                    C(13.9397, 2.1667, 14.042, 2.4048, 13.98, 2.63),
+                    L(12.06, 8.65),
+                    C(11.9451, 8.9576, 11.9885, 9.302, 12.1761, 9.5714),
+                    C(12.3637, 9.8409, 12.6717, 10.0011, 13.0, 10.0),
+                    L(20.0, 10.0),
+                    C(20.3863, 9.9987, 20.7387, 10.2199, 20.9055, 10.5683),
+                    C(21.0722, 10.9168, 21.0233, 11.33, 20.78, 11.63),
+                    L(10.88, 21.83),
+                    C(10.7271, 22.0065, 10.4722, 22.0537, 10.2663, 21.9435),
+                    C(10.0603, 21.8333, 9.9581, 21.5952, 10.02, 21.37),
+                    L(11.94, 15.35),
+                    C(12.0549, 15.0424, 12.0115, 14.698, 11.8239, 14.4286),
+                    C(11.6363, 14.1591, 11.3283, 13.9989, 11.0, 14.0),
+                    Z,
                 ] },
             ],
         }

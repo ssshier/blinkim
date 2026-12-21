@@ -1290,6 +1290,44 @@ object BlinkIcons {
         }
     }
 
+    /** Lucide `share-2` */
+    val Share2: ImageVector by lazy {
+        icon(name = "Share2") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(21.0f, 5.0f)
+                curveTo(21.0f, 6.6569f, 19.6569f, 8.0f, 18.0f, 8.0f)
+                curveTo(16.3431f, 8.0f, 15.0f, 6.6569f, 15.0f, 5.0f)
+                curveTo(15.0f, 3.3431f, 16.3431f, 2.0f, 18.0f, 2.0f)
+                curveTo(19.6569f, 2.0f, 21.0f, 3.3431f, 21.0f, 5.0f)
+                close()
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9.0f, 12.0f)
+                curveTo(9.0f, 13.6569f, 7.6569f, 15.0f, 6.0f, 15.0f)
+                curveTo(4.3431f, 15.0f, 3.0f, 13.6569f, 3.0f, 12.0f)
+                curveTo(3.0f, 10.3431f, 4.3431f, 9.0f, 6.0f, 9.0f)
+                curveTo(7.6569f, 9.0f, 9.0f, 10.3431f, 9.0f, 12.0f)
+                close()
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(21.0f, 19.0f)
+                curveTo(21.0f, 20.6569f, 19.6569f, 22.0f, 18.0f, 22.0f)
+                curveTo(16.3431f, 22.0f, 15.0f, 20.6569f, 15.0f, 19.0f)
+                curveTo(15.0f, 17.3431f, 16.3431f, 16.0f, 18.0f, 16.0f)
+                curveTo(19.6569f, 16.0f, 21.0f, 17.3431f, 21.0f, 19.0f)
+                close()
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8.59f, 13.51f)
+                lineTo(15.42f, 17.49f)
+            }
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15.41f, 6.51f)
+                lineTo(8.59f, 10.49f)
+            }
+        }
+    }
+
     /** Lucide `shield` */
     val Shield: ImageVector by lazy {
         icon(name = "Shield") {
@@ -1719,6 +1757,33 @@ object BlinkIcons {
             path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
                 moveTo(6.0f, 6.0f)
                 lineTo(18.0f, 18.0f)
+            }
+        }
+    }
+
+    /** Lucide `zap` */
+    val Zap: ImageVector by lazy {
+        icon(name = "Zap") {
+            path(stroke = Ink, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4.0f, 14.0f)
+                curveTo(3.6137f, 14.0013f, 3.2613f, 13.7801f, 3.0945f, 13.4317f)
+                curveTo(2.9278f, 13.0832f, 2.9767f, 12.67f, 3.22f, 12.37f)
+                lineTo(13.12f, 2.17f)
+                curveTo(13.273f, 1.9935f, 13.5278f, 1.9463f, 13.7337f, 2.0565f)
+                curveTo(13.9397f, 2.1667f, 14.042f, 2.4048f, 13.98f, 2.63f)
+                lineTo(12.06f, 8.65f)
+                curveTo(11.9451f, 8.9576f, 11.9885f, 9.302f, 12.1761f, 9.5714f)
+                curveTo(12.3637f, 9.8409f, 12.6717f, 10.0011f, 13.0f, 10.0f)
+                lineTo(20.0f, 10.0f)
+                curveTo(20.3863f, 9.9987f, 20.7387f, 10.2199f, 20.9055f, 10.5683f)
+                curveTo(21.0722f, 10.9168f, 21.0233f, 11.33f, 20.78f, 11.63f)
+                lineTo(10.88f, 21.83f)
+                curveTo(10.7271f, 22.0065f, 10.4722f, 22.0537f, 10.2663f, 21.9435f)
+                curveTo(10.0603f, 21.8333f, 9.9581f, 21.5952f, 10.02f, 21.37f)
+                lineTo(11.94f, 15.35f)
+                curveTo(12.0549f, 15.0424f, 12.0115f, 14.698f, 11.8239f, 14.4286f)
+                curveTo(11.6363f, 14.1591f, 11.3283f, 13.9989f, 11.0f, 14.0f)
+                close()
             }
         }
     }

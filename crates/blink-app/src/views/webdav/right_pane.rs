@@ -48,7 +48,7 @@ impl BlinkApp {
 
         let mut out = WebDavRightActions::default();
 
-        ui.scroll().fill().p(16).gap(16).children(|ui| {
+        ui.scroll().fill().gap(12).children(|ui| {
             // Connection URL Card
             ui.column()
                 .w_fill()

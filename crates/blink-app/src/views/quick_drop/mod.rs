@@ -381,7 +381,7 @@ impl BlinkApp {
                             .items_center()
                             .justify_center()
                             .children(|ui| {
-                                icons::show(ui, BlinkIcon::Forward, pal.primary);
+                                icons::show(ui, BlinkIcon::Zap, pal.primary);
                             });
                         ui.column().w_fill().gap(4).children(|ui| {
                             if let Some(ref target) = selected_device {

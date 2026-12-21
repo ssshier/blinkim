@@ -37,7 +37,7 @@ impl ToolboxRegistry {
             id: ToolId::QuickDrop,
             nav: NavView::QuickDrop,
             i18n_label_key: "nav-quick-drop",
-            icon: BlinkIcon::Forward,
+            icon: BlinkIcon::Zap,
         },
         ToolDescriptor {
             id: ToolId::Totp,
@@ -49,7 +49,7 @@ impl ToolboxRegistry {
             id: ToolId::WebDav,
             nav: NavView::WebDav,
             i18n_label_key: "nav-webdav",
-            icon: BlinkIcon::FolderOpen,
+            icon: BlinkIcon::Share2,
         },
     ];
 
