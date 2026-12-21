@@ -158,7 +158,7 @@ internal fun QuickDropPeerTile(
                 modifier = Modifier.size(18.dp),
             )
         }
-        Column(modifier = Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 text = device.nickname,
                 color = if (selected) pal.primary else pal.onSurface,
@@ -202,13 +202,13 @@ internal fun IncomingQuickDropCard(
     val pal = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
     val summary = summarizeQuickDropFiles(session, strings.qdFilesCount(session.files.size))
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(pal.primary.copy(alpha = 0.06f))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -315,10 +315,10 @@ internal fun QuickDropSessionCard(
         "${formatQuickDropBytes(session.transferredBytes)} / ${formatQuickDropBytes(session.totalBytes)}"
     }
 
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -392,11 +392,18 @@ internal fun QuickDropSessionCard(
 
             if (session.status == FfiQuickDropStatus.PENDING_OFFER || session.status == FfiQuickDropStatus.TRANSFERRING) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(
-                        onClick = onCancel,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onCancel)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
-                        Text(strings.qdCancel, color = pal.error, fontSize = 12.sp)
+                        Text(
+                            text = strings.qdCancel,
+                            color = pal.error,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                 }
             } else if (session.status == FfiQuickDropStatus.COMPLETED && session.direction == FfiQuickDropDirection.RECEIVING) {
