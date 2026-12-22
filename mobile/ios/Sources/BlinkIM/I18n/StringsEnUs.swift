@@ -17,6 +17,7 @@ extension BlinkStrings {
         typingLabel: "Typing…", pinnedLabel: "Pinned", pinAction: "Pin", unpinAction: "Unpin",
         deleteConversation: "Delete Chat", downloadAction: "Download", cancelDownloadAction: "Cancel",
         sendPhotoAction: "Send Photo", sendFileAction: "Send File", pushClipboardAction: "Push Clipboard",
+        chatJumpToBottom: "Jump to bottom",
         devicesTitle: "Devices & Pairing", devicesSearchPlaceholder: "Search name, IP or fingerprint…",
         onlineSuffix: "online", scanQrPair: "Scan QR", showQrPair: "Pair QR",
         discoveredHeader: "Discovered & Direct Nodes", noDevicesTitle: "No peers found yet",

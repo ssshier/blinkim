@@ -17,6 +17,7 @@ extension BlinkStrings {
         typingLabel: "对方正在输入…", pinnedLabel: "置顶", pinAction: "置顶", unpinAction: "取消置顶",
         deleteConversation: "删除会话", downloadAction: "下载", cancelDownloadAction: "取消下载",
         sendPhotoAction: "发送照片", sendFileAction: "发送文件", pushClipboardAction: "发送剪贴板",
+        chatJumpToBottom: "回到底部",
         devicesTitle: "设备与配对", devicesSearchPlaceholder: "搜索设备名、IP 或指纹…",
         onlineSuffix: "在线", scanQrPair: "扫码配对", showQrPair: "配对二维码",
         discoveredHeader: "已发现与直连节点", noDevicesTitle: "暂未发现局域网内其他节点",

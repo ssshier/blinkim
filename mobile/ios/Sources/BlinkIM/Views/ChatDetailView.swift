@@ -22,6 +22,11 @@ public struct ChatDetailView: View {
     @State private var expandedClipIds: Set<Data> = []
     @State private var previewURL: URL?
     @State private var forwardingMsg: FfiMessageView?
+    @State private var isAwayFromBottom = false
+    @State private var unreadBelowCount = 0
+    @State private var prevMessageCount = 0
+
+    private static let bottomSentinelId = "chat-bottom-sentinel"
 
     public init(convId: Data) {
         self.convId = convId
@@ -185,47 +190,132 @@ public struct ChatDetailView: View {
 
     private var messageList: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(visibleMessages, id: \.msgId) { msg in
-                        ChatMessageBubbleView(
-                            msg: msg,
-                            convId: convId,
-                            bodyFontSize: bodyFontSize,
-                            expandedClipIds: $expandedClipIds,
-                            onReply: { replyTo = $0 },
-                            onForward: { forwardingMsg = $0 },
-                            onPreview: { previewURL = $0 }
-                        )
-                        .id(msg.msgId)
-                    }
-                    if searchOpen && !searchQuery.isEmpty && visibleMessages.isEmpty {
-                        Text(isZh ? "没有匹配的消息" : "No matching messages")
-                            .font(.system(size: BlinkType.meta))
-                            .foregroundStyle(pal.onSurfaceVariant)
-                            .padding(.vertical, 28)
-                    }
-                    if vm.activeTypingSender != nil {
-                        HStack {
-                            Text(strings.typingLabel)
-                                .font(.system(size: 12))
+            ZStack(alignment: .bottomTrailing) {
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(visibleMessages, id: \.msgId) { msg in
+                            ChatMessageBubbleView(
+                                msg: msg,
+                                convId: convId,
+                                bodyFontSize: bodyFontSize,
+                                expandedClipIds: $expandedClipIds,
+                                onReply: { replyTo = $0 },
+                                onForward: { forwardingMsg = $0 },
+                                onPreview: { previewURL = $0 }
+                            )
+                            .id(msg.msgId)
+                        }
+                        if searchOpen && !searchQuery.isEmpty && visibleMessages.isEmpty {
+                            Text(isZh ? "没有匹配的消息" : "No matching messages")
+                                .font(.system(size: BlinkType.meta))
                                 .foregroundStyle(pal.onSurfaceVariant)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Capsule().fill(pal.controlTrack))
-                            Spacer()
+                                .padding(.vertical, 28)
+                        }
+                        if vm.activeTypingSender != nil {
+                            HStack {
+                                Text(strings.typingLabel)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(pal.onSurfaceVariant)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Capsule().fill(pal.controlTrack))
+                                Spacer()
+                            }
+                        }
+                        Color.clear
+                            .frame(height: 1)
+                            .id(Self.bottomSentinelId)
+                            .onAppear {
+                                isAwayFromBottom = false
+                                unreadBelowCount = 0
+                            }
+                            .onDisappear {
+                                if !visibleMessages.isEmpty && !searchOpen {
+                                    isAwayFromBottom = true
+                                }
+                            }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                }
+                .onAppear {
+                    prevMessageCount = vm.activeMessages.count
+                    isAwayFromBottom = false
+                    unreadBelowCount = 0
+                    if !visibleMessages.isEmpty {
+                        proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+                    }
+                }
+                .onChange(of: vm.activeMessages.count) { _, newCount in
+                    let addedCount = max(0, newCount - prevMessageCount)
+                    let addedSlice = addedCount > 0 ? Array(vm.activeMessages.suffix(addedCount)) : []
+                    prevMessageCount = newCount
+                    let lastIsSelf = vm.activeMessages.last?.senderId == vm.selfDeviceId
+                    if !isAwayFromBottom || lastIsSelf {
+                        isAwayFromBottom = false
+                        unreadBelowCount = 0
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+                        }
+                    } else if addedCount > 0 {
+                        let incomingNew = addedSlice.filter {
+                            $0.senderId != vm.selfDeviceId && $0.msgType != .system && !$0.isRecalled
+                        }.count
+                        if incomingNew > 0 {
+                            unreadBelowCount += incomingNew
                         }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-            }
-            .onChange(of: vm.activeMessages.count) { _, _ in
-                if let last = vm.activeMessages.last {
-                    withAnimation { proxy.scrollTo(last.msgId, anchor: .bottom) }
+
+                if isAwayFromBottom && !searchOpen && !visibleMessages.isEmpty {
+                    jumpToBottomPill {
+                        isAwayFromBottom = false
+                        unreadBelowCount = 0
+                        withAnimation(.easeOut(duration: 0.24)) {
+                            proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+                        }
+                    }
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(.easeOut(duration: 0.2), value: isAwayFromBottom)
+            .animation(.easeOut(duration: 0.2), value: unreadBelowCount)
         }
+    }
+
+    private func jumpToBottomPill(action: @escaping () -> Void) -> some View {
+        let hasUnread = unreadBelowCount > 0
+        return Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(hasUnread ? pal.primary : pal.onSurface)
+                if hasUnread {
+                    Text(strings.chatNewMessagesBelow(unreadBelowCount))
+                        .font(.system(size: BlinkType.caption, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(pal.primary)
+                }
+            }
+            .padding(.horizontal, hasUnread ? 13 : 11)
+            .frame(height: 36)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(pal.surfaceHigh.opacity(0.95))
+                    .shadow(color: pal.glassShadow, radius: 10, y: 4)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        hasUnread ? pal.primary.opacity(0.36) : pal.glassBorder,
+                        lineWidth: 0.85
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(hasUnread ? strings.chatNewMessagesBelow(unreadBelowCount) : strings.chatJumpToBottom)
     }
 
     private func replyBar(_ reply: FfiMessageView) -> some View {

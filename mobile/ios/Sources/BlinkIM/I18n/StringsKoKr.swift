@@ -17,6 +17,7 @@ extension BlinkStrings {
         typingLabel: "입력 중…", pinnedLabel: "고정", pinAction: "고정", unpinAction: "고정 해제",
         deleteConversation: "대화 삭제", downloadAction: "다운로드", cancelDownloadAction: "취소",
         sendPhotoAction: "사진", sendFileAction: "파일", pushClipboardAction: "클립보드 전송",
+        chatJumpToBottom: "맨 아래로",
         devicesTitle: "기기 및 페어링", devicesSearchPlaceholder: "이름, IP, 지문 검색…",
         onlineSuffix: "온라인", scanQrPair: "QR 스캔", showQrPair: "페어링 QR",
         discoveredHeader: "발견 및 직접 연결 노드", noDevicesTitle: "기기를 찾을 수 없음",

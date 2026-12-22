@@ -17,6 +17,7 @@ extension BlinkStrings {
         typingLabel: "入力中…", pinnedLabel: "ピン", pinAction: "ピン留め", unpinAction: "ピン解除",
         deleteConversation: "会話を削除", downloadAction: "ダウンロード", cancelDownloadAction: "中止",
         sendPhotoAction: "写真", sendFileAction: "ファイル", pushClipboardAction: "クリップボード送信",
+        chatJumpToBottom: "一番下へ",
         devicesTitle: "デバイスとペアリング", devicesSearchPlaceholder: "名前・IP・指紋を検索…",
         onlineSuffix: "オンライン", scanQrPair: "QRスキャン", showQrPair: "ペアリングQR",
         discoveredHeader: "検出・直接接続ノード", noDevicesTitle: "デバイスが見つかりません",

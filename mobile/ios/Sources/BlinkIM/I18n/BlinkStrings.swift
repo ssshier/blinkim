@@ -75,6 +75,7 @@ public struct BlinkStrings {
     public let sendPhotoAction: String
     public let sendFileAction: String
     public let pushClipboardAction: String
+    public let chatJumpToBottom: String
 
     // Devices
     public let devicesTitle: String
@@ -243,6 +244,15 @@ public struct BlinkStrings {
             case .amber: return "앰버"
             case .graphite: return "그래파이트"
             }
+        }
+    }
+
+    public func chatNewMessagesBelow(_ count: Int) -> String {
+        switch locale {
+        case .zhCN: return "\(count) 条新消息"
+        case .enUS: return count == 1 ? "1 new message" : "\(count) new messages"
+        case .jaJP: return "\(count) 件の新着メッセージ"
+        case .koKR: return "새 메시지 \(count)개"
         }
     }
 
