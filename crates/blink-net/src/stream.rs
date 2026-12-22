@@ -1,19 +1,95 @@
 //! Inbound QUIC stream reader and bounded bincode decoding.
 
 use bincode::Options;
-use blink_core::{BlobFrame, ControlFrame, EncryptedMessageEnvelope};
+use blink_core::{BlinkError, BlinkResult, BlobFrame, ControlFrame, EncryptedMessageEnvelope};
 use parking_lot::RwLock;
 use quinn::Connection;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tokio::sync::Semaphore;
+use tokio::sync::{mpsc, Semaphore};
 
 use crate::{
-    InboundSink, NetInbound, PeerConnection, StreamKind, MAX_CONCURRENT_BLOB_READS,
-    MAX_CONCURRENT_CONTROL_READS, MAX_FRAME_BYTES, RAW_CHUNK_HEADER_BYTES,
+    NetInbound, PeerConnection, MAX_CONCURRENT_BLOB_READS, MAX_CONCURRENT_CONTROL_READS,
+    MAX_FRAME_BYTES, RAW_CHUNK_HEADER_BYTES,
 };
+
+#[derive(Clone)]
+pub(crate) enum InboundSink {
+    Unbounded(mpsc::UnboundedSender<NetInbound>),
+    Split {
+        control: mpsc::Sender<NetInbound>,
+        blob: mpsc::Sender<NetInbound>,
+    },
+}
+
+impl InboundSink {
+    pub(crate) async fn send_control(&self, ev: NetInbound) {
+        match self {
+            Self::Unbounded(tx) => {
+                let _ = tx.send(ev);
+            }
+            Self::Split { control, .. } => {
+                let _ = control.send(ev).await;
+            }
+        }
+    }
+
+    pub(crate) async fn send_blob(&self, ev: NetInbound) {
+        match self {
+            Self::Unbounded(tx) => {
+                let _ = tx.send(ev);
+            }
+            Self::Split { blob, .. } => {
+                let _ = blob.send(ev).await;
+            }
+        }
+    }
+
+    pub(crate) fn try_send_discovery(&self, ev: NetInbound) {
+        match self {
+            Self::Unbounded(tx) => {
+                let _ = tx.send(ev);
+            }
+            Self::Split { control, .. } => {
+                let _ = control.try_send(ev);
+            }
+        }
+    }
+}
+
+/// Stream multiplexer discriminant written as the first byte of each QUIC bi/uni stream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum StreamKind {
+    Control = 1,
+    MessageAndClipboard = 2,
+    BlobTransfer = 3,
+    /// Zero-copy raw binary `ChunkData`: 64-byte fixed header + raw ciphertext.
+    BlobChunkRaw = 4,
+}
+
+impl StreamKind {
+    pub fn from_byte(b: u8) -> BlinkResult<Self> {
+        match b {
+            1 => Ok(Self::Control),
+            2 => Ok(Self::MessageAndClipboard),
+            3 => Ok(Self::BlobTransfer),
+            4 => Ok(Self::BlobChunkRaw),
+            _ => Err(BlinkError::Network(format!("unknown stream kind: {b}"))),
+        }
+    }
+
+    pub fn quic_priority(self) -> i32 {
+        match self {
+            Self::Control => 20,
+            Self::MessageAndClipboard => 10,
+            Self::BlobTransfer => 0,
+            Self::BlobChunkRaw => -10,
+        }
+    }
+}
 
 pub(crate) fn bincode_decode_bounded<'a, T: Deserialize<'a>>(payload: &'a [u8]) -> bincode::Result<T> {
     // Matches `bincode::serialize` wire format (fixint + trailing bytes) with an explicit size limit.

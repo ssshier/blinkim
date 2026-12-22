@@ -214,3 +214,77 @@ async fn raw_chunk_roundtrip_and_short_header_rejection() {
     node_a.shutdown();
     node_b.shutdown();
 }
+
+#[tokio::test]
+async fn simultaneous_dial_preserves_verified_heartbeat_peer() {
+    let mk_dev = |b: u8, name: &str| DeviceInfo {
+        device_id: DeviceId::from_ed25519_pub(&[b; 32]),
+        nickname: name.into(),
+        ed25519_pub: [b; 32],
+        x25519_pub: [b; 32],
+        trust_level: TrustLevel::SelfCluster,
+        is_self: true,
+        os: PlatformOs::Linux,
+        last_ip: None,
+        port: 0,
+        last_seen_at: 0,
+        online: true,
+    };
+    let dev_a = mk_dev(21, "Sim-A");
+    let dev_b = mk_dev(22, "Sim-B");
+    let (tx_a, mut rx_a) = mpsc::unbounded_channel();
+    let (tx_b, mut rx_b) = mpsc::unbounded_channel();
+    let node_a = BlinkNetNode::start(0, dev_a.clone(), tx_a, false).unwrap();
+    let node_b = BlinkNetNode::start(0, dev_b.clone(), tx_b, false).unwrap();
+    let addr_a = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), node_a.local_addr().port());
+    let addr_b = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), node_b.local_addr().port());
+
+    let hb_a = ControlFrame::Heartbeat {
+        device_id: dev_a.device_id,
+        nickname: dev_a.nickname.clone(),
+        ed25519_pub: dev_a.ed25519_pub,
+        x25519_pub: dev_a.x25519_pub,
+        os: PlatformOs::Linux,
+        listen_port: addr_a.port(),
+        signature: vec![1u8; 64],
+    };
+    let hb_b = ControlFrame::Heartbeat {
+        device_id: dev_b.device_id,
+        nickname: dev_b.nickname.clone(),
+        ed25519_pub: dev_b.ed25519_pub,
+        x25519_pub: dev_b.x25519_pub,
+        os: PlatformOs::Linux,
+        listen_port: addr_b.port(),
+        signature: vec![2u8; 64],
+    };
+
+    // Trigger simultaneous outbound QUIC handshakes in both directions.
+    let (res_a, res_b) = tokio::join!(
+        node_a.send_control(addr_b, &hb_a),
+        node_b.send_control(addr_a, &hb_b),
+    );
+    res_a.unwrap();
+    res_b.unwrap();
+
+    // Both sides must receive the peer's heartbeat and converge on a verified route.
+    let got_on_a = tokio::time::timeout(std::time::Duration::from_secs(3), rx_a.recv())
+        .await
+        .expect("node_a timeout")
+        .expect("node_a closed");
+    let got_on_b = tokio::time::timeout(std::time::Duration::from_secs(3), rx_b.recv())
+        .await
+        .expect("node_b timeout")
+        .expect("node_b closed");
+    assert!(matches!(got_on_a, NetInbound::Control { .. }));
+    assert!(matches!(got_on_b, NetInbound::Control { .. }));
+
+    assert!(node_a.register_heartbeat(dev_b.device_id, addr_b));
+    assert!(node_b.register_heartbeat(dev_a.device_id, addr_a));
+    // Give any in-flight duplicate accept/close tasks a moment to settle.
+    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+    assert_eq!(node_a.connected_peer(addr_b), Some(dev_b.device_id));
+    assert_eq!(node_b.connected_peer(addr_a), Some(dev_a.device_id));
+
+    node_a.shutdown();
+    node_b.shutdown();
+}

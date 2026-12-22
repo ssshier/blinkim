@@ -21,7 +21,8 @@ mod tests;
 mod tls;
 
 use discovery::{advertise_mdns, spawn_udp_fallback, start_mdns_discovery};
-use stream::spawn_stream_reader;
+pub use stream::StreamKind;
+use stream::{spawn_stream_reader, InboundSink};
 use tls::{build_quic_configs, ring_crypto_provider};
 
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
@@ -30,82 +31,6 @@ pub const CONTROL_CHANNEL_CAPACITY: usize = 512;
 pub const BLOB_CHANNEL_CAPACITY: usize = 32;
 pub(crate) const MAX_CONCURRENT_CONTROL_READS: usize = 128;
 pub(crate) const MAX_CONCURRENT_BLOB_READS: usize = 24;
-
-#[derive(Clone)]
-pub(crate) enum InboundSink {
-    Unbounded(mpsc::UnboundedSender<NetInbound>),
-    Split {
-        control: mpsc::Sender<NetInbound>,
-        blob: mpsc::Sender<NetInbound>,
-    },
-}
-
-impl InboundSink {
-    pub(crate) async fn send_control(&self, ev: NetInbound) {
-        match self {
-            Self::Unbounded(tx) => {
-                let _ = tx.send(ev);
-            }
-            Self::Split { control, .. } => {
-                let _ = control.send(ev).await;
-            }
-        }
-    }
-
-    pub(crate) async fn send_blob(&self, ev: NetInbound) {
-        match self {
-            Self::Unbounded(tx) => {
-                let _ = tx.send(ev);
-            }
-            Self::Split { blob, .. } => {
-                let _ = blob.send(ev).await;
-            }
-        }
-    }
-
-    pub(crate) fn try_send_discovery(&self, ev: NetInbound) {
-        match self {
-            Self::Unbounded(tx) => {
-                let _ = tx.send(ev);
-            }
-            Self::Split { control, .. } => {
-                let _ = control.try_send(ev);
-            }
-        }
-    }
-}
-
-/// Stream multiplexer discriminant written as the first byte of each QUIC bi/uni stream.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum StreamKind {
-    Control = 1,
-    MessageAndClipboard = 2,
-    BlobTransfer = 3,
-    /// Zero-copy raw binary `ChunkData`: 64-byte fixed header + raw ciphertext.
-    BlobChunkRaw = 4,
-}
-
-impl StreamKind {
-    pub fn from_byte(b: u8) -> BlinkResult<Self> {
-        match b {
-            1 => Ok(Self::Control),
-            2 => Ok(Self::MessageAndClipboard),
-            3 => Ok(Self::BlobTransfer),
-            4 => Ok(Self::BlobChunkRaw),
-            _ => Err(BlinkError::Network(format!("unknown stream kind: {b}"))),
-        }
-    }
-
-    pub fn quic_priority(self) -> i32 {
-        match self {
-            Self::Control => 20,
-            Self::MessageAndClipboard => 10,
-            Self::BlobTransfer => 0,
-            Self::BlobChunkRaw => -10,
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub enum NetInbound {
@@ -235,7 +160,17 @@ impl BlinkNetNode {
                 tokio::spawn(async move {
                     if let Ok(conn) = incoming.await {
                         let remote = conn.remote_address();
-                        conns_inner.write().insert(remote, conn.clone().into());
+                        {
+                            // Do not overwrite an already-live connection (e.g. simultaneous dial
+                            // from both peers), which would wipe its verified `heartbeat_peer`.
+                            let mut conns = conns_inner.write();
+                            let keep_existing = conns
+                                .get(&remote)
+                                .is_some_and(|e| e.conn.close_reason().is_none());
+                            if !keep_existing {
+                                conns.insert(remote, conn.clone().into());
+                            }
+                        }
                         spawn_stream_reader(conn, sink_conn, conns_inner);
                     }
                 });
@@ -342,13 +277,29 @@ impl BlinkNetNode {
                                 Err(BlinkError::Network(format!("quic handshake failed: {e}")))
                             }
                             Ok(Ok(conn)) => {
-                                self.connections.write().insert(addr, conn.clone().into());
-                                spawn_stream_reader(
-                                    conn.clone(),
-                                    self.inbound_sink.clone(),
-                                    self.connections.clone(),
-                                );
-                                Ok(conn)
+                                let existing = {
+                                    let mut conns = self.connections.write();
+                                    if let Some(entry) = conns
+                                        .get(&addr)
+                                        .filter(|e| e.conn.close_reason().is_none())
+                                    {
+                                        Some(entry.conn.clone())
+                                    } else {
+                                        conns.insert(addr, conn.clone().into());
+                                        None
+                                    }
+                                };
+                                if let Some(live) = existing {
+                                    conn.close(0u32.into(), b"duplicate");
+                                    Ok(live)
+                                } else {
+                                    spawn_stream_reader(
+                                        conn.clone(),
+                                        self.inbound_sink.clone(),
+                                        self.connections.clone(),
+                                    );
+                                    Ok(conn)
+                                }
                             }
                         }
                     }
