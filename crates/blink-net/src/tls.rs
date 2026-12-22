@@ -26,18 +26,30 @@ pub(crate) fn build_quic_configs(device_id: &DeviceId) -> BlinkResult<(ServerCon
     transport.send_window(32 * 1024 * 1024);
     let transport = Arc::new(transport);
 
-    let mut server_cfg = ServerConfig::with_single_cert(vec![cert_der], key_der)
-        .map_err(|e| BlinkError::Network(format!("quic server cfg failed: {e}")))?;
+    let provider = Arc::new(ring_crypto_provider());
+
+    let mut server_crypto = rustls::ServerConfig::builder_with_provider(provider.clone())
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| BlinkError::Network(format!("rustls server versions failed: {e}")))?
+        .with_no_client_auth()
+        .with_single_cert(vec![cert_der], key_der)
+        .map_err(|e| BlinkError::Network(format!("rustls server cert failed: {e}")))?;
+    server_crypto.max_early_data_size = u32::MAX;
+    server_crypto
+        .quic_initial_suite()
+        .map_err(|e| BlinkError::Network(format!("rustls server quic_initial_suite failed: {e}")))?;
+    let quic_server_crypto = quinn::crypto::rustls::QuicServerConfig::try_from(server_crypto)
+        .map_err(|e| BlinkError::Network(format!("quic server crypto failed: {e}")))?;
+    let mut server_cfg = ServerConfig::with_crypto(Arc::new(quic_server_crypto));
     server_cfg.transport_config(transport.clone());
 
     // Device identity authenticity is enforced at the E2EE Ed25519/Noise layer (TOFU + SPAKE2).
-    let client_crypto =
-        rustls::ClientConfig::builder_with_provider(Arc::new(ring_crypto_provider()))
-            .with_safe_default_protocol_versions()
-            .map_err(|e| BlinkError::Network(format!("rustls client versions failed: {e}")))?
-            .dangerous()
-            .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
-            .with_no_client_auth();
+    let client_crypto = rustls::ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| BlinkError::Network(format!("rustls client versions failed: {e}")))?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
+        .with_no_client_auth();
     let quic_client_crypto = quinn::crypto::rustls::QuicClientConfig::try_from(client_crypto)
         .map_err(|e| BlinkError::Network(format!("quic client crypto failed: {e}")))?;
     let mut client_cfg = ClientConfig::new(Arc::new(quic_client_crypto));
