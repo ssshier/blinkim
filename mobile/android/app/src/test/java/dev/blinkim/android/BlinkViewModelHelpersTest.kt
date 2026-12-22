@@ -264,4 +264,12 @@ class BlinkViewModelHelpersTest {
         )
         assertEquals("fallback", formatFriendlyClipboardError("  ", en, "fallback"))
     }
+
+    @Test
+    fun isQuickDropShareComponentDetectsQuickDropAliasOnly() {
+        assertTrue(isQuickDropShareComponent("dev.blinkim.android.QuickDropShareActivity"))
+        assertFalse(isQuickDropShareComponent("dev.blinkim.android.MainActivity"))
+        assertFalse(isQuickDropShareComponent(null))
+        assertFalse(isQuickDropShareComponent(""))
+    }
 }

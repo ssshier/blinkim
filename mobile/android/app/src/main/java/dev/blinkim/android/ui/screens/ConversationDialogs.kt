@@ -89,7 +89,7 @@ internal fun ConversationPickerDialog(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             DeviceIconBadge(
-                                icon = BlinkIcons.Forward,
+                                icon = BlinkIcons.Zap,
                                 size = 34.dp,
                                 iconSize = 17.dp,
                                 containerColor = palette.primaryContainer,

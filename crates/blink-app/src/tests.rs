@@ -275,3 +275,39 @@ fn chat_scroll_follows_new_messages_and_restores_per_conversation() {
 
     app.client.shutdown();
 }
+
+#[test]
+fn chat_jump_to_bottom_state_tracks_scroll_and_resets() {
+    let cfg = BlinkConfig {
+        data_dir: ":memory:".into(),
+        enable_lan_discovery: false,
+        ..Default::default()
+    };
+    let mut app = BlinkApp::initialize(cfg).unwrap();
+    let conv_a = app.active_conv.expect("self conversation");
+    for i in 0..40 {
+        app.client
+            .send_text(conv_a, format!("pill test {i}"), None, vec![])
+            .unwrap();
+    }
+    app.refresh();
+
+    let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
+    let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    settle_frames(&mut ctx, &mut target, &mut app);
+    assert!(!app.chat_away_from_bottom);
+    assert_eq!(app.chat_unread_below, 0);
+
+    let m0 = app.last_chat_scroll.unwrap();
+    scroll_chat_by(&mut ctx, &mut target, &mut app, 80.0 - m0.offset);
+    assert!(app.chat_away_from_bottom);
+
+    app.chat_unread_below = 3;
+    app.request_scroll_to_bottom(conv_a);
+    assert!(!app.chat_away_from_bottom);
+    assert_eq!(app.chat_unread_below, 0);
+    settle_frames(&mut ctx, &mut target, &mut app);
+    let m1 = app.last_chat_scroll.unwrap();
+    assert!((m1.offset - m1.max_offset()).abs() <= 1.0, "{m1:?}");
+    app.client.shutdown();
+}

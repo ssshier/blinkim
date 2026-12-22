@@ -65,6 +65,7 @@ data class InAppMessageAlert(
 data class PendingShare(
     val text: String? = null,
     val uris: List<Uri> = emptyList(),
+    val preferQuickDrop: Boolean = false,
 ) {
     val isEmpty: Boolean get() = text.isNullOrBlank() && uris.isEmpty()
 }

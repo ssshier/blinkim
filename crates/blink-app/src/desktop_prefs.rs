@@ -63,7 +63,7 @@ impl Default for DesktopPrefs {
             locale: Locale::ZhCn.tag().to_string(),
             auto_sync_clip: false,
             notifications_enabled: true,
-            close_to_background: cfg!(target_os = "macos"),
+            close_to_background: true,
             launch_at_login: false,
             drafts: HashMap::new(),
             webdav: WebDavPrefs::default(),

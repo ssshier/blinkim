@@ -382,5 +382,10 @@ internal object KoKrStrings : BlinkStrings {
     override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "${imp}건 가져옴, 중복 ${dup}건, 무효 ${inv}건" }
     override val totpBackupUrisCopied: (Int) -> String = { n -> "otpauth:// URI ${n}건을 클립보드에 복사했습니다" }
     override val totpBackupEmptyExport = "내보낼 인증 코드가 없습니다"
+    override val qdShareDirectTitle = "퀵 드롭 대상 선택"
+    override val qdShareNoPeers = "수신 가능한 온라인 기기를 찾지 못했습니다"
+    override val qdShareSwitchToChat = "대신 대화방에 공유"
+    override val chatJumpToBottom = "맨 아래로"
+    override val chatNewMessagesBelow: (Int) -> String = { n -> "새 메시지 ${n}개" }
 }
 

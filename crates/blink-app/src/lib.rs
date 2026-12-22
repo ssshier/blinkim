@@ -41,9 +41,15 @@ pub(crate) fn application_icon() -> &'static cpui::Bitmap {
 
 pub fn run_desktop_app(config: BlinkConfig) -> BlinkResult<()> {
     let app = BlinkApp::initialize(config)?;
-    desktop_os::init_notifications(app.notifications_enabled && app.prefs_file.is_some());
+    let has_prefs = app.prefs_file.is_some();
+    desktop_os::init_notifications(app.notifications_enabled && has_prefs);
+    if has_prefs {
+        desktop_os::init_tray(&app.i18n.t("tray-open"), &app.i18n.t("tray-quit"));
+    }
     let opts = app.window_options();
-    cpui::run(opts, app).map_err(|e| BlinkError::Internal(format!("cpui run failed: {e}")))
+    let res = cpui::run(opts, app).map_err(|e| BlinkError::Internal(format!("cpui run failed: {e}")));
+    desktop_os::shutdown_tray();
+    res
 }
 
 

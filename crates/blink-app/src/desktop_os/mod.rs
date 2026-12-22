@@ -19,8 +19,16 @@ use std::sync::atomic::AtomicU64;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 static NOTIF_SEQ: AtomicU64 = AtomicU64::new(1);
 
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TrayAction {
+    Show,
+    Quit,
+}
+
 static NOTIF_WAKER: OnceLock<Mutex<Option<cpui::Waker>>> = OnceLock::new();
 static PENDING_OPEN_CONV: OnceLock<Mutex<Option<ConversationId>>> = OnceLock::new();
+static PENDING_TRAY_ACTION: OnceLock<Mutex<Option<TrayAction>>> = OnceLock::new();
 
 fn waker_slot() -> &'static Mutex<Option<cpui::Waker>> {
     NOTIF_WAKER.get_or_init(|| Mutex::new(None))
@@ -28,6 +36,10 @@ fn waker_slot() -> &'static Mutex<Option<cpui::Waker>> {
 
 fn pending_conv_slot() -> &'static Mutex<Option<ConversationId>> {
     PENDING_OPEN_CONV.get_or_init(|| Mutex::new(None))
+}
+
+fn pending_tray_slot() -> &'static Mutex<Option<TrayAction>> {
+    PENDING_TRAY_ACTION.get_or_init(|| Mutex::new(None))
 }
 
 /// Initializes native desktop notifications as early as possible on app startup (before the UI
@@ -56,7 +68,11 @@ pub(crate) fn register_notification_waker(waker: cpui::Waker) {
     let has_pending = pending_conv_slot()
         .lock()
         .map(|g| g.is_some())
-        .unwrap_or(false);
+        .unwrap_or(false)
+        || pending_tray_slot()
+            .lock()
+            .map(|g| g.is_some())
+            .unwrap_or(false);
     if has_pending {
         wake_ui();
     }
@@ -65,6 +81,48 @@ pub(crate) fn register_notification_waker(waker: cpui::Waker) {
 /// Returns and clears the latest conversation requested by clicking an OS notification.
 pub(crate) fn take_pending_open_conversation() -> Option<ConversationId> {
     pending_conv_slot().lock().ok()?.take()
+}
+
+/// Returns and clears the latest action triggered from the Windows / Linux system tray.
+pub(crate) fn take_pending_tray_action() -> Option<TrayAction> {
+    pending_tray_slot().lock().ok()?.take()
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+pub(super) fn enqueue_tray_action(action: TrayAction) {
+    if let Ok(mut guard) = pending_tray_slot().lock() {
+        *guard = Some(action);
+    }
+    wake_ui();
+}
+
+/// Initializes the Windows / Linux system tray icon (no-op on macOS where the Dock handles it).
+#[allow(unused_variables)]
+pub(crate) fn init_tray(open_label: &str, quit_label: &str) {
+    #[cfg(target_os = "windows")]
+    windows_tray::init(open_label, quit_label);
+
+    #[cfg(target_os = "linux")]
+    linux_tray::init(open_label, quit_label);
+}
+
+/// Updates localized menu labels on the system tray icon after a runtime language switch.
+#[allow(unused_variables)]
+pub(crate) fn update_tray_labels(open_label: &str, quit_label: &str) {
+    #[cfg(target_os = "windows")]
+    windows_tray::update_labels(open_label, quit_label);
+
+    #[cfg(target_os = "linux")]
+    linux_tray::update_labels(open_label, quit_label);
+}
+
+/// Removes the system tray icon cleanly before application exit.
+pub(crate) fn shutdown_tray() {
+    #[cfg(target_os = "windows")]
+    windows_tray::shutdown();
+
+    #[cfg(target_os = "linux")]
+    linux_tray::shutdown();
 }
 
 fn wake_ui() {
@@ -137,6 +195,12 @@ mod macos;
 #[cfg(target_os = "windows")]
 #[path = "windows.rs"]
 mod windows_notif;
+
+#[cfg(target_os = "windows")]
+mod windows_tray;
+
+#[cfg(target_os = "linux")]
+mod linux_tray;
 
 pub(crate) fn set_launch_at_login(enabled: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]

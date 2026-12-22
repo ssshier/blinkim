@@ -20,10 +20,12 @@ impl BlinkApp {
         let desktop_title = self.i18n.t("settings-desktop-title");
         let notif_title = self.i18n.t("settings-notifications");
         let notif_desc = self.i18n.t("settings-notifications-desc");
-        #[cfg(target_os = "macos")]
         let close_bg_title = self.i18n.t("settings-close-bg");
-        #[cfg(target_os = "macos")]
-        let close_bg_desc = self.i18n.t("settings-close-bg-desc");
+        let close_bg_desc = if cfg!(target_os = "macos") {
+            self.i18n.t("settings-close-bg-desc")
+        } else {
+            self.i18n.t("settings-close-bg-desc-tray")
+        };
         let launch_title = self.i18n.t("settings-launch-login");
         let launch_desc = self.i18n.t("settings-launch-login-desc");
         let auto_dl = self.i18n.t("settings-auto-dl");
@@ -88,7 +90,6 @@ impl BlinkApp {
                         }
                     });
 
-                #[cfg(target_os = "macos")]
                 ui.row()
                     .w_fill()
                     .px(14)

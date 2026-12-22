@@ -74,6 +74,7 @@ import dev.blinkim.android.ui.screens.DeleteConversationDialog
 import dev.blinkim.android.ui.screens.GroupInviteDialog
 import dev.blinkim.android.ui.screens.GroupMembersDialog
 import dev.blinkim.android.ui.screens.DevicesScreen
+import dev.blinkim.android.ui.screens.PendingShareDialogHost
 import dev.blinkim.android.ui.screens.SettingsScreen
 import dev.blinkim.android.ui.screens.ToolboxScreen
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -212,21 +213,7 @@ internal fun BlinkRootApp(
             onSelect = { targetId -> vm.confirmForwardMessage(targetId) },
         )
     }
-    if (state.pendingShare != null && state.isReady) {
-        val qdPeers = remember(state.devices, state.selfDeviceId, state.pendingShare) {
-            if (state.pendingShare.uris.isNotEmpty()) {
-                sortQuickDropOnlinePeers(state.devices, state.selfDeviceId)
-            } else emptyList()
-        }
-        ConversationPickerDialog(
-            title = strings.dialogShareTitle,
-            conversations = state.conversations,
-            onDismiss = { vm.dismissIncomingShare() },
-            onSelect = { targetId -> vm.confirmIncomingShare(targetId) },
-            quickDropDevices = qdPeers,
-            onSelectQuickDrop = if (qdPeers.isNotEmpty()) { devId -> vm.confirmIncomingShareViaQuickDrop(devId) } else null,
-        )
-    }
+    PendingShareDialogHost(state = state, vm = vm)
 
     var deletionTarget by remember { mutableStateOf<FfiConversationSummary?>(null) }
     deletionTarget?.let { target ->

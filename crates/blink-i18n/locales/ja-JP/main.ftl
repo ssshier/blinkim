@@ -428,3 +428,9 @@ webdav-err-empty-auth = ユーザー名とパスワードは空にできませ�
 webdav-err-invalid-port = 1024～65535 の有効なポート番号を入力してください
 webdav-show-pass = パスワードを表示
 webdav-hide-pass = パスワードを隠す
+
+chat-jump-bottom = 最新へ移動
+chat-new-messages-below = { $count } 件の新着
+settings-close-bg-desc-tray = ウィンドウを閉じてもシステムトレイで同期を継続し、トレイアイコンから再表示します
+tray-open = BlinkIM を開く
+tray-quit = BlinkIM を終了

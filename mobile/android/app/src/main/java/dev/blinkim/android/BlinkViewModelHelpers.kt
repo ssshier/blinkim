@@ -144,6 +144,11 @@ internal fun findMatchingMessageIndices(texts: List<String>, query: String): Lis
     return texts.indices.filter { texts[it].lowercase().contains(needle) }
 }
 
+internal const val QUICK_DROP_SHARE_ACTIVITY_SUFFIX = ".QuickDropShareActivity"
+
+internal fun isQuickDropShareComponent(className: String?): Boolean =
+    className?.endsWith(QUICK_DROP_SHARE_ACTIVITY_SUFFIX) == true
+
 internal fun extractSharePayload(intent: Intent?): PendingShare? {
     if (intent == null) return null
     val action = intent.action ?: return null
@@ -171,7 +176,9 @@ internal fun extractSharePayload(intent: Intent?): PendingShare? {
             if (multi != null) addAll(multi)
         }
     }
-    return PendingShare(text = text, uris = uris).takeUnless { it.isEmpty }
+    val preferQuickDrop = isQuickDropShareComponent(intent.component?.className) && uris.isNotEmpty()
+    return PendingShare(text = text, uris = uris, preferQuickDrop = preferQuickDrop)
+        .takeUnless { it.isEmpty }
 }
 
 internal fun computeCoalesceDelayMs(

@@ -49,3 +49,12 @@ fn pending_open_conversation_keeps_latest_and_drains() {
     assert_eq!(take_pending_open_conversation(), Some(b));
     assert_eq!(take_pending_open_conversation(), None);
 }
+
+#[test]
+fn pending_tray_action_keeps_latest_and_drains() {
+    let _ = take_pending_tray_action();
+    enqueue_tray_action(TrayAction::Show);
+    enqueue_tray_action(TrayAction::Quit);
+    assert_eq!(take_pending_tray_action(), Some(TrayAction::Quit));
+    assert_eq!(take_pending_tray_action(), None);
+}

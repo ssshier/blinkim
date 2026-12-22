@@ -46,6 +46,25 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".QuickDropShareActivity"
+            android:exported="true"
+            android:label="@string/share_quick_drop_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".BlinkKeepAliveService"
             android:exported="false"

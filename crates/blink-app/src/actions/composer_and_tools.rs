@@ -186,6 +186,9 @@ impl BlinkApp {
         if let Some(loc) = act.set_locale {
             self.i18n = I18n::new(loc);
             ui.set_locale(to_cpui_locale(loc));
+            if self.prefs_file.is_some() {
+                desktop_os::update_tray_labels(&self.i18n.t("tray-open"), &self.i18n.t("tray-quit"));
+            }
             self.save_prefs();
         }
         if let Some(enabled) = act.set_auto_sync_clip {

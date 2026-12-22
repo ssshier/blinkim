@@ -20,6 +20,8 @@ impl BlinkApp {
         self.messages.clear();
         self.has_more_messages = false;
         self.pending_prepend_anchor = None;
+        self.chat_away_from_bottom = false;
+        self.chat_unread_below = 0;
         self.composer_text = self.drafts.get(&conv_id).cloned().unwrap_or_default();
         self.reply_to = None;
         self.pending_clip = None;
@@ -215,6 +217,10 @@ impl BlinkApp {
     pub(crate) fn request_scroll_to_bottom(&mut self, conv_id: ConversationId) {
         self.conv_scroll.insert(conv_id, SavedScroll::Bottom);
         self.scroll_to_bottom_conv = Some(conv_id);
+        if self.active_conv == Some(conv_id) {
+            self.chat_away_from_bottom = false;
+            self.chat_unread_below = 0;
+        }
     }
 
     pub(crate) fn spawn_send_file(&mut self, cid: ConversationId, path: PathBuf) {

@@ -158,6 +158,8 @@ impl BlinkApp {
             if self.scroll_to_bottom_conv == Some(cid) {
                 self.scroll_to_bottom_conv = None;
                 self.pending_prepend_anchor = None;
+                self.chat_away_from_bottom = false;
+                self.chat_unread_below = 0;
                 self.conv_scroll.insert(cid, SavedScroll::Bottom);
                 ui.scroll_to_end(scroll_resp);
             } else if let Some(metrics) = current_metrics {
@@ -167,16 +169,26 @@ impl BlinkApp {
                         let new_offset = old_offset + (metrics.extent - old_extent).max(0.0);
                         ui.set_scroll_offset(scroll_resp, new_offset);
                         self.conv_scroll.insert(cid, SavedScroll::Offset(new_offset));
+                        let remaining = (metrics.max_offset() - new_offset).max(0.0);
+                        self.chat_away_from_bottom = remaining > 80.0;
                     } else if a_cid != cid {
                         self.pending_prepend_anchor = None;
                     }
                 } else {
-                    let saved = if ui.is_scrolled_to_end(scroll_resp) {
+                    let at_end = ui.is_scrolled_to_end(scroll_resp);
+                    let remaining = (metrics.max_offset() - metrics.offset).max(0.0);
+                    let saved = if at_end {
                         SavedScroll::Bottom
                     } else {
                         SavedScroll::Offset(metrics.offset)
                     };
                     self.conv_scroll.insert(cid, saved);
+                    if at_end || remaining <= 24.0 {
+                        self.chat_away_from_bottom = false;
+                        self.chat_unread_below = 0;
+                    } else if remaining > 80.0 {
+                        self.chat_away_from_bottom = true;
+                    }
                 }
             } else {
                 match self
@@ -185,7 +197,11 @@ impl BlinkApp {
                     .copied()
                     .unwrap_or(SavedScroll::Bottom)
                 {
-                    SavedScroll::Bottom => ui.scroll_to_end(scroll_resp),
+                    SavedScroll::Bottom => {
+                        self.chat_away_from_bottom = false;
+                        self.chat_unread_below = 0;
+                        ui.scroll_to_end(scroll_resp);
+                    }
                     SavedScroll::Offset(offset) => ui.set_scroll_offset(scroll_resp, offset),
                 }
             }
@@ -194,6 +210,84 @@ impl BlinkApp {
             }
         }
     }
+}
+
+impl BlinkApp {
+    pub(super) fn render_chat_jump_pill(&self, ui: &mut Ui<'_>, pal: DshPalette) -> bool {
+        if !self.chat_away_from_bottom || self.messages.is_empty() {
+            return false;
+        }
+        let cnt = self.chat_unread_below.to_string();
+        let new_lbl = self
+            .i18n
+            .t_vars("chat-new-messages-below", &[("count", cnt.as_str())]);
+        let tip = self.i18n.t("chat-jump-bottom");
+        render_jump_to_bottom_pill(
+            ui,
+            pal,
+            self.dark_mode,
+            self.chat_unread_below,
+            &new_lbl,
+            &tip,
+        )
+    }
+}
+
+pub(super) fn render_jump_to_bottom_pill(
+    ui: &mut Ui<'_>,
+    pal: DshPalette,
+    dark_mode: bool,
+    unread_below: u32,
+    new_msgs_label: &str,
+    tooltip: &str,
+) -> bool {
+    let has_new = unread_below > 0;
+    let bg = if dark_mode {
+        pal.surface_high.alpha(0.94)
+    } else {
+        pal.surface_high.alpha(0.96)
+    };
+    let hover_bg = if has_new {
+        pal.tint_soft(dark_mode)
+    } else {
+        pal.surface_container
+    };
+    let border = if has_new {
+        pal.primary.alpha(0.36)
+    } else {
+        pal.glass_border
+    };
+    let (_, resp) = ui
+        .row()
+        .absolute()
+        .bottom(14)
+        .right(18)
+        .h(34)
+        .min_w(34)
+        .px(if has_new { 12 } else { 0 })
+        .gap(6)
+        .rounded_full()
+        .bg(bg)
+        .border(1, border)
+        .shadow(14, 4, pal.glass_shadow)
+        .items_center()
+        .justify_center()
+        .hover(|s| s.bg(hover_bg))
+        .children_with_response(|ui| {
+            icons::draw(ui, BlinkIcon::ArrowDown, 15.0, pal.primary);
+            if has_new {
+                ui.text(new_msgs_label)
+                    .text_size(typo::CAPTION)
+                    .font_semibold()
+                    .tabular_nums(true)
+                    .text_color(pal.primary);
+            }
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+        ui.tooltip(&resp, tooltip);
+    }
+    resp.clicked()
 }
 
 pub(super) fn render_peer_avatar(

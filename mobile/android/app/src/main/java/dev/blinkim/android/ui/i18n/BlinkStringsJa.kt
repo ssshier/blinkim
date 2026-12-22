@@ -382,5 +382,10 @@ internal object JaJpStrings : BlinkStrings {
     override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "${imp} 件インポート、重複 ${dup} 件、無効 ${inv} 件" }
     override val totpBackupUrisCopied: (Int) -> String = { n -> "${n} 件の otpauth:// URI をコピーしました" }
     override val totpBackupEmptyExport = "エクスポートする認証コードがありません"
+    override val qdShareDirectTitle = "クイック転送先を選択"
+    override val qdShareNoPeers = "受信可能なオンラインデバイスが見つかりません"
+    override val qdShareSwitchToChat = "代わりにチャットへ共有"
+    override val chatJumpToBottom = "一番下へ"
+    override val chatNewMessagesBelow: (Int) -> String = { n -> "${n} 件の新着メッセージ" }
 }
 

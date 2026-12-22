@@ -237,6 +237,8 @@ impl BlinkApp {
                             if self.active_conv == Some(cid) {
                                 self.active_conv = None;
                                 self.composer_text.clear();
+                                self.chat_away_from_bottom = false;
+                                self.chat_unread_below = 0;
                             }
                             need_convs = true;
                             need_msgs = true;
@@ -266,6 +268,11 @@ impl BlinkApp {
                                     MessageBody::System { .. } | MessageBody::Recalled
                                 )
                             {
+                                if self.active_conv == Some(msg.conv_id)
+                                    && self.chat_away_from_bottom
+                                {
+                                    self.chat_unread_below = self.chat_unread_below.saturating_add(1);
+                                }
                                 let viewing = self.window_focused
                                     && self.nav == NavView::Chat
                                     && self.active_conv == Some(msg.conv_id);

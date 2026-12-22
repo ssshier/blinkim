@@ -428,3 +428,9 @@ webdav-err-empty-auth = 用户名和密码均不能为空
 webdav-err-invalid-port = 请输入 1024–65535 之间的有效端口号
 webdav-show-pass = 显示密码
 webdav-hide-pass = 隐藏密码
+
+chat-jump-bottom = 回到底部
+chat-new-messages-below = { $count } 条新消息
+settings-close-bg-desc-tray = 关闭主窗口后最小化到系统托盘继续运行，点击托盘图标恢复
+tray-open = 打开 BlinkIM
+tray-quit = 退出 BlinkIM

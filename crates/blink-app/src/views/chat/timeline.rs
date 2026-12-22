@@ -59,8 +59,10 @@ impl BlinkApp {
         let mut load_older_clicked = false;
         let load_older_label = self.i18n.t("chat-load-older");
         let has_more_messages = self.has_more_messages;
-        let (_, scroll_resp) = ui.key(("chat-messages", active_conv), |ui| {
-            ui.scroll().fill().px(18).py(10).gap(0).stick_to_end().children_with_response(|ui| {
+        let mut jump_bottom_clicked = false;
+        let scroll_resp = ui.stack().fill().children(|ui| {
+            let (_, scroll_resp) = ui.key(("chat-messages", active_conv), |ui| {
+                ui.scroll().fill().px(18).py(10).gap(0).stick_to_end().children_with_response(|ui| {
             let (today_key, current_year) = current_local_day_and_year();
             let locale = self.i18n.locale();
             let dark_mode = self.dark_mode;
@@ -481,9 +483,14 @@ impl BlinkApp {
                     });
                 });
             }
-            })
+                })
+            });
+            jump_bottom_clicked = self.render_chat_jump_pill(ui, pal);
+            scroll_resp
         });
-
+        if jump_bottom_clicked {
+            if let Some(cid) = active_conv { self.request_scroll_to_bottom(cid); }
+        }
         self.sync_chat_scroll_state(ui, &scroll_resp, active_conv, load_older_clicked);
     }
 }

@@ -382,5 +382,10 @@ internal object ZhCnStrings : BlinkStrings {
     override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "已导入 $imp 条，跳过重复 $dup 条，无效 $inv 条" }
     override val totpBackupUrisCopied: (Int) -> String = { n -> "已复制 $n 条 otpauth:// 链接到剪贴板" }
     override val totpBackupEmptyExport = "当前没有可导出的动态口令"
+    override val qdShareDirectTitle = "局域网快传直达"
+    override val qdShareNoPeers = "当前没有发现可接收的在线设备"
+    override val qdShareSwitchToChat = "改为分享到聊天会话"
+    override val chatJumpToBottom = "回到底部"
+    override val chatNewMessagesBelow: (Int) -> String = { n -> "$n 条新消息" }
 }
 

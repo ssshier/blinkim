@@ -406,6 +406,11 @@ interface BlinkStrings {
     val totpBackupImported: (Int, Int, Int) -> String
     val totpBackupUrisCopied: (Int) -> String
     val totpBackupEmptyExport: String
+    val qdShareDirectTitle: String
+    val qdShareNoPeers: String
+    val qdShareSwitchToChat: String
+    val chatJumpToBottom: String
+    val chatNewMessagesBelow: (Int) -> String
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing

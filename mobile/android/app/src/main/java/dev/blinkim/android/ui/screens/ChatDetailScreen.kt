@@ -133,37 +133,33 @@ fun ChatDetailScreen(
     var prevLastKey by remember { mutableStateOf<String?>(null) }
     var prevSize by remember { mutableStateOf(0) }
     var followBottom by remember(convKey) { mutableStateOf(true) }
+    var unreadBelowCount by remember(convKey) { mutableIntStateOf(0) }
 
     val firstMsgKey = state.messages.firstOrNull()?.msgId?.toHexPrefix(16)
     val lastMsgKey = state.messages.lastOrNull()?.msgId?.toHexPrefix(16)
     val lastMsgHlc = state.messages.lastOrNull()?.hlcTs
     LaunchedEffect(convKey, state.messages.size, firstMsgKey, lastMsgKey, lastMsgHlc) {
         val count = state.messages.size
-        val isPrepend = convKey == prevConvKey &&
-            prevSize > 0 &&
-            count > prevSize &&
-            lastMsgKey == prevLastKey &&
-            firstMsgKey != prevFirstKey
+        val isPrepend = convKey == prevConvKey && prevSize > 0 && count > prevSize && lastMsgKey == prevLastKey && firstMsgKey != prevFirstKey
         val isConvSwitch = convKey != prevConvKey || prevSize == 0
         val isAppended = convKey == prevConvKey && count > 0 && lastMsgKey != prevLastKey
-
         if (!searchOpen && count > 0) {
             if (isPrepend) {
                 val added = count - prevSize
-                val anchorIndex = (listState.firstVisibleItemIndex + added).coerceAtMost(count)
-                listState.scrollToItem(anchorIndex, listState.firstVisibleItemScrollOffset)
+                listState.scrollToItem((listState.firstVisibleItemIndex + added).coerceAtMost(count), listState.firstVisibleItemScrollOffset)
                 followBottom = false
             } else if (isConvSwitch || (isAppended && followBottom)) {
-                if (listState.firstVisibleItemIndex < count || listState.canScrollForward) {
-                    listState.scrollToItem(count)
-                }
+                if (listState.firstVisibleItemIndex < count || listState.canScrollForward) listState.scrollToItem(count)
                 followBottom = true
+                unreadBelowCount = 0
+            } else if (isAppended && !followBottom) {
+                val added = (count - prevSize).coerceAtLeast(1)
+                unreadBelowCount += state.messages.takeLast(added).count {
+                    !it.senderId.contentEquals(state.selfDeviceId) && it.msgType != MSG_TYPE_SYSTEM && !it.isRecalled
+                }
             }
         }
-        prevConvKey = convKey
-        prevFirstKey = firstMsgKey
-        prevLastKey = lastMsgKey
-        prevSize = count
+        prevConvKey = convKey; prevFirstKey = firstMsgKey; prevLastKey = lastMsgKey; prevSize = count
     }
 
     LaunchedEffect(convKey, searchOpen) {
@@ -173,9 +169,8 @@ fun ChatDetailScreen(
                     followBottom = false
                 } else {
                     if (scrolling || !moreBelow) followBottom = !moreBelow
-                    if (followBottom && moreBelow && !scrolling && count > 0) {
-                        listState.scrollToItem(count)
-                    }
+                    if (!moreBelow) unreadBelowCount = 0
+                    if (followBottom && moreBelow && !scrolling && count > 0) listState.scrollToItem(count)
                 }
             }
     }
@@ -267,11 +262,10 @@ fun ChatDetailScreen(
         }
 
         // Message Stream (keep index 0 as hlc_pill so scrollToItem(state.messages.size) stays exact)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -454,6 +448,17 @@ fun ChatDetailScreen(
                     }
                 }
             }
+        }
+
+            ChatJumpToBottomPill(
+                visible = !followBottom && !searchOpen && state.messages.isNotEmpty(),
+                unreadCount = unreadBelowCount,
+                onClick = {
+                    unreadBelowCount = 0; followBottom = true
+                    scope.launch { listState.animateScrollToItem(state.messages.size) }
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 12.dp),
+            )
         }
 
         ChatComposerBar(

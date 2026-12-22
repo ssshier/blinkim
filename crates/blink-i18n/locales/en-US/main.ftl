@@ -428,3 +428,9 @@ webdav-err-empty-auth = Username and password cannot be empty
 webdav-err-invalid-port = Enter a valid port between 1024 and 65535
 webdav-show-pass = Show password
 webdav-hide-pass = Hide password
+
+chat-jump-bottom = Jump to bottom
+chat-new-messages-below = { $count } new
+settings-close-bg-desc-tray = Keep syncing in the system tray after closing the window; click the tray icon to reopen
+tray-open = Open BlinkIM
+tray-quit = Quit BlinkIM

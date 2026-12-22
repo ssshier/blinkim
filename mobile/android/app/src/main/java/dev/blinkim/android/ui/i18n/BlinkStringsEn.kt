@@ -394,5 +394,10 @@ internal object EnUsStrings : BlinkStrings {
     override val totpBackupImported: (Int, Int, Int) -> String = { imp, dup, inv -> "Imported $imp, skipped $dup duplicates, $inv invalid" }
     override val totpBackupUrisCopied: (Int) -> String = { n -> "Copied $n otpauth:// URIs to clipboard" }
     override val totpBackupEmptyExport = "No authenticator entries to export"
+    override val qdShareDirectTitle = "Quick Drop to Device"
+    override val qdShareNoPeers = "No online devices found on your LAN"
+    override val qdShareSwitchToChat = "Share to a chat instead"
+    override val chatJumpToBottom = "Jump to bottom"
+    override val chatNewMessagesBelow: (Int) -> String = { n -> if (n == 1) "1 new message" else "$n new messages" }
 }
 

@@ -10,12 +10,23 @@ use cpui::{App, AppControl, Attention, Options, Shortcut, Ui, Window};
 impl App for BlinkApp {
     fn update(&mut self, app: &mut AppControl<'_>) {
         self.ensure_event_waker(app.waker());
+        let tray_action = if self.prefs_file.is_some() {
+            desktop_os::take_pending_tray_action()
+        } else {
+            None
+        };
+        if matches!(tray_action, Some(desktop_os::TrayAction::Quit)) {
+            desktop_os::shutdown_tray();
+            app.quit();
+            return;
+        }
         let open_conv = if self.prefs_file.is_some() {
             desktop_os::take_pending_open_conversation()
         } else {
             None
         };
-        let should_present = app.reopened() || open_conv.is_some();
+        let tray_show = matches!(tray_action, Some(desktop_os::TrayAction::Show));
+        let should_present = app.reopened() || open_conv.is_some() || tray_show;
         if app.windows().is_empty() {
             self.window_focused = false;
             self.drain_events();
@@ -23,11 +34,12 @@ impl App for BlinkApp {
                 self.open_conversation_from_notification(conv_id);
             }
             if should_present {
-                if open_conv.is_some() {
+                if open_conv.is_some() || tray_show {
                     desktop_os::activate_app();
                 }
                 app.open_window(Window::named("main"), self.window_options());
-            } else if !(cfg!(target_os = "macos") && self.close_to_background) {
+            } else if !self.close_to_background {
+                desktop_os::shutdown_tray();
                 app.quit();
             }
         } else {
@@ -37,7 +49,7 @@ impl App for BlinkApp {
             }
             if should_present {
                 if let Some(&w) = app.windows().first() {
-                    if open_conv.is_some() {
+                    if open_conv.is_some() || tray_show {
                         desktop_os::activate_app();
                     }
                     app.show_window(w);
