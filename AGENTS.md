@@ -21,7 +21,7 @@ blink-core (+ blink-i18n)
               ├── blink-ffi (UniFFI 0.28 strongly-typed enums/records/events)
               │     ├── mobile/android (Jetpack Compose + Material 3)
               │     └── mobile/ios     (SwiftUI + BlinkFFI.xcframework)
-              └── blink-app + blink (desktop UI on cpui 0.4)
+              └── blink-app + blink (desktop UI on cpui 0.4.3, + blink-webdav LAN server)
 ```
 
 Supporting crates: `crates/blink-bench` (5-layer benchmarks) and `xtask` (CI checks, UniFFI bindings, Lucide icons).
@@ -54,7 +54,7 @@ Supporting crates: `crates/blink-bench` (5-layer benchmarks) and `xtask` (CI che
   - Keep `lib.rs` as a thin `BlinkClient` facade; place domain logic in dedicated modules/subdirectories (`transfer/`, `quick_drop/`, `totp/`, `self_cluster/`, `dispatch.rs`, etc.).
   - Never scatter `#[cfg(target_os = ...)]` inside `blink-sdk` to bypass `PlatformAdapters`.
 - **Desktop (`crates/blink-app`)**:
-  - Respect L0 (`theme.rs`), L1 (`components/`), L2 (`views/<domain>/`), state (`state/`), dialogs (`dialogs/`), and declarative `toolbox_registry.rs`.
+  - Respect L0 (`theme.rs`), L1 (`components/`), L2 (`views/<domain>/`), state (`state/`), dialogs (`dialogs/`), `desktop_os/` (notifications + Windows/Linux system tray), and declarative `toolbox.rs`.
 - **Android (`mobile/android`)**:
   - UI talks to thin `BlinkViewModel` backed by `engine/BlinkEngineGateway` + domain `controllers/` (`Chat`, `DevicePairing`, `Totp`, `QuickDrop`, `FileTransfer`) and `state/BlinkUiState.kt`.
   - Keep pure JVM unit tests in `src/test/` using `FakeBlinkEngineGateway` (`BlinkControllersTest`).

@@ -73,8 +73,8 @@
                 │        blink-sdk         │  无头业务引擎、子服务编排、状态机
                 └──────┬────────────┬──────┘
                        ▼            ▼
-                  blink-ffi     blink-app (+ blink-i18n)
-                 (UniFFI桥接)   (桌面端 cpui UI)
+                  blink-ffi     blink-app (+ blink-i18n, blink-webdav)
+                 (UniFFI桥接)   (桌面端 cpui 0.4.3 UI)
                  ┌─────┴─────┐
                  ▼           ▼
           mobile/android  mobile/ios
@@ -124,13 +124,15 @@
 - `client/`：`mod.rs`、`chat.rs`、`devices.rs`、`totp.rs`、`quick_drop.rs`
 
 #### E. `crates/blink-app/src/`（桌面端）
-- `lib.rs`：窗口宿主、快捷键、全局路由与拖拽入口（< 450 行）
-- `state/`：`mod.rs`、`chat_state.rs`、`totp_state.rs`、`quick_drop_state.rs`、`media_cache.rs`、`event_loop.rs`
+- `lib.rs` & `app_shell.rs`：窗口宿主、快捷键、全局路由、托盘集成与拖拽入口
+- `toolbox.rs` & `desktop_prefs.rs`：桌面端工具箱声明式注册表与本地偏好（含 `close_to_background`）
+- `desktop_os/`：`mod.rs`、`macos.rs`、`windows.rs`、`windows_tray.rs`、`linux_tray.rs`、`tests.rs`
+- `state/`：`mod.rs`、`chat.rs`、`events.rs`、`media.rs`、`quick_drop_and_qr.rs`、`webdav.rs`、`formatters.rs`、`os_helpers.rs`、`tests.rs`
 - `components/`：桌面端可复用 UI 组件库（见第 5 节）
-- `views/chat/`：`mod.rs`、`sidebar.rs`、`message_list.rs`、`bubble.rs`、`composer.rs`、`drawer.rs`、`context_menu.rs`
-- `views/quick_drop/`：`mod.rs`、`peer_list.rs`、`transfer_list.rs`
-- `views/devices.rs`、`views/clipboard.rs`、`views/totp.rs`、`views/settings/`
-- `dialogs/`：`mod.rs`、`pairing.rs`、`group.rs`、`totp_backup.rs`、`preview.rs`
+- `views/chat/`：`mod.rs`、`sidebar.rs`、`message_list.rs`、`bubble.rs`、`composer.rs`、`drawer.rs`、`context_menu.rs`、`system_row.rs`（含回到底部未读角标胶囊）
+- `views/quick_drop/`、`views/totp/`、`views/webdav/`、`views/settings/`
+- `views/devices.rs`、`views/clipboard.rs`
+- `dialogs/`：`mod.rs`、`group_and_chat.rs`、`pairing_and_backup.rs`、`image_preview.rs`、`totp.rs`
 
 #### F. `mobile/android/app/src/main/java/dev/blinkim/android/`
 - `engine/`：`BlinkEngineGateway.kt`（抽象接口）+ `UniFfiBlinkGateway.kt`（真实实现）
@@ -216,7 +218,7 @@
 | **M0 基建先行** | ✅ 已完成 | `xtask/`、`docs/specs/`、`.github/workflows/ci.yml` | 落地 `xtask check-loc`（覆盖 `.rs`/`.kt`/`.swift`）与 Spec 模板，CI 接入行数与 clippy 门禁 |
 | **M1 Rust 引擎与存储拆分** | ✅ 已完成 | `blink-core`、`blink-store`、`blink-sdk` | 拆分 `blink-core/src/*`、`blink-store/src/*`、`blink-sdk/src/*` 与 `blink-sdk/tests/*`；单文件全部 ≤ 500 行 |
 | **M2 FFI 强类型接口化** | ✅ 已完成 | `blink-ffi`、`mobile/android/generated/`、`mobile/ios/generated/` | `blink-ffi` 拆分并全面升级 `uniffi::Enum` + 结构化错误；同步重新生成 Kotlin & Swift 绑定；落地 `xtask check-bindings` |
-| **M3 桌面端状态与组件化** | ✅ 已完成 | `crates/blink-app` | 拆分 `state/*`、`components/*`、`views/chat/*`、`views/quick_drop/*`、`dialogs/*`，引入桌面端 `toolbox_registry.rs` |
+| **M3 桌面端状态与组件化** | ✅ 已完成 | `crates/blink-app` | 拆分 `state/*`、`components/*`、`views/chat/*`、`views/quick_drop/*`、`dialogs/*`，引入桌面端 `toolbox.rs` |
 | **M4 Android Controller 与 UI 组件化** | ✅ 已完成 | `mobile/android/app` | 抽离 `BlinkEngineGateway` + 5 个 `Controller` + 分域 `UiState`；拆分 `ChatDetailScreen`、`TotpScreen`、`BlinkI18n`、`ui/components/`；补齐 `BlinkControllersTest` 协程单测 |
 | **M5 iOS Gateway/Store 与 UI 组件化** | ✅ 已完成 | `mobile/ios/` | 抽离 `BlinkEngineGateway` 协议 + 5 个分域 `Stores/`；拆分 `Views/Chat/`、`Theme/BlinkPalette.swift` + `Components/`、`I18n/`；引入 `BlinkToolboxRegistry`；补齐 `Tests/BlinkIMTests/` 与无签名 Simulator `build-for-testing` |
 | **历史文件清零** | ✅ 已完成 | `blink-crypto`、`blink-net`、`blink-bench`、`xtask` | 拆分最后 5 个底层历史超标文件，`xtask/loc_baseline.txt` 归零，新增 `AGENTS.md` |

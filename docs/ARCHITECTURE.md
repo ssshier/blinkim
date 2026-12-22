@@ -11,7 +11,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 ```text
 +-------------------------------------------------------------------+
 | 表现层                                                             |
-|  - blink / blink-app (Rust, cpui 0.4 桌面端)                       |
+|  - blink / blink-app (Rust, cpui 0.4.3 桌面端 + blink-webdav)      |
 |  - mobile/android (Kotlin, Jetpack Compose + Material 3)          |
 |  - mobile/ios (SwiftUI 原生客户端 + BlinkFFI.xcframework)         |
 +-------------------------------------------------------------------+
@@ -39,7 +39,8 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 +-------------------------------------------------------------------+
 ```
 
-辅助工具 crate：
+独立功能与辅助工具 crate：
+- `crates/blink-webdav`：PC 桌面端内置局域网 WebDAV 文件共享服务器（Basic 鉴权、只读/读写热切、路径穿越与符号链接沙盒、Range 流式播放）。
 - `crates/blink-bench`：覆盖 5 个架构层的可复现性能基准与回归门禁。
 - `xtask`：工作区测试/检查、UniFFI 绑定生成、Android/iOS 编译、Lucide 图标集与 Windows 图标生成。
 
@@ -80,6 +81,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 
 ### 3.1 局域网发现与 QUIC 拆分通道（`blink-net`）
 - **节点发现**：默认开启 mDNS（`_blinkim._udp.local.`）与 UDP 兜底广播，同时支持通过 `connect_manual_address("IP:Port")` 跨 NAT / 模拟器网段直连（通过签名 `Heartbeat` 交换端口与公钥并建立双向回程路由）。
+- **TLS 显式 Provider 与并发建连保护**：`tls.rs` 显式传入 `ring` provider 通过 `builder_with_provider` 构建 QUIC `ServerConfig` 并校验 `quic_initial_suite`（适配 `quinn-proto >= 0.11.18` / `rustls >= 0.23.49`）；`accept` 与 `get_or_connect` 在同地址已有存活连接时不再覆盖槽位，避免双方并发建连时清空已认证的 `heartbeat_peer`。
 - **控制面与数据面隔离**：入站分发拆分为独立的 `control_tx`（承载 `ControlFrame` 与 `EncryptedMessageEnvelope`）和 `blob_tx`（承载 `BlobFrame`），并由 `MAX_CONCURRENT_BLOB_TASKS = 8` 信号量限制并发 Blob 任务，避免大文件分片拥塞心跳、输入状态、消息收发与配对信令。
 
 ### 3.2 1 MiB 流水线分片传输与断点续传（`blink-sdk/src/transfer/`）
@@ -145,12 +147,12 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 ## 5. 跨平台 UI 与 FFI 架构
 
 - **UniFFI 边界（`crates/blink-ffi`）**：按 `enums.rs`（强类型 `uniffi::Enum`）、`records.rs`、`mappers.rs`、`events.rs` 与 `client/{mod,chat,devices,totp,quick_drop}.rs` 模块化组织，通过 UniFFI 0.28 将 `BlinkClient` 暴露为线程安全的对象接口与事件回调，支持分页消息读取（批量关联 `blobs` 避免 N+1）、文件下载/取消、缓存统计/GC、TOTP 完整 CRUD、SelfCluster 管理与剪贴板操作；由 `cargo run -p xtask -- check-bindings` 校验 Kotlin 与 Swift 生成绑定一致性。
-- **桌面端（`crates/blink-app`）**：基于 `cpui 0.4` 构建，采用 `state/`、`components/`、`views/chat/`、`views/quick_drop/`、`views/{devices,clipboard,totp,settings}`、`dialogs/`、`toolbox_registry.rs`、`palette.rs`（`Cmd/Ctrl+K`）、`desktop_os.rs`（macOS/Windows 通知与系统集成）及磁盘缓存 JPEG 缩略图。
-- **Android 端（`mobile/android`）**：基于 Jetpack Compose + Material 3，采用 `engine/BlinkEngineGateway` 抽象 + 5 个分域 `controllers/`（`ChatController`、`DevicePairingController`、`TotpController`、`QuickDropController`、`FileTransferController`）与薄 `BlinkViewModel.kt` 聚合根，并配套纯 JVM 协程单测 `BlinkControllersTest`；`MainActivity.kt` 管理四主标签（`ChatListScreen`、`DevicesScreen`、`ToolboxScreen`、`SettingsScreen`）及全屏叠层（`ChatDetailScreen`、`ToolboxDetailScreen`、图片全屏预览）。
+- **桌面端（`crates/blink-app`）**：基于 `cpui 0.4.3` 构建，采用 `state/`、`components/`、`views/chat/`、`views/quick_drop/`、`views/webdav/`、`views/{devices,clipboard,totp,settings}`、`dialogs/`、`toolbox.rs`、`palette.rs`（`Cmd/Ctrl+K`）、`desktop_os/{mod,windows_tray,linux_tray}.rs`（macOS/Windows 通知 + Windows `Shell_NotifyIconW` / Linux `ksni` 系统托盘与 `close_to_background` 常驻）、聊天回到底部浮动胶囊（`views/chat/system_row.rs`）及磁盘缓存 JPEG 缩略图。
+- **Android 端（`mobile/android`）**：基于 Jetpack Compose + Material 3，采用 `engine/BlinkEngineGateway` 抽象 + 5 个分域 `controllers/`（`ChatController`、`DevicePairingController`、`TotpController`、`QuickDropController`、`FileTransferController`）与薄 `BlinkViewModel.kt` 聚合根，并配套纯 JVM 协程单测 `BlinkControllersTest`；`MainActivity.kt` 管理四主标签（`ChatListScreen`、`DevicesScreen`、`ToolboxScreen`、`SettingsScreen`）及全屏叠层（`ChatDetailScreen` 含 `ChatJumpToBottomPill`、`ToolboxDetailScreen`、图片全屏预览），并通过 `.QuickDropShareActivity` + `QuickDropShareDialog.kt` 支持系统分享直达快传。
   - **可扩展工具箱设计**：`ToolboxScreen.kt` 通过 `ToolboxRegistry` 以 2 列功能卡片网格呈现工具入口，点击后以独立全屏叠层打开对应详情页（`ui/screens/quickdrop/`、`ui/screens/totp/`、`ClipboardScreen`），便于后续平滑扩展新工具。
   - **Mist Glass 60-30-10 视觉系统**：`BlinkTheme.kt`（`DshPalette`）维护 L0 语义令牌，`ui/components/`（`GlassSurface.kt`、`GlassHeader.kt`、`GlassInputs.kt`、`GlassDialog.kt`、`StatusBadge.kt` 等）提供 L1 原子组件；主页面与子页面统一使用无边框悬浮顶栏，筛选胶囊与分段控件统一使用 `controlTrack` 轨道底色；全量 `GlassDialog` 配备右上角圆形关闭按钮与 50/50 等宽 `CircleShape` 胶囊底栏。
   - **无障碍与隐私保护**：当全屏叠层处于前景时自动屏蔽底层标签页的无障碍语义节点；打开 2FA 验证器详情页时自动设置 `WindowManager.LayoutParams.FLAG_SECURE` 防止截屏与最近任务缩略图泄露。
-- **iOS 端（`mobile/ios`）**：基于 SwiftUI + `BlinkFFI.xcframework`（通过 `mobile/ios/scripts/build-xcframework.sh` 与 `project.yml` 构建），采用 `Engine/BlinkEngineGateway` 协议 + 5 个分域 `Stores/`（`ChatStore`、`DevicesStore`、`TotpStore`、`QuickDropStore`、`ClipboardStore`）与薄 `BlinkViewModel.swift`，并配套 `Tests/BlinkIMTests/`（`MockBlinkEngineGateway`）；`I18n/` 按 `zh-CN` / `en-US` / `ja-JP` / `ko-KR` 分文件维护。
+- **iOS 端（`mobile/ios`）**：基于 SwiftUI + `BlinkFFI.xcframework`（通过 `mobile/ios/scripts/build-xcframework.sh` 与 `project.yml` 构建），采用 `Engine/BlinkEngineGateway` 协议 + 5 个分域 `Stores/`（`ChatStore`、`DevicesStore`、`TotpStore`、`QuickDropStore`、`ClipboardStore`）与薄 `BlinkViewModel.swift`，并配套 `Tests/BlinkIMTests/`（`MockBlinkEngineGateway`）；`ChatDetailView.swift` 已集成底部哨兵追踪与智能自动滚动的回到底部浮动胶囊（含新消息未读计数）；`I18n/` 按 `zh-CN` / `en-US` / `ja-JP` / `ko-KR` 分文件维护。
   - **视图结构**：`RootTabView` 托管悬浮毛玻璃底部四标签（`ChatListView`、`DevicesView`、`ToolboxView`、`SettingsView`）；`Views/Toolbox/BlinkToolboxRegistry.swift` 声明式管理工具箱入口并推入 `QuickDropView`、`TotpView`、`ClipboardView`；`Views/Chat/` 拆分为 `ChatDetailView`、`MessageBubbleView`、`ChatComposerView`、`ChatAttachmentCard` 等模块。
   - **双端一致的组件与主题**：`Theme/BlinkPalette.swift` 维护 L0 语义令牌与 6 套强调色（日夜双模式），`Components/`（`BlinkGlassCard.swift`、`BlinkBackdrop.swift`、`BlinkControls.swift`、`BlinkSheetScaffold.swift`、`BlinkStatusBadge.swift` 等）提供 L1 原子组件。
   - **调试与验收钩子**：`#if DEBUG` 下支持通过 `SIMCTL_CHILD_BLINK_TAB`、`SIMCTL_CHILD_BLINK_TOOL`、`SIMCTL_CHILD_BLINK_SHEET`、`SIMCTL_CHILD_BLINK_THEME` 环境变量在模拟器直达指定页签、子页面、抽屉与浅/深色主题。已验证与 Android 模拟器的局域网 QUIC 握手与端到端加密消息互通。

@@ -7,10 +7,10 @@
 ## 核心特性（v0.2）
 
 ### 1. 原生桌面端与移动端工作台
-- **桌面工作台（`cpui 0.4` + Lucide 图标集）**：悬浮毛玻璃界面，提供消息会话、局域网设备与配对、跨端剪贴板、局域网快传、2FA 验证器、系统设置六大视图，支持 `Cmd/Ctrl+K` 全局命令面板、6 套低饱和主题色与日夜双模式、4 种语言（简体中文 / English / 日本語 / 한국어）实时切换，以及 macOS / Windows 系统通知点击直达对应会话。
-- **Android 原生客户端（Jetpack Compose + Material 3）**：集成 `AndroidKeyStore`、`WifiManager.MulticastLock` 与前台保活服务（`BlinkKeepAliveService`）；底部四标签（消息 / 设备 / 工具箱 / 设置），其中「工具箱」采用可扩展的 2 列功能卡片入口，点击进入独立全屏功能页（局域网快传、2FA 验证器、跨端剪贴板）；与 iOS 统一采用 **Mist Glass 60-30-10** 配色与组件体系（无边框悬浮顶栏、`controlTrack` 筛选胶囊、晨雾渐变背景上的圆角玻璃卡片、50/50 等宽胶囊底栏弹窗与层次化底部抽屉）。
+- **桌面工作台（`cpui 0.4.3` + Lucide 图标集）**：悬浮毛玻璃界面，提供消息会话、局域网设备与配对、跨端剪贴板、局域网快传、2FA 验证器、WebDAV 共享、系统设置七大视图，支持 `Cmd/Ctrl+K` 全局命令面板、6 套低饱和主题色与日夜双模式、4 种语言（简体中文 / English / 日本語 / 한국어）实时切换、macOS / Windows 系统通知点击直达对应会话，以及 Windows（`Shell_NotifyIconW`）/ Linux（`ksni`）系统托盘与关闭到后台（`close_to_background`）。
+- **Android 原生客户端（Jetpack Compose + Material 3）**：集成 `AndroidKeyStore`、`WifiManager.MulticastLock`、前台保活服务（`BlinkKeepAliveService`）与系统分享菜单直达快传入口（`.QuickDropShareActivity`）；底部四标签（消息 / 设备 / 工具箱 / 设置），其中「工具箱」采用可扩展的 2 列功能卡片入口，点击进入独立全屏功能页（局域网快传、2FA 验证器、跨端剪贴板）；与 iOS 统一采用 **Mist Glass 60-30-10** 配色与组件体系（无边框悬浮顶栏、`controlTrack` 筛选胶囊、晨雾渐变背景上的圆角玻璃卡片、50/50 等宽胶囊底栏弹窗与层次化底部抽屉）。
 - **iOS 原生客户端（SwiftUI + `BlinkFFI.xcframework`）**：完整实现消息、设备与配对、工具箱（局域网快传、2FA 验证器、跨端剪贴板）及系统设置四大模块与 4 种语言本地化；内置 `Keychain` 身份密钥保护（`#if targetEnvironment(simulator)` 未签名模拟器环境自动降级为 `0600` 本地密钥文件）、原生二维码生成/扫描、文档与照片选择器，以及与 Android 完全对齐的 `BlinkPalette` 60-30-10 配色、`BlinkGlassCard`、`BlinkSegmentedControl`、`BlinkSheetScaffold` 主题化抽屉与悬浮胶囊输入栏。
-- **日常通讯体验**：支持点对点加密会话、Self 设备簇通道、加密群组（创建、邀请、移除成员、退群与 Epoch 密钥轮换）；支持消息置顶、引用回复、表情回应、撤回、转发、会话内搜索、输入状态提示、未发草稿持久化、分页历史加载，以及图片内联缩略图与全屏大图预览。
+- **日常通讯体验**：支持点对点加密会话、Self 设备簇通道、加密群组（创建、邀请、移除成员、退群与 Epoch 密钥轮换）；支持消息置顶、引用回复、表情回应、撤回、转发、会话内搜索、输入状态提示、未发草稿持久化、分页历史加载、三端悬浮回到底部未读角标胶囊，以及图片内联缩略图与全屏大图预览。
 
 ### 2. 局域网传输、信任体系与端到端安全
 - **零中心服务器与 QUIC 拆分通道**：基于 mDNS（`_blinkim._udp.local.`）与 UDP 兜底发现局域网节点，支持手动 `IP:Port` 跨网段直连；QUIC 传输层将控制/消息通道与大文件 Blob 通道隔离，避免大文件传输阻塞消息与控制帧。
@@ -22,8 +22,9 @@
 - **1 MiB 原始分片流与流水线加密**：文件与大体积剪贴板图片按 1 MiB（`DEFAULT_CHUNK_SIZE`）切分，通过 `FileChunkCipher`（XChaCha20-Poly1305）原地加解密并经 `StreamKind::BlobChunkRaw` 零冗余帧传输，支持最多 64 分片批量拉取（`RequestChunks`）与发送端 4 级流水线。
 - **跨重启断点续传与取消下载**：下载过程写入 `.blinkpart` 临时文件并每 500 ms 持久化 `chunk_bitmap` 至 SQLite，重启后自动续传；聊天页支持随时取消正在下载的附件（发送 `BlobFrame::Cancel` 并清理半成品）；完成后校验全量 BLAKE3 哈希再原子落盘，实现局域网去重秒传。
 
-### 4. 工具箱：局域网快传、2FA 验证器与跨端剪贴板
-- **局域网快传（Quick Drop）**：免进会话向同局域网在线设备直传单/多文件、照片与文件夹（桌面端支持拖拽投递），复用 1 MiB 流水线加密分片引擎（`XChaCha20-Poly1305`），不写入 `blobs/` 托管缓存、IM `messages` 或内存 `FTS5`，实现零聊天记录占用；支持接收策略（`我的设备自动` / `全部自动` / `每次询问`）、大文件自动跳过预哈希（`> 256 MiB`）、实时进度与取消，接收文件直存系统下载目录（`Downloads/BlinkIM` / `Download/BlinkIM`）。
+### 4. 工具箱：局域网快传、WebDAV 共享、2FA 验证器与跨端剪贴板
+- **局域网快传（Quick Drop）**：免进会话向同局域网在线设备直传单/多文件、照片与文件夹（桌面端支持拖拽投递，Android 支持系统分享菜单直达 `.QuickDropShareActivity`），复用 1 MiB 流水线加密分片引擎（`XChaCha20-Poly1305`），不写入 `blobs/` 托管缓存、IM `messages` 或内存 `FTS5`，实现零聊天记录占用；支持接收策略（`我的设备自动` / `全部自动` / `每次询问`）、大文件自动跳过预哈希（`> 256 MiB`）、实时进度与取消，接收文件直存系统下载目录（`Downloads/BlinkIM` / `Download/BlinkIM`）。
+- **PC 局域网 WebDAV 共享（`blink-webdav`）**：桌面端内置轻量局域网 WebDAV 服务端，可按目录配置共享与只读/读写权限、账号认证与访问日志，便于手机/PC 文件管理器直连挂载（详见 [docs/specs/2026-12-21-pc-webdav-server.md](docs/specs/2026-12-21-pc-webdav-server.md)）。
 - **2FA TOTP 验证器（RFC 6238）**：支持 SHA1 / SHA256 / SHA512、6/8 位动态码、二维码扫描（`otpauth://totp/`）与手动录入、重复条目检测、置顶与备注；密钥在本地加密库中采用 fail-closed 落盘加密，仅在 `SelfCluster` 设备簇内以 LWW CRDT 方式端到端加密同步；Android 端查看验证码时自动启用 `FLAG_SECURE` 防截屏，复制验证码自动屏蔽剪贴板广播。
 - **跨端剪贴板中心**：支持文本与 PNG 图片捕获、缓存、分片拉取与回写，超过 10 MiB 自动降级为按需文件卡片；内置 16 条 BLAKE3 摘要环形防回环缓存（`ClipboardAntiLoopGuard`）与本地最多 500 条历史自动裁剪（`MAX_CLIPBOARD_ITEMS`），自动同步默认关闭且仅回写 `SelfCluster` 内设备。
 
@@ -45,7 +46,8 @@ blinkim/
 │   ├── blink-sdk/        # 核心客户端引擎（会话、配对、SelfCluster 互认、TOTP 同步、分片传输与缓存 GC）
 │   ├── blink-ffi/        # UniFFI 0.28 跨语言导出层与 uniffi-bindgen 工具
 │   ├── blink-i18n/       # Fluent 多语言本地化（zh-CN / en-US / ja-JP / ko-KR）
-│   ├── blink-app/        # 原生桌面端 UI（cpui 0.4）
+│   ├── blink-webdav/     # PC 局域网 WebDAV 共享服务端
+│   ├── blink-app/        # 原生桌面端 UI（cpui 0.4.3）
 │   ├── blink/            # 桌面端可执行入口
 │   └── blink-bench/      # 5 层全链路性能基准测试套件（crypto / store / net / sdk+ffi / app）
 ├── mobile/

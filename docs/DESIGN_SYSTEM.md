@@ -1,6 +1,6 @@
 # BlinkIM 设计规范（Floating Mist Glass · 60-30-10）
 
-本文档定义 BlinkIM **PC（`crates/blink-app`，`cpui 0.4`）、Android（`mobile/android`，Jetpack Compose + Material 3）、iOS（`mobile/ios`，SwiftUI）** 三端统一的视觉与交互规范，所有色值、字阶、圆角、描边与组件规则均以当前源码为准：
+本文档定义 BlinkIM **PC（`crates/blink-app`，`cpui 0.4.3`）、Android（`mobile/android`，Jetpack Compose + Material 3）、iOS（`mobile/ios`，SwiftUI）** 三端统一的视觉与交互规范，所有色值、字阶、圆角、描边与组件规则均以当前源码为准：
 
 - PC：[crates/blink-app/src/theme.rs](../crates/blink-app/src/theme.rs) / [crates/blink-app/src/components/](../crates/blink-app/src/components/)
 - Android：[BlinkTheme.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/theme/BlinkTheme.kt) / [ui/components/](../mobile/android/app/src/main/java/dev/blinkim/android/ui/components/)
@@ -146,8 +146,8 @@
 - Agent 与贡献者指南：[AGENTS.md](../AGENTS.md)
 - 项目概览与构建：[README.md](../README.md)
 - 已完成迭代项：
-  - **Android**：存量业务视图中的 `primaryContainer` / `onPrimaryContainer` / `surfaceContainer` 已收敛至 `tintSoft` / `primary` / `controlTrack`（保留 `userBubbleBg`/`userBubbleBot` 渐变与 `BlinkTheme.kt` M3 基础映射）；三端统一剪贴板卡片与 5 态文件卡片（含持久化断点续传状态、连续无圆点进度条、`完整文本` 徽章及解密失败诊断胶囊）。
-  - **iOS**：`ChatDetailView` 已补齐自定义无边框悬浮顶栏（解决 iOS 27.3 Liquid Glass 顶栏吞没安全按钮问题）、会话内搜索栏与安全/共享文件详情抽屉、原生 QuickLook 文件预览、消息转发抽屉与解密失败诊断胶囊；`ClipboardView` 已补齐转发到会话与 `完整文本` 徽章；`TotpView` 已补齐加密备份与迁移抽屉；已在 `RootTabView` 与正文接入 **Dynamic Type**（`.dynamicTypeSize(.xSmall ... .accessibility1)` 上限 + `@ScaledMetric` 正文字阶）。
-  - **PC**：设置页「外观」已接入 `cpui 0.4` 的 `Theme::with_text_scale(...)`（`紧凑 0.92× / 标准 1.0× / 舒适 1.12×`，持久化至 `desktop_prefs.json`），「身份」页接入 `Ui::description_list()`，`dsh_theme_scaled` 接入 `switch_thumb_off`，聊天页支持 `> 64 KiB` 剪贴板完整文本 blob 兜底与解密失败「同步密钥」诊断胶囊。
+  - **Android**：存量业务视图中的 `primaryContainer` / `onPrimaryContainer` / `surfaceContainer` 已收敛至 `tintSoft` / `primary` / `controlTrack`（保留 `userBubbleBg`/`userBubbleBot` 渐变与 `BlinkTheme.kt` M3 基础映射）；三端统一剪贴板卡片与 5 态文件卡片（含持久化断点续传状态、连续无圆点进度条、`完整文本` 徽章及解密失败诊断胶囊）；新增系统分享直达快传弹窗（`QuickDropShareDialog.kt`）与聊天回到底部浮动胶囊（`ChatJumpToBottomPill.kt`），并对齐 Lucide `Zap` / `Share2` 工具箱图标。
+  - **iOS**：`ChatDetailView` 已补齐自定义无边框悬浮顶栏（解决 iOS 27.3 Liquid Glass 顶栏吞没安全按钮问题）、会话内搜索栏与安全/共享文件详情抽屉、原生 QuickLook 文件预览、消息转发抽屉、解密失败诊断胶囊与**聊天回到底部浮动胶囊（含新消息未读计数与 4 语适配）**；`ClipboardView` 已补齐转发到会话与 `完整文本` 徽章；`TotpView` 已补齐加密备份与迁移抽屉；已在 `RootTabView` 与正文接入 **Dynamic Type**（`.dynamicTypeSize(.xSmall ... .accessibility1)` 上限 + `@ScaledMetric` 正文字阶）。
+  - **PC**：升级至 `cpui 0.4.3` / `cpui-render 0.4.3` / `cpui-icons 0.4.3`（包含 Windows D3D11 内存偏高、Win11 悬停文字抖动及 sRGB 字形混合修复）；设置页「外观」接入 `Theme::with_text_scale(...)`（`紧凑 0.92× / 标准 1.0× / 舒适 1.12×`，持久化至 `desktop_prefs.json`），「身份」页接入 `Ui::description_list()`，`dsh_theme_scaled` 接入 `switch_thumb_off`；新增 WebDAV 共享视图（右侧卡片与左侧对齐）、Lucide `Zap` / `Share2` 工具箱图标、聊天回到底部浮动胶囊及 Windows/Linux 系统托盘常驻。
 - 后续可选迭代项：
   - iOS：继续将 `BlinkType` 其余辅助字阶渐进迁至 `@ScaledMetric` 并回归中/英/日/韩 4 语布局；持续完善 `v0.3.0` 跨端发布流水线。
