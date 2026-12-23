@@ -604,6 +604,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func deviceName()  -> String
     
+    func exportAppBackupToFile(outputPath: String, passphrase: String, options: FfiAppBackupOptions) throws  -> FfiAppBackupSummary
+    
     func exportTotpBackup(passphrase: String, includeIdentity: Bool) throws  -> Data
     
     func exportTotpUris() throws  -> [String]
@@ -617,6 +619,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func importTotpBackup(archive: Data, passphrase: String) throws  -> FfiTotpImportReport
     
     func importTotpUris(uris: [String]) throws  -> FfiTotpImportReport
+    
+    func inspectAppBackupFile(inputPath: String, passphrase: String) throws  -> FfiAppBackupSummary
     
     func inviteToGroup(convId: Data, memberIds: [Data]) throws  -> [Data]
     
@@ -641,6 +645,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func localPort()  -> UInt16
     
     func markRead(convId: Data, upToHlc: UInt64) throws 
+    
+    func mergeAppBackupFile(inputPath: String, passphrase: String) throws  -> FfiAppRestoreReport
     
     func onAppLifecycle(state: FfiAppLifecycleState) 
     
@@ -937,6 +943,16 @@ open func deviceName() -> String {
 })
 }
     
+open func exportAppBackupToFile(outputPath: String, passphrase: String, options: FfiAppBackupOptions)throws  -> FfiAppBackupSummary {
+    return try  FfiConverterTypeFfiAppBackupSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_export_app_backup_to_file(self.uniffiClonePointer(),
+        FfiConverterString.lower(outputPath),
+        FfiConverterString.lower(passphrase),
+        FfiConverterTypeFfiAppBackupOptions.lower(options),$0
+    )
+})
+}
+    
 open func exportTotpBackup(passphrase: String, includeIdentity: Bool)throws  -> Data {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(self.uniffiClonePointer(),
@@ -991,6 +1007,15 @@ open func importTotpUris(uris: [String])throws  -> FfiTotpImportReport {
     return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(self.uniffiClonePointer(),
         FfiConverterSequenceString.lower(uris),$0
+    )
+})
+}
+    
+open func inspectAppBackupFile(inputPath: String, passphrase: String)throws  -> FfiAppBackupSummary {
+    return try  FfiConverterTypeFfiAppBackupSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_inspect_app_backup_file(self.uniffiClonePointer(),
+        FfiConverterString.lower(inputPath),
+        FfiConverterString.lower(passphrase),$0
     )
 })
 }
@@ -1087,6 +1112,15 @@ open func markRead(convId: Data, upToHlc: UInt64)throws  {try rustCallWithError(
         FfiConverterUInt64.lower(upToHlc),$0
     )
 }
+}
+    
+open func mergeAppBackupFile(inputPath: String, passphrase: String)throws  -> FfiAppRestoreReport {
+    return try  FfiConverterTypeFfiAppRestoreReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_merge_app_backup_file(self.uniffiClonePointer(),
+        FfiConverterString.lower(inputPath),
+        FfiConverterString.lower(passphrase),$0
+    )
+})
 }
     
 open func onAppLifecycle(state: FfiAppLifecycleState) {try! rustCall() {
@@ -1439,6 +1473,380 @@ public func FfiConverterTypeFfiBlinkClient_lift(_ pointer: UnsafeMutableRawPoint
 #endif
 public func FfiConverterTypeFfiBlinkClient_lower(_ value: FfiBlinkClient) -> UnsafeMutableRawPointer {
     return FfiConverterTypeFfiBlinkClient.lower(value)
+}
+
+
+public struct FfiAppBackupOptions {
+    public var includeIdentity: Bool
+    public var includeBlobs: Bool
+    public var includeClipboard: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(includeIdentity: Bool, includeBlobs: Bool, includeClipboard: Bool) {
+        self.includeIdentity = includeIdentity
+        self.includeBlobs = includeBlobs
+        self.includeClipboard = includeClipboard
+    }
+}
+
+
+
+extension FfiAppBackupOptions: Equatable, Hashable {
+    public static func ==(lhs: FfiAppBackupOptions, rhs: FfiAppBackupOptions) -> Bool {
+        if lhs.includeIdentity != rhs.includeIdentity {
+            return false
+        }
+        if lhs.includeBlobs != rhs.includeBlobs {
+            return false
+        }
+        if lhs.includeClipboard != rhs.includeClipboard {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(includeIdentity)
+        hasher.combine(includeBlobs)
+        hasher.combine(includeClipboard)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiAppBackupOptions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiAppBackupOptions {
+        return
+            try FfiAppBackupOptions(
+                includeIdentity: FfiConverterBool.read(from: &buf), 
+                includeBlobs: FfiConverterBool.read(from: &buf), 
+                includeClipboard: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiAppBackupOptions, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.includeIdentity, into: &buf)
+        FfiConverterBool.write(value.includeBlobs, into: &buf)
+        FfiConverterBool.write(value.includeClipboard, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppBackupOptions_lift(_ buf: RustBuffer) throws -> FfiAppBackupOptions {
+    return try FfiConverterTypeFfiAppBackupOptions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppBackupOptions_lower(_ value: FfiAppBackupOptions) -> RustBuffer {
+    return FfiConverterTypeFfiAppBackupOptions.lower(value)
+}
+
+
+public struct FfiAppBackupSummary {
+    public var formatVersion: UInt32
+    public var exportedAtMs: UInt64
+    public var sourceDeviceId: Data?
+    public var sourceNickname: String?
+    public var sourceOs: String?
+    public var includesIdentity: Bool
+    public var includesBlobs: Bool
+    public var deviceCount: UInt32
+    public var conversationCount: UInt32
+    public var messageCount: UInt32
+    public var totpCount: UInt32
+    public var clipboardCount: UInt32
+    public var blobCount: UInt32
+    public var blobTotalBytes: UInt64
+    public var archiveSizeBytes: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(formatVersion: UInt32, exportedAtMs: UInt64, sourceDeviceId: Data?, sourceNickname: String?, sourceOs: String?, includesIdentity: Bool, includesBlobs: Bool, deviceCount: UInt32, conversationCount: UInt32, messageCount: UInt32, totpCount: UInt32, clipboardCount: UInt32, blobCount: UInt32, blobTotalBytes: UInt64, archiveSizeBytes: UInt64) {
+        self.formatVersion = formatVersion
+        self.exportedAtMs = exportedAtMs
+        self.sourceDeviceId = sourceDeviceId
+        self.sourceNickname = sourceNickname
+        self.sourceOs = sourceOs
+        self.includesIdentity = includesIdentity
+        self.includesBlobs = includesBlobs
+        self.deviceCount = deviceCount
+        self.conversationCount = conversationCount
+        self.messageCount = messageCount
+        self.totpCount = totpCount
+        self.clipboardCount = clipboardCount
+        self.blobCount = blobCount
+        self.blobTotalBytes = blobTotalBytes
+        self.archiveSizeBytes = archiveSizeBytes
+    }
+}
+
+
+
+extension FfiAppBackupSummary: Equatable, Hashable {
+    public static func ==(lhs: FfiAppBackupSummary, rhs: FfiAppBackupSummary) -> Bool {
+        if lhs.formatVersion != rhs.formatVersion {
+            return false
+        }
+        if lhs.exportedAtMs != rhs.exportedAtMs {
+            return false
+        }
+        if lhs.sourceDeviceId != rhs.sourceDeviceId {
+            return false
+        }
+        if lhs.sourceNickname != rhs.sourceNickname {
+            return false
+        }
+        if lhs.sourceOs != rhs.sourceOs {
+            return false
+        }
+        if lhs.includesIdentity != rhs.includesIdentity {
+            return false
+        }
+        if lhs.includesBlobs != rhs.includesBlobs {
+            return false
+        }
+        if lhs.deviceCount != rhs.deviceCount {
+            return false
+        }
+        if lhs.conversationCount != rhs.conversationCount {
+            return false
+        }
+        if lhs.messageCount != rhs.messageCount {
+            return false
+        }
+        if lhs.totpCount != rhs.totpCount {
+            return false
+        }
+        if lhs.clipboardCount != rhs.clipboardCount {
+            return false
+        }
+        if lhs.blobCount != rhs.blobCount {
+            return false
+        }
+        if lhs.blobTotalBytes != rhs.blobTotalBytes {
+            return false
+        }
+        if lhs.archiveSizeBytes != rhs.archiveSizeBytes {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(formatVersion)
+        hasher.combine(exportedAtMs)
+        hasher.combine(sourceDeviceId)
+        hasher.combine(sourceNickname)
+        hasher.combine(sourceOs)
+        hasher.combine(includesIdentity)
+        hasher.combine(includesBlobs)
+        hasher.combine(deviceCount)
+        hasher.combine(conversationCount)
+        hasher.combine(messageCount)
+        hasher.combine(totpCount)
+        hasher.combine(clipboardCount)
+        hasher.combine(blobCount)
+        hasher.combine(blobTotalBytes)
+        hasher.combine(archiveSizeBytes)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiAppBackupSummary: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiAppBackupSummary {
+        return
+            try FfiAppBackupSummary(
+                formatVersion: FfiConverterUInt32.read(from: &buf), 
+                exportedAtMs: FfiConverterUInt64.read(from: &buf), 
+                sourceDeviceId: FfiConverterOptionData.read(from: &buf), 
+                sourceNickname: FfiConverterOptionString.read(from: &buf), 
+                sourceOs: FfiConverterOptionString.read(from: &buf), 
+                includesIdentity: FfiConverterBool.read(from: &buf), 
+                includesBlobs: FfiConverterBool.read(from: &buf), 
+                deviceCount: FfiConverterUInt32.read(from: &buf), 
+                conversationCount: FfiConverterUInt32.read(from: &buf), 
+                messageCount: FfiConverterUInt32.read(from: &buf), 
+                totpCount: FfiConverterUInt32.read(from: &buf), 
+                clipboardCount: FfiConverterUInt32.read(from: &buf), 
+                blobCount: FfiConverterUInt32.read(from: &buf), 
+                blobTotalBytes: FfiConverterUInt64.read(from: &buf), 
+                archiveSizeBytes: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiAppBackupSummary, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.formatVersion, into: &buf)
+        FfiConverterUInt64.write(value.exportedAtMs, into: &buf)
+        FfiConverterOptionData.write(value.sourceDeviceId, into: &buf)
+        FfiConverterOptionString.write(value.sourceNickname, into: &buf)
+        FfiConverterOptionString.write(value.sourceOs, into: &buf)
+        FfiConverterBool.write(value.includesIdentity, into: &buf)
+        FfiConverterBool.write(value.includesBlobs, into: &buf)
+        FfiConverterUInt32.write(value.deviceCount, into: &buf)
+        FfiConverterUInt32.write(value.conversationCount, into: &buf)
+        FfiConverterUInt32.write(value.messageCount, into: &buf)
+        FfiConverterUInt32.write(value.totpCount, into: &buf)
+        FfiConverterUInt32.write(value.clipboardCount, into: &buf)
+        FfiConverterUInt32.write(value.blobCount, into: &buf)
+        FfiConverterUInt64.write(value.blobTotalBytes, into: &buf)
+        FfiConverterUInt64.write(value.archiveSizeBytes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppBackupSummary_lift(_ buf: RustBuffer) throws -> FfiAppBackupSummary {
+    return try FfiConverterTypeFfiAppBackupSummary.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppBackupSummary_lower(_ value: FfiAppBackupSummary) -> RustBuffer {
+    return FfiConverterTypeFfiAppBackupSummary.lower(value)
+}
+
+
+public struct FfiAppRestoreReport {
+    public var mode: FfiAppRestoreMode
+    public var identityReplaced: Bool
+    public var devicesImported: UInt32
+    public var conversationsImported: UInt32
+    public var messagesImported: UInt32
+    public var totpImported: UInt32
+    public var totpSkippedDuplicates: UInt32
+    public var clipboardImported: UInt32
+    public var blobsRestored: UInt32
+    public var restartRequired: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(mode: FfiAppRestoreMode, identityReplaced: Bool, devicesImported: UInt32, conversationsImported: UInt32, messagesImported: UInt32, totpImported: UInt32, totpSkippedDuplicates: UInt32, clipboardImported: UInt32, blobsRestored: UInt32, restartRequired: Bool) {
+        self.mode = mode
+        self.identityReplaced = identityReplaced
+        self.devicesImported = devicesImported
+        self.conversationsImported = conversationsImported
+        self.messagesImported = messagesImported
+        self.totpImported = totpImported
+        self.totpSkippedDuplicates = totpSkippedDuplicates
+        self.clipboardImported = clipboardImported
+        self.blobsRestored = blobsRestored
+        self.restartRequired = restartRequired
+    }
+}
+
+
+
+extension FfiAppRestoreReport: Equatable, Hashable {
+    public static func ==(lhs: FfiAppRestoreReport, rhs: FfiAppRestoreReport) -> Bool {
+        if lhs.mode != rhs.mode {
+            return false
+        }
+        if lhs.identityReplaced != rhs.identityReplaced {
+            return false
+        }
+        if lhs.devicesImported != rhs.devicesImported {
+            return false
+        }
+        if lhs.conversationsImported != rhs.conversationsImported {
+            return false
+        }
+        if lhs.messagesImported != rhs.messagesImported {
+            return false
+        }
+        if lhs.totpImported != rhs.totpImported {
+            return false
+        }
+        if lhs.totpSkippedDuplicates != rhs.totpSkippedDuplicates {
+            return false
+        }
+        if lhs.clipboardImported != rhs.clipboardImported {
+            return false
+        }
+        if lhs.blobsRestored != rhs.blobsRestored {
+            return false
+        }
+        if lhs.restartRequired != rhs.restartRequired {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(mode)
+        hasher.combine(identityReplaced)
+        hasher.combine(devicesImported)
+        hasher.combine(conversationsImported)
+        hasher.combine(messagesImported)
+        hasher.combine(totpImported)
+        hasher.combine(totpSkippedDuplicates)
+        hasher.combine(clipboardImported)
+        hasher.combine(blobsRestored)
+        hasher.combine(restartRequired)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiAppRestoreReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiAppRestoreReport {
+        return
+            try FfiAppRestoreReport(
+                mode: FfiConverterTypeFfiAppRestoreMode.read(from: &buf), 
+                identityReplaced: FfiConverterBool.read(from: &buf), 
+                devicesImported: FfiConverterUInt32.read(from: &buf), 
+                conversationsImported: FfiConverterUInt32.read(from: &buf), 
+                messagesImported: FfiConverterUInt32.read(from: &buf), 
+                totpImported: FfiConverterUInt32.read(from: &buf), 
+                totpSkippedDuplicates: FfiConverterUInt32.read(from: &buf), 
+                clipboardImported: FfiConverterUInt32.read(from: &buf), 
+                blobsRestored: FfiConverterUInt32.read(from: &buf), 
+                restartRequired: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiAppRestoreReport, into buf: inout [UInt8]) {
+        FfiConverterTypeFfiAppRestoreMode.write(value.mode, into: &buf)
+        FfiConverterBool.write(value.identityReplaced, into: &buf)
+        FfiConverterUInt32.write(value.devicesImported, into: &buf)
+        FfiConverterUInt32.write(value.conversationsImported, into: &buf)
+        FfiConverterUInt32.write(value.messagesImported, into: &buf)
+        FfiConverterUInt32.write(value.totpImported, into: &buf)
+        FfiConverterUInt32.write(value.totpSkippedDuplicates, into: &buf)
+        FfiConverterUInt32.write(value.clipboardImported, into: &buf)
+        FfiConverterUInt32.write(value.blobsRestored, into: &buf)
+        FfiConverterBool.write(value.restartRequired, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppRestoreReport_lift(_ buf: RustBuffer) throws -> FfiAppRestoreReport {
+    return try FfiConverterTypeFfiAppRestoreReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppRestoreReport_lower(_ value: FfiAppRestoreReport) -> RustBuffer {
+    return FfiConverterTypeFfiAppRestoreReport.lower(value)
 }
 
 
@@ -3172,6 +3580,70 @@ extension FfiAppLifecycleState: Equatable, Hashable {}
 
 
 
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiAppRestoreMode {
+    
+    case replaceIdentity
+    case mergeIntoCurrent
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiAppRestoreMode: FfiConverterRustBuffer {
+    typealias SwiftType = FfiAppRestoreMode
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiAppRestoreMode {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .replaceIdentity
+        
+        case 2: return .mergeIntoCurrent
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiAppRestoreMode, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .replaceIdentity:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .mergeIntoCurrent:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppRestoreMode_lift(_ buf: RustBuffer) throws -> FfiAppRestoreMode {
+    return try FfiConverterTypeFfiAppRestoreMode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiAppRestoreMode_lower(_ value: FfiAppRestoreMode) -> RustBuffer {
+    return FfiConverterTypeFfiAppRestoreMode.lower(value)
+}
+
+
+
+extension FfiAppRestoreMode: Equatable, Hashable {}
+
+
+
 
 public enum FfiBlinkError {
 
@@ -3351,6 +3823,8 @@ public enum FfiBlinkEvent {
     )
     case quickDropUpdated(session: FfiQuickDropSessionView
     )
+    case appBackupRestored(report: FfiAppRestoreReport
+    )
 }
 
 
@@ -3421,6 +3895,9 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         )
         
         case 20: return .quickDropUpdated(session: try FfiConverterTypeFfiQuickDropSessionView.read(from: &buf)
+        )
+        
+        case 21: return .appBackupRestored(report: try FfiConverterTypeFfiAppRestoreReport.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -3547,6 +4024,11 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         case let .quickDropUpdated(session):
             writeInt(&buf, Int32(20))
             FfiConverterTypeFfiQuickDropSessionView.write(session, into: &buf)
+            
+        
+        case let .appBackupRestored(report):
+            writeInt(&buf, Int32(21))
+            FfiConverterTypeFfiAppRestoreReport.write(report, into: &buf)
             
         }
     }
@@ -4929,6 +5411,31 @@ fileprivate struct FfiConverterSequenceTypeFfiTotpCodeView: FfiConverterRustBuff
         return seq
     }
 }
+/**
+ * Generate a collision-free UTC default `.blinkbackup` filename for file save pickers.
+ */
+public func ffiDefaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt64) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(
+        FfiConverterOptionString.lower(deviceName),
+        FfiConverterUInt64.lower(exportedAtMs),$0
+    )
+})
+}
+/**
+ * Offline full-identity restore (`ReplaceIdentity`). Must be called after `shutdown()`
+ * and before starting a new `FfiBlinkClient`.
+ */
+public func ffiRestoreAppBackupReplaceIdentity(dataDir: String, archivePath: String, passphrase: String, adapters: FfiPlatformAdapters)throws  -> FfiAppRestoreReport {
+    return try  FfiConverterTypeFfiAppRestoreReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(
+        FfiConverterString.lower(dataDir),
+        FfiConverterString.lower(archivePath),
+        FfiConverterString.lower(passphrase),
+        FfiConverterCallbackInterfaceFfiPlatformAdapters.lower(adapters),$0
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -4944,6 +5451,12 @@ private var initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_blink_ffi_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename() != 45716) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity() != 4993) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_add_reaction() != 65457) {
         return InitializationResult.apiChecksumMismatch
@@ -5005,6 +5518,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file() != 37507) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup() != 62244) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5024,6 +5540,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris() != 46588) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_inspect_app_backup_file() != 52247) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131) {
@@ -5060,6 +5579,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_mark_read() != 5478) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_merge_app_backup_file() != 55855) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_on_app_lifecycle() != 10224) {

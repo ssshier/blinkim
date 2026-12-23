@@ -1,0 +1,29 @@
+
+# App-level encrypted backup & restore (BLINKBK2)
+app-backup-card-title = アプリ全体の暗号化バックアップ
+app-backup-card-desc = 端末ID、会話、メッセージ、グループ鍵、2FA、任意の添付ファイルを単一の暗号化ファイルに保存します。
+app-backup-open-btn = バックアップと復元
+app-backup-title = 暗号化バックアップと復元
+app-backup-tab-export = エクスポート
+app-backup-tab-restore = 復元 / インポート
+app-backup-export-desc = パスフレーズを設定して保存先を選択してください。忘れた場合は復元できません。
+app-backup-restore-desc = .blinkbackup ファイルとパスフレーズを指定して、概要を検証してから復元方法を選びます。
+app-backup-passphrase = パスフレーズ（8文字以上）
+app-backup-passphrase-confirm = パスフレーズ確認
+app-backup-include-identity = 端末ID秘密鍵を含める（機種変更に必須）
+app-backup-include-clipboard = クリップボード履歴を含める
+app-backup-include-blobs = 管理下の添付ファイルを含める（サイズ増）
+app-backup-export-btn = 保存先を選んで出力
+app-backup-inspect-btn = ファイルを選んで検証
+app-backup-summary-title = バックアップ概要（v{ $version }）
+app-backup-summary-counts = 端末 { $devices } · 会話 { $convs } · メッセージ { $msgs } · 2FA { $totp } · クリップボード { $clips } · 添付 { $blobs }
+app-backup-summary-id-yes = 端末ID秘密鍵あり（完全置換が可能）
+app-backup-summary-id-no = 端末ID秘密鍵なし（マージのみ可能）
+app-backup-merge-btn = 現在の端末にマージ
+app-backup-replace-btn = 完全置換で復元
+app-backup-replace-warn = 完全置換はこの端末のIDと全データを上書きします。旧端末を同じLANで同時起動しないでください。
+app-backup-exported = バックアップを保存しました：{ $path }
+app-backup-merged = マージ完了：会話 { $convs } · メッセージ { $msgs } · 2FA { $totp }（重複スキップ { $dup }）· 添付 { $blobs }
+app-backup-replaced = 完全復元が完了しました。BlinkIM を再起動して反映してください。
+app-backup-err-short = パスフレーズは8文字以上必要です
+app-backup-err-mismatch = パスフレーズが一致しません

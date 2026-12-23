@@ -52,6 +52,7 @@ pub(crate) struct DesktopPrefs {
     pub launch_at_login: bool,
     pub drafts: HashMap<String, String>,
     pub webdav: WebDavPrefs,
+    pub last_backup_dir: Option<String>,
 }
 
 impl Default for DesktopPrefs {
@@ -67,6 +68,7 @@ impl Default for DesktopPrefs {
             launch_at_login: false,
             drafts: HashMap::new(),
             webdav: WebDavPrefs::default(),
+            last_backup_dir: None,
         }
     }
 }
@@ -204,6 +206,7 @@ mod tests {
                     path: "/tmp/movies".to_string(),
                 }],
             },
+            last_backup_dir: Some("/tmp/backups".to_string()),
         };
         prefs.save(Some(&path));
         let loaded = DesktopPrefs::load(Some(&path));

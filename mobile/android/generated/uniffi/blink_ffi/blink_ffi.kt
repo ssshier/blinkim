@@ -931,6 +931,16 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -998,6 +1008,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_app_backup_to_file(`ptr`: Pointer,`outputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(`ptr`: Pointer,`passphrase`: RustBuffer.ByValue,`includeIdentity`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1011,6 +1023,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_backup(`ptr`: Pointer,`archive`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(`ptr`: Pointer,`uris`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_inspect_app_backup_file(`ptr`: Pointer,`inputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1036,6 +1050,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_mark_read(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`upToHlc`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_merge_app_backup_file(`ptr`: Pointer,`inputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_on_app_lifecycle(`ptr`: Pointer,`state`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_on_network_changed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1114,6 +1130,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_init_callback_vtable_ffiplatformadapters(`vtable`: UniffiVTableCallbackInterfaceFfiPlatformAdapters,
     ): Unit
+    fun uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(`deviceName`: RustBuffer.ByValue,`exportedAtMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(`dataDir`: RustBuffer.ByValue,`archivePath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`adapters`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun ffi_blink_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_blink_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1226,6 +1246,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_blink_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename(
+    ): Short
+    fun uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_reaction(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_from_uri(
@@ -1266,6 +1290,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris(
@@ -1279,6 +1305,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_backup(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_inspect_app_backup_file(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group(
     ): Short
@@ -1303,6 +1331,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_local_port(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_mark_read(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_merge_app_backup_file(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_on_app_lifecycle(
     ): Short
@@ -1407,6 +1437,12 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename() != 45716.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity() != 4993.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_add_reaction() != 65457.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1467,6 +1503,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name() != 3599.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file() != 37507.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup() != 62244.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1486,6 +1525,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris() != 46588.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_inspect_app_backup_file() != 52247.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group() != 7131.toShort()) {
@@ -1522,6 +1564,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_mark_read() != 5478.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_merge_app_backup_file() != 55855.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_on_app_lifecycle() != 10224.toShort()) {
@@ -2118,6 +2163,8 @@ public interface FfiBlinkClientInterface {
     
     fun `deviceName`(): kotlin.String
     
+    fun `exportAppBackupToFile`(`outputPath`: kotlin.String, `passphrase`: kotlin.String, `options`: FfiAppBackupOptions): FfiAppBackupSummary
+    
     fun `exportTotpBackup`(`passphrase`: kotlin.String, `includeIdentity`: kotlin.Boolean): kotlin.ByteArray
     
     fun `exportTotpUris`(): List<kotlin.String>
@@ -2131,6 +2178,8 @@ public interface FfiBlinkClientInterface {
     fun `importTotpBackup`(`archive`: kotlin.ByteArray, `passphrase`: kotlin.String): FfiTotpImportReport
     
     fun `importTotpUris`(`uris`: List<kotlin.String>): FfiTotpImportReport
+    
+    fun `inspectAppBackupFile`(`inputPath`: kotlin.String, `passphrase`: kotlin.String): FfiAppBackupSummary
     
     fun `inviteToGroup`(`convId`: kotlin.ByteArray, `memberIds`: List<kotlin.ByteArray>): List<kotlin.ByteArray>
     
@@ -2155,6 +2204,8 @@ public interface FfiBlinkClientInterface {
     fun `localPort`(): kotlin.UShort
     
     fun `markRead`(`convId`: kotlin.ByteArray, `upToHlc`: kotlin.ULong)
+    
+    fun `mergeAppBackupFile`(`inputPath`: kotlin.String, `passphrase`: kotlin.String): FfiAppRestoreReport
     
     fun `onAppLifecycle`(`state`: FfiAppLifecycleState)
     
@@ -2560,6 +2611,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
+    @Throws(FfiBlinkException::class)override fun `exportAppBackupToFile`(`outputPath`: kotlin.String, `passphrase`: kotlin.String, `options`: FfiAppBackupOptions): FfiAppBackupSummary {
+            return FfiConverterTypeFfiAppBackupSummary.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_export_app_backup_to_file(
+        it, FfiConverterString.lower(`outputPath`),FfiConverterString.lower(`passphrase`),FfiConverterTypeFfiAppBackupOptions.lower(`options`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiBlinkException::class)override fun `exportTotpBackup`(`passphrase`: kotlin.String, `includeIdentity`: kotlin.Boolean): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
     callWithPointer {
@@ -2644,6 +2708,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(
         it, FfiConverterSequenceString.lower(`uris`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `inspectAppBackupFile`(`inputPath`: kotlin.String, `passphrase`: kotlin.String): FfiAppBackupSummary {
+            return FfiConverterTypeFfiAppBackupSummary.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_inspect_app_backup_file(
+        it, FfiConverterString.lower(`inputPath`),FfiConverterString.lower(`passphrase`),_status)
 }
     }
     )
@@ -2798,6 +2875,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
 }
     }
     
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `mergeAppBackupFile`(`inputPath`: kotlin.String, `passphrase`: kotlin.String): FfiAppRestoreReport {
+            return FfiConverterTypeFfiAppRestoreReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_merge_app_backup_file(
+        it, FfiConverterString.lower(`inputPath`),FfiConverterString.lower(`passphrase`),_status)
+}
+    }
+    )
+    }
     
 
     override fun `onAppLifecycle`(`state`: FfiAppLifecycleState)
@@ -3297,6 +3387,190 @@ public object FfiConverterTypeFfiBlinkClient: FfiConverter<FfiBlinkClient, Point
         // The Rust code always expects pointers written as 8 bytes,
         // and will fail to compile if they don't fit.
         buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+
+data class FfiAppBackupOptions (
+    var `includeIdentity`: kotlin.Boolean, 
+    var `includeBlobs`: kotlin.Boolean, 
+    var `includeClipboard`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAppBackupOptions: FfiConverterRustBuffer<FfiAppBackupOptions> {
+    override fun read(buf: ByteBuffer): FfiAppBackupOptions {
+        return FfiAppBackupOptions(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAppBackupOptions) = (
+            FfiConverterBoolean.allocationSize(value.`includeIdentity`) +
+            FfiConverterBoolean.allocationSize(value.`includeBlobs`) +
+            FfiConverterBoolean.allocationSize(value.`includeClipboard`)
+    )
+
+    override fun write(value: FfiAppBackupOptions, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`includeIdentity`, buf)
+            FfiConverterBoolean.write(value.`includeBlobs`, buf)
+            FfiConverterBoolean.write(value.`includeClipboard`, buf)
+    }
+}
+
+
+
+data class FfiAppBackupSummary (
+    var `formatVersion`: kotlin.UInt, 
+    var `exportedAtMs`: kotlin.ULong, 
+    var `sourceDeviceId`: kotlin.ByteArray?, 
+    var `sourceNickname`: kotlin.String?, 
+    var `sourceOs`: kotlin.String?, 
+    var `includesIdentity`: kotlin.Boolean, 
+    var `includesBlobs`: kotlin.Boolean, 
+    var `deviceCount`: kotlin.UInt, 
+    var `conversationCount`: kotlin.UInt, 
+    var `messageCount`: kotlin.UInt, 
+    var `totpCount`: kotlin.UInt, 
+    var `clipboardCount`: kotlin.UInt, 
+    var `blobCount`: kotlin.UInt, 
+    var `blobTotalBytes`: kotlin.ULong, 
+    var `archiveSizeBytes`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAppBackupSummary: FfiConverterRustBuffer<FfiAppBackupSummary> {
+    override fun read(buf: ByteBuffer): FfiAppBackupSummary {
+        return FfiAppBackupSummary(
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAppBackupSummary) = (
+            FfiConverterUInt.allocationSize(value.`formatVersion`) +
+            FfiConverterULong.allocationSize(value.`exportedAtMs`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`sourceDeviceId`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceNickname`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceOs`) +
+            FfiConverterBoolean.allocationSize(value.`includesIdentity`) +
+            FfiConverterBoolean.allocationSize(value.`includesBlobs`) +
+            FfiConverterUInt.allocationSize(value.`deviceCount`) +
+            FfiConverterUInt.allocationSize(value.`conversationCount`) +
+            FfiConverterUInt.allocationSize(value.`messageCount`) +
+            FfiConverterUInt.allocationSize(value.`totpCount`) +
+            FfiConverterUInt.allocationSize(value.`clipboardCount`) +
+            FfiConverterUInt.allocationSize(value.`blobCount`) +
+            FfiConverterULong.allocationSize(value.`blobTotalBytes`) +
+            FfiConverterULong.allocationSize(value.`archiveSizeBytes`)
+    )
+
+    override fun write(value: FfiAppBackupSummary, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`formatVersion`, buf)
+            FfiConverterULong.write(value.`exportedAtMs`, buf)
+            FfiConverterOptionalByteArray.write(value.`sourceDeviceId`, buf)
+            FfiConverterOptionalString.write(value.`sourceNickname`, buf)
+            FfiConverterOptionalString.write(value.`sourceOs`, buf)
+            FfiConverterBoolean.write(value.`includesIdentity`, buf)
+            FfiConverterBoolean.write(value.`includesBlobs`, buf)
+            FfiConverterUInt.write(value.`deviceCount`, buf)
+            FfiConverterUInt.write(value.`conversationCount`, buf)
+            FfiConverterUInt.write(value.`messageCount`, buf)
+            FfiConverterUInt.write(value.`totpCount`, buf)
+            FfiConverterUInt.write(value.`clipboardCount`, buf)
+            FfiConverterUInt.write(value.`blobCount`, buf)
+            FfiConverterULong.write(value.`blobTotalBytes`, buf)
+            FfiConverterULong.write(value.`archiveSizeBytes`, buf)
+    }
+}
+
+
+
+data class FfiAppRestoreReport (
+    var `mode`: FfiAppRestoreMode, 
+    var `identityReplaced`: kotlin.Boolean, 
+    var `devicesImported`: kotlin.UInt, 
+    var `conversationsImported`: kotlin.UInt, 
+    var `messagesImported`: kotlin.UInt, 
+    var `totpImported`: kotlin.UInt, 
+    var `totpSkippedDuplicates`: kotlin.UInt, 
+    var `clipboardImported`: kotlin.UInt, 
+    var `blobsRestored`: kotlin.UInt, 
+    var `restartRequired`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAppRestoreReport: FfiConverterRustBuffer<FfiAppRestoreReport> {
+    override fun read(buf: ByteBuffer): FfiAppRestoreReport {
+        return FfiAppRestoreReport(
+            FfiConverterTypeFfiAppRestoreMode.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAppRestoreReport) = (
+            FfiConverterTypeFfiAppRestoreMode.allocationSize(value.`mode`) +
+            FfiConverterBoolean.allocationSize(value.`identityReplaced`) +
+            FfiConverterUInt.allocationSize(value.`devicesImported`) +
+            FfiConverterUInt.allocationSize(value.`conversationsImported`) +
+            FfiConverterUInt.allocationSize(value.`messagesImported`) +
+            FfiConverterUInt.allocationSize(value.`totpImported`) +
+            FfiConverterUInt.allocationSize(value.`totpSkippedDuplicates`) +
+            FfiConverterUInt.allocationSize(value.`clipboardImported`) +
+            FfiConverterUInt.allocationSize(value.`blobsRestored`) +
+            FfiConverterBoolean.allocationSize(value.`restartRequired`)
+    )
+
+    override fun write(value: FfiAppRestoreReport, buf: ByteBuffer) {
+            FfiConverterTypeFfiAppRestoreMode.write(value.`mode`, buf)
+            FfiConverterBoolean.write(value.`identityReplaced`, buf)
+            FfiConverterUInt.write(value.`devicesImported`, buf)
+            FfiConverterUInt.write(value.`conversationsImported`, buf)
+            FfiConverterUInt.write(value.`messagesImported`, buf)
+            FfiConverterUInt.write(value.`totpImported`, buf)
+            FfiConverterUInt.write(value.`totpSkippedDuplicates`, buf)
+            FfiConverterUInt.write(value.`clipboardImported`, buf)
+            FfiConverterUInt.write(value.`blobsRestored`, buf)
+            FfiConverterBoolean.write(value.`restartRequired`, buf)
     }
 }
 
@@ -4149,6 +4423,36 @@ public object FfiConverterTypeFfiAppLifecycleState: FfiConverterRustBuffer<FfiAp
 
 
 
+enum class FfiAppRestoreMode {
+    
+    REPLACE_IDENTITY,
+    MERGE_INTO_CURRENT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAppRestoreMode: FfiConverterRustBuffer<FfiAppRestoreMode> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiAppRestoreMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiAppRestoreMode) = 4UL
+
+    override fun write(value: FfiAppRestoreMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 
 sealed class FfiBlinkException: kotlin.Exception() {
     
@@ -4494,6 +4798,11 @@ sealed class FfiBlinkEvent {
         companion object
     }
     
+    data class AppBackupRestored(
+        val `report`: FfiAppRestoreReport) : FfiBlinkEvent() {
+        companion object
+    }
+    
 
     
     companion object
@@ -4581,6 +4890,9 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 )
             20 -> FfiBlinkEvent.QuickDropUpdated(
                 FfiConverterTypeFfiQuickDropSessionView.read(buf),
+                )
+            21 -> FfiBlinkEvent.AppBackupRestored(
+                FfiConverterTypeFfiAppRestoreReport.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
@@ -4745,6 +5057,13 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 + FfiConverterTypeFfiQuickDropSessionView.allocationSize(value.`session`)
             )
         }
+        is FfiBlinkEvent.AppBackupRestored -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiAppRestoreReport.allocationSize(value.`report`)
+            )
+        }
     }
 
     override fun write(value: FfiBlinkEvent, buf: ByteBuffer) {
@@ -4865,6 +5184,11 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
             is FfiBlinkEvent.QuickDropUpdated -> {
                 buf.putInt(20)
                 FfiConverterTypeFfiQuickDropSessionView.write(value.`session`, buf)
+                Unit
+            }
+            is FfiBlinkEvent.AppBackupRestored -> {
+                buf.putInt(21)
+                FfiConverterTypeFfiAppRestoreReport.write(value.`report`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -5820,4 +6144,30 @@ public object FfiConverterSequenceTypeFfiTotpCodeView: FfiConverterRustBuffer<Li
         }
     }
 }
+        /**
+         * Generate a collision-free UTC default `.blinkbackup` filename for file save pickers.
+         */ fun `ffiDefaultAppBackupFilename`(`deviceName`: kotlin.String?, `exportedAtMs`: kotlin.ULong): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(
+        FfiConverterOptionalString.lower(`deviceName`),FfiConverterULong.lower(`exportedAtMs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Offline full-identity restore (`ReplaceIdentity`). Must be called after `shutdown()`
+         * and before starting a new `FfiBlinkClient`.
+         */
+    @Throws(FfiBlinkException::class) fun `ffiRestoreAppBackupReplaceIdentity`(`dataDir`: kotlin.String, `archivePath`: kotlin.String, `passphrase`: kotlin.String, `adapters`: FfiPlatformAdapters): FfiAppRestoreReport {
+            return FfiConverterTypeFfiAppRestoreReport.lift(
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(
+        FfiConverterString.lower(`dataDir`),FfiConverterString.lower(`archivePath`),FfiConverterString.lower(`passphrase`),FfiConverterTypeFfiPlatformAdapters.lower(`adapters`),_status)
+}
+    )
+    }
+    
+
 

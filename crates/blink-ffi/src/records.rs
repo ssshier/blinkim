@@ -1,6 +1,6 @@
 use crate::enums::{
-    FfiClipboardContentType, FfiConversationType, FfiDeliveryState, FfiMsgType,
-    FfiQuickDropDirection, FfiQuickDropStatus, FfiTotpAlgorithm, FfiTrustLevel,
+    FfiAppRestoreMode, FfiClipboardContentType, FfiConversationType, FfiDeliveryState,
+    FfiMsgType, FfiQuickDropDirection, FfiQuickDropStatus, FfiTotpAlgorithm, FfiTrustLevel,
 };
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -175,4 +175,44 @@ pub struct FfiQuickDropSessionView {
     pub error: Option<String>,
     pub created_at_ms: u64,
     pub updated_at_ms: u64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiAppBackupOptions {
+    pub include_identity: bool,
+    pub include_blobs: bool,
+    pub include_clipboard: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiAppBackupSummary {
+    pub format_version: u32,
+    pub exported_at_ms: u64,
+    pub source_device_id: Option<Vec<u8>>,
+    pub source_nickname: Option<String>,
+    pub source_os: Option<String>,
+    pub includes_identity: bool,
+    pub includes_blobs: bool,
+    pub device_count: u32,
+    pub conversation_count: u32,
+    pub message_count: u32,
+    pub totp_count: u32,
+    pub clipboard_count: u32,
+    pub blob_count: u32,
+    pub blob_total_bytes: u64,
+    pub archive_size_bytes: u64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiAppRestoreReport {
+    pub mode: FfiAppRestoreMode,
+    pub identity_replaced: bool,
+    pub devices_imported: u32,
+    pub conversations_imported: u32,
+    pub messages_imported: u32,
+    pub totp_imported: u32,
+    pub totp_skipped_duplicates: u32,
+    pub clipboard_imported: u32,
+    pub blobs_restored: u32,
+    pub restart_required: bool,
 }

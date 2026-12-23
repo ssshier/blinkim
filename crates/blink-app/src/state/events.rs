@@ -371,6 +371,14 @@ impl BlinkApp {
                         BlinkEvent::QuickDropUpdated(_) => {
                             self.refresh_quick_drop();
                         }
+                        BlinkEvent::AppBackupRestored { .. } => {
+                            need_convs = true;
+                            need_msgs = true;
+                            need_devices = true;
+                            need_blobs = true;
+                            need_clipboard = true;
+                            self.refresh_totp();
+                        }
                     }
                 }
                 Err(TryRecvError::Lagged(_)) => {
@@ -438,6 +446,7 @@ impl BlinkApp {
             close_to_background: self.close_to_background,
             launch_at_login: self.launch_at_login,
             drafts: crate::desktop_prefs::DesktopPrefs::encode_drafts(&self.drafts),
+            last_backup_dir: self.last_backup_dir.clone(),
             webdav: self.webdav.to_prefs(),
         };
         prefs.save(self.prefs_file.as_deref());

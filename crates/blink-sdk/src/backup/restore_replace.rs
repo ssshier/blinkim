@@ -281,6 +281,7 @@ fn swap_staged_into_data_dir(
         }
     }
 
+    let prev_identity = adapters.load_identity_secret();
     if let Err(e) = adapters.save_identity_secret(identity_raw) {
         for prev in moved_old.iter().rev() {
             let _ = fs::rename(backup_dir.join(prev), data_dir.join(prev));
@@ -300,6 +301,9 @@ fn swap_staged_into_data_dir(
                 }
                 for prev in moved_old.iter().rev() {
                     let _ = fs::rename(backup_dir.join(prev), data_dir.join(prev));
+                }
+                if let Some(prev_id) = prev_identity.as_deref() {
+                    let _ = adapters.save_identity_secret(prev_id);
                 }
                 return Err(BlinkError::Storage(format!(
                     "install restored {name} failed: {e}"

@@ -1,0 +1,29 @@
+
+# App-level encrypted backup & restore (BLINKBK2)
+app-backup-card-title = 应用级加密备份
+app-backup-card-desc = 使用口令将身份、会话、消息、群密钥、2FA 与可选附件导出为单个加密备份文件，支持多次备份与跨设备恢复。
+app-backup-open-btn = 备份与恢复
+app-backup-title = 应用级加密备份与恢复
+app-backup-tab-export = 导出备份
+app-backup-tab-restore = 恢复 / 导入
+app-backup-export-desc = 设置口令后选择保存位置。口令丢失将无法恢复，请妥善保管。
+app-backup-restore-desc = 选择 .blinkbackup 文件并输入口令，先校验摘要再选择恢复方式。
+app-backup-passphrase = 备份口令（至少 8 位）
+app-backup-passphrase-confirm = 确认备份口令
+app-backup-include-identity = 包含本机设备身份私钥（换机必备）
+app-backup-include-clipboard = 包含剪贴板历史
+app-backup-include-blobs = 包含已下载的托管附件（文件可能较大）
+app-backup-export-btn = 选择位置并导出
+app-backup-inspect-btn = 选择文件并校验
+app-backup-summary-title = 备份摘要（v{ $version }）
+app-backup-summary-counts = 设备 { $devices } · 会话 { $convs } · 消息 { $msgs } · 2FA { $totp } · 剪贴板 { $clips } · 附件 { $blobs }
+app-backup-summary-id-yes = 包含设备身份私钥（支持整机替换恢复）
+app-backup-summary-id-no = 不含设备身份私钥（仅支持合并导入）
+app-backup-merge-btn = 合并到当前设备
+app-backup-replace-btn = 整机替换恢复
+app-backup-replace-warn = 整机替换将覆盖本机身份与全部本地数据；请勿让旧设备同时在同一局域网运行。
+app-backup-exported = 应用备份已导出：{ $path }
+app-backup-merged = 已合并：会话 { $convs } · 消息 { $msgs } · 2FA { $totp }（跳过重复 { $dup }）· 附件 { $blobs }
+app-backup-replaced = 整机恢复完成，请重启 BlinkIM 以加载新身份与数据。
+app-backup-err-short = 备份口令至少需要 8 个字符
+app-backup-err-mismatch = 两次输入的口令不一致

@@ -1,6 +1,7 @@
 use blink_core::{
-    AppLifecycleState, BlinkError, ClipboardContentType, ConversationType, DeliveryState, MsgType,
-    QuickDropDirection, QuickDropReceivePolicy, QuickDropStatus, TotpAlgorithm, TrustLevel,
+    AppLifecycleState, AppRestoreMode, BlinkError, ClipboardContentType, ConversationType,
+    DeliveryState, MsgType, QuickDropDirection, QuickDropReceivePolicy, QuickDropStatus,
+    TotpAlgorithm, TrustLevel,
 };
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -250,6 +251,30 @@ impl From<QuickDropStatus> for FfiQuickDropStatus {
             QuickDropStatus::Declined => Self::Declined,
             QuickDropStatus::Cancelled => Self::Cancelled,
             QuickDropStatus::Failed => Self::Failed,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiAppRestoreMode {
+    ReplaceIdentity,
+    MergeIntoCurrent,
+}
+
+impl From<AppRestoreMode> for FfiAppRestoreMode {
+    fn from(value: AppRestoreMode) -> Self {
+        match value {
+            AppRestoreMode::ReplaceIdentity => Self::ReplaceIdentity,
+            AppRestoreMode::MergeIntoCurrent => Self::MergeIntoCurrent,
+        }
+    }
+}
+
+impl From<FfiAppRestoreMode> for AppRestoreMode {
+    fn from(value: FfiAppRestoreMode) -> Self {
+        match value {
+            FfiAppRestoreMode::ReplaceIdentity => Self::ReplaceIdentity,
+            FfiAppRestoreMode::MergeIntoCurrent => Self::MergeIntoCurrent,
         }
     }
 }

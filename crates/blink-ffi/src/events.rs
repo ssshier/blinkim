@@ -1,8 +1,9 @@
+use crate::client::map_restore_report;
 use crate::enums::{FfiBlinkError, FfiDeliveryState, FfiTrustLevel};
 use crate::mappers::{map_clip, map_conv, map_device, map_msg, map_quick_drop_session};
 use crate::records::{
-    FfiClipboardItemRecord, FfiConversationSummary, FfiDeviceInfo, FfiMessageView,
-    FfiQuickDropSessionView,
+    FfiAppRestoreReport, FfiClipboardItemRecord, FfiConversationSummary, FfiDeviceInfo,
+    FfiMessageView, FfiQuickDropSessionView,
 };
 use blink_core::BlinkEvent;
 use blink_sdk::{BlinkClient, BlinkEventListener, PlatformAdapters};
@@ -85,6 +86,9 @@ pub enum FfiBlinkEvent {
     },
     QuickDropUpdated {
         session: FfiQuickDropSessionView,
+    },
+    AppBackupRestored {
+        report: FfiAppRestoreReport,
     },
 }
 
@@ -248,6 +252,9 @@ impl BlinkEventListener for ListenerBridge {
             },
             BlinkEvent::QuickDropUpdated(session) => FfiBlinkEvent::QuickDropUpdated {
                 session: map_quick_drop_session(&session),
+            },
+            BlinkEvent::AppBackupRestored { report } => FfiBlinkEvent::AppBackupRestored {
+                report: map_restore_report(&report),
             },
             BlinkEvent::DeviceRemoved(_) | BlinkEvent::ConversationDeleted(_) => return,
         };

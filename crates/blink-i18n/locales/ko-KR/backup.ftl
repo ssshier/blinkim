@@ -1,0 +1,29 @@
+
+# App-level encrypted backup & restore (BLINKBK2)
+app-backup-card-title = 앱 전체 암호화 백업
+app-backup-card-desc = 기기 ID, 대화, 메시지, 그룹 키, 2FA 및 선택적 첨부 파일을 하나의 암호화 파일로 백업합니다.
+app-backup-open-btn = 백업 및 복원
+app-backup-title = 앱 암호화 백업 및 복원
+app-backup-tab-export = 백업 내보내기
+app-backup-tab-restore = 복원 / 가져오기
+app-backup-export-desc = 암호를 설정하고 저장 위치를 선택하세요. 암호를 분실하면 복구할 수 없습니다.
+app-backup-restore-desc = .blinkbackup 파일과 암호를 입력해 요약을 확인한 뒤 복원 방식을 선택하세요.
+app-backup-passphrase = 백업 암호 (최소 8자)
+app-backup-passphrase-confirm = 암호 확인
+app-backup-include-identity = 기기 ID 개인 키 포함 (기기 이전에 필수)
+app-backup-include-clipboard = 클립보드 기록 포함
+app-backup-include-blobs = 관리형 다운로드 첨부 파일 포함 (용량 증가)
+app-backup-export-btn = 위치 선택 및 내보내기
+app-backup-inspect-btn = 파일 선택 및 검증
+app-backup-summary-title = 백업 요약 (v{ $version })
+app-backup-summary-counts = 기기 { $devices } · 대화 { $convs } · 메시지 { $msgs } · 2FA { $totp } · 클립보드 { $clips } · 파일 { $blobs }
+app-backup-summary-id-yes = 기기 ID 개인 키 포함 (전체 교체 가능)
+app-backup-summary-id-no = 기기 ID 개인 키 없음 (병합만 가능)
+app-backup-merge-btn = 현재 기기에 병합
+app-backup-replace-btn = 전체 교체 복원
+app-backup-replace-warn = 전체 교체는 현재 기기 ID와 모든 데이터를 덮어씁니다. 이전 기기를 같은 LAN에서 동시에 실행하지 마세요.
+app-backup-exported = 백업이 저장되었습니다: { $path }
+app-backup-merged = 병합 완료: 대화 { $convs } · 메시지 { $msgs } · 2FA { $totp } (중복 건너뜀 { $dup }) · 파일 { $blobs }
+app-backup-replaced = 전체 복원이 완료되었습니다. BlinkIM을 다시 시작해 적용하세요.
+app-backup-err-short = 백업 암호는 최소 8자 이상이어야 합니다
+app-backup-err-mismatch = 암호가 일치하지 않습니다

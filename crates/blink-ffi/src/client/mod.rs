@@ -1,7 +1,11 @@
+mod backup;
 mod chat;
 mod devices;
 mod quick_drop;
 mod totp;
+
+pub use backup::{ffi_default_app_backup_filename, ffi_restore_app_backup_replace_identity};
+pub(crate) use backup::map_restore_report;
 
 use crate::enums::{FfiAppLifecycleState, FfiBlinkError};
 use crate::events::{

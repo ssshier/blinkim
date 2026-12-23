@@ -1,0 +1,29 @@
+
+# App-level encrypted backup & restore (BLINKBK2)
+app-backup-card-title = Encrypted App Backup
+app-backup-card-desc = Export identity, chats, messages, group keys, 2FA, and optional attachments into a single passphrase-encrypted archive.
+app-backup-open-btn = Backup & Restore
+app-backup-title = Encrypted App Backup & Restore
+app-backup-tab-export = Export Backup
+app-backup-tab-restore = Restore / Import
+app-backup-export-desc = Choose a strong passphrase and save location. Lost passphrases cannot be recovered.
+app-backup-restore-desc = Select a .blinkbackup file and enter its passphrase to verify the summary before restoring.
+app-backup-passphrase = Backup passphrase (min 8 chars)
+app-backup-passphrase-confirm = Confirm passphrase
+app-backup-include-identity = Include device identity key (required for migration)
+app-backup-include-clipboard = Include clipboard history
+app-backup-include-blobs = Include managed downloaded attachments (larger file)
+app-backup-export-btn = Choose Location & Export
+app-backup-inspect-btn = Choose File & Inspect
+app-backup-summary-title = Backup Summary (v{ $version })
+app-backup-summary-counts = Devices { $devices } · Chats { $convs } · Messages { $msgs } · 2FA { $totp } · Clipboard { $clips } · Files { $blobs }
+app-backup-summary-id-yes = Includes device identity key (supports full replacement)
+app-backup-summary-id-no = No device identity key (merge import only)
+app-backup-merge-btn = Merge into Current Device
+app-backup-replace-btn = Full Replace Restore
+app-backup-replace-warn = Full replace overwrites this device's identity and local data. Do not run the old device on the same LAN simultaneously.
+app-backup-exported = App backup exported: { $path }
+app-backup-merged = Merged: { $convs } chats · { $msgs } msgs · { $totp } 2FA ({ $dup } skipped) · { $blobs } files
+app-backup-replaced = Full restore complete. Restart BlinkIM to load the restored identity and data.
+app-backup-err-short = Backup passphrase must be at least 8 characters
+app-backup-err-mismatch = Passphrases do not match

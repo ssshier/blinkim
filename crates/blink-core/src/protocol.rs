@@ -1,3 +1,4 @@
+use crate::backup::AppRestoreReport;
 use crate::chat::{ClipboardItemRecord, ConversationSummary, DeliveryState, MessageView};
 use crate::device::{DeviceInfo, PlatformOs, SelfClusterRosterEntry, TrustLevel};
 use crate::ids::{ConversationId, DeviceId, HlcTimestamp, MessageId};
@@ -312,5 +313,8 @@ pub enum BlinkEvent {
     },
     QuickDropOffered(QuickDropSessionView),
     QuickDropUpdated(QuickDropSessionView),
+    AppBackupRestored {
+        report: AppRestoreReport,
+    },
 }
 

@@ -37,7 +37,7 @@ impl<W: Write + Seek> BackupV2Writer<W> {
         kdf_iters: u32,
         chunk_size: usize,
     ) -> BlinkResult<Self> {
-        if passphrase.trim().len() < MIN_BACKUP_PASSPHRASE_LEN {
+        if passphrase.trim().chars().count() < MIN_BACKUP_PASSPHRASE_LEN {
             return Err(BlinkError::InvalidArgument(format!(
                 "backup passphrase must be at least {MIN_BACKUP_PASSPHRASE_LEN} characters"
             )));

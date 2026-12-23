@@ -348,7 +348,7 @@ impl BlinkClient {
             let _ = self.events_tx.send(BlinkEvent::TotpVaultUpdated);
         }
 
-        Ok(AppRestoreReport {
+        let report = AppRestoreReport {
             mode: AppRestoreMode::MergeIntoCurrent,
             identity_replaced: false,
             devices_imported: counts.devices_imported as u32,
@@ -359,7 +359,11 @@ impl BlinkClient {
             clipboard_imported: counts.clipboard_items_imported as u32,
             blobs_restored,
             restart_required: false,
-        })
+        };
+        let _ = self.events_tx.send(BlinkEvent::AppBackupRestored {
+            report: report.clone(),
+        });
+        Ok(report)
     }
 
     fn merge_v1_backup_file(
@@ -382,7 +386,7 @@ impl BlinkClient {
             .map_err(|e| BlinkError::Storage(format!("read backup file failed: {e}")))?;
         let v1 = open_backup(&raw, passphrase)?;
         let report = self.import_totp_payloads_pub(v1.totp_entries, v1.identity.is_some())?;
-        Ok(AppRestoreReport {
+        let report = AppRestoreReport {
             mode: AppRestoreMode::MergeIntoCurrent,
             identity_replaced: false,
             devices_imported: 0,
@@ -393,7 +397,11 @@ impl BlinkClient {
             clipboard_imported: 0,
             blobs_restored: 0,
             restart_required: false,
-        })
+        };
+        let _ = self.events_tx.send(BlinkEvent::AppBackupRestored {
+            report: report.clone(),
+        });
+        Ok(report)
     }
 
     fn dedup_totp_for_merge(&self, incoming: Vec<TotpEntry>) -> (Vec<TotpEntry>, u32) {

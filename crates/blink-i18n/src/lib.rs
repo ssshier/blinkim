@@ -7,6 +7,10 @@ const ZH_CN_FTL: &str = include_str!("../locales/zh-CN/main.ftl");
 const EN_US_FTL: &str = include_str!("../locales/en-US/main.ftl");
 const JA_JP_FTL: &str = include_str!("../locales/ja-JP/main.ftl");
 const KO_KR_FTL: &str = include_str!("../locales/ko-KR/main.ftl");
+const ZH_CN_BACKUP_FTL: &str = include_str!("../locales/zh-CN/backup.ftl");
+const EN_US_BACKUP_FTL: &str = include_str!("../locales/en-US/backup.ftl");
+const JA_JP_BACKUP_FTL: &str = include_str!("../locales/ja-JP/backup.ftl");
+const KO_KR_BACKUP_FTL: &str = include_str!("../locales/ko-KR/backup.ftl");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Locale {
@@ -73,17 +77,19 @@ pub struct I18n {
 
 impl I18n {
     pub fn new(locale: Locale) -> Self {
-        let source = match locale {
-            Locale::ZhCn => ZH_CN_FTL,
-            Locale::EnUs => EN_US_FTL,
-            Locale::JaJp => JA_JP_FTL,
-            Locale::KoKr => KO_KR_FTL,
+        let (source, backup_source) = match locale {
+            Locale::ZhCn => (ZH_CN_FTL, ZH_CN_BACKUP_FTL),
+            Locale::EnUs => (EN_US_FTL, EN_US_BACKUP_FTL),
+            Locale::JaJp => (JA_JP_FTL, JA_JP_BACKUP_FTL),
+            Locale::KoKr => (KO_KR_FTL, KO_KR_BACKUP_FTL),
         };
         let langid: LanguageIdentifier = locale.tag().parse().expect("valid langid");
         let mut bundle = FluentBundle::new(vec![langid]);
         bundle.set_use_isolating(false);
         let res = FluentResource::try_new(source.to_string()).expect("valid FTL resource");
         bundle.add_resource(res).expect("add FTL resource");
+        let backup_res = FluentResource::try_new(backup_source.to_string()).expect("valid backup FTL resource");
+        bundle.add_resource(backup_res).expect("add backup FTL resource");
         Self { locale, bundle }
     }
 

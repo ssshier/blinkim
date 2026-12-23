@@ -277,6 +277,47 @@ impl BlinkApp {
                         }
                     });
             });
+
+        let backup_card_title = self.i18n.t("app-backup-card-title");
+        let backup_card_desc = self.i18n.t("app-backup-card-desc");
+        let backup_open_btn = self.i18n.t("app-backup-open-btn");
+        ui.column()
+            .w_fill()
+            .p(18)
+            .gap(10)
+            .rounded(18)
+            .bg_gradient(pal.glass_gradient())
+            .border(1, pal.glass_border)
+            .shadow(18, 4, pal.glass_shadow)
+            .children(|ui| {
+                ui.row()
+                    .w_fill()
+                    .px(14)
+                    .py(12)
+                    .gap(10)
+                    .items_center()
+                    .rounded(14)
+                    .bg(pal.surface_low)
+                    .border(1, pal.outline_variant)
+                    .children(|ui| {
+                        ui.column().fill().gap(2).children(|ui| {
+                            ui.text(&backup_card_title).text_size(13).font_semibold();
+                            ui.text(&backup_card_desc)
+                                .text_size(11)
+                                .text_color(pal.on_surface_variant);
+                        });
+                        if tonal_pill_button(
+                            ui,
+                            &backup_open_btn,
+                            Some(BlinkIcon::Download),
+                            pal,
+                            Some(pal.primary),
+                            false,
+                        ) {
+                            act.open_app_backup = true;
+                        }
+                    });
+            });
     }
 
     pub(super) fn render_settings_identity_tab(

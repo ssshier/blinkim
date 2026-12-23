@@ -9,15 +9,18 @@ mod records;
 
 uniffi::setup_scaffolding!();
 
-pub use client::FfiBlinkClient;
+pub use client::{
+    ffi_default_app_backup_filename, ffi_restore_app_backup_replace_identity, FfiBlinkClient,
+};
 pub use enums::{
-    FfiAppLifecycleState, FfiBlinkError, FfiClipboardContentType, FfiConversationType,
-    FfiDeliveryState, FfiMsgType, FfiQuickDropDirection, FfiQuickDropReceivePolicy,
-    FfiQuickDropStatus, FfiTotpAlgorithm, FfiTrustLevel,
+    FfiAppLifecycleState, FfiAppRestoreMode, FfiBlinkError, FfiClipboardContentType,
+    FfiConversationType, FfiDeliveryState, FfiMsgType, FfiQuickDropDirection,
+    FfiQuickDropReceivePolicy, FfiQuickDropStatus, FfiTotpAlgorithm, FfiTrustLevel,
 };
 pub use events::{FfiBlinkEvent, FfiBlinkEventListener, FfiPlatformAdapters};
 pub use records::{
-    FfiBlinkConfig, FfiBlobGcReport, FfiBlobRecord, FfiBlobStorageStats, FfiClipboardItemRecord,
+    FfiAppBackupOptions, FfiAppBackupSummary, FfiAppRestoreReport, FfiBlinkConfig,
+    FfiBlobGcReport, FfiBlobRecord, FfiBlobStorageStats, FfiClipboardItemRecord,
     FfiConversationSummary, FfiDeviceInfo, FfiImageAttachment, FfiMessageView,
     FfiQuickDropFileMeta, FfiQuickDropSessionView, FfiSearchHit, FfiTotpCodeView,
     FfiTotpImportReport, FfiTotpParsedPreview,

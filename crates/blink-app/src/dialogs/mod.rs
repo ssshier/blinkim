@@ -1,5 +1,6 @@
 //! Modal dialogs and lightbox overlays for BlinkIM Desktop.
 
+mod app_backup;
 mod group_and_chat;
 mod image_preview;
 mod pairing_and_backup;
@@ -21,5 +22,6 @@ impl BlinkApp {
         self.render_image_preview_dialog(ui, pal, act);
         self.render_totp_dialogs(ui, pal, act);
         self.render_pairing_and_backup_dialogs(ui, pal, act);
+        self.render_app_backup_dialog(ui, pal, act);
     }
 }

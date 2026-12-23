@@ -14,15 +14,22 @@ use std::sync::{mpsc as std_mpsc, Arc};
 use std::time::{Duration, Instant};
 
 
+mod app_backup;
 mod chat;
 mod events;
 mod formatters;
 mod media;
 mod os_helpers;
 mod quick_drop_and_qr;
+mod transfer;
 mod webdav;
 #[cfg(test)]
 mod tests;
+
+pub use transfer::TransferStat;
+pub(crate) use transfer::update_transfer_stat;
+#[cfg(test)]
+pub(crate) use transfer::TRANSFER_CHUNK_BYTES;
 
 pub(crate) use formatters::{
     clip_text_stats, current_local_day_and_year, file_extension_badge,
@@ -102,61 +109,6 @@ pub struct ImagePreviewState {
     pub is_clipboard_image: bool,
 }
 
-/// Matches `blink_sdk::DEFAULT_CHUNK_SIZE` for live transfer rate estimates.
-pub(crate) const TRANSFER_CHUNK_BYTES: u64 = blink_sdk::DEFAULT_CHUNK_SIZE as u64;
-
-#[derive(Clone, Copy, Debug)]
-pub struct TransferStat {
-    pub received_chunks: u32,
-    pub total_chunks: u32,
-    pub last_chunks: u32,
-    pub last_at: std::time::Instant,
-    pub bytes_per_sec: Option<f64>,
-}
-
-pub(crate) fn update_transfer_stat(
-    prev: Option<&TransferStat>,
-    received_chunks: u32,
-    total_chunks: u32,
-    now: std::time::Instant,
-) -> TransferStat {
-    match prev {
-        Some(p) => {
-            let dt = now.saturating_duration_since(p.last_at).as_secs_f64();
-            if dt >= 0.15 && received_chunks > p.last_chunks {
-                let delta_bytes = (received_chunks - p.last_chunks) as u64 * TRANSFER_CHUNK_BYTES;
-                let inst = delta_bytes as f64 / dt;
-                let smoothed = match p.bytes_per_sec {
-                    Some(old) => old * 0.6 + inst * 0.4,
-                    None => inst,
-                };
-                TransferStat {
-                    received_chunks,
-                    total_chunks,
-                    last_chunks: received_chunks,
-                    last_at: now,
-                    bytes_per_sec: Some(smoothed),
-                }
-            } else {
-                TransferStat {
-                    received_chunks,
-                    total_chunks,
-                    last_chunks: p.last_chunks,
-                    last_at: p.last_at,
-                    bytes_per_sec: p.bytes_per_sec,
-                }
-            }
-        }
-        None => TransferStat {
-            received_chunks,
-            total_chunks,
-            last_chunks: received_chunks,
-            last_at: now,
-            bytes_per_sec: None,
-        },
-    }
-}
-
 pub(crate) type FileDownloadRequest = (DeviceId, [u8; 32], String, u64, u32, [u8; 32]);
 
 #[derive(Default)]
@@ -221,6 +173,7 @@ pub(crate) struct UiActions {
     pub sync_totp_now: bool,
     pub open_pairing_qr: bool,
     pub open_totp_backup: bool,
+    pub open_app_backup: bool,
 }
 
 pub struct BlinkApp {
@@ -329,6 +282,8 @@ pub struct BlinkApp {
     pub(crate) totp_backup_passphrase_confirm: String,
     pub(crate) totp_backup_include_identity: bool,
     pub(crate) totp_backup_uri_input: String,
+    pub(crate) app_backup: app_backup::AppBackupState,
+    pub(crate) last_backup_dir: Option<String>,
     pub(crate) quick_drop_target: Option<DeviceId>,
     pub(crate) quick_drop_sessions: Vec<blink_core::QuickDropSessionView>,
     pub(crate) quick_drop_result_tx: std_mpsc::Sender<Result<(), String>>,
@@ -479,6 +434,8 @@ impl BlinkApp {
             totp_backup_passphrase_confirm: String::new(),
             totp_backup_include_identity: false,
             totp_backup_uri_input: String::new(),
+            app_backup: app_backup::AppBackupState::default(),
+            last_backup_dir: prefs.last_backup_dir.clone(),
             quick_drop_target: None,
             quick_drop_sessions: Vec::new(),
             quick_drop_result_tx,
