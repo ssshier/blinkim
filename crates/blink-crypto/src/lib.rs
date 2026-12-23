@@ -13,6 +13,7 @@ use spake2::{Ed25519Group, Identity, Password, Spake2};
 use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret};
 
 pub mod backup;
+pub mod backup_v2;
 pub mod chunk;
 pub mod group;
 pub mod totp;

@@ -53,6 +53,14 @@ impl BlinkClient {
         seal_backup_with_iterations(&payload, passphrase, iterations)
     }
 
+    pub(crate) fn import_totp_payloads_pub(
+        &self,
+        payloads: Vec<TotpEntryPayload>,
+        has_identity: bool,
+    ) -> BlinkResult<TotpImportReport> {
+        self.import_totp_payloads(payloads, has_identity)
+    }
+
     fn import_totp_payloads(
         &self,
         payloads: Vec<TotpEntryPayload>,

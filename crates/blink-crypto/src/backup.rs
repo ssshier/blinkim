@@ -16,12 +16,12 @@ use ring::pbkdf2;
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
 
-const BACKUP_MAGIC: &[u8; 8] = b"BLINKBK1";
+pub const BACKUP_MAGIC: &[u8; 8] = b"BLINKBK1";
 const HEADER_LEN: usize = 8 + 4 + 16 + 24;
 pub const BACKUP_FORMAT_VERSION: u32 = 1;
 pub const DEFAULT_PBKDF2_ITERATIONS: u32 = 600_000;
-const MIN_PBKDF2_ITERATIONS: u32 = 10_000;
-const MAX_PBKDF2_ITERATIONS: u32 = 5_000_000;
+pub const MIN_PBKDF2_ITERATIONS: u32 = 10_000;
+pub(crate) const MAX_PBKDF2_ITERATIONS: u32 = 5_000_000;
 pub const MIN_BACKUP_PASSPHRASE_LEN: usize = 6;
 
 /// Decrypted contents of a `.blinkbackup` archive.
@@ -48,7 +48,11 @@ impl std::fmt::Debug for BlinkBackupPayload {
     }
 }
 
-fn derive_backup_key(passphrase: &str, salt: &[u8; 16], iterations: u32) -> BlinkResult<[u8; 32]> {
+pub(crate) fn derive_backup_key(
+    passphrase: &str,
+    salt: &[u8; 16],
+    iterations: u32,
+) -> BlinkResult<[u8; 32]> {
     let iters = NonZeroU32::new(iterations)
         .ok_or_else(|| BlinkError::InvalidArgument("KDF iterations must be non-zero".into()))?;
     let mut key = [0u8; 32];

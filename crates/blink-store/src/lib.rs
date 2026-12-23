@@ -1,5 +1,6 @@
 //! `blink-store`: Local SQLite WAL + FTS5 persistence layer and content-addressed Blob store.
 
+mod backup;
 mod blobs;
 mod clipboard;
 mod conversations;
@@ -13,6 +14,10 @@ mod schema;
 mod self_cluster;
 mod totp;
 
+pub use backup::{
+    BackupBlobMeta, BackupConversationMember, BackupCoreTables, BackupImportCounts,
+    BackupMessageBatch, ExportedBlobEntry,
+};
 pub use schema::{ManagedBlobRow, MAX_CLIPBOARD_ITEMS, SCHEMA_VERSION};
 
 use blink_core::{BlinkError, BlinkResult, MessageBody};

@@ -1,6 +1,7 @@
 //! `blink-core`: Pure-Rust domain models, 64-bit Hybrid Logical Clock (HLC),
 //! message state machine, wire protocol types, and incremental event bus models.
 
+pub mod backup;
 pub mod chat;
 pub mod device;
 pub mod error;
@@ -9,6 +10,7 @@ pub mod protocol;
 pub mod quick_drop;
 pub mod totp;
 
+pub use backup::*;
 pub use chat::*;
 pub use device::*;
 pub use error::*;

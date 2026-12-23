@@ -4,6 +4,7 @@
 //! two-way SPAKE2 device pairing, and anti-loop background clipboard sync.
 
 mod adapters;
+mod backup;
 mod clipboard;
 mod devices;
 mod dispatch;
@@ -22,7 +23,9 @@ mod tests;
 pub use adapters::{BlinkConfig, BlinkEventListener, MemoryAdapters, PlatformAdapters};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub use adapters::DesktopAdapters;
+pub use backup::{inspect_app_backup_file, restore_app_backup_replace_identity};
 pub use blink_core::{
+    default_backup_filename, AppBackupScope, AppBackupSummary, AppRestoreMode, AppRestoreReport,
     BlobGcReport, BlobStorageStats, PairingQrPayload, QuickDropDirection, QuickDropFileMeta,
     QuickDropReceivePolicy, QuickDropSessionView, QuickDropStatus, TotpImportReport,
     DEFAULT_CHUNK_SIZE,
@@ -89,6 +92,7 @@ pub struct BlinkClient {
     pub(crate) totp_sync_cooldown: Mutex<HashMap<DeviceId, Instant>>,
     pub(crate) roster_sync_cooldown: Mutex<HashMap<DeviceId, Instant>>,
     pub(crate) quick_drop: Mutex<quick_drop::QuickDropState>,
+    pub(crate) backup_op_lock: Mutex<()>,
     pub(crate) lifecycle: RwLock<AppLifecycleState>,
     pub(crate) auto_clipboard_sync: Arc<AtomicBool>,
     pub(crate) shutdown_flag: Arc<AtomicBool>,
@@ -129,6 +133,7 @@ impl BlinkClient {
             Arc::new(BlinkStore::open_in_memory_with_key(storage_key)?)
         } else {
             let data_root = PathBuf::from(&config.data_dir);
+            backup::cleanup_stale_restore_staging(&data_root);
             let _ = std::fs::create_dir_all(data_root.join("blobs"));
             let _ = std::fs::create_dir_all(data_root.join("downloads"));
             let db_path = data_root.join("blinkim.db");
@@ -230,6 +235,7 @@ impl BlinkClient {
             totp_sync_cooldown: Mutex::new(HashMap::new()),
             roster_sync_cooldown: Mutex::new(HashMap::new()),
             quick_drop: Mutex::new(quick_drop::QuickDropState::default()),
+            backup_op_lock: Mutex::new(()),
             lifecycle: RwLock::new(AppLifecycleState::Foreground),
             auto_clipboard_sync,
             shutdown_flag,
