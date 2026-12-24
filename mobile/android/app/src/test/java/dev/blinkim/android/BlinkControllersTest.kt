@@ -287,6 +287,109 @@ class BlinkControllersTest {
         assertEquals(ChatFilter.GROUPS, state.value.chatFilter)
     }
 
+    @Test
+    fun appBackupControllerValidationExportInspectMergeAndReplace() {
+        val fake = FakeBlinkEngineGateway()
+        val state = MutableStateFlow(BlinkUiState())
+        val toasts = mutableListOf<String>()
+        var afterMergeCount = 0
+        val tempDir = kotlin.io.path.createTempDirectory("blink-backup-test").toFile()
+        try {
+            val mainDispatcherCalls = mutableListOf<String>()
+            val recordingMain = object : kotlinx.coroutines.CoroutineDispatcher() {
+                override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                    mainDispatcherCalls += "main"
+                    block.run()
+                }
+            }
+            val controller = AppBackupController(
+                scope = testScope,
+                uiState = state,
+                gatewayProvider = { fake },
+                strings = { strings },
+                dataDirProvider = { tempDir.absolutePath },
+                cacheDirProvider = { tempDir },
+                copyFromUri = { _, dst -> dst.writeBytes("BLINKBK2".toByteArray()) },
+                copyToUri = { _, _ -> },
+                resolveDisplayName = { "test.blinkbackup" },
+                onAfterMerge = { afterMergeCount += 1 },
+                onShowToast = { toasts += it },
+                ioDispatcher = Dispatchers.Unconfined,
+                mainDispatcher = recordingMain,
+            )
+
+            // UniFFI error cleanup strips raw reason= wrapper
+            assertEquals(
+                "wrong passphrase",
+                formatAppBackupError(RuntimeException("reason=Crypto: wrong passphrase"), "fallback"),
+            )
+            assertEquals("fallback", formatAppBackupError(RuntimeException("   "), "fallback"))
+
+            // Passphrase rules (trim + Unicode codepoint count >= 8)
+            assertEquals(AppBackupPassphraseError.TOO_SHORT, validateAppBackupPassphrase("  1234567  "))
+            assertEquals(AppBackupPassphraseError.MISMATCH, validateAppBackupPassphrase("12345678", "87654321"))
+            assertNull(validateAppBackupPassphrase("12345678", "12345678"))
+            assertNull(validateAppBackupPassphrase("你好世界一二三四"))
+
+            // Export validation rejects short passphrase
+            controller.exportBackupWith("short", true, true, true) {}
+            assertTrue(fake.exportedBackupPaths.isEmpty())
+
+            // Export succeeds and cleans temp file
+            controller.exportBackupWith("correct-passphrase", true, true, true) {}
+            assertEquals(1, fake.exportedBackupPaths.size)
+            assertFalse(java.io.File(fake.exportedBackupPaths.first()).exists())
+
+            // Inspect + Merge (onSuccess runs on mainDispatcher)
+            controller.inspectBackupWith(
+                passphrase = "correct-passphrase",
+                displayName = { "test.blinkbackup" },
+                readIn = { dst -> dst.writeBytes("BLINKBK2".toByteArray()) },
+            )
+            assertEquals(42u, state.value.appBackupSummary?.messageCount)
+            assertEquals("test.blinkbackup", state.value.appBackupSelectedName)
+            var mergeSuccessCalled = false
+            controller.mergeInspected("correct-passphrase") { mergeSuccessCalled = true }
+            assertTrue(mergeSuccessCalled)
+            assertTrue(mainDispatcherCalls.isNotEmpty())
+            assertEquals(1, fake.mergedBackupPaths.size)
+            assertEquals(1, afterMergeCount)
+            assertNull(state.value.appBackupSummary)
+            assertFalse(state.value.appBackupRestartRequired)
+
+            // ReplaceIdentity pre-validates BEFORE shutdown(): wrong passphrase must NOT shut down
+            controller.inspectBackupWith(
+                passphrase = "correct-passphrase",
+                displayName = { "test.blinkbackup" },
+                readIn = { dst -> dst.writeBytes("BLINKBK2".toByteArray()) },
+            )
+            fake.inspectBackupError = RuntimeException("reason=bad passphrase")
+            controller.replaceIdentityWithInspected("wrong-passphrase")
+            assertEquals(0, fake.shutdownCallCount)
+            assertTrue(fake.replacedIdentityCalls.isEmpty())
+            assertEquals("bad passphrase", toasts.last())
+            fake.inspectBackupError = null
+
+            // ReplaceIdentity rejects archive without identity WITHOUT shutting down
+            fake.inspectIncludesIdentity = false
+            controller.replaceIdentityWithInspected("correct-passphrase")
+            assertEquals(0, fake.shutdownCallCount)
+            assertTrue(fake.replacedIdentityCalls.isEmpty())
+            fake.inspectIncludesIdentity = true
+
+            // Inspect + valid ReplaceIdentity calls shutdown() after pre-validation and sets restartRequired
+            var replaceSuccessCalled = false
+            controller.replaceIdentityWithInspected("correct-passphrase") { replaceSuccessCalled = true }
+            assertTrue(replaceSuccessCalled)
+            assertEquals(1, fake.shutdownCallCount)
+            assertEquals(1, fake.replacedIdentityCalls.size)
+            assertTrue(state.value.appBackupRestartRequired)
+            assertTrue(toasts.isNotEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private fun sampleDevice(id: Byte, name: String, trust: FfiTrustLevel) = FfiDeviceInfo(
         deviceId = byteArrayOf(id, id, id, id),
         directChatId = byteArrayOf(id),

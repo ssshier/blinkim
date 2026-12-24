@@ -315,6 +315,7 @@ impl BlinkApp {
         } else {
             Arc::new(DesktopAdapters::new(&config.data_dir))
         };
+        let client_config = config.clone();
         let client = BlinkClient::start(config, adapters)?;
         if prefs.auto_sync_clip {
             client.set_auto_clipboard_sync(true);
@@ -434,7 +435,10 @@ impl BlinkApp {
             totp_backup_passphrase_confirm: String::new(),
             totp_backup_include_identity: false,
             totp_backup_uri_input: String::new(),
-            app_backup: app_backup::AppBackupState::default(),
+            app_backup: app_backup::AppBackupState {
+                client_config: Some(client_config),
+                ..app_backup::AppBackupState::default()
+            },
             last_backup_dir: prefs.last_backup_dir.clone(),
             quick_drop_target: None,
             quick_drop_sessions: Vec::new(),

@@ -149,5 +149,52 @@ final class BlinkStoresTests: XCTestCase {
         XCTAssertEqual(BlinkToolboxRegistry.descriptor(for: "totp")?.id, .totp)
         XCTAssertNil(BlinkToolboxRegistry.descriptor(for: "unknown"))
     }
+
+    func testAppBackupStorePrevalidatesBeforeShutdownAndRunsOffMainActor() async {
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+        guard let store = vm.appBackupStore else {
+            return XCTFail("Expected appBackupStore")
+        }
+        let pass = "StrongPass123!"
+
+        guard let exportedURL = await store.exportBackupURL(
+            passphrase: pass,
+            includeIdentity: true,
+            includeBlobs: true,
+            includeClipboard: true
+        ) else {
+            return XCTFail("Expected exported backup URL")
+        }
+        defer { try? FileManager.default.removeItem(at: exportedURL) }
+        XCTAssertEqual(gw.exportedBackupPaths.count, 1)
+
+        // Inspect succeeds
+        await store.inspectBackup(url: exportedURL, passphrase: pass)
+        XCTAssertNotNil(store.inspectedSummary)
+
+        // Wrong passphrase on replace MUST NOT shut down live engine
+        gw.inspectBackupError = NSError(domain: "BlinkTest", code: 1, userInfo: [NSLocalizedDescriptionKey: "bad passphrase"])
+        let badOk = await store.replaceIdentityWithInspectedBackup(passphrase: "WrongPass999!")
+        XCTAssertFalse(badOk)
+        XCTAssertEqual(gw.shutdownCallCount, 0)
+        XCTAssertTrue(gw.replacedIdentityCalls.isEmpty)
+        gw.inspectBackupError = nil
+
+        // Archive without identity MUST NOT shut down live engine
+        gw.inspectIncludesIdentity = false
+        let noIdOk = await store.replaceIdentityWithInspectedBackup(passphrase: pass)
+        XCTAssertFalse(noIdOk)
+        XCTAssertEqual(gw.shutdownCallCount, 0)
+        XCTAssertTrue(gw.replacedIdentityCalls.isEmpty)
+        gw.inspectIncludesIdentity = true
+
+        // Valid replace shuts down once and marks restartRequired
+        let goodOk = await store.replaceIdentityWithInspectedBackup(passphrase: pass)
+        XCTAssertTrue(goodOk)
+        XCTAssertEqual(gw.shutdownCallCount, 1)
+        XCTAssertEqual(gw.replacedIdentityCalls.count, 1)
+        XCTAssertTrue(store.restartRequired)
+    }
 }
 #endif

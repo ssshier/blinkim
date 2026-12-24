@@ -84,6 +84,14 @@ public protocol BlinkEngineGateway: AnyObject {
     func exportTotpUris() throws -> [String]
     func importTotpUris(uris: [String]) throws -> FfiTotpImportReport
     func importGoogleAuthenticatorMigration(uri: String) throws -> FfiTotpImportReport
+
+    // App-Level Backup & Restore
+    func shutdown()
+    func exportAppBackupToFile(outputPath: String, passphrase: String, options: FfiAppBackupOptions) throws -> FfiAppBackupSummary
+    func inspectAppBackupFile(inputPath: String, passphrase: String) throws -> FfiAppBackupSummary
+    func mergeAppBackupFile(inputPath: String, passphrase: String) throws -> FfiAppRestoreReport
+    func restoreAppBackupReplaceIdentity(dataDir: String, archivePath: String, passphrase: String) throws -> FfiAppRestoreReport
+    func defaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt64) -> String
 }
 
 /// Production gateway backed by the UniFFI `FfiBlinkClient`.
@@ -219,5 +227,35 @@ public final class UniFfiBlinkGateway: BlinkEngineGateway {
     public func importTotpUris(uris: [String]) throws -> FfiTotpImportReport { try client.importTotpUris(uris: uris) }
     public func importGoogleAuthenticatorMigration(uri: String) throws -> FfiTotpImportReport {
         try client.importGoogleAuthenticatorMigration(uri: uri)
+    }
+
+    public func shutdown() { client.shutdown() }
+    public func exportAppBackupToFile(
+        outputPath: String,
+        passphrase: String,
+        options: FfiAppBackupOptions
+    ) throws -> FfiAppBackupSummary {
+        try client.exportAppBackupToFile(outputPath: outputPath, passphrase: passphrase, options: options)
+    }
+    public func inspectAppBackupFile(inputPath: String, passphrase: String) throws -> FfiAppBackupSummary {
+        try client.inspectAppBackupFile(inputPath: inputPath, passphrase: passphrase)
+    }
+    public func mergeAppBackupFile(inputPath: String, passphrase: String) throws -> FfiAppRestoreReport {
+        try client.mergeAppBackupFile(inputPath: inputPath, passphrase: passphrase)
+    }
+    public func restoreAppBackupReplaceIdentity(
+        dataDir: String,
+        archivePath: String,
+        passphrase: String
+    ) throws -> FfiAppRestoreReport {
+        try ffiRestoreAppBackupReplaceIdentity(
+            dataDir: dataDir,
+            archivePath: archivePath,
+            passphrase: passphrase,
+            adapters: BlinkIosAdapters()
+        )
+    }
+    public func defaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt64) -> String {
+        ffiDefaultAppBackupFilename(deviceName: deviceName, exportedAtMs: exportedAtMs)
     }
 }

@@ -38,6 +38,13 @@ final class MockBlinkEngineGateway: BlinkEngineGateway {
     var clearQuickDropCount = 0
     var stubPairingPin = "654321"
     var stubPairingQr = "blinkim://pair?id=test"
+    var shutdownCallCount = 0
+    var inspectBackupError: Error?
+    var inspectIncludesIdentity: Bool = true
+    var exportedBackupPaths: [String] = []
+    var inspectedBackupPaths: [String] = []
+    var mergedBackupPaths: [String] = []
+    var replacedIdentityCalls: [(String, String, String)] = []
 
     func selfDeviceId() -> Data { stubSelfDeviceId }
     func selfFingerprint() -> String { stubSelfFingerprint }
@@ -245,5 +252,60 @@ final class MockBlinkEngineGateway: BlinkEngineGateway {
     }
     func importGoogleAuthenticatorMigration(uri: String) throws -> FfiTotpImportReport {
         FfiTotpImportReport(imported: 3, skippedDuplicates: 0, skippedInvalid: 0, hasIdentity: false)
+    }
+
+    func shutdown() { shutdownCallCount += 1 }
+    func exportAppBackupToFile(
+        outputPath: String,
+        passphrase: String,
+        options: FfiAppBackupOptions
+    ) throws -> FfiAppBackupSummary {
+        exportedBackupPaths.append(outputPath)
+        FileManager.default.createFile(atPath: outputPath, contents: Data("BLINKBK2".utf8))
+        return FfiAppBackupSummary(
+            formatVersion: 2, exportedAtMs: 1_700_000_000_000,
+            sourceDeviceId: stubSelfDeviceId, sourceNickname: stubDeviceName, sourceOs: "iOS",
+            includesIdentity: options.includeIdentity, includesBlobs: options.includeBlobs,
+            deviceCount: 2, conversationCount: 3, messageCount: 42,
+            totpCount: 5, clipboardCount: 6, blobCount: 1, blobTotalBytes: 1024, archiveSizeBytes: 2048
+        )
+    }
+    func inspectAppBackupFile(inputPath: String, passphrase: String) throws -> FfiAppBackupSummary {
+        inspectedBackupPaths.append(inputPath)
+        if let err = inspectBackupError {
+            throw err
+        }
+        return FfiAppBackupSummary(
+            formatVersion: 2, exportedAtMs: 1_700_000_000_000,
+            sourceDeviceId: stubSelfDeviceId, sourceNickname: stubDeviceName, sourceOs: "iOS",
+            includesIdentity: inspectIncludesIdentity, includesBlobs: true,
+            deviceCount: 2, conversationCount: 3, messageCount: 42,
+            totpCount: 5, clipboardCount: 6, blobCount: 1, blobTotalBytes: 1024, archiveSizeBytes: 2048
+        )
+    }
+    func mergeAppBackupFile(inputPath: String, passphrase: String) throws -> FfiAppRestoreReport {
+        mergedBackupPaths.append(inputPath)
+        return FfiAppRestoreReport(
+            mode: .mergeIntoCurrent, identityReplaced: false,
+            devicesImported: 2, conversationsImported: 3, messagesImported: 42,
+            totpImported: 5, totpSkippedDuplicates: 0, clipboardImported: 6,
+            blobsRestored: 1, restartRequired: false
+        )
+    }
+    func restoreAppBackupReplaceIdentity(
+        dataDir: String,
+        archivePath: String,
+        passphrase: String
+    ) throws -> FfiAppRestoreReport {
+        replacedIdentityCalls.append((dataDir, archivePath, passphrase))
+        return FfiAppRestoreReport(
+            mode: .replaceIdentity, identityReplaced: true,
+            devicesImported: 2, conversationsImported: 3, messagesImported: 42,
+            totpImported: 5, totpSkippedDuplicates: 0, clipboardImported: 6,
+            blobsRestored: 1, restartRequired: true
+        )
+    }
+    func defaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt64) -> String {
+        "blinkim-backup-test.blinkbackup"
     }
 }

@@ -98,6 +98,7 @@ internal fun BlinkRootApp(
     var currentTab by rememberSaveable { mutableStateOf(BlinkTab.CHATS) }
     var scannerMode by rememberSaveable { mutableStateOf<ScannerMode?>(null) }
     var showTotpManualAdd by rememberSaveable { mutableStateOf(false) }
+    var showAppBackupDialog by rememberSaveable { mutableStateOf(false) }
     var renderedDetailState by remember { mutableStateOf<BlinkUiState?>(null) }
     var renderedToolboxTool by remember { mutableStateOf<ToolboxTool?>(null) }
     var renderedAlert by remember { mutableStateOf<InAppMessageAlert?>(null) }
@@ -214,6 +215,19 @@ internal fun BlinkRootApp(
         )
     }
     PendingShareDialogHost(state = state, vm = vm)
+
+    if (showAppBackupDialog) {
+        dev.blinkim.android.ui.screens.AppBackupDialog(
+            state = state,
+            defaultBackupFilename = vm.appBackup::defaultBackupFilename,
+            onExportToUri = vm.appBackup::exportToUri,
+            onInspectFromUri = vm.appBackup::inspectFromUri,
+            onMergeInspected = vm.appBackup::mergeInspected,
+            onReplaceIdentity = vm.appBackup::replaceIdentityWithInspected,
+            onClearInspection = vm.appBackup::clearInspection,
+            onDismiss = { showAppBackupDialog = false },
+        )
+    }
 
     var deletionTarget by remember { mutableStateOf<FfiConversationSummary?>(null) }
     deletionTarget?.let { target ->
@@ -422,6 +436,7 @@ internal fun BlinkRootApp(
                                         onToggleKeepAlive = { vm.setKeepAliveEnabled(it) },
                                         onRefreshStorageStats = vm::refreshStorageStats,
                                         onCleanCache = vm::cleanBlobCache,
+                                        onOpenAppBackup = { showAppBackupDialog = true },
                                     )
                                 }
                             }

@@ -206,6 +206,39 @@ public struct BlinkStrings {
     public let settingsCacheTitle: String
     public let settingsCleanCache: String
 
+    // App-Level Backup & Restore
+    public let appBackupTitle: String
+    public let appBackupCardDesc: String
+    public let appBackupManageBtn: String
+    public let appBackupTabExport: String
+    public let appBackupTabRestore: String
+    public let appBackupExportDesc: String
+    public let appBackupRestoreDesc: String
+    public let appBackupPassphrase: String
+    public let appBackupPassphraseConfirm: String
+    public let appBackupPassphraseShort: String
+    public let appBackupPassphraseMismatch: String
+    public let appBackupIncludeIdentity: String
+    public let appBackupIncludeBlobs: String
+    public let appBackupIncludeClipboard: String
+    public let appBackupExportBtn: String
+    public let appBackupShareFile: String
+    public let appBackupPickFile: String
+    public let appBackupSummaryTitle: String
+    public let appBackupStatDevices: String
+    public let appBackupStatChats: String
+    public let appBackupStatMsgs: String
+    public let appBackupHasIdentity: String
+    public let appBackupMergeBtn: String
+    public let appBackupReplaceBtn: String
+    public let appBackupReplaceTitle: String
+    public let appBackupReplaceWarning: String
+    public let appBackupReplaceConfirm: String
+    public let appBackupExportSuccess: String
+    public let appBackupMergeSuccess: String
+    public let appBackupRestartNotice: String
+    public let appBackupReadFailed: String
+
     public func accentName(_ accent: BlinkAccent) -> String {
         switch locale {
         case .zhCN:

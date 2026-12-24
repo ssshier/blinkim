@@ -71,6 +71,7 @@ fun SettingsScreen(
     onToggleKeepAlive: (Boolean) -> Unit = {},
     onRefreshStorageStats: () -> Unit = {},
     onCleanCache: () -> Unit = {},
+    onOpenAppBackup: () -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -377,6 +378,49 @@ fun SettingsScreen(
                     onToggleKeepAlive = onToggleKeepAlive,
                     onCleanCache = onCleanCache,
                 )
+            }
+
+            // 5. App-Level Encrypted Backup & Restore Card
+            item(key = "app_backup_card") {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    contentPadding = 16.dp,
+                ) {
+                    Text(
+                        text = strings.appBackupTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.onSurface,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = strings.appBackupCardDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onSurfaceVariant,
+                    )
+                    if (state.appBackupRestartRequired) {
+                        Spacer(Modifier.height(8.dp))
+                        StatusBadgePill(
+                            text = strings.appBackupRestartNotice,
+                            containerColor = palette.warning.copy(alpha = 0.14f),
+                            contentColor = palette.warning,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = onOpenAppBackup,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.primary,
+                            contentColor = palette.onPrimary,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(BlinkIcons.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(strings.appBackupManageBtn)
+                    }
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ public struct SettingsView: View {
     @Environment(\.blinkStrings) private var strings
 
     @State private var nameDraft = ""
+    @State private var showAppBackupSheet = false
 
     public init() {}
 
@@ -246,9 +247,42 @@ public struct SettingsView: View {
                         }
                     }
                 }
+
+                // 5. App-level encrypted backup & restore card
+                BlinkGlassCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(strings.appBackupTitle)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(pal.onSurface)
+                        Text(strings.appBackupCardDesc)
+                            .font(.system(size: 12))
+                            .foregroundStyle(pal.onSurfaceVariant)
+                        if vm.appBackupStore.restartRequired {
+                            BlinkStatusPill(
+                                strings.appBackupRestartNotice,
+                                foreground: pal.warning,
+                                background: pal.badgeBg(pal.warning),
+                                systemImage: "arrow.clockwise.circle.fill"
+                            )
+                        }
+                        Button {
+                            showAppBackupSheet = true
+                        } label: {
+                            Label(strings.appBackupManageBtn, systemImage: "lock.doc")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                    }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 96)
+        }
+        .sheet(isPresented: $showAppBackupSheet) {
+            AppBackupSheet()
+                .environmentObject(vm)
+                .environment(\.blinkPalette, pal)
+                .environment(\.blinkStrings, strings)
         }
         .onAppear {
             nameDraft = vm.deviceName

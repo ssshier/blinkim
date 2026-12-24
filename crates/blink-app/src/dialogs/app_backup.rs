@@ -6,7 +6,7 @@ use crate::theme::{
     check_circle, primary_pill_button, segmented_option, tonal_pill_button, DshPalette,
 };
 use blink_core::{current_wall_ms, default_backup_filename, AppBackupScope};
-use blink_sdk::{inspect_app_backup_file, restore_app_backup_replace_identity};
+use blink_sdk::inspect_app_backup_file;
 use cpui::{FileDialog, FileDialogOutcome, Ui};
 use std::path::Path;
 
@@ -90,7 +90,10 @@ impl BlinkApp {
         let btn_inspect = self.i18n.t("app-backup-inspect-btn");
         let btn_merge = self.i18n.t("app-backup-merge-btn");
         let btn_replace = self.i18n.t("app-backup-replace-btn");
+        let replace_confirm_title = self.i18n.t("app-backup-replace-confirm-title");
+        let replace_confirm_btn = self.i18n.t("app-backup-replace-confirm-btn");
         let replace_warn = self.i18n.t("app-backup-replace-warn");
+        let action_cancel = self.i18n.t("action-cancel");
         let err_short = self.i18n.t("app-backup-err-short");
         let err_mismatch = self.i18n.t("app-backup-err-mismatch");
 
@@ -128,9 +131,11 @@ impl BlinkApp {
                                     .text_color(pal.on_surface_variant);
                                 ui.text_input(&mut self.app_backup.passphrase)
                                     .placeholder(&ph_pass)
+                                    .password()
                                     .w_fill();
                                 ui.text_input(&mut self.app_backup.passphrase_confirm)
                                     .placeholder(&ph_pass_confirm)
+                                    .password()
                                     .w_fill();
                                 self.app_backup_toggle_row(
                                     ui,
@@ -196,6 +201,7 @@ impl BlinkApp {
                                     .text_color(pal.on_surface_variant);
                                 ui.text_input(&mut self.app_backup.passphrase)
                                     .placeholder(&ph_pass)
+                                    .password()
                                     .w_fill();
                                 if primary_pill_button(
                                     ui,
@@ -318,34 +324,7 @@ impl BlinkApp {
                                                 false,
                                             )
                                         {
-                                            if let Some(path) =
-                                                self.app_backup.selected_path.clone()
-                                            {
-                                                let data_dir = self.client.data_dir();
-                                                let adapters = std::sync::Arc::new(
-                                                    blink_sdk::DesktopAdapters::new(
-                                                        data_dir.clone(),
-                                                    ),
-                                                );
-                                                self.client.shutdown();
-                                                match restore_app_backup_replace_identity(
-                                                    &data_dir,
-                                                    &path,
-                                                    &self.app_backup.passphrase,
-                                                    adapters,
-                                                ) {
-                                                    Ok(_) => {
-                                                        self.toast_msg = Some(
-                                                            self.i18n.t("app-backup-replaced"),
-                                                        );
-                                                        self.app_backup.clear_secrets();
-                                                        ui.close_dialog("app_backup_dialog");
-                                                    }
-                                                    Err(e) => {
-                                                        self.toast_msg = Some(e.to_string());
-                                                    }
-                                                }
-                                            }
+                                            ui.open_dialog("app_backup_replace_confirm");
                                         }
                                     });
                                 }
@@ -356,7 +335,52 @@ impl BlinkApp {
                         ui.spacer();
                         if tonal_pill_button(ui, &action_close, None, pal, None, false) {
                             self.app_backup.clear_secrets();
+                            ui.close_dialog("app_backup_replace_confirm");
                             ui.close_dialog("app_backup_dialog");
+                        }
+                    });
+                });
+            });
+
+        ui.dialog("app_backup_replace_confirm")
+            .title(&replace_confirm_title)
+            .children(|ui| {
+                ui.column().w_fill().gap(12).children(|ui| {
+                    ui.text(&replace_warn)
+                        .text_size(12.5)
+                        .text_color(pal.on_surface_variant);
+                    ui.row().w_fill().gap(8).children(|ui| {
+                        ui.spacer();
+                        if tonal_pill_button(ui, &action_cancel, None, pal, None, false) {
+                            ui.close_dialog("app_backup_replace_confirm");
+                        }
+                        if primary_pill_button(
+                            ui,
+                            &replace_confirm_btn,
+                            None,
+                            pal,
+                            true,
+                            false,
+                        ) {
+                            ui.close_dialog("app_backup_replace_confirm");
+                            if let Some(path) = self.app_backup.selected_path.clone() {
+                                let pass = self.app_backup.passphrase.clone();
+                                match self.replace_identity_and_reload(&path, &pass) {
+                                    Ok(reloaded) => {
+                                        let key = if reloaded {
+                                            "app-backup-replaced-reloaded"
+                                        } else {
+                                            "app-backup-replaced"
+                                        };
+                                        self.toast_msg = Some(self.i18n.t(key));
+                                        self.app_backup.clear_secrets();
+                                        ui.close_dialog("app_backup_dialog");
+                                    }
+                                    Err(msg) => {
+                                        self.toast_msg = Some(msg);
+                                    }
+                                }
+                            }
                         }
                     });
                 });

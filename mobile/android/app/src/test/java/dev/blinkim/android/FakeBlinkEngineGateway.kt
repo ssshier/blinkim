@@ -57,7 +57,7 @@ internal class FakeBlinkEngineGateway : BlinkEngineGateway {
     override fun subscribeEvents(listener: FfiBlinkEventListener) {}
     override fun onNetworkChanged() {}
     override fun onAppLifecycle(state: FfiAppLifecycleState) {}
-    override fun shutdown() {}
+    override fun shutdown() { shutdownCallCount += 1 }
 
     override fun listConversations(): List<FfiConversationSummary> = conversations.toList()
     override fun listMessages(convId: ByteArray, beforeHlc: ULong?, limit: UInt): List<FfiMessageView> =
@@ -240,4 +240,73 @@ internal class FakeBlinkEngineGateway : BlinkEngineGateway {
         return FfiTotpImportReport(1u, 0u, 0u, false)
     }
     override fun exportTotpUris(): List<String> = emptyList()
+
+    var shutdownCallCount = 0
+    var inspectBackupError: Throwable? = null
+    var inspectIncludesIdentity: Boolean = true
+    val exportedBackupPaths = mutableListOf<String>()
+    val inspectedBackupPaths = mutableListOf<String>()
+    val mergedBackupPaths = mutableListOf<String>()
+    val replacedIdentityCalls = mutableListOf<Triple<String, String, String>>()
+
+    override fun exportAppBackupToFile(
+        outputPath: String,
+        passphrase: String,
+        options: uniffi.blink_ffi.FfiAppBackupOptions,
+    ): uniffi.blink_ffi.FfiAppBackupSummary {
+        exportedBackupPaths += outputPath
+        java.io.File(outputPath).writeBytes("BLINKBK2".toByteArray())
+        return uniffi.blink_ffi.FfiAppBackupSummary(
+            formatVersion = 2u, exportedAtMs = 1_700_000_000_000uL,
+            sourceDeviceId = selfDeviceId(), sourceNickname = deviceName(), sourceOs = "Android",
+            includesIdentity = options.includeIdentity, includesBlobs = options.includeBlobs,
+            deviceCount = 2u, conversationCount = 3u, messageCount = 42u,
+            totpCount = 5u, clipboardCount = 6u, blobCount = 1u, blobTotalBytes = 1024uL, archiveSizeBytes = 2048uL,
+        )
+    }
+
+    override fun inspectAppBackupFile(
+        inputPath: String,
+        passphrase: String,
+    ): uniffi.blink_ffi.FfiAppBackupSummary {
+        inspectedBackupPaths += inputPath
+        inspectBackupError?.let { throw it }
+        return uniffi.blink_ffi.FfiAppBackupSummary(
+            formatVersion = 2u, exportedAtMs = 1_700_000_000_000uL,
+            sourceDeviceId = selfDeviceId(), sourceNickname = deviceName(), sourceOs = "Android",
+            includesIdentity = inspectIncludesIdentity, includesBlobs = true,
+            deviceCount = 2u, conversationCount = 3u, messageCount = 42u,
+            totpCount = 5u, clipboardCount = 6u, blobCount = 1u, blobTotalBytes = 1024uL, archiveSizeBytes = 2048uL,
+        )
+    }
+
+    override fun mergeAppBackupFile(
+        inputPath: String,
+        passphrase: String,
+    ): uniffi.blink_ffi.FfiAppRestoreReport {
+        mergedBackupPaths += inputPath
+        return uniffi.blink_ffi.FfiAppRestoreReport(
+            mode = uniffi.blink_ffi.FfiAppRestoreMode.MERGE_INTO_CURRENT, identityReplaced = false,
+            devicesImported = 2u, conversationsImported = 3u, messagesImported = 42u,
+            totpImported = 5u, totpSkippedDuplicates = 0u, clipboardImported = 6u,
+            blobsRestored = 1u, restartRequired = false,
+        )
+    }
+
+    override fun restoreAppBackupReplaceIdentity(
+        dataDir: String,
+        archivePath: String,
+        passphrase: String,
+    ): uniffi.blink_ffi.FfiAppRestoreReport {
+        replacedIdentityCalls += Triple(dataDir, archivePath, passphrase)
+        return uniffi.blink_ffi.FfiAppRestoreReport(
+            mode = uniffi.blink_ffi.FfiAppRestoreMode.REPLACE_IDENTITY, identityReplaced = true,
+            devicesImported = 2u, conversationsImported = 3u, messagesImported = 42u,
+            totpImported = 5u, totpSkippedDuplicates = 0u, clipboardImported = 6u,
+            blobsRestored = 1u, restartRequired = true,
+        )
+    }
+
+    override fun defaultAppBackupFilename(deviceName: String?, exportedAtMs: ULong): String =
+        "blinkim-backup-test.blinkbackup"
 }

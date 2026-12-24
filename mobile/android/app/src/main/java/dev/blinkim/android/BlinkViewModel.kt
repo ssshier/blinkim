@@ -135,6 +135,16 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         onShowToast = ::showToast,
     )
 
+    internal val appBackup = AppBackupController(
+        scope = viewModelScope, uiState = _uiState, gatewayProvider = { gateway }, strings = ::strings,
+        dataDirProvider = { File(getApplication<Application>().filesDir, "blinkim-db").absolutePath },
+        cacheDirProvider = { getApplication<Application>().cacheDir },
+        copyFromUri = { uri, dst -> checkNotNull(getApplication<Application>().contentResolver.openInputStream(uri)).use { i -> dst.outputStream().use { i.copyTo(it) } } },
+        copyToUri = { src, uri -> checkNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt")).use { o -> src.inputStream().use { it.copyTo(o) } } },
+        resolveDisplayName = { uri -> resolveDisplayName(getApplication(), uri) },
+        onAfterMerge = ::refreshAll, onShowToast = ::showToast,
+    )
+
     private val eventCoordinator: BlinkEventCoordinator = BlinkEventCoordinator(
         scope = viewModelScope,
         uiState = _uiState,
@@ -199,7 +209,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     listenPort = 0u,
                     autoDownloadLimit = 25u * 1024u * 1024u,
                 )
-                val engine = FfiBlinkEngineGateway(FfiBlinkClient.start(cfg, adapters))
+                val engine = FfiBlinkEngineGateway(FfiBlinkClient.start(cfg, adapters), adapters)
                 if (uiPrefs.getBoolean(KEY_AUTO_CLIPBOARD_SYNC, false)) {
                     runCatching { engine.setAutoClipboardSync(true) }
                 }

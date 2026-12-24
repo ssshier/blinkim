@@ -66,8 +66,10 @@ public final class BlinkViewModel: ObservableObject {
     public private(set) var quickDropStore: QuickDropStore!
     public private(set) var totpStore: TotpStore!
     public private(set) var clipboardStore: ClipboardStore!
+    public private(set) var appBackupStore: AppBackupStore!
 
     private var gateway: BlinkEngineGateway?
+    private var activeDataDir: String = ""
     private var eventProxy: BlinkEventProxy?
     private var toastTask: Task<Void, Never>?
     private var totpTicker: AnyCancellable?
@@ -172,6 +174,13 @@ public final class BlinkViewModel: ObservableObject {
         self.quickDropStore = QuickDropStore(gatewayProvider: gw, onToast: toast)
         self.totpStore = TotpStore(gatewayProvider: gw, onCopyLocal: copy, onToast: toast)
         self.clipboardStore = ClipboardStore(gatewayProvider: gw, onCopyLocal: copy, onToast: toast)
+        self.appBackupStore = AppBackupStore(
+            gatewayProvider: gw,
+            dataDirProvider: { [weak self] in self?.activeDataDir ?? "" },
+            stringsProvider: { [weak self] in self?.strings ?? .zhCN },
+            onAfterMerge: { [weak self] in self?.refreshAll() },
+            onToast: toast
+        )
 
         bindStoreChanges()
 
@@ -187,6 +196,7 @@ public final class BlinkViewModel: ObservableObject {
         quickDropStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
         totpStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
         clipboardStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
+        appBackupStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
     }
 
     private func attachGateway(_ engine: BlinkEngineGateway, startTicker: Bool) {
@@ -222,6 +232,7 @@ public final class BlinkViewModel: ObservableObject {
         let defaultName = "BlinkIM iOS"
         #endif
 
+        self.activeDataDir = dataDir.path
         let cfg = FfiBlinkConfig(
             dataDir: dataDir.path,
             deviceName: defaultName,
@@ -317,6 +328,14 @@ public final class BlinkViewModel: ObservableObject {
         case .selfClusterMemberRevoked(_, let devName, _, _):
             devicesStore.refresh()
             showToast("Removed \(devName)")
+        case .appBackupRestored(let report):
+            if report.restartRequired {
+                appBackupStore.restartRequired = true
+                showToast(strings.appBackupRestartNotice)
+            } else {
+                refreshAll()
+                showToast(strings.appBackupMergeSuccess)
+            }
         }
     }
 

@@ -113,10 +113,18 @@ interface BlinkEngineGateway {
     fun importTotpUris(uris: List<String>): FfiTotpImportReport
     fun importGoogleAuthenticatorMigration(uri: String): FfiTotpImportReport
     fun exportTotpUris(): List<String>
+
+    // App-Level Backup & Restore
+    fun exportAppBackupToFile(outputPath: String, passphrase: String, options: uniffi.blink_ffi.FfiAppBackupOptions): uniffi.blink_ffi.FfiAppBackupSummary
+    fun inspectAppBackupFile(inputPath: String, passphrase: String): uniffi.blink_ffi.FfiAppBackupSummary
+    fun mergeAppBackupFile(inputPath: String, passphrase: String): uniffi.blink_ffi.FfiAppRestoreReport
+    fun restoreAppBackupReplaceIdentity(dataDir: String, archivePath: String, passphrase: String): uniffi.blink_ffi.FfiAppRestoreReport
+    fun defaultAppBackupFilename(deviceName: String?, exportedAtMs: ULong): String
 }
 
 class FfiBlinkEngineGateway(
     private val client: FfiBlinkClient,
+    private val adapters: uniffi.blink_ffi.FfiPlatformAdapters,
 ) : BlinkEngineGateway {
     override fun deviceName(): String = client.deviceName()
     override fun setDeviceName(name: String?): String = client.setDeviceName(name)
@@ -230,4 +238,34 @@ class FfiBlinkEngineGateway(
     override fun importGoogleAuthenticatorMigration(uri: String): FfiTotpImportReport =
         client.importGoogleAuthenticatorMigration(uri)
     override fun exportTotpUris(): List<String> = client.exportTotpUris()
+
+    override fun exportAppBackupToFile(
+        outputPath: String,
+        passphrase: String,
+        options: uniffi.blink_ffi.FfiAppBackupOptions,
+    ): uniffi.blink_ffi.FfiAppBackupSummary = client.exportAppBackupToFile(outputPath, passphrase, options)
+
+    override fun inspectAppBackupFile(
+        inputPath: String,
+        passphrase: String,
+    ): uniffi.blink_ffi.FfiAppBackupSummary = client.inspectAppBackupFile(inputPath, passphrase)
+
+    override fun mergeAppBackupFile(
+        inputPath: String,
+        passphrase: String,
+    ): uniffi.blink_ffi.FfiAppRestoreReport = client.mergeAppBackupFile(inputPath, passphrase)
+
+    override fun restoreAppBackupReplaceIdentity(
+        dataDir: String,
+        archivePath: String,
+        passphrase: String,
+    ): uniffi.blink_ffi.FfiAppRestoreReport = uniffi.blink_ffi.ffiRestoreAppBackupReplaceIdentity(
+        dataDir = dataDir,
+        archivePath = archivePath,
+        passphrase = passphrase,
+        adapters = adapters,
+    )
+
+    override fun defaultAppBackupFilename(deviceName: String?, exportedAtMs: ULong): String =
+        uniffi.blink_ffi.ffiDefaultAppBackupFilename(deviceName, exportedAtMs)
 }

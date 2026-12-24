@@ -49,6 +49,85 @@ fn jpeg_preview_copies_decoded_pixels_as_png() {
 }
 
 #[test]
+fn app_backup_replace_prevalidates_before_shutdown_and_reloads_client() {
+    let base = std::env::temp_dir().join(format!("blink-app-bk-{}", std::process::id()));
+    let dir_a = base.join("a");
+    let dir_b = base.join("b");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&dir_a).unwrap();
+    std::fs::create_dir_all(&dir_b).unwrap();
+    let backup_with_id = dir_a.join("with_id.blinkbackup");
+    let backup_no_id = dir_a.join("no_id.blinkbackup");
+
+    let cfg_a = BlinkConfig {
+        data_dir: dir_a.to_string_lossy().to_string(),
+        enable_lan_discovery: false,
+        ..BlinkConfig::default()
+    };
+    let app_a = BlinkApp::initialize(cfg_a).unwrap();
+    let orig_id_a = app_a.client.self_device_id();
+    let pass = "StrongPass123!";
+    app_a
+        .client
+        .export_app_backup_to_file(
+            &backup_with_id,
+            pass,
+            &blink_core::AppBackupScope {
+                include_identity: true,
+                include_blobs: false,
+                include_clipboard: false,
+            },
+        )
+        .unwrap();
+    app_a
+        .client
+        .export_app_backup_to_file(
+            &backup_no_id,
+            pass,
+            &blink_core::AppBackupScope {
+                include_identity: false,
+                include_blobs: false,
+                include_clipboard: false,
+            },
+        )
+        .unwrap();
+    app_a.client.shutdown();
+
+    let cfg_b = BlinkConfig {
+        data_dir: dir_b.to_string_lossy().to_string(),
+        enable_lan_discovery: false,
+        ..BlinkConfig::default()
+    };
+    let mut app_b = BlinkApp::initialize(cfg_b).unwrap();
+    let orig_id_b = app_b.client.self_device_id();
+    assert_ne!(orig_id_a, orig_id_b);
+
+    // Wrong passphrase must fail WITHOUT shutting down app_b
+    assert!(app_b
+        .replace_identity_and_reload(&backup_with_id, "WrongPass999!")
+        .is_err());
+    assert_eq!(app_b.client.self_device_id(), orig_id_b);
+    assert!(app_b.client.list_conversations().is_ok());
+
+    // Archive without identity must fail WITHOUT shutting down app_b
+    assert!(app_b
+        .replace_identity_and_reload(&backup_no_id, pass)
+        .is_err());
+    assert_eq!(app_b.client.self_device_id(), orig_id_b);
+    assert!(app_b.client.list_conversations().is_ok());
+
+    // Valid archive replaces on disk AND hot-reloads app_b.client with identity A
+    let reloaded = app_b
+        .replace_identity_and_reload(&backup_with_id, pass)
+        .unwrap();
+    assert!(reloaded);
+    assert_eq!(app_b.client.self_device_id(), orig_id_a);
+    assert!(app_b.client.list_conversations().is_ok());
+    app_b.client.shutdown();
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
 fn message_grouping_respects_sender_window_day_and_system() {
     let a = DeviceId::from_slice(&[1; 32]).unwrap();
     let b = DeviceId::from_slice(&[2; 32]).unwrap();

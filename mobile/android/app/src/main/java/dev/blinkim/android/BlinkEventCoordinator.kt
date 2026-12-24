@@ -116,7 +116,8 @@ internal class BlinkEventCoordinator(
         is FfiBlinkEvent.SelfClusterAutoLinked,
         is FfiBlinkEvent.SelfClusterMemberRevoked,
         is FfiBlinkEvent.QuickDropOffered,
-        is FfiBlinkEvent.QuickDropUpdated -> false
+        is FfiBlinkEvent.QuickDropUpdated,
+        is FfiBlinkEvent.AppBackupRestored -> false
     }
 
     private fun accumulateRefreshEvent(event: FfiBlinkEvent, batch: EventRefreshBatch<FfiMessageView>) {
@@ -327,6 +328,19 @@ internal class BlinkEventCoordinator(
             is FfiBlinkEvent.QuickDropUpdated -> {
                 onRefreshQuickDrop()
                 onHandleQuickDropTerminal(event.session)
+            }
+            is FfiBlinkEvent.AppBackupRestored -> {
+                if (event.report.restartRequired) {
+                    uiState.update { it.copy(appBackupRestartRequired = true) }
+                    onShowToast(strings().appBackupRestartNotice)
+                } else {
+                    onRefreshDevices()
+                    onRefreshConversations()
+                    onRefreshClipboard()
+                    onRefreshTotpCodes()
+                    uiState.value.activeConvId?.let { onRefreshMessages(it, isForeground()) }
+                    onShowToast(strings().appBackupMergeSuccess)
+                }
             }
             else -> Unit
         }

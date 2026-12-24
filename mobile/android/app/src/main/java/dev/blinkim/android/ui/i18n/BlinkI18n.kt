@@ -411,6 +411,36 @@ interface BlinkStrings {
     val qdShareSwitchToChat: String
     val chatJumpToBottom: String
     val chatNewMessagesBelow: (Int) -> String
+    val appBackupTitle: String
+    val appBackupCardDesc: String
+    val appBackupManageBtn: String
+    val appBackupTabExport: String
+    val appBackupTabRestore: String
+    val appBackupExportDesc: String
+    val appBackupRestoreDesc: String
+    val appBackupPassphrase: String
+    val appBackupPassphraseConfirm: String
+    val appBackupPassphraseShort: String
+    val appBackupPassphraseMismatch: String
+    val appBackupIncludeIdentity: String
+    val appBackupIncludeBlobs: String
+    val appBackupIncludeClipboard: String
+    val appBackupExportBtn: String
+    val appBackupPickFile: String
+    val appBackupSummaryTitle: String
+    val appBackupStatDevices: String
+    val appBackupStatChats: String
+    val appBackupStatMsgs: String
+    val appBackupHasIdentity: String
+    val appBackupMergeBtn: String
+    val appBackupReplaceBtn: String
+    val appBackupReplaceTitle: String
+    val appBackupReplaceWarning: String
+    val appBackupReplaceConfirm: String
+    val appBackupExportSuccess: String
+    val appBackupMergeSuccess: String
+    val appBackupRestartNotice: String
+    val appBackupReadFailed: String
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing
