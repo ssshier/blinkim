@@ -103,7 +103,7 @@ impl BlinkApp {
                                 nr = Some(
                                     ui.text(file_name)
                                         .w_fill()
-                                        .line_clamp(2)
+                                        .truncate()
                                         .selectable()
                                         .text_size(typo::UI)
                                         .line_height(18.5)

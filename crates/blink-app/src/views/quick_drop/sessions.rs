@@ -62,11 +62,15 @@ impl BlinkApp {
                 .border(1, pal.primary.alpha(0.45))
                 .children(|ui| {
                     icons::show(ui, BlinkIcon::Download, pal.primary);
-                    ui.column().w_fill().gap(3).children(|ui| {
+                    ui.column().w_fill().min_w(0).gap(3).children(|ui| {
                         ui.text(format!("{qd_incoming_title} · {from_text}"))
+                            .w_fill()
+                            .truncate()
                             .text_size(13)
                             .font_semibold();
                         ui.text(format!("{}  ({})", summary, format_bytes(offer.total_bytes)))
+                            .w_fill()
+                            .truncate()
                             .text_size(12)
                             .text_color(pal.on_surface_variant);
                     });
@@ -152,7 +156,7 @@ impl BlinkApp {
                                             .children(|ui| {
                                                 icons::show(ui, dir_icon, status_color);
                                             });
-                                        ui.column().w_fill().gap(2).children(|ui| {
+                                        ui.column().w_fill().min_w(0).gap(2).children(|ui| {
                                             let dir_text = match (sess.direction, sess.status) {
                                                 (QuickDropDirection::Sending, QuickDropStatus::Completed) => &qd_dir_sent,
                                                 (QuickDropDirection::Receiving, QuickDropStatus::Completed) => &qd_dir_received,
@@ -169,12 +173,16 @@ impl BlinkApp {
                                                 )
                                             };
                                             ui.text(&file_summary)
+                                                .w_fill()
+                                                .truncate()
                                                 .text_size(13)
                                                 .font_semibold();
                                             ui.text(format!(
                                                 "{dir_text} {}  ·  {size_text}",
                                                 sess.peer_name
                                             ))
+                                            .w_fill()
+                                            .truncate()
                                             .text_size(11)
                                             .text_color(pal.on_surface_variant);
                                         });

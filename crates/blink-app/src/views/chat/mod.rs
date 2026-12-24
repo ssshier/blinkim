@@ -2,6 +2,8 @@
 
 mod bubble_file;
 mod bubble_media;
+#[cfg(test)]
+mod bubble_overflow_tests;
 mod bubble_text;
 mod composer;
 mod drawer;

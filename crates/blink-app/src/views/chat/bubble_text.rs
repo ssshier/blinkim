@@ -321,7 +321,14 @@ impl BlinkApp {
                         .items_end()
                         .justify_between()
                         .children_with_response(|ui| {
-                            let r = render_message_text(ui, ctx.plain_text, ctx.mention_names, ctx.bubble_fg, ctx.pal.primary);
+                            let r = render_message_text(
+                                ui,
+                                ctx.plain_text,
+                                ctx.mention_names,
+                                ctx.bubble_fg,
+                                ctx.pal.primary,
+                                false,
+                            );
                             ui.row().pb(1).children(|ui| {
                                 render_msg_meta(
                                     ui,
@@ -337,7 +344,14 @@ impl BlinkApp {
                         });
                     tr
                 } else {
-                    let tr = render_message_text(ui, ctx.plain_text, ctx.mention_names, ctx.bubble_fg, ctx.pal.primary);
+                    let tr = render_message_text(
+                        ui,
+                        ctx.plain_text,
+                        ctx.mention_names,
+                        ctx.bubble_fg,
+                        ctx.pal.primary,
+                        true,
+                    );
                     render_bubble_footer(
                         ui,
                         ctx.reaction_pills,

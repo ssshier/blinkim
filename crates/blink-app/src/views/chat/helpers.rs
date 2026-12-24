@@ -159,21 +159,27 @@ pub(super) fn render_message_text(
     names: &[String],
     color: Color,
     mention_color: Color,
+    fill_width: bool,
 ) -> Response {
-    ui.rich_text::<()>(|runs| {
-        for (part, mention) in mention_segments(text, names) {
-            if mention {
-                runs.bold(part).text_color(mention_color);
-            } else {
-                runs.text(part);
+    let rt = ui
+        .rich_text::<()>(|runs| {
+            for (part, mention) in mention_segments(text, names) {
+                if mention {
+                    runs.bold(part).text_color(mention_color);
+                } else {
+                    runs.text(part);
+                }
             }
-        }
-    })
-    .selectable()
-    .text_size(MSG_BODY_FONT_SIZE)
-    .line_height(MSG_BODY_LINE_HEIGHT)
-    .text_color(color)
-    .response()
+        })
+        .selectable()
+        .text_size(MSG_BODY_FONT_SIZE)
+        .line_height(MSG_BODY_LINE_HEIGHT)
+        .text_color(color);
+    if fill_width {
+        rt.w_fill().response()
+    } else {
+        rt.response()
+    }
 }
 
 pub(super) fn render_msg_meta(
