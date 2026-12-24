@@ -13,11 +13,11 @@ Dependencies must remain strictly acyclic:
 
 ```text
 blink-core (+ blink-i18n)
-  ├── blink-crypto     (Ed25519/X25519, SPAKE2, XChaCha20-Poly1305, Group Epoch, RFC 6238 TOTP)
-  ├── blink-store      (SQLite WAL v2 binary sealed storage, in-memory FTS5, blob GC queries)
+  ├── blink-crypto     (Ed25519/X25519, SPAKE2, XChaCha20-Poly1305, BLINKBK2 backup, Group Epoch, TOTP)
+  ├── blink-store      (SQLite WAL v2 binary sealed storage, in-memory FTS5, backup re-sealing, blob GC)
   ├── blink-net        (QUIC split control/blob channels, mDNS + UDP fallback discovery)
   └── blink-clipboard  (cross-platform text/PNG clipboard + anti-loop guard)
-        └── blink-sdk  (headless BlinkClient, messaging, pairing, SelfCluster, transfer/, quick_drop/, totp/)
+        └── blink-sdk  (headless BlinkClient, messaging, pairing, SelfCluster, transfer/, quick_drop/, totp/, backup/)
               ├── blink-ffi (UniFFI 0.28 strongly-typed enums/records/events)
               │     ├── mobile/android (Jetpack Compose + Material 3)
               │     └── mobile/ios     (SwiftUI + BlinkFFI.xcframework)
@@ -51,16 +51,16 @@ Supporting crates: `crates/blink-bench` (5-layer benchmarks) and `xtask` (CI che
 ## 3. Architecture & UI Boundaries
 
 - **Rust SDK (`blink-sdk`)**:
-  - Keep `lib.rs` as a thin `BlinkClient` facade; place domain logic in dedicated modules/subdirectories (`transfer/`, `quick_drop/`, `totp/`, `self_cluster/`, `dispatch.rs`, etc.).
+  - Keep `lib.rs` as a thin `BlinkClient` facade; place domain logic in dedicated modules/subdirectories (`transfer/`, `quick_drop/`, `totp/`, `backup/`, `self_cluster/`, `dispatch/`, etc.).
   - Never scatter `#[cfg(target_os = ...)]` inside `blink-sdk` to bypass `PlatformAdapters`.
 - **Desktop (`crates/blink-app`)**:
-  - Respect L0 (`theme.rs`), L1 (`components/`), L2 (`views/<domain>/`), state (`state/`), dialogs (`dialogs/`), `desktop_os/` (notifications + Windows/Linux system tray), and declarative `toolbox.rs`.
+  - Respect L0 (`theme.rs`), L1 (`components/`), L2 (`views/<domain>/`), state (`state/`, incl. `app_backup.rs`), dialogs (`dialogs/`, incl. `app_backup.rs`), `desktop_os/` (notifications + Windows/Linux system tray), and declarative `toolbox.rs`.
 - **Android (`mobile/android`)**:
-  - UI talks to thin `BlinkViewModel` backed by `engine/BlinkEngineGateway` + domain `controllers/` (`Chat`, `DevicePairing`, `Totp`, `QuickDrop`, `FileTransfer`) and `state/BlinkUiState.kt`.
+  - UI talks to thin `BlinkViewModel` backed by `BlinkEngineGateway` + domain controllers (`ChatController`, `DevicesController`, `TotpController`, `QuickDropController`, `ClipboardController`, `AppBackupController`) and `BlinkUiModels.kt`.
   - Keep pure JVM unit tests in `src/test/` using `FakeBlinkEngineGateway` (`BlinkControllersTest`).
   - Keep `FLAG_SECURE` active on the 2FA TOTP screen and suppress clipboard broadcast when copying TOTP codes.
 - **iOS (`mobile/ios`)**:
-  - UI talks to thin `BlinkViewModel` backed by `protocol BlinkEngineGateway: Sendable` (`Engine/`) + `@MainActor` domain `Stores/` (`ChatStore`, `DevicesStore`, `TotpStore`, `QuickDropStore`, `ClipboardStore`).
+  - UI talks to thin `BlinkViewModel` backed by `protocol BlinkEngineGateway: Sendable` (`Engine/`) + `@MainActor` domain `Stores/` (`ChatStore`, `DevicesStore`, `TotpStore`, `QuickDropStore`, `ClipboardStore`, `AppBackupStore`).
   - Keep L0 tokens in `Theme/BlinkPalette.swift`, L1 primitives in `Components/`, L2 views in `Views/<Domain>/`, and declarative tools in `Views/Toolbox/BlinkToolboxRegistry.swift`.
   - Maintain `Tests/BlinkIMTests/` with `MockBlinkEngineGateway`.
 - **Cross-Platform UI & Localization**:

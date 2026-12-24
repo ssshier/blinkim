@@ -92,26 +92,28 @@
 - `transfer.rs`：`BlobRecord`、`BlobStorageStats`、`BlobGcReport`
 - `totp.rs`：`TotpEntry`、`TotpCodeView`、`TotpImportReport`
 - `quick_drop.rs`：`QuickDrop*` 类型与状态枚举
-- `protocol.rs`：`ControlFrame`、`BlinkEvent`
+- `backup.rs`：`AppBackupScope`、`AppRestoreMode`、`AppBackupSummary`、`AppRestoreReport` 与默认备份文件名
+- `protocol.rs`：`ControlFrame`、`BlinkEvent`（含 `AppBackupRestored`）
 
 #### B. `crates/blink-crypto/src/`、`crates/blink-net/src/`、`crates/blink-store/src/` 与工具 crate
-- `blink-crypto/src/`：`lib.rs`（设备身份/ECDH/SPAKE2 门面）、`group.rs`（群 Epoch 密钥管理）、`chunk.rs`（`FileChunkCipher` 与流式哈希）、`backup.rs`、`totp/{mod.rs, otpauth.rs, migration.rs, tests.rs}`
+- `blink-crypto/src/`：`lib.rs`（设备身份/ECDH/SPAKE2 门面）、`group.rs`（群 Epoch 密钥管理）、`chunk.rs`（`FileChunkCipher` 与流式哈希）、`backup_v2/{mod.rs, writer.rs, reader.rs, tests.rs}`（`BLINKBK2` 流式 AEAD 编解码）、`totp/{mod.rs, otpauth.rs, migration.rs, tests.rs}`
 - `blink-net/src/`：`lib.rs`（QUIC 端点与节点管理）、`stream.rs`（拆分通道流编解码）、`discovery.rs`（mDNS + UDP 广播发现）、`tls.rs`（自签证书与校验）、`tests.rs`
-- `blink-store/src/`：`lib.rs`（初始化、二进制静态加密与事务辅助）、`schema.rs` & `migrations.rs`、`fts.rs`（内存 FTS5 + 异步水合）、`devices.rs` / `conversations.rs` / `messages.rs` / `blobs.rs` / `clipboard.rs` / `totp.rs` / `self_cluster.rs`
+- `blink-store/src/`：`lib.rs`（初始化、二进制静态加密与事务辅助）、`schema.rs` & `migrations.rs`、`fts.rs`（内存 FTS5 + 异步水合）、`backup/`（跨密钥逻辑导出与事务重密封导入）、`devices.rs` / `conversations.rs` / `messages.rs` / `blobs.rs` / `clipboard.rs` / `totp.rs` / `self_cluster.rs`
 - `blink-bench/src/`：`main.rs`、`harness.rs`、`bench_crypto.rs`、`bench_store.rs`、`bench_store_fixture.rs`、`bench_net.rs`、`bench_sdk.rs`、`bench_app.rs`
 - `xtask/src/`：`main.rs`、`check_loc.rs`、`check_bindings.rs`、`lucide_icons/{mod.rs, render_rust.rs, render_kotlin.rs}`
 
 #### C. `crates/blink-sdk/src/`
 - `lib.rs`：薄门面 `BlinkClient`、`BlinkConfig`、`start()`/`shutdown()` 与 `pub use`（目标 < 400 行）
 - `discovery.rs`：mDNS 发现、直连地址记忆、LAN IP 优选
-- `pairing.rs`：SPAKE2 双向配对、QR 一键直连配对
+- `pairing/`：SPAKE2 双向配对、QR 一键直连配对
 - `messaging.rs`：单聊/群聊消息收发、Gossip 补齐、已读/撤回/反应
 - `group.rs`：群成员管理、Epoch 密钥轮换与分发
 - `clipboard.rs`：剪贴板自动同步与防回环调度
-- `dispatch.rs`：`NetInbound` 控制帧与消息帧总路由
+- `dispatch/`：`NetInbound` 控制帧与消息帧总路由
 - `transfer/`：`mod.rs`、`sender.rs`、`receiver.rs`、`gc.rs`（将 1,472 行拆分为 4 个 300–400 行文件）
 - `quick_drop/`：`mod.rs`、`sender.rs`、`receiver.rs`、`protocol.rs`、`path_guard.rs`（将 1,653 行拆分为 5 个 250–400 行文件）
-- `totp/`：`mod.rs`、`sync.rs`、`backup.rs`
+- `totp/`：`mod.rs`、`sync.rs`（2FA TOTP 与 SelfCluster 同步）
+- `backup/`：`mod.rs`、`blob_io.rs`、`restore_replace.rs`、`tests.rs`（应用级加密备份导出、预览、合并与离线替换）
 - `self_cluster/`：`mod.rs`、`roster.rs`、`voucher.rs`
 - `crates/blink-sdk/tests/`：独立集成测试目录（`common/mod.rs` + 按域拆分的 `*_test.rs`）
 
@@ -121,32 +123,30 @@
 - `records.rs`：`Ffi*` Record 定义
 - `mappers.rs`：`blink-core` ↔ `Ffi*` 双向转换与测试
 - `events.rs`：`FfiBlinkEvent` 与 `ListenerBridge`
-- `client/`：`mod.rs`、`chat.rs`、`devices.rs`、`totp.rs`、`quick_drop.rs`
+- `client/`：`mod.rs`、`chat.rs`、`devices.rs`、`totp.rs`、`quick_drop.rs`、`backup.rs`
 
 #### E. `crates/blink-app/src/`（桌面端）
 - `lib.rs` & `app_shell.rs`：窗口宿主、快捷键、全局路由、托盘集成与拖拽入口
-- `toolbox.rs` & `desktop_prefs.rs`：桌面端工具箱声明式注册表与本地偏好（含 `close_to_background`）
+- `toolbox.rs` & `desktop_prefs.rs`：桌面端工具箱声明式注册表与本地偏好（含 `close_to_background`、`last_backup_dir`）
 - `desktop_os/`：`mod.rs`、`macos.rs`、`windows.rs`、`windows_tray.rs`、`linux_tray.rs`、`tests.rs`
-- `state/`：`mod.rs`、`chat.rs`、`events.rs`、`media.rs`、`quick_drop_and_qr.rs`、`webdav.rs`、`formatters.rs`、`os_helpers.rs`、`tests.rs`
+- `state/`：`mod.rs`、`chat.rs`、`events.rs`、`media.rs`、`quick_drop_and_qr.rs`、`webdav.rs`、`app_backup.rs`、`formatters.rs`、`os_helpers.rs`、`tests.rs`
 - `components/`：桌面端可复用 UI 组件库（见第 5 节）
 - `views/chat/`：`mod.rs`、`sidebar.rs`、`message_list.rs`、`bubble.rs`、`composer.rs`、`drawer.rs`、`context_menu.rs`、`system_row.rs`（含回到底部未读角标胶囊）
 - `views/quick_drop/`、`views/totp/`、`views/webdav/`、`views/settings/`
 - `views/devices.rs`、`views/clipboard.rs`
-- `dialogs/`：`mod.rs`、`group_and_chat.rs`、`pairing_and_backup.rs`、`image_preview.rs`、`totp.rs`
+- `dialogs/`：`mod.rs`、`group_and_chat.rs`、`pairing_and_backup.rs`、`app_backup.rs`、`image_preview.rs`、`totp.rs`
 
 #### F. `mobile/android/app/src/main/java/dev/blinkim/android/`
-- `engine/`：`BlinkEngineGateway.kt`（抽象接口）+ `UniFfiBlinkGateway.kt`（真实实现）
-- `controllers/`：`ChatController.kt`、`DevicePairingController.kt`、`TotpController.kt`、`QuickDropController.kt`、`FileTransferController.kt`
-- `state/`：`BlinkUiState.kt`（聚合 `ChatUiState`、`DevicesUiState`、`TotpUiState`、`QuickDropUiState`）
-- `ui/i18n/`：`BlinkStrings.kt` + `StringsZhCn.kt` / `StringsEnUs.kt` / `StringsJaJp.kt` / `StringsKoKr.kt`
+- `BlinkEngineGateway.kt`（抽象接口 + `FfiBlinkEngineGateway` 实现）与薄 `BlinkViewModel.kt`
+- 领域控制器：`ChatController.kt`、`DevicesController.kt`、`TotpController.kt`、`QuickDropController.kt`、`ClipboardController.kt`、`AppBackupController.kt`
+- `BlinkUiModels.kt` & `BlinkEventCoordinator.kt`：状态快照与事件分发
+- `ui/i18n/`：`BlinkI18n.kt` + `BlinkStringsZh.kt` / `BlinkStringsEn.kt` / `BlinkStringsJa.kt` / `BlinkStringsKo.kt`
 - `ui/components/`：按组件职责拆分原子与复合组件（见第 5 节）
-- `ui/screens/chat/`：`ChatDetailScreen.kt`、`MessageBubble.kt`、`ChatComposer.kt`、`AttachmentCards.kt`
-- `ui/screens/totp/`：`TotpScreen.kt`、`TotpEntryCard.kt`、`TotpBackupSheet.kt`、`TotpManualDialog.kt`
-- `ui/screens/quickdrop/`：`QuickDropScreen.kt`、`QuickDropPeerRow.kt`、`QuickDropSessionCard.kt`
+- `ui/screens/`：`ChatDetailScreen`、`TotpScreen`、`QuickDropScreen`、`SettingsScreen`、`AppBackupDialog.kt` 等
 
 #### G. `mobile/ios/Sources/BlinkIM/` & `mobile/ios/Tests/BlinkIMTests/`（iOS SwiftUI）
-- `Engine/`：`BlinkEngineGateway.swift`（`protocol BlinkEngineGateway: Sendable`）+ `UniFfiBlinkGateway.swift` + `BlinkIosBridge.swift`（Keychain / Pasteboard 适配器）
-- `Stores/`：将现有 835 行 `BlinkViewModel.swift` 拆分为薄聚合根 `BlinkViewModel.swift`（≤ 250 行，负责生命周期与事件分发）+ 分域 Store/Controller：`ChatStore.swift`、`DevicesStore.swift`、`TotpStore.swift`、`QuickDropStore.swift`、`ClipboardStore.swift`
+- `Engine/`：`BlinkEngineGateway.swift`（`protocol BlinkEngineGateway: Sendable`）+ `UniFfiBlinkGateway` + `BlinkIosBridge.swift`（Keychain / Pasteboard 适配器）
+- `Stores/`：薄聚合根 `Models/BlinkViewModel.swift` + 分域 Store：`ChatStore.swift`、`DevicesStore.swift`、`TotpStore.swift`、`QuickDropStore.swift`、`ClipboardStore.swift`、`AppBackupStore.swift`
 - `Theme/`：仅保留 L0 Design Tokens（`BlinkPalette.swift`、`BlinkTypography.swift`，将原 775 行 `BlinkTheme.swift` 中的视觉组件剥离至 `Components/`）
 - `Components/`：L1 原子组件（`BlinkGlassCard.swift`、`BlinkBackdrop.swift`、`BlinkStatusBadge.swift`、`BlinkAvatar.swift`、`BlinkSheetHeader.swift`）
 - `I18n/`：将 532 行 `BlinkStrings.swift` 拆分为协议/键定义 `BlinkStrings.swift` + 按语种分文件 `StringsZhCn.swift` / `StringsEnUs.swift` / `StringsJaJp.swift` / `StringsKoKr.swift`

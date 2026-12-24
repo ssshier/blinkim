@@ -1,7 +1,7 @@
 # Feature Spec: 应用级全量加密数据备份与恢复（`.blinkbackup` v2）
 
 - **日期**：2026-12-23
-- **状态**：Approved（Phase 1 实现中）
+- **状态**：Implemented（桌面端 / Android / iOS 全端已落地；后续于 `f1a47d8` 移除旧版 `BLINKBK1` 兼容及独立 TOTP 加密备份，口令下限统一提升至 8 个 Unicode 字符）
 - **关联 Milestone / Issue**：`v0.3.0`（数据安全与换机能力）
 
 ---
