@@ -3,10 +3,6 @@ use blink_core::{
     current_wall_ms, BlinkEvent, BlinkResult, DeviceId, DeviceInfo, TotpEntry,
     TotpEntryPayload, TotpImportReport, TrustLevel,
 };
-use blink_crypto::backup::{
-    open_backup, seal_backup_with_iterations, BlinkBackupPayload, BACKUP_FORMAT_VERSION,
-    DEFAULT_PBKDF2_ITERATIONS,
-};
 use blink_crypto::totp::{
     format_otpauth_uri, parse_otpauth_migration_uri, parse_otpauth_uri, totp_secret_fingerprint,
     validate_totp_params,
@@ -14,53 +10,6 @@ use blink_crypto::totp::{
 use std::collections::{HashMap, HashSet};
 
 impl BlinkClient {
-    pub fn export_totp_backup(
-        &self,
-        passphrase: &str,
-        include_identity: bool,
-    ) -> BlinkResult<Vec<u8>> {
-        self.export_totp_backup_with_iterations(
-            passphrase,
-            include_identity,
-            DEFAULT_PBKDF2_ITERATIONS,
-        )
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn export_totp_backup_with_iterations(
-        &self,
-        passphrase: &str,
-        include_identity: bool,
-        iterations: u32,
-    ) -> BlinkResult<Vec<u8>> {
-        let totp_entries: Vec<TotpEntryPayload> = self
-            .active_totp_entries_sorted()
-            .into_iter()
-            .map(|e| e.payload)
-            .collect();
-        let payload = BlinkBackupPayload {
-            version: BACKUP_FORMAT_VERSION,
-            exported_at_ms: current_wall_ms(),
-            source_device_id: Some(self.self_device_id()),
-            source_nickname: Some(self.device_name()),
-            identity: if include_identity {
-                Some(self.identity.export_secret())
-            } else {
-                None
-            },
-            totp_entries,
-        };
-        seal_backup_with_iterations(&payload, passphrase, iterations)
-    }
-
-    pub(crate) fn import_totp_payloads_pub(
-        &self,
-        payloads: Vec<TotpEntryPayload>,
-        has_identity: bool,
-    ) -> BlinkResult<TotpImportReport> {
-        self.import_totp_payloads(payloads, has_identity)
-    }
-
     fn import_totp_payloads(
         &self,
         payloads: Vec<TotpEntryPayload>,
@@ -126,18 +75,6 @@ impl BlinkClient {
             self.broadcast_totp_entries(imported_entries);
         }
         Ok(report)
-    }
-
-    /// Decrypt and import TOTP entries from a `.blinkbackup` archive, deduplicating against
-    /// existing vault entries and syncing newly imported entries across `SelfCluster`.
-    pub fn import_totp_backup(
-        &self,
-        archive: &[u8],
-        passphrase: &str,
-    ) -> BlinkResult<TotpImportReport> {
-        let payload = open_backup(archive, passphrase)?;
-        let has_identity = payload.identity.is_some();
-        self.import_totp_payloads(payload.totp_entries, has_identity)
     }
 
     /// Export all active TOTP entries as standard `otpauth://totp/...` URIs.

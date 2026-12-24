@@ -29,7 +29,7 @@ internal fun validateAppBackupPassphrase(
     return null
 }
 
-/** Strips UniFFI exception wrappers such as `reason=...` so user toasts stay readable. */
+/** Formats UniFFI exceptions such as `reason=...` into clean toast copy. */
 internal fun formatAppBackupError(t: Throwable, fallback: String): String {
     val raw = t.message?.trim().orEmpty()
     if (raw.isEmpty()) return fallback
@@ -139,19 +139,48 @@ internal class AppBackupController(
         scope.launch(ioDispatcher) {
             uiState.update { it.copy(isProcessingBackup = true) }
             val tempFile = File(cacheDirProvider(), "blink-restore-${UUID.randomUUID()}.blinkbackup")
+            val name = displayName()
             try {
                 readIn(tempFile)
-                val summary = engine.inspectAppBackupFile(tempFile.absolutePath, passphrase)
                 inspectedTempFile?.delete()
                 inspectedTempFile = tempFile
+                val summary = engine.inspectAppBackupFile(tempFile.absolutePath, passphrase)
                 uiState.update {
                     it.copy(
                         appBackupSummary = summary,
-                        appBackupSelectedName = displayName(),
+                        appBackupSelectedName = name,
                     )
                 }
             } catch (t: Throwable) {
-                tempFile.delete()
+                // Keep staged temp file so the user can retry with another passphrase without re-picking.
+                uiState.update {
+                    it.copy(
+                        appBackupSummary = null,
+                        appBackupSelectedName = name,
+                    )
+                }
+                val msg = formatAppBackupError(t, strings().appBackupReadFailed)
+                withContext(mainDispatcher) { onShowToast(msg) }
+            } finally {
+                uiState.update { it.copy(isProcessingBackup = false) }
+            }
+        }
+    }
+
+    fun retryInspect(passphrase: String) {
+        val engine = gatewayProvider() ?: return
+        val tempFile = inspectedTempFile ?: return
+        if (validateAppBackupPassphrase(passphrase) != null) {
+            onShowToast(strings().appBackupPassphraseShort)
+            return
+        }
+        scope.launch(ioDispatcher) {
+            uiState.update { it.copy(isProcessingBackup = true) }
+            try {
+                val summary = engine.inspectAppBackupFile(tempFile.absolutePath, passphrase)
+                uiState.update { it.copy(appBackupSummary = summary) }
+            } catch (t: Throwable) {
+                uiState.update { it.copy(appBackupSummary = null) }
                 val msg = formatAppBackupError(t, strings().appBackupReadFailed)
                 withContext(mainDispatcher) { onShowToast(msg) }
             } finally {

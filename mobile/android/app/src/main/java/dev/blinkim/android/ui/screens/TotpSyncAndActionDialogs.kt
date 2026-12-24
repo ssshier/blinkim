@@ -384,8 +384,6 @@ internal fun TotpDialogsHost(
     onDeleteEntry: (ByteArray) -> Unit,
     onConfirmPreview: (String, String, String, Boolean) -> Unit,
     onDismissPreview: () -> Unit,
-    onExportBackupToUri: (Uri, String, Boolean) -> Unit,
-    onImportBackupFromUri: (Uri, String) -> Unit,
     onImportBatchText: (String) -> Unit,
     onExportUrisToClipboard: () -> Unit,
 ) {
@@ -403,14 +401,6 @@ internal fun TotpDialogsHost(
     if (showBackupDialog) {
         TotpBackupDialog(
             isBusy = state.isProcessingBackup,
-            onExportBackupToUri = { uri, passphrase, includeIdentity ->
-                onExportBackupToUri(uri, passphrase, includeIdentity)
-                onDismissBackupDialog()
-            },
-            onImportBackupFromUri = { uri, passphrase ->
-                onImportBackupFromUri(uri, passphrase)
-                onDismissBackupDialog()
-            },
             onImportBatchText = { rawText ->
                 onImportBatchText(rawText)
                 onDismissBackupDialog()

@@ -89,34 +89,6 @@ public final class TotpStore: ObservableObject {
         refresh()
     }
 
-    public func exportBackupURL(passphrase: String, includeIdentity: Bool) -> URL? {
-        guard let engine = gatewayProvider() else { return nil }
-        do {
-            let data = try engine.exportTotpBackup(passphrase: passphrase, includeIdentity: includeIdentity)
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("blinkim-2fa-backup.blinkbackup")
-            try data.write(to: url, options: .atomic)
-            return url
-        } catch {
-            onToast(error.localizedDescription)
-            return nil
-        }
-    }
-
-    public func importBackupFile(url: URL, passphrase: String) {
-        guard let engine = gatewayProvider() else { return }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let data = try Data(contentsOf: url)
-            let report = try engine.importTotpBackup(archive: data, passphrase: passphrase)
-            refresh()
-            onToast("Imported \(report.imported) · dup \(report.skippedDuplicates) · invalid \(report.skippedInvalid)")
-        } catch {
-            onToast(error.localizedDescription)
-        }
-    }
-
     public func exportUrisToClipboard() {
         guard let engine = gatewayProvider() else { return }
         do {

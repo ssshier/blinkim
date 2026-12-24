@@ -1,10 +1,9 @@
-use crate::backup::{seal_backup_with_iterations, BlinkBackupPayload, BACKUP_FORMAT_VERSION};
 use crate::backup_v2::{
     inspect_backup_reader, AppBackupManifest, BackupRecordTag, BackupV2Reader, BackupV2Writer,
     BACKUP_V2_FORMAT_VERSION, BACKUP_V2_HEADER_LEN,
 };
 use crate::DeviceIdentity;
-use blink_core::{PlatformOs, TotpAlgorithm, TotpEntryPayload};
+use blink_core::PlatformOs;
 use std::io::Cursor;
 
 const TEST_ITERS: u32 = 10_000;
@@ -163,38 +162,9 @@ fn t2_rejects_header_manifest_chunk_tamper_swap_truncation_and_trailing_bytes() 
 }
 
 #[test]
-fn t3_inspect_supports_legacy_blinkbk1_archives() {
-    let id = DeviceIdentity::generate();
-    let v1_payload = BlinkBackupPayload {
-        version: BACKUP_FORMAT_VERSION,
-        exported_at_ms: 1_700_000_000_000,
-        source_device_id: Some(id.device_id()),
-        source_nickname: Some("Old-Phone".into()),
-        identity: Some(id.export_secret()),
-        totp_entries: vec![TotpEntryPayload {
-            issuer: "GitHub".into(),
-            account: "alice@example.com".into(),
-            secret: b"12345678901234567890".to_vec(),
-            algorithm: TotpAlgorithm::Sha1,
-            digits: 6,
-            period: 30,
-            note: String::new(),
-            pinned: false,
-            sort_order: 0,
-            created_at_ms: 1_700_000_000_000,
-        }],
-    };
-    let v1_bytes =
-        seal_backup_with_iterations(&v1_payload, "legacy-passphrase", TEST_ITERS).unwrap();
-
-    let mut cur = Cursor::new(v1_bytes.as_slice());
-    let summary = inspect_backup_reader(&mut cur, "legacy-passphrase").unwrap();
-    assert_eq!(summary.format_version, 1);
-    assert_eq!(summary.source_device_id, Some(id.device_id()));
-    assert_eq!(summary.source_nickname.as_deref(), Some("Old-Phone"));
-    assert!(summary.includes_identity);
-    assert!(!summary.includes_blobs);
-    assert_eq!(summary.totp_count, 1);
-    assert_eq!(summary.message_count, 0);
-    assert_eq!(summary.archive_size_bytes, v1_bytes.len() as u64);
+fn t3_inspect_rejects_removed_blinkbk1_header() {
+    let mut fake_v1 = b"BLINKBK1".to_vec();
+    fake_v1.extend_from_slice(&[0u8; 64]);
+    let mut cur = Cursor::new(fake_v1.as_slice());
+    assert!(inspect_backup_reader(&mut cur, "legacy-passphrase").is_err());
 }

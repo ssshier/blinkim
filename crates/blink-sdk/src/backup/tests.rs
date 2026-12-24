@@ -6,7 +6,7 @@ use blink_core::{
     MemberRole, MessageBody, MessageId, MessageView, MsgType, PlatformOs, TotpAlgorithm,
     TotpEntry, TotpEntryPayload, TrustLevel,
 };
-use blink_crypto::backup::MIN_PBKDF2_ITERATIONS;
+use blink_crypto::backup_v2::MIN_PBKDF2_ITERATIONS;
 use parking_lot::Mutex;
 use std::collections::BTreeMap;
 use std::fs;

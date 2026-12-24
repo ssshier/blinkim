@@ -1,22 +1,22 @@
 use super::{
-    chunk_aad, map_io, parse_header, AppBackupManifest, BackupRecordTag, ParsedHeader,
-    BACKUP_V2_FORMAT_VERSION, BACKUP_V2_HEADER_LEN, BACKUP_V2_MAGIC, BACKUP_V2_NONCE_LEN,
-    BACKUP_V2_TAG_LEN, MAX_RECORD_FRAME_LEN, MAX_V1_ARCHIVE_LEN, STREAM_KEY_CONTEXT,
+    chunk_aad, derive_backup_key, map_io, parse_header, AppBackupManifest, BackupRecordTag,
+    ParsedHeader, BACKUP_V2_FORMAT_VERSION, BACKUP_V2_HEADER_LEN, BACKUP_V2_MAGIC,
+    BACKUP_V2_NONCE_LEN, BACKUP_V2_TAG_LEN, MAX_RECORD_FRAME_LEN, MIN_BACKUP_PASSPHRASE_LEN,
+    STREAM_KEY_CONTEXT,
 };
-use crate::backup::{derive_backup_key, open_backup, BACKUP_MAGIC as BACKUP_V1_MAGIC};
 use crate::{aead_decrypt, DEFAULT_CHUNK_SIZE};
 use blink_core::{AppBackupSummary, BlinkError, BlinkResult};
 use std::io::{Read, Seek, SeekFrom};
 
-/// Inspect a `.blinkbackup` v1 (`BLINKBK1`) or v2 (`BLINKBK2`) archive without decoding v2 chunks.
+/// Inspect a `.blinkbackup` v2 (`BLINKBK2`) archive without decoding chunks.
 pub fn inspect_backup_reader<R: Read + Seek>(
     reader: &mut R,
     passphrase: &str,
 ) -> BlinkResult<AppBackupSummary> {
-    if passphrase.is_empty() {
-        return Err(BlinkError::InvalidArgument(
-            "backup passphrase cannot be empty".into(),
-        ));
+    if passphrase.trim().chars().count() < MIN_BACKUP_PASSPHRASE_LEN {
+        return Err(BlinkError::InvalidArgument(format!(
+            "backup passphrase must be at least {MIN_BACKUP_PASSPHRASE_LEN} characters"
+        )));
     }
     let archive_size_bytes = reader.seek(SeekFrom::End(0)).map_err(map_io)?;
     reader.seek(SeekFrom::Start(0)).map_err(map_io)?;
@@ -27,35 +27,6 @@ pub fn inspect_backup_reader<R: Read + Seek>(
     }
     let mut magic = [0u8; 8];
     reader.read_exact(&mut magic).map_err(map_io)?;
-
-    if &magic == BACKUP_V1_MAGIC {
-        if archive_size_bytes > MAX_V1_ARCHIVE_LEN {
-            return Err(BlinkError::InvalidArgument(
-                "backup v1 archive exceeds maximum size".into(),
-            ));
-        }
-        reader.seek(SeekFrom::Start(0)).map_err(map_io)?;
-        let mut raw = Vec::with_capacity(archive_size_bytes as usize);
-        reader.read_to_end(&mut raw).map_err(map_io)?;
-        let v1 = open_backup(&raw, passphrase)?;
-        return Ok(AppBackupSummary {
-            format_version: v1.version,
-            exported_at_ms: v1.exported_at_ms,
-            source_device_id: v1.source_device_id,
-            source_nickname: v1.source_nickname,
-            source_os: None,
-            includes_identity: v1.identity.is_some(),
-            includes_blobs: false,
-            device_count: 0,
-            conversation_count: 0,
-            message_count: 0,
-            totp_count: v1.totp_entries.len() as u32,
-            clipboard_count: 0,
-            blob_count: 0,
-            blob_total_bytes: 0,
-            archive_size_bytes,
-        });
-    }
 
     if &magic != BACKUP_V2_MAGIC {
         return Err(BlinkError::InvalidArgument(

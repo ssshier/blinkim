@@ -85,25 +85,6 @@ impl FfiBlinkClient {
         self.inner.sync_totp_vault_now();
     }
 
-    pub fn export_totp_backup(
-        &self,
-        passphrase: String,
-        include_identity: bool,
-    ) -> Result<Vec<u8>, FfiBlinkError> {
-        Ok(self
-            .inner
-            .export_totp_backup(&passphrase, include_identity)?)
-    }
-
-    pub fn import_totp_backup(
-        &self,
-        archive: Vec<u8>,
-        passphrase: String,
-    ) -> Result<FfiTotpImportReport, FfiBlinkError> {
-        let report = self.inner.import_totp_backup(&archive, &passphrase)?;
-        Ok(map_totp_import_report(report))
-    }
-
     pub fn export_totp_uris(&self) -> Result<Vec<String>, FfiBlinkError> {
         Ok(self.inner.export_totp_uris()?)
     }

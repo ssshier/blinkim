@@ -91,6 +91,7 @@ extension BlinkStrings {
         appBackupExportSuccess: "暗号化バックアップを作成しました",
         appBackupMergeSuccess: "バックアップを統合しました",
         appBackupRestartNotice: "IDとデータを復元しました。反映するにはBlinkIMを再起動してください。",
-        appBackupReadFailed: "バックアップファイルを読み込めません"
+        appBackupReadFailed: "バックアップファイルを読み込めません",
+        appBackupRetryInspectBtn: "再検証"
     )
 }

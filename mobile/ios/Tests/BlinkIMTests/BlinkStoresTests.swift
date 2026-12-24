@@ -169,6 +169,16 @@ final class BlinkStoresTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: exportedURL) }
         XCTAssertEqual(gw.exportedBackupPaths.count, 1)
 
+        // Wrong passphrase on inspect keeps staged file so retryInspect succeeds without re-picking
+        gw.inspectBackupError = NSError(domain: "BlinkTest", code: 1, userInfo: [NSLocalizedDescriptionKey: "wrong password"])
+        await store.inspectBackup(url: exportedURL, passphrase: "wrong-passphrase")
+        XCTAssertNil(store.inspectedSummary)
+        XCTAssertEqual(store.inspectedFileName, exportedURL.lastPathComponent)
+        gw.inspectBackupError = nil
+        await store.retryInspect(passphrase: pass)
+        XCTAssertNotNil(store.inspectedSummary)
+        store.clearInspection()
+
         // Inspect succeeds
         await store.inspectBackup(url: exportedURL, passphrase: pass)
         XCTAssertNotNil(store.inspectedSummary)

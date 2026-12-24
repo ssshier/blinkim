@@ -111,7 +111,7 @@ pub(super) fn finalize_and_verify_staged_blobs(
     Ok(verified)
 }
 
-/// Check the first 8 bytes of `path` to determine if it is a `BLINKBK1` or `BLINKBK2` file.
+/// Read the first 8 bytes of `path` to verify the `BLINKBK2` magic header.
 pub(super) fn sniff_backup_magic(path: &Path) -> BlinkResult<[u8; 8]> {
     let mut file = File::open(path)
         .map_err(|e| BlinkError::Storage(format!("open backup archive failed: {e}")))?;

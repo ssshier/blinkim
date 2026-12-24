@@ -172,47 +172,20 @@ internal fun TotpDeleteDialog(
     }
 }
 
-internal enum class TotpBackupTab { EXPORT, IMPORT, MIGRATE }
-
 @Composable
 internal fun TotpBackupDialog(
     isBusy: Boolean,
-    onExportBackupToUri: (Uri, String, Boolean) -> Unit,
-    onImportBackupFromUri: (Uri, String) -> Unit,
     onImportBatchText: (String) -> Unit,
     onExportUrisToClipboard: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
-
-    var activeTab by remember { mutableStateOf(TotpBackupTab.EXPORT) }
-    var exportPass by remember { mutableStateOf("") }
-    var exportConfirm by remember { mutableStateOf("") }
-    var includeIdentity by remember { mutableStateOf(false) }
-    var importPass by remember { mutableStateOf("") }
     var batchUris by remember { mutableStateOf("") }
-    var errorText by remember { mutableStateOf<String?>(null) }
-
-    val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
-    ) { uri ->
-        if (uri != null) {
-            onExportBackupToUri(uri, exportPass, includeIdentity)
-        }
-    }
-
-    val openDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            onImportBackupFromUri(uri, importPass)
-        }
-    }
 
     GlassDialog(
         onDismissRequest = onDismiss,
-        title = strings.totpBackupTitle,
+        title = strings.totpBackupTabMigrate,
         showCloseButton = true,
         footer = {
             OutlinedButton(
@@ -237,232 +210,52 @@ internal fun TotpBackupDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(
+                text = strings.totpBackupMigrateDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceVariant,
+            )
+            GlassTextField(
+                value = batchUris,
+                onValueChange = { batchUris = it },
+                placeholder = strings.totpBackupUriPh,
+                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                singleLine = false,
+                minLines = 4,
+                maxLines = 6,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                GlassFilterChip(
-                    label = strings.totpBackupTabExport,
-                    selected = activeTab == TotpBackupTab.EXPORT,
-                    onClick = {
-                        activeTab = TotpBackupTab.EXPORT
-                        errorText = null
-                    },
-                )
-                GlassFilterChip(
-                    label = strings.totpBackupTabImport,
-                    selected = activeTab == TotpBackupTab.IMPORT,
-                    onClick = {
-                        activeTab = TotpBackupTab.IMPORT
-                        errorText = null
-                    },
-                )
-                GlassFilterChip(
-                    label = strings.totpBackupTabMigrate,
-                    selected = activeTab == TotpBackupTab.MIGRATE,
-                    onClick = {
-                        activeTab = TotpBackupTab.MIGRATE
-                        errorText = null
-                    },
-                )
-            }
-
-            when (activeTab) {
-                TotpBackupTab.EXPORT -> {
-                    Text(
-                        text = strings.totpBackupExportDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onSurfaceVariant,
-                    )
-                    GlassTextField(
-                        value = exportPass,
-                        onValueChange = {
-                            exportPass = it
-                            errorText = null
-                        },
-                        placeholder = strings.totpBackupPassphrase,
-                        leadingIcon = BlinkIcons.Lock,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            autoCorrectEnabled = false,
-                        ),
-                    )
-                    GlassTextField(
-                        value = exportConfirm,
-                        onValueChange = {
-                            exportConfirm = it
-                            errorText = null
-                        },
-                        placeholder = strings.totpBackupPassphraseConfirm,
-                        leadingIcon = BlinkIcons.Lock,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            autoCorrectEnabled = false,
-                        ),
-                    )
-                    GlassDialogSection(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = strings.totpBackupIncludeIdentity,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.onSurface,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                            )
-                            Switch(
-                                checked = includeIdentity,
-                                onCheckedChange = { includeIdentity = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = palette.onPrimary,
-                                    checkedTrackColor = palette.primary,
-                                ),
-                            )
-                        }
-                    }
-                    errorText?.let { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.error,
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            when (validateBackupPassphrase(exportPass, exportConfirm)) {
-                                BackupPassphraseError.TOO_SHORT -> errorText = strings.totpBackupPassphraseShort
-                                BackupPassphraseError.MISMATCH -> errorText = strings.totpBackupPassphraseMismatch
-                                null -> {
-                                    errorText = null
-                                    createDocumentLauncher.launch("blinkim-2fa-backup.blinkbackup")
-                                }
-                            }
-                        },
-                        enabled = !isBusy,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.primary,
-                            contentColor = palette.onPrimary,
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                        modifier = Modifier.fillMaxWidth().height(42.dp),
-                    ) {
-                        Icon(
-                            imageVector = BlinkIcons.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(strings.totpBackupExportBtn)
-                    }
+                Button(
+                    onClick = { onImportBatchText(batchUris) },
+                    enabled = !isBusy && batchUris.isNotBlank(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.onPrimary,
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(strings.totpBackupUriImportBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                TotpBackupTab.IMPORT -> {
-                    Text(
-                        text = strings.totpBackupImportDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onSurfaceVariant,
+                OutlinedButton(
+                    onClick = onExportUrisToClipboard,
+                    enabled = !isBusy,
+                    shape = CircleShape,
+                    border = BorderStroke(0.5.dp, palette.subtleBorder()),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = BlinkIcons.Copy,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
                     )
-                    GlassTextField(
-                        value = importPass,
-                        onValueChange = {
-                            importPass = it
-                            errorText = null
-                        },
-                        placeholder = strings.totpBackupPassphrase,
-                        leadingIcon = BlinkIcons.Lock,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            autoCorrectEnabled = false,
-                        ),
-                    )
-                    errorText?.let { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.error,
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            if (importPass.isEmpty()) {
-                                errorText = strings.totpBackupPassphraseShort
-                            } else {
-                                errorText = null
-                                openDocumentLauncher.launch(arrayOf("*/*"))
-                            }
-                        },
-                        enabled = !isBusy,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.primary,
-                            contentColor = palette.onPrimary,
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                        modifier = Modifier.fillMaxWidth().height(42.dp),
-                    ) {
-                        Icon(
-                            imageVector = BlinkIcons.FolderOpen,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(strings.totpBackupImportBtn)
-                    }
-                }
-                TotpBackupTab.MIGRATE -> {
-                    Text(
-                        text = strings.totpBackupMigrateDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onSurfaceVariant,
-                    )
-                    GlassTextField(
-                        value = batchUris,
-                        onValueChange = { batchUris = it },
-                        placeholder = strings.totpBackupUriPh,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        singleLine = false,
-                        minLines = 4,
-                        maxLines = 6,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = { onImportBatchText(batchUris) },
-                            enabled = !isBusy && batchUris.isNotBlank(),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.primary,
-                                contentColor = palette.onPrimary,
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(strings.totpBackupUriImportBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = onExportUrisToClipboard,
-                            enabled = !isBusy,
-                            shape = CircleShape,
-                            border = BorderStroke(0.5.dp, palette.subtleBorder()),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = BlinkIcons.Copy,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(strings.totpBackupUriExportBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    Spacer(Modifier.width(5.dp))
+                    Text(strings.totpBackupUriExportBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

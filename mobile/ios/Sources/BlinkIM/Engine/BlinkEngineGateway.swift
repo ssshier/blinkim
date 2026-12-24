@@ -79,8 +79,6 @@ public protocol BlinkEngineGateway: AnyObject {
     func updateTotpEntry(id: Data, issuer: String, account: String, note: String, pinned: Bool) throws -> FfiTotpCodeView
     func deleteTotpEntry(id: Data) throws
     func syncTotpVaultNow()
-    func exportTotpBackup(passphrase: String, includeIdentity: Bool) throws -> Data
-    func importTotpBackup(archive: Data, passphrase: String) throws -> FfiTotpImportReport
     func exportTotpUris() throws -> [String]
     func importTotpUris(uris: [String]) throws -> FfiTotpImportReport
     func importGoogleAuthenticatorMigration(uri: String) throws -> FfiTotpImportReport
@@ -217,12 +215,6 @@ public final class UniFfiBlinkGateway: BlinkEngineGateway {
     }
     public func deleteTotpEntry(id: Data) throws { try client.deleteTotpEntry(id: id) }
     public func syncTotpVaultNow() { client.syncTotpVaultNow() }
-    public func exportTotpBackup(passphrase: String, includeIdentity: Bool) throws -> Data {
-        try client.exportTotpBackup(passphrase: passphrase, includeIdentity: includeIdentity)
-    }
-    public func importTotpBackup(archive: Data, passphrase: String) throws -> FfiTotpImportReport {
-        try client.importTotpBackup(archive: archive, passphrase: passphrase)
-    }
     public func exportTotpUris() throws -> [String] { try client.exportTotpUris() }
     public func importTotpUris(uris: [String]) throws -> FfiTotpImportReport { try client.importTotpUris(uris: uris) }
     public func importGoogleAuthenticatorMigration(uri: String) throws -> FfiTotpImportReport {

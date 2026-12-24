@@ -606,8 +606,6 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func exportAppBackupToFile(outputPath: String, passphrase: String, options: FfiAppBackupOptions) throws  -> FfiAppBackupSummary
     
-    func exportTotpBackup(passphrase: String, includeIdentity: Bool) throws  -> Data
-    
     func exportTotpUris() throws  -> [String]
     
     func findBlob(hash: Data) throws  -> FfiBlobRecord?
@@ -615,8 +613,6 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func forwardMessage(msgId: Data, targetConvId: Data) throws  -> FfiMessageView
     
     func importGoogleAuthenticatorMigration(uri: String) throws  -> FfiTotpImportReport
-    
-    func importTotpBackup(archive: Data, passphrase: String) throws  -> FfiTotpImportReport
     
     func importTotpUris(uris: [String]) throws  -> FfiTotpImportReport
     
@@ -953,15 +949,6 @@ open func exportAppBackupToFile(outputPath: String, passphrase: String, options:
 })
 }
     
-open func exportTotpBackup(passphrase: String, includeIdentity: Bool)throws  -> Data {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
-    uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(self.uniffiClonePointer(),
-        FfiConverterString.lower(passphrase),
-        FfiConverterBool.lower(includeIdentity),$0
-    )
-})
-}
-    
 open func exportTotpUris()throws  -> [String] {
     return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(self.uniffiClonePointer(),$0
@@ -990,15 +977,6 @@ open func importGoogleAuthenticatorMigration(uri: String)throws  -> FfiTotpImpor
     return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(self.uniffiClonePointer(),
         FfiConverterString.lower(uri),$0
-    )
-})
-}
-    
-open func importTotpBackup(archive: Data, passphrase: String)throws  -> FfiTotpImportReport {
-    return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
-    uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_backup(self.uniffiClonePointer(),
-        FfiConverterData.lower(archive),
-        FfiConverterString.lower(passphrase),$0
     )
 })
 }
@@ -5521,9 +5499,6 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file() != 37507) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup() != 62244) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris() != 19012) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5534,9 +5509,6 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration() != 25411) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_backup() != 32152) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris() != 46588) {

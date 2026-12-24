@@ -185,40 +185,7 @@ use tokio::sync::broadcast;
             )
             .unwrap();
 
-        // 1) Encrypted .blinkbackup export/import + wrong passphrase rejection + dedupe.
-        let archive = a
-            .export_totp_backup_with_iterations("correct-horse-battery-staple", true, 10_000)
-            .unwrap();
-        assert!(b.import_totp_backup(&archive, "wrong-passphrase").is_err());
-
-        let report = b
-            .import_totp_backup(&archive, "correct-horse-battery-staple")
-            .unwrap();
-        assert_eq!(report.imported, 2);
-        assert_eq!(report.skipped_duplicates, 0);
-        assert_eq!(report.skipped_invalid, 0);
-        assert!(report.has_identity);
-
-        let a_codes: Vec<_> = a
-            .list_totp_codes(ts)
-            .into_iter()
-            .map(|v| (v.issuer, v.account, v.code))
-            .collect();
-        let b_codes: Vec<_> = b
-            .list_totp_codes(ts)
-            .into_iter()
-            .map(|v| (v.issuer, v.account, v.code))
-            .collect();
-        assert_eq!(a_codes, b_codes);
-
-        // Second import must deduplicate both entries.
-        let dup_report = b
-            .import_totp_backup(&archive, "correct-horse-battery-staple")
-            .unwrap();
-        assert_eq!(dup_report.imported, 0);
-        assert_eq!(dup_report.skipped_duplicates, 2);
-
-        // 2) Standard otpauth:// URI batch export/import with duplicate and invalid lines.
+        // Standard otpauth:// URI batch export/import with duplicate and invalid lines.
         let exported_uris = a.export_totp_uris().unwrap();
         assert_eq!(exported_uris.len(), 2);
         let batch = vec![

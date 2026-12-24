@@ -200,10 +200,30 @@ public struct AppBackupSheet: View {
                 .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
                 .disabled(vm.appBackupStore.isProcessing)
 
-                if let picked = pickedFileURL {
-                    Text(picked.lastPathComponent)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(pal.onSurfaceVariant)
+                if let fileName = vm.appBackupStore.inspectedFileName ?? pickedFileURL?.lastPathComponent {
+                    HStack(spacing: 8) {
+                        Text(fileName)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(pal.onSurfaceVariant)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        if vm.appBackupStore.inspectedSummary == nil, vm.appBackupStore.inspectedFileName != nil {
+                            Button(strings.appBackupRetryInspectBtn) {
+                                if validateAppBackupPassphrase(restorePass) != nil {
+                                    localError = strings.appBackupPassphraseShort
+                                    return
+                                }
+                                localError = nil
+                                Task {
+                                    await vm.appBackupStore.retryInspect(passphrase: restorePass)
+                                }
+                            }
+                            .font(.system(size: 12, weight: .medium))
+                            .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                            .disabled(vm.appBackupStore.isProcessing)
+                        }
+                    }
                 }
 
                 if let summary = vm.appBackupStore.inspectedSummary {

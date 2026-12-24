@@ -89,8 +89,6 @@ fun TotpScreen(
     onUpdateEntry: (ByteArray, String, String, String, Boolean) -> Unit,
     onDeleteEntry: (ByteArray) -> Unit,
     onSyncNow: () -> Unit,
-    onExportBackupToUri: (Uri, String, Boolean) -> Unit,
-    onImportBackupFromUri: (Uri, String) -> Unit,
     onImportBatchText: (String) -> Unit,
     onExportUrisToClipboard: () -> Unit,
 ) {
@@ -470,8 +468,6 @@ fun TotpScreen(
         onDeleteEntry = onDeleteEntry,
         onConfirmPreview = onConfirmPreview,
         onDismissPreview = onDismissPreview,
-        onExportBackupToUri = onExportBackupToUri,
-        onImportBackupFromUri = onImportBackupFromUri,
         onImportBatchText = onImportBatchText,
         onExportUrisToClipboard = onExportUrisToClipboard,
     )

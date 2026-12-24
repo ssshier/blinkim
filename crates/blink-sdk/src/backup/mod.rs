@@ -18,30 +18,25 @@ use blink_core::{
     current_wall_ms, AppBackupScope, AppBackupSummary, AppRestoreMode, AppRestoreReport,
     BlinkError, BlinkEvent, BlinkResult, PlatformOs, TotpEntry,
 };
-use blink_crypto::backup::{
-    open_backup, BACKUP_MAGIC as BACKUP_V1_MAGIC, DEFAULT_PBKDF2_ITERATIONS,
-};
 use blink_crypto::backup_v2::{
     inspect_backup_reader, AppBackupManifest, BackupRecordTag, BackupV2Reader, BackupV2Writer,
-    BACKUP_V2_MAGIC,
+    BACKUP_V2_MAGIC, DEFAULT_PBKDF2_ITERATIONS,
 };
 use blink_crypto::totp::{totp_secret_fingerprint, validate_totp_params};
 use blink_crypto::{GroupEpochKey, GroupKeyProvider, StoredIdentitySecret};
 use blink_store::{BackupBlobMeta, BackupCoreTables, BackupMessageBatch};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const BACKUP_MESSAGE_BATCH_SIZE: u32 = 500;
 const BACKUP_BLOB_META_BATCH_SIZE: usize = 500;
-const MAX_V1_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
 pub(crate) fn storage_key_for_stored(stored: &StoredIdentitySecret) -> [u8; 32] {
     blake3::derive_key("blinkim-local-storage-v1", &stored.ed25519_secret)
 }
 
-/// Inspect a `.blinkbackup` v1 (`BLINKBK1`) or v2 (`BLINKBK2`) file without modifying local state.
+/// Inspect a `.blinkbackup` v2 (`BLINKBK2`) file without modifying local state.
 pub fn inspect_app_backup_file(
     input_path: &Path,
     passphrase: &str,
@@ -216,7 +211,7 @@ impl BlinkClient {
         inspect_app_backup_file(input_path, passphrase)
     }
 
-    /// Merge a `.blinkbackup` v1 or v2 archive into the active store while preserving
+    /// Merge a `.blinkbackup` v2 (`BLINKBK2`) archive into the active store while preserving
     /// the current device identity.
     pub fn merge_app_backup_file(
         &self,
@@ -226,9 +221,6 @@ impl BlinkClient {
         let _guard = self.backup_op_lock.lock();
         let magic = sniff_backup_magic(input_path)?;
 
-        if &magic == BACKUP_V1_MAGIC {
-            return self.merge_v1_backup_file(input_path, passphrase);
-        }
         if &magic != BACKUP_V2_MAGIC {
             return Err(BlinkError::InvalidArgument(
                 "invalid backup file: unrecognized magic header".into(),
@@ -358,44 +350,6 @@ impl BlinkClient {
             totp_skipped_duplicates,
             clipboard_imported: counts.clipboard_items_imported as u32,
             blobs_restored,
-            restart_required: false,
-        };
-        let _ = self.events_tx.send(BlinkEvent::AppBackupRestored {
-            report: report.clone(),
-        });
-        Ok(report)
-    }
-
-    fn merge_v1_backup_file(
-        &self,
-        input_path: &Path,
-        passphrase: &str,
-    ) -> BlinkResult<AppRestoreReport> {
-        let mut file = File::open(input_path)
-            .map_err(|e| BlinkError::Storage(format!("open backup file failed: {e}")))?;
-        let meta = file
-            .metadata()
-            .map_err(|e| BlinkError::Storage(format!("stat backup file failed: {e}")))?;
-        if meta.len() > MAX_V1_FILE_BYTES {
-            return Err(BlinkError::InvalidArgument(
-                "backup v1 archive exceeds maximum size".into(),
-            ));
-        }
-        let mut raw = Vec::with_capacity(meta.len() as usize);
-        file.read_to_end(&mut raw)
-            .map_err(|e| BlinkError::Storage(format!("read backup file failed: {e}")))?;
-        let v1 = open_backup(&raw, passphrase)?;
-        let report = self.import_totp_payloads_pub(v1.totp_entries, v1.identity.is_some())?;
-        let report = AppRestoreReport {
-            mode: AppRestoreMode::MergeIntoCurrent,
-            identity_replaced: false,
-            devices_imported: 0,
-            conversations_imported: 0,
-            messages_imported: 0,
-            totp_imported: report.imported,
-            totp_skipped_duplicates: report.skipped_duplicates,
-            clipboard_imported: 0,
-            blobs_restored: 0,
             restart_required: false,
         };
         let _ = self.events_tx.send(BlinkEvent::AppBackupRestored {

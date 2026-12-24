@@ -238,6 +238,7 @@ public struct BlinkStrings {
     public let appBackupMergeSuccess: String
     public let appBackupRestartNotice: String
     public let appBackupReadFailed: String
+    public let appBackupRetryInspectBtn: String
 
     public func accentName(_ accent: BlinkAccent) -> String {
         switch locale {

@@ -129,12 +129,6 @@ AnimatedVisibility(
                 },
                 onDeleteTotpEntry = { vm.deleteTotpEntry(it) },
                 onSyncTotpNow = { vm.syncTotpVaultNow() },
-                onExportTotpBackupToUri = { uri, pass, incId ->
-                    vm.exportTotpBackupToUri(uri, pass, incId)
-                },
-                onImportTotpBackupFromUri = { uri, pass ->
-                    vm.importTotpBackupFromUri(uri, pass)
-                },
                 onImportTotpBatchText = { vm.importTotpBatchText(it) },
                 onExportTotpUrisToClipboard = { vm.exportTotpUrisToClipboard() },
                 onClipSearchChange = { vm.updateClipSearchQuery(it) },

@@ -91,6 +91,7 @@ extension BlinkStrings {
         appBackupExportSuccess: "Encrypted backup created",
         appBackupMergeSuccess: "Backup merged into current device",
         appBackupRestartNotice: "Identity and data restored. Please close and reopen BlinkIM to take effect.",
-        appBackupReadFailed: "Unable to read the selected backup file"
+        appBackupReadFailed: "Unable to read the selected backup file",
+        appBackupRetryInspectBtn: "Re-verify"
     )
 }

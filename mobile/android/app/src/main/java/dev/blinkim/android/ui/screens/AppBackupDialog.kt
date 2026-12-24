@@ -62,6 +62,7 @@ internal fun AppBackupDialog(
     defaultBackupFilename: () -> String,
     onExportToUri: (Uri, String, Boolean, Boolean, Boolean) -> Unit,
     onInspectFromUri: (Uri, String) -> Unit,
+    onRetryInspect: (String) -> Unit,
     onMergeInspected: (String, () -> Unit) -> Unit,
     onReplaceIdentity: (String, () -> Unit) -> Unit,
     onClearInspection: () -> Unit,
@@ -270,13 +271,38 @@ internal fun AppBackupDialog(
                     Text(strings.appBackupPickFile)
                 }
 
-                state.appBackupSelectedName?.let {
-                    Text(
-                        text = it,
-                        fontSize = 11.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = palette.onSurfaceVariant,
-                    )
+                state.appBackupSelectedName?.let { name ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = name,
+                            fontSize = 11.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = palette.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (state.appBackupSummary == null) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (validateAppBackupPassphrase(restorePass) != null) {
+                                        errorText = strings.appBackupPassphraseShort
+                                    } else {
+                                        errorText = null
+                                        onRetryInspect(restorePass)
+                                    }
+                                },
+                                enabled = !state.isProcessingBackup,
+                                shape = CircleShape,
+                                border = BorderStroke(0.5.dp, palette.outlineVariant),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(strings.appBackupRetryInspectBtn, fontSize = 12.sp)
+                            }
+                        }
+                    }
                 }
 
                 state.appBackupSummary?.let { summary ->

@@ -228,9 +228,6 @@ internal class FakeBlinkEngineGateway : BlinkEngineGateway {
     ): FfiTotpCodeView = totpCodes.first()
     override fun deleteTotpEntry(id: ByteArray) { totpCodes.removeAll { it.id.contentEquals(id) } }
     override fun syncTotpVaultNow() {}
-    override fun exportTotpBackup(passphrase: String, includeIdentity: Boolean): ByteArray = byteArrayOf(1, 2)
-    override fun importTotpBackup(archive: ByteArray, passphrase: String): FfiTotpImportReport =
-        FfiTotpImportReport(1u, 0u, 0u, false)
     override fun importTotpUris(uris: List<String>): FfiTotpImportReport {
         importedUriBatches += uris
         return FfiTotpImportReport(uris.size.toUInt(), 0u, 0u, false)

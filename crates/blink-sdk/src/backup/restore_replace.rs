@@ -2,19 +2,14 @@ use super::blob_io::{
     append_staged_blob_slice, finalize_and_verify_staged_blobs, sniff_backup_magic,
     BackupBlobSlice,
 };
-use super::{storage_key_for_stored, MAX_V1_FILE_BYTES};
+use super::storage_key_for_stored;
 use crate::PlatformAdapters;
-use blink_core::{
-    current_wall_ms, AppRestoreMode, AppRestoreReport, BlinkError, BlinkResult, HlcTimestamp,
-    TotpEntry,
-};
-use blink_crypto::backup::{open_backup, BACKUP_MAGIC as BACKUP_V1_MAGIC};
+use blink_core::{AppRestoreMode, AppRestoreReport, BlinkError, BlinkResult};
 use blink_crypto::backup_v2::{BackupRecordTag, BackupV2Reader, BACKUP_V2_MAGIC};
-use blink_crypto::{DeviceIdentity, StoredIdentitySecret};
+use blink_crypto::StoredIdentitySecret;
 use blink_store::{BackupBlobMeta, BackupCoreTables, BackupMessageBatch, BlinkStore};
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -30,8 +25,7 @@ pub fn restore_app_backup_replace_identity(
     adapters: Arc<dyn PlatformAdapters>,
 ) -> BlinkResult<AppRestoreReport> {
     let magic = sniff_backup_magic(archive_path)?;
-    let is_v1 = &magic == BACKUP_V1_MAGIC;
-    if !is_v1 && &magic != BACKUP_V2_MAGIC {
+    if &magic != BACKUP_V2_MAGIC {
         return Err(BlinkError::InvalidArgument(
             "invalid backup file: unrecognized magic header".into(),
         ));
@@ -41,11 +35,7 @@ pub fn restore_app_backup_replace_identity(
     let staging_dir = data_dir.join(format!(".restore_staging_{op_id}"));
     let backup_dir = data_dir.join(format!(".pre_restore_bak_{op_id}"));
 
-    let staged_result = if is_v1 {
-        stage_v1_replace(data_dir, &staging_dir, archive_path, passphrase)
-    } else {
-        stage_v2_replace(data_dir, &staging_dir, archive_path, passphrase)
-    };
+    let staged_result = stage_v2_replace(data_dir, &staging_dir, archive_path, passphrase);
 
     let (identity_raw, report) = match staged_result {
         Ok(v) => v,
@@ -179,74 +169,6 @@ fn stage_v2_replace(
             totp_skipped_duplicates: 0,
             clipboard_imported: counts.clipboard_items_imported as u32,
             blobs_restored,
-            restart_required: true,
-        },
-    ))
-}
-
-fn stage_v1_replace(
-    _data_dir: &Path,
-    staging_dir: &Path,
-    archive_path: &Path,
-    passphrase: &str,
-) -> BlinkResult<(Vec<u8>, AppRestoreReport)> {
-    let mut file = File::open(archive_path)
-        .map_err(|e| BlinkError::Storage(format!("open backup archive failed: {e}")))?;
-    let meta = file
-        .metadata()
-        .map_err(|e| BlinkError::Storage(format!("stat backup archive failed: {e}")))?;
-    if meta.len() > MAX_V1_FILE_BYTES {
-        return Err(BlinkError::InvalidArgument(
-            "backup v1 archive exceeds maximum size".into(),
-        ));
-    }
-    let mut raw = Vec::with_capacity(meta.len() as usize);
-    file.read_to_end(&mut raw)
-        .map_err(|e| BlinkError::Storage(format!("read backup archive failed: {e}")))?;
-    let v1 = open_backup(&raw, passphrase)?;
-    let identity = v1.identity.ok_or_else(|| {
-        BlinkError::InvalidArgument(
-            "backup v1 does not include device identity; cannot perform ReplaceIdentity restore"
-                .into(),
-        )
-    })?;
-    let identity_raw = serde_json::to_vec(&identity)
-        .map_err(|e| BlinkError::Crypto(format!("serialize restored identity failed: {e}")))?;
-    let dev_id = DeviceIdentity::from_stored(&identity).device_id();
-
-    fs::create_dir_all(staging_dir.join("blobs"))
-        .map_err(|e| BlinkError::Storage(format!("create staging blobs dir failed: {e}")))?;
-    let store = BlinkStore::open_with_key(
-        staging_dir.join("blinkim.db"),
-        storage_key_for_stored(&identity),
-    )?;
-    let now_hlc = HlcTimestamp::new(current_wall_ms(), 0);
-    let mut core = BackupCoreTables::default();
-    for payload in v1.totp_entries {
-        core.totp_entries.push(TotpEntry {
-            id: *uuid::Uuid::now_v7().as_bytes(),
-            payload,
-            updated_at: now_hlc,
-            updated_by: dev_id,
-            deleted: false,
-        });
-    }
-    let counts = store.import_backup_core_tables(&core, AppRestoreMode::ReplaceIdentity)?;
-    store.checkpoint_wal_truncate()?;
-    drop(store);
-
-    Ok((
-        identity_raw,
-        AppRestoreReport {
-            mode: AppRestoreMode::ReplaceIdentity,
-            identity_replaced: true,
-            devices_imported: 0,
-            conversations_imported: 0,
-            messages_imported: 0,
-            totp_imported: counts.totp_entries_imported as u32,
-            totp_skipped_duplicates: 0,
-            clipboard_imported: 0,
-            blobs_restored: 0,
             restart_required: true,
         },
     ))

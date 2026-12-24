@@ -395,8 +395,6 @@ fun ToolboxDetailScreen(
     onUpdateTotpEntry: (ByteArray, String, String, String, Boolean) -> Unit,
     onDeleteTotpEntry: (ByteArray) -> Unit,
     onSyncTotpNow: () -> Unit,
-    onExportTotpBackupToUri: (Uri, String, Boolean) -> Unit,
-    onImportTotpBackupFromUri: (Uri, String) -> Unit,
     onImportTotpBatchText: (String) -> Unit,
     onExportTotpUrisToClipboard: () -> Unit,
     onClipSearchChange: (String) -> Unit,
@@ -445,8 +443,6 @@ fun ToolboxDetailScreen(
             onUpdateEntry = onUpdateTotpEntry,
             onDeleteEntry = onDeleteTotpEntry,
             onSyncNow = onSyncTotpNow,
-            onExportBackupToUri = onExportTotpBackupToUri,
-            onImportBackupFromUri = onImportTotpBackupFromUri,
             onImportBatchText = onImportTotpBatchText,
             onExportUrisToClipboard = onExportTotpUrisToClipboard,
         )

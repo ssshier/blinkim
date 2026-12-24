@@ -937,10 +937,6 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
-
-
-
-
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1010,8 +1006,6 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_app_backup_to_file(`ptr`: Pointer,`outputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(`ptr`: Pointer,`passphrase`: RustBuffer.ByValue,`includeIdentity`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1019,8 +1013,6 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,`targetConvId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(`ptr`: Pointer,`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_backup(`ptr`: Pointer,`archive`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(`ptr`: Pointer,`uris`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1292,8 +1284,6 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file(
     ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup(
-    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob(
@@ -1301,8 +1291,6 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_backup(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris(
     ): Short
@@ -1506,9 +1494,6 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file() != 37507.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_backup() != 62244.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris() != 19012.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1519,9 +1504,6 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration() != 25411.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_backup() != 32152.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris() != 46588.toShort()) {
@@ -2165,8 +2147,6 @@ public interface FfiBlinkClientInterface {
     
     fun `exportAppBackupToFile`(`outputPath`: kotlin.String, `passphrase`: kotlin.String, `options`: FfiAppBackupOptions): FfiAppBackupSummary
     
-    fun `exportTotpBackup`(`passphrase`: kotlin.String, `includeIdentity`: kotlin.Boolean): kotlin.ByteArray
-    
     fun `exportTotpUris`(): List<kotlin.String>
     
     fun `findBlob`(`hash`: kotlin.ByteArray): FfiBlobRecord?
@@ -2174,8 +2154,6 @@ public interface FfiBlinkClientInterface {
     fun `forwardMessage`(`msgId`: kotlin.ByteArray, `targetConvId`: kotlin.ByteArray): FfiMessageView
     
     fun `importGoogleAuthenticatorMigration`(`uri`: kotlin.String): FfiTotpImportReport
-    
-    fun `importTotpBackup`(`archive`: kotlin.ByteArray, `passphrase`: kotlin.String): FfiTotpImportReport
     
     fun `importTotpUris`(`uris`: List<kotlin.String>): FfiTotpImportReport
     
@@ -2624,19 +2602,6 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
-    @Throws(FfiBlinkException::class)override fun `exportTotpBackup`(`passphrase`: kotlin.String, `includeIdentity`: kotlin.Boolean): kotlin.ByteArray {
-            return FfiConverterByteArray.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiBlinkException) { _status ->
-    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_backup(
-        it, FfiConverterString.lower(`passphrase`),FfiConverterBoolean.lower(`includeIdentity`),_status)
-}
-    }
-    )
-    }
-    
-
-    
     @Throws(FfiBlinkException::class)override fun `exportTotpUris`(): List<kotlin.String> {
             return FfiConverterSequenceString.lift(
     callWithPointer {
@@ -2682,19 +2647,6 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(
         it, FfiConverterString.lower(`uri`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(FfiBlinkException::class)override fun `importTotpBackup`(`archive`: kotlin.ByteArray, `passphrase`: kotlin.String): FfiTotpImportReport {
-            return FfiConverterTypeFfiTotpImportReport.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiBlinkException) { _status ->
-    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_backup(
-        it, FfiConverterByteArray.lower(`archive`),FfiConverterString.lower(`passphrase`),_status)
 }
     }
     )

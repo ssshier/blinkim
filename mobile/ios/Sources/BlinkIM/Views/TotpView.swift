@@ -1,11 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum TotpBackupTab: Int, CaseIterable, Identifiable {
-    case export, `import`, migrate
-    var id: Int { rawValue }
-}
-
 public struct TotpView: View {
     @EnvironmentObject private var vm: BlinkViewModel
     @Environment(\.blinkPalette) private var pal
@@ -15,14 +10,7 @@ public struct TotpView: View {
     @State private var showScanner = false
     @State private var showManualAdd = false
     @State private var showBackupSheet = false
-    @State private var backupTab: TotpBackupTab = .export
-    @State private var backupPass = ""
-    @State private var backupConfirm = ""
-    @State private var backupIncludeIdentity = false
-    @State private var backupImportPass = ""
     @State private var backupBatchUris = ""
-    @State private var exportedBackupURL: URL?
-    @State private var showImportPicker = false
     @State private var issuer = ""
     @State private var account = ""
     @State private var secret = ""
@@ -111,16 +99,6 @@ public struct TotpView: View {
             totpBackupSheet
                 .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $showImportPicker) {
-            #if canImport(UIKit)
-            BlinkDocumentPicker(types: [.data, .item], allowsMultiple: false) { urls in
-                if let url = urls.first {
-                    vm.importTotpBackupFile(url: url, passphrase: backupImportPass)
-                    backupImportPass = ""
-                }
-            }
-            #endif
-        }
         .sheet(isPresented: $showScanner) {
             #if canImport(UIKit)
             BlinkQrScannerSheet(title: strings.totpAddScan) { code in
@@ -185,101 +163,33 @@ public struct TotpView: View {
     }
 
     private var totpBackupSheet: some View {
-        BlinkSheetScaffold(title: isZh ? "加密备份与迁移" : "Backup & Migration") {
-            BlinkSegmentedControl(
-                options: [
-                    BlinkSegmentedOption(TotpBackupTab.export, label: isZh ? "导出" : "Export"),
-                    BlinkSegmentedOption(TotpBackupTab.import, label: isZh ? "导入" : "Import"),
-                    BlinkSegmentedOption(TotpBackupTab.migrate, label: isZh ? "迁移" : "Migrate")
-                ],
-                selection: $backupTab
-            )
-
+        BlinkSheetScaffold(title: isZh ? "URI 迁移与批量导入" : "URI Migration") {
             BlinkGlassCard(cornerRadius: 16, padding: 14) {
                 VStack(alignment: .leading, spacing: 10) {
-                    switch backupTab {
-                    case .export:
-                        Text(isZh ? "使用至少 8 位口令导出加密的 .blinkbackup 文件。" : "Export an encrypted .blinkbackup file with a passphrase (8+ chars).")
-                            .font(.system(size: BlinkType.meta))
-                            .foregroundStyle(pal.onSurfaceVariant)
-                        BlinkTextField(isZh ? "备份口令" : "Passphrase", text: $backupPass, systemImage: "lock")
-                        BlinkTextField(isZh ? "确认口令" : "Confirm passphrase", text: $backupConfirm, systemImage: "lock")
-                        Toggle(isOn: $backupIncludeIdentity) {
-                            Text(isZh ? "包含本机身份密钥" : "Include device identity key")
-                                .font(.system(size: BlinkType.ui, weight: .medium))
-                                .foregroundStyle(pal.onSurface)
-                        }
-                        .tint(pal.primary)
-                        if let url = exportedBackupURL {
-                            ShareLink(item: url) {
-                                Label(isZh ? "分享 / 保存备份文件" : "Share / Save Backup File", systemImage: "square.and.arrow.up")
-                            }
-                            .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
-                        }
+                    Text(isZh ? "粘贴 otpauth:// 或 Google Authenticator 迁移链接批量导入，或一键复制全部 URI。" : "Paste otpauth:// or Google Authenticator migration URIs to batch import, or copy all exported URIs.")
+                        .font(.system(size: BlinkType.meta))
+                        .foregroundStyle(pal.onSurfaceVariant)
+                    BlinkTextField(isZh ? "otpauth:// 或 otpauth-migration://..." : "otpauth:// or otpauth-migration://...", text: $backupBatchUris, systemImage: "link", monospaced: true)
+                    HStack(spacing: 10) {
                         Button {
-                            guard backupPass.count >= 8 else {
-                                vm.showToast(isZh ? "口令至少 8 位" : "Passphrase must be 8+ chars")
-                                return
-                            }
-                            guard backupPass == backupConfirm else {
-                                vm.showToast(isZh ? "两次口令不一致" : "Passphrases do not match")
-                                return
-                            }
-                            exportedBackupURL = vm.exportTotpBackupURL(
-                                passphrase: backupPass,
-                                includeIdentity: backupIncludeIdentity
-                            )
+                            vm.exportTotpUrisToClipboard()
                         } label: {
-                            Label(isZh ? "生成加密备份" : "Generate Encrypted Backup", systemImage: "arrow.down.circle")
+                            Label(isZh ? "导出全部" : "Export All", systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
+                        Button {
+                            vm.importTotpBatchText(backupBatchUris)
+                            backupBatchUris = ""
+                        } label: {
+                            Text(isZh ? "批量导入" : "Import")
                         }
                         .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
-
-                    case .import:
-                        Text(isZh ? "输入备份口令并选择 .blinkbackup 文件导入。" : "Enter passphrase and choose a .blinkbackup file to import.")
-                            .font(.system(size: BlinkType.meta))
-                            .foregroundStyle(pal.onSurfaceVariant)
-                        BlinkTextField(isZh ? "备份口令" : "Passphrase", text: $backupImportPass, systemImage: "lock")
-                        Button {
-                            guard !backupImportPass.isEmpty else {
-                                vm.showToast(isZh ? "请输入备份口令" : "Enter passphrase")
-                                return
-                            }
-                            showImportPicker = true
-                        } label: {
-                            Label(isZh ? "选择备份文件导入" : "Choose Backup File", systemImage: "folder")
-                        }
-                        .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
-
-                    case .migrate:
-                        Text(isZh ? "粘贴 otpauth:// 或 Google Authenticator 迁移链接批量导入，或一键复制全部 URI。" : "Paste otpauth:// or Google Authenticator migration URIs to batch import, or copy all exported URIs.")
-                            .font(.system(size: BlinkType.meta))
-                            .foregroundStyle(pal.onSurfaceVariant)
-                        BlinkTextField(isZh ? "otpauth:// 或 otpauth-migration://..." : "otpauth:// or otpauth-migration://...", text: $backupBatchUris, systemImage: "link", monospaced: true)
-                        HStack(spacing: 10) {
-                            Button {
-                                vm.exportTotpUrisToClipboard()
-                            } label: {
-                                Label(isZh ? "导出全部" : "Export All", systemImage: "doc.on.doc")
-                            }
-                            .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
-                            Button {
-                                vm.importTotpBatchText(backupBatchUris)
-                                backupBatchUris = ""
-                            } label: {
-                                Text(isZh ? "批量导入" : "Import")
-                            }
-                            .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
-                            .disabled(backupBatchUris.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
+                        .disabled(backupBatchUris.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }
         } footer: {
             Button(strings.actionClose) {
-                backupPass = ""
-                backupConfirm = ""
-                backupImportPass = ""
-                exportedBackupURL = nil
                 showBackupSheet = false
             }
             .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))

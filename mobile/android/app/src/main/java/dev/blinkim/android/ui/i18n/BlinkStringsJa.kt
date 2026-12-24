@@ -417,5 +417,6 @@ internal object JaJpStrings : BlinkStrings {
     override val appBackupMergeSuccess = "バックアップを統合しました"
     override val appBackupRestartNotice = "IDとデータを復元しました。反映するにはBlinkIMを再起動してください。"
     override val appBackupReadFailed = "バックアップファイルを読み込めません"
+    override val appBackupRetryInspectBtn = "再検証"
 }
 

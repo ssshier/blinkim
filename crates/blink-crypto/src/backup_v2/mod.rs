@@ -16,9 +16,10 @@ mod tests;
 pub use reader::{inspect_backup_reader, BackupV2Reader};
 pub use writer::BackupV2Writer;
 
-use crate::backup::{MAX_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS};
 use blink_core::{AppBackupSummary, BlinkError, BlinkResult, DeviceId, PlatformOs};
+use ring::pbkdf2;
 use serde::{Deserialize, Serialize};
+use std::num::NonZeroU32;
 
 pub const BACKUP_V2_MAGIC: &[u8; 8] = b"BLINKBK2";
 pub const BACKUP_V2_FORMAT_VERSION: u32 = 2;
@@ -27,8 +28,29 @@ pub const BACKUP_V2_NONCE_LEN: usize = 24;
 pub const BACKUP_V2_TAG_LEN: usize = 16;
 pub const MAX_MANIFEST_CT_LEN: usize = 1024 * 1024;
 pub const MAX_RECORD_FRAME_LEN: usize = 4 * 1024 * 1024;
-pub(crate) const MAX_V1_ARCHIVE_LEN: u64 = 64 * 1024 * 1024;
+pub const DEFAULT_PBKDF2_ITERATIONS: u32 = 600_000;
+pub const MIN_PBKDF2_ITERATIONS: u32 = 10_000;
+pub(crate) const MAX_PBKDF2_ITERATIONS: u32 = 5_000_000;
+pub const MIN_BACKUP_PASSPHRASE_LEN: usize = 8;
 pub(crate) const STREAM_KEY_CONTEXT: &str = "blinkim-backup-v2-stream";
+
+pub(crate) fn derive_backup_key(
+    passphrase: &str,
+    salt: &[u8; 16],
+    iterations: u32,
+) -> BlinkResult<[u8; 32]> {
+    let iters = NonZeroU32::new(iterations)
+        .ok_or_else(|| BlinkError::InvalidArgument("KDF iterations must be non-zero".into()))?;
+    let mut key = [0u8; 32];
+    pbkdf2::derive(
+        pbkdf2::PBKDF2_HMAC_SHA256,
+        iters,
+        salt,
+        passphrase.as_bytes(),
+        &mut key,
+    );
+    Ok(key)
+}
 
 /// Record frame tags carried inside the decrypted `BLINKBK2` stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

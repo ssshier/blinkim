@@ -128,16 +128,41 @@ public final class AppBackupStore: ObservableObject {
             onToast(s.appBackupReadFailed)
             return
         }
+        cleanupTempFile()
+        inspectedTempURL = staged
+        inspectedFileName = url.lastPathComponent
         do {
             let summary = try await Task.detached(priority: .userInitiated) {
                 try gwBox.value.inspectAppBackupFile(inputPath: staged.path, passphrase: passphrase)
             }.value
-            cleanupTempFile()
-            inspectedTempURL = staged
             inspectedSummary = summary
-            inspectedFileName = url.lastPathComponent
         } catch {
-            try? FileManager.default.removeItem(at: staged)
+            // Keep staged temp copy so the user can fix the passphrase and retry without re-picking.
+            inspectedSummary = nil
+            errorMessage = error.localizedDescription
+            onToast(error.localizedDescription)
+        }
+    }
+
+    public func retryInspect(passphrase: String) async {
+        guard let gw = gatewayProvider(), let staged = inspectedTempURL else { return }
+        let s = stringsProvider()
+        if validateAppBackupPassphrase(passphrase) != nil {
+            errorMessage = s.appBackupPassphraseShort
+            return
+        }
+        isProcessing = true
+        errorMessage = nil
+        defer { isProcessing = false }
+
+        let gwBox = UncheckedSendableBox(value: gw)
+        do {
+            let summary = try await Task.detached(priority: .userInitiated) {
+                try gwBox.value.inspectAppBackupFile(inputPath: staged.path, passphrase: passphrase)
+            }.value
+            inspectedSummary = summary
+        } catch {
+            inspectedSummary = nil
             errorMessage = error.localizedDescription
             onToast(error.localizedDescription)
         }

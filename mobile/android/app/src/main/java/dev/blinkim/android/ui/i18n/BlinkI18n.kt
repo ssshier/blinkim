@@ -441,6 +441,7 @@ interface BlinkStrings {
     val appBackupMergeSuccess: String
     val appBackupRestartNotice: String
     val appBackupReadFailed: String
+    val appBackupRetryInspectBtn: String
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing

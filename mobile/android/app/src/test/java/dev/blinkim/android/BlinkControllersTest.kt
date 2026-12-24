@@ -340,7 +340,22 @@ class BlinkControllersTest {
             assertEquals(1, fake.exportedBackupPaths.size)
             assertFalse(java.io.File(fake.exportedBackupPaths.first()).exists())
 
-            // Inspect + Merge (onSuccess runs on mainDispatcher)
+            // Wrong passphrase on inspect keeps selected file so retryInspect works without re-picking
+            fake.inspectBackupError = RuntimeException("reason=wrong password")
+            controller.inspectBackupWith(
+                passphrase = "wrong-passphrase",
+                displayName = { "test.blinkbackup" },
+                readIn = { dst -> dst.writeBytes("BLINKBK2".toByteArray()) },
+            )
+            assertNull(state.value.appBackupSummary)
+            assertEquals("test.blinkbackup", state.value.appBackupSelectedName)
+            assertEquals("wrong password", toasts.last())
+            fake.inspectBackupError = null
+            controller.retryInspect("correct-passphrase")
+            assertEquals(42u, state.value.appBackupSummary?.messageCount)
+            assertEquals("test.blinkbackup", state.value.appBackupSelectedName)
+            controller.clearInspection()
+
             controller.inspectBackupWith(
                 passphrase = "correct-passphrase",
                 displayName = { "test.blinkbackup" },

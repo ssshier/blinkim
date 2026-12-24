@@ -211,7 +211,7 @@ impl BlinkApp {
                                     true,
                                     true,
                                 ) {
-                                    if self.app_backup.passphrase.is_empty() {
+                                    if self.app_backup.passphrase.trim().chars().count() < 8 {
                                         self.toast_msg = Some(err_short.clone());
                                     } else {
                                         let mut dlg = FileDialog::open_file()

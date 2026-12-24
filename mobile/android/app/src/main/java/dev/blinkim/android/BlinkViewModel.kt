@@ -474,10 +474,6 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteTotpEntry(id: ByteArray) = totpController.deleteTotpEntry(id)
     fun copyTotpCode(code: String) = totpController.copyTotpCode(code)
     fun syncTotpVaultNow() = totpController.syncTotpVaultNow()
-    fun exportTotpBackupToUri(uri: Uri, passphrase: String, includeIdentity: Boolean) =
-        totpController.exportTotpBackupToUri(uri, passphrase, includeIdentity)
-    fun importTotpBackupFromUri(uri: Uri, passphrase: String) =
-        totpController.importTotpBackupFromUri(uri, passphrase)
     fun importTotpBatchText(rawText: String) = totpController.importTotpBatchText(rawText)
     fun exportTotpUrisToClipboard() = totpController.exportTotpUrisToClipboard()
 }

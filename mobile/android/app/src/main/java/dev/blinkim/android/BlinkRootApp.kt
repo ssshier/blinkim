@@ -222,6 +222,7 @@ internal fun BlinkRootApp(
             defaultBackupFilename = vm.appBackup::defaultBackupFilename,
             onExportToUri = vm.appBackup::exportToUri,
             onInspectFromUri = vm.appBackup::inspectFromUri,
+            onRetryInspect = vm.appBackup::retryInspect,
             onMergeInspected = vm.appBackup::mergeInspected,
             onReplaceIdentity = vm.appBackup::replaceIdentityWithInspected,
             onClearInspection = vm.appBackup::clearInspection,

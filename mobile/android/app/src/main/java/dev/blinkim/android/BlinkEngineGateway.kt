@@ -108,8 +108,6 @@ interface BlinkEngineGateway {
     fun updateTotpEntry(id: ByteArray, issuer: String, account: String, note: String, pinned: Boolean): FfiTotpCodeView
     fun deleteTotpEntry(id: ByteArray)
     fun syncTotpVaultNow()
-    fun exportTotpBackup(passphrase: String, includeIdentity: Boolean): ByteArray
-    fun importTotpBackup(archive: ByteArray, passphrase: String): FfiTotpImportReport
     fun importTotpUris(uris: List<String>): FfiTotpImportReport
     fun importGoogleAuthenticatorMigration(uri: String): FfiTotpImportReport
     fun exportTotpUris(): List<String>
@@ -230,10 +228,6 @@ class FfiBlinkEngineGateway(
     ): FfiTotpCodeView = client.updateTotpEntry(id, issuer, account, note, pinned)
     override fun deleteTotpEntry(id: ByteArray) = client.deleteTotpEntry(id)
     override fun syncTotpVaultNow() = client.syncTotpVaultNow()
-    override fun exportTotpBackup(passphrase: String, includeIdentity: Boolean): ByteArray =
-        client.exportTotpBackup(passphrase, includeIdentity)
-    override fun importTotpBackup(archive: ByteArray, passphrase: String): FfiTotpImportReport =
-        client.importTotpBackup(archive, passphrase)
     override fun importTotpUris(uris: List<String>): FfiTotpImportReport = client.importTotpUris(uris)
     override fun importGoogleAuthenticatorMigration(uri: String): FfiTotpImportReport =
         client.importGoogleAuthenticatorMigration(uri)

@@ -386,8 +386,6 @@ public final class BlinkViewModel: ObservableObject {
     public func togglePinTotp(_ item: FfiTotpCodeView) { totpStore.togglePin(item) }
     public func copySensitiveTotpCode(_ code: String) { totpStore.copySensitiveCode(code) }
     public func syncTotpNow() { totpStore.syncNow() }
-    public func exportTotpBackupURL(passphrase: String, includeIdentity: Bool) -> URL? { totpStore.exportBackupURL(passphrase: passphrase, includeIdentity: includeIdentity) }
-    public func importTotpBackupFile(url: URL, passphrase: String) { totpStore.importBackupFile(url: url, passphrase: passphrase) }
     public func exportTotpUrisToClipboard() { totpStore.exportUrisToClipboard() }
     public func importTotpBatchText(_ raw: String) { totpStore.importBatchText(raw) }
 

@@ -242,10 +242,6 @@ final class MockBlinkEngineGateway: BlinkEngineGateway {
     }
     func deleteTotpEntry(id: Data) throws { totpCodes.removeAll { $0.id == id } }
     func syncTotpVaultNow() { syncedTotpCount += 1 }
-    func exportTotpBackup(passphrase: String, includeIdentity: Bool) throws -> Data { Data("backup".utf8) }
-    func importTotpBackup(archive: Data, passphrase: String) throws -> FfiTotpImportReport {
-        FfiTotpImportReport(imported: 2, skippedDuplicates: 1, skippedInvalid: 0, hasIdentity: false)
-    }
     func exportTotpUris() throws -> [String] { ["otpauth://totp/GitHub:dev?secret=JBSWY3DPEHPK3PXP"] }
     func importTotpUris(uris: [String]) throws -> FfiTotpImportReport {
         FfiTotpImportReport(imported: UInt32(uris.count), skippedDuplicates: 0, skippedInvalid: 0, hasIdentity: false)

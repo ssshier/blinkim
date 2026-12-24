@@ -91,6 +91,7 @@ extension BlinkStrings {
         appBackupExportSuccess: "加密备份已生成",
         appBackupMergeSuccess: "备份已合并到当前设备",
         appBackupRestartNotice: "身份与数据已恢复，请完全关闭并重新打开 BlinkIM 以生效。",
-        appBackupReadFailed: "无法读取所选备份文件"
+        appBackupReadFailed: "无法读取所选备份文件",
+        appBackupRetryInspectBtn: "重新校验"
     )
 }

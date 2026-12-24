@@ -429,5 +429,6 @@ internal object EnUsStrings : BlinkStrings {
     override val appBackupMergeSuccess = "Backup merged into current device"
     override val appBackupRestartNotice = "Identity and data restored. Please close and reopen BlinkIM to take effect."
     override val appBackupReadFailed = "Unable to read the selected backup file"
+    override val appBackupRetryInspectBtn = "Re-verify"
 }
 

@@ -236,47 +236,6 @@ internal class TotpController(
         }
     }
 
-    fun exportTotpBackupToUri(uri: Uri, passphrase: String, includeIdentity: Boolean) {
-        val engine = gatewayProvider() ?: return
-        if (uiState.value.isProcessingBackup) return
-        uiState.update { it.copy(isProcessingBackup = true) }
-        scope.launch(ioDispatcher) {
-            try {
-                val archive = engine.exportTotpBackup(passphrase, includeIdentity)
-                writeUriBytes(uri, archive)
-                onShowToast(strings().totpBackupExported)
-            } catch (err: Exception) {
-                onShowToast(err.message ?: "Backup export failed")
-            } finally {
-                uiState.update { it.copy(isProcessingBackup = false) }
-            }
-        }
-    }
-
-    fun importTotpBackupFromUri(uri: Uri, passphrase: String) {
-        val engine = gatewayProvider() ?: return
-        if (uiState.value.isProcessingBackup) return
-        uiState.update { it.copy(isProcessingBackup = true) }
-        scope.launch(ioDispatcher) {
-            try {
-                val bytes = readUriBytes(uri)
-                val report = engine.importTotpBackup(bytes, passphrase)
-                refreshTotpCodesSync(engine)
-                onShowToast(
-                    strings().totpBackupImported(
-                        report.imported.toInt(),
-                        report.skippedDuplicates.toInt(),
-                        report.skippedInvalid.toInt(),
-                    ),
-                )
-            } catch (err: Exception) {
-                onShowToast(err.message ?: "Backup import failed")
-            } finally {
-                uiState.update { it.copy(isProcessingBackup = false) }
-            }
-        }
-    }
-
     fun importTotpBatchText(rawText: String) {
         val engine = gatewayProvider() ?: return
         val parsed = parseTotpBatchInput(rawText)
