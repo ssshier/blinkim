@@ -7,7 +7,41 @@ use crate::state::{fit_image_size, BlinkApp, UiActions};
 use crate::theme::{
     primary_pill_button, tonal_pill_button, tonal_pill_button_tip, DshPalette,
 };
-use cpui::{Shortcut, Ui};
+use cpui::{Rect, Shortcut, Ui};
+
+fn render_preview_header(
+    ui: &mut Ui<'_>,
+    pal: DshPalette,
+    title: &str,
+    dims: Option<(u32, u32)>,
+) -> (Rect, Rect) {
+    let mut title_rect = Rect::default();
+    let mut dim_rect = Rect::default();
+    ui.row().w_fill().min_w(0).items_center().gap(8).children(|ui| {
+        icons::show(ui, BlinkIcon::Image, pal.primary);
+        ui.column().fill().min_w(0).children(|ui| {
+            title_rect = ui
+                .text(title)
+                .w_fill()
+                .truncate()
+                .tooltip(title)
+                .font_semibold()
+                .text_size(13)
+                .response()
+                .rect();
+        });
+        if let Some((sw, sh)) = dims {
+            let (_, resp) = ui.row().children_with_response(|ui| {
+                ui.text(format!("{sw}\u{00A0}×\u{00A0}{sh}"))
+                    .mono()
+                    .text_size(11)
+                    .text_color(pal.on_surface_variant);
+            });
+            dim_rect = resp.rect();
+        }
+    });
+    (title_rect, dim_rect)
+}
 
 
 impl BlinkApp {
@@ -55,21 +89,12 @@ impl BlinkApp {
                         .max(120.0);
                     let max_h = (win_h - 212.0).clamp(48.0, 520.0);
                     ui.column().w_fill().gap(12).children(|ui| {
-                        ui.row().w_fill().items_center().gap(8).children(|ui| {
-                            icons::show(ui, BlinkIcon::Image, pal.primary);
-                            ui.text(&preview.title)
-                                .truncate()
-                                .font_semibold()
-                                .text_size(13);
-                            ui.spacer();
-                            if let Some(ref b) = bmp {
-                                let (sw, sh) = b.size();
-                                ui.text(format!("{sw} × {sh}"))
-                                    .mono()
-                                    .text_size(11)
-                                    .text_color(pal.on_surface_variant);
-                            }
-                        });
+                        render_preview_header(
+                            ui,
+                            pal,
+                            &preview.title,
+                            bmp.as_ref().map(|b| b.size()),
+                        );
 
                         let mut toggle_double_zoom = false;
                         ui.column()
@@ -222,4 +247,64 @@ fn step_zoom(current: f32, zoom_in: bool) -> f32 {
         current - step
     };
     ((next * 4.0).round() / 4.0).clamp(0.5, 4.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::{dsh_theme_scaled, DshAccent, FontScale};
+    use cpui::{Color, Context, Offscreen};
+
+    struct HeaderHarness {
+        title: String,
+        dims: (u32, u32),
+        title_rect: Rect,
+        dim_rect: Rect,
+    }
+
+    impl cpui::App for HeaderHarness {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            let pal = DshPalette::for_mode(false, DshAccent::Mist);
+            ui.column()
+                .w(460)
+                .p(16)
+                .bg(Color::hex(0xFFFFFF))
+                .children(|ui| {
+                    let (tr, dr) = render_preview_header(ui, pal, &self.title, Some(self.dims));
+                    self.title_rect = tr;
+                    self.dim_rect = dr;
+                });
+        }
+    }
+
+    #[test]
+    fn preview_header_keeps_dimensions_on_single_line_with_long_filename() {
+        let mut harness = HeaderHarness {
+            title: "Screenshot_2026-12-25-12-28-25-543_dev.blinkim.android.png".into(),
+            dims: (920, 2048),
+            title_rect: Rect::default(),
+            dim_rect: Rect::default(),
+        };
+        let mut ctx = Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+        let mut target = Offscreen::new(500.0, 80.0, 1.0).unwrap();
+        for _ in 0..3 {
+            ctx.frame(&mut target, &mut harness);
+        }
+        assert!(
+            harness.dim_rect.h > 8.0 && harness.dim_rect.h <= 20.0,
+            "dimensions wrapped onto multiple lines: {:?}",
+            harness.dim_rect
+        );
+        assert!(
+            harness.dim_rect.w >= 55.0,
+            "dimensions compressed unexpectedly: {:?}",
+            harness.dim_rect
+        );
+        assert!(
+            harness.title_rect.x + harness.title_rect.w <= harness.dim_rect.x + 0.5,
+            "title {:?} overlapped dimensions {:?}",
+            harness.title_rect,
+            harness.dim_rect
+        );
+    }
 }
