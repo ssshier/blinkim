@@ -39,67 +39,76 @@ struct ChatFileCardView: View {
         let pillBg = pal.isDark ? pal.controlTrack : (isMine ? Color.white.opacity(0.78) : pal.controlTrack)
 
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
                 Image(systemName: iconName)
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(pal.primary)
                     .frame(width: 40, height: 40)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(pal.tintSoft))
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(file.fileName)
-                        .font(.system(size: BlinkType.ui, weight: .medium))
-                        .foregroundStyle(pal.onSurface)
-                        .lineLimit(2)
-                        .textSelection(.enabled)
+                Text(file.fileName)
+                    .font(.system(size: BlinkType.ui, weight: .medium))
+                    .foregroundStyle(pal.onSurface)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
-                    HStack(spacing: 5) {
-                        Text(extBadge)
-                            .font(.system(size: BlinkType.badge, weight: .semibold))
-                            .foregroundStyle(pal.onSurfaceVariant)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(pal.controlTrack))
+            HStack(alignment: .center, spacing: 8) {
+                HStack(spacing: 5) {
+                    Text(extBadge)
+                        .font(.system(size: BlinkType.badge, weight: .semibold))
+                        .foregroundStyle(pal.onSurfaceVariant)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(pal.controlTrack))
+                        .fixedSize()
 
-                        if isPreparing {
-                            Text(strings.filePreparing)
-                                .font(.system(size: BlinkType.caption, weight: .medium))
-                                .foregroundStyle(pal.primary)
-                        } else if isDownloading {
-                            Text("\(pct)%")
-                                .font(.system(size: BlinkType.caption, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(pal.primary)
-                            if let bps = speedBps, bps > 0 {
-                                Text("↓ \(formatBlinkBytes(UInt64(bps)))/s")
-                                    .font(.system(size: BlinkType.caption).monospacedDigit())
-                                    .foregroundStyle(pal.primary)
-                            }
-                        } else if isPaused {
-                            Text(strings.filePaused)
-                                .font(.system(size: BlinkType.badge, weight: .medium))
-                                .foregroundStyle(pal.warning)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .background(Capsule().fill(pal.badgeBg(pal.warning)))
-                        } else if isSaved {
-                            Text(formatBlinkBytes(file.sizeBytes))
+                    if isPreparing {
+                        Text(strings.filePreparing)
+                            .font(.system(size: BlinkType.caption, weight: .medium))
+                            .foregroundStyle(pal.primary)
+                            .lineLimit(1)
+                    } else if isDownloading {
+                        Text("\(pct)%")
+                            .font(.system(size: BlinkType.caption, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(pal.primary)
+                            .fixedSize()
+                        if let bps = speedBps, bps > 0 {
+                            Text("↓ \(formatBlinkBytes(UInt64(bps)))/s")
                                 .font(.system(size: BlinkType.caption).monospacedDigit())
-                                .foregroundStyle(pal.onSurfaceVariant)
-                            HStack(spacing: 2) {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                Text(strings.fileReadyShort)
-                                    .font(.system(size: BlinkType.badge, weight: .medium))
-                            }
-                            .foregroundStyle(pal.success)
+                                .foregroundStyle(pal.primary)
+                                .lineLimit(1)
+                        }
+                    } else if isPaused {
+                        Text(strings.filePaused)
+                            .font(.system(size: BlinkType.badge, weight: .medium))
+                            .foregroundStyle(pal.warning)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(pal.badgeBg(pal.success)))
-                        } else {
-                            Text(formatBlinkBytes(file.sizeBytes))
-                                .font(.system(size: BlinkType.caption).monospacedDigit())
-                                .foregroundStyle(pal.onSurfaceVariant)
+                            .background(Capsule().fill(pal.badgeBg(pal.warning)))
+                            .fixedSize()
+                    } else if isSaved {
+                        Text(formatBlinkBytes(file.sizeBytes))
+                            .font(.system(size: BlinkType.caption).monospacedDigit())
+                            .foregroundStyle(pal.onSurfaceVariant)
+                            .fixedSize()
+                        HStack(spacing: 2) {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 9, weight: .bold))
+                            Text(strings.fileReadyShort)
+                                .font(.system(size: BlinkType.badge, weight: .medium))
                         }
+                        .foregroundStyle(pal.success)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(pal.badgeBg(pal.success)))
+                        .fixedSize()
+                    } else {
+                        Text(formatBlinkBytes(file.sizeBytes))
+                            .font(.system(size: BlinkType.caption).monospacedDigit())
+                            .foregroundStyle(pal.onSurfaceVariant)
+                            .fixedSize()
                     }
                 }
 
@@ -112,6 +121,7 @@ struct ChatFileCardView: View {
                     isSaved: isSaved,
                     pillBg: pillBg
                 )
+                .fixedSize()
             }
 
             if isPreparing || isDownloading || isPaused {

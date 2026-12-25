@@ -7,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,7 +40,7 @@ import uniffi.blink_ffi.FfiDeliveryState
 import uniffi.blink_ffi.FfiImageAttachment
 import uniffi.blink_ffi.FfiMessageView
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatFileBubbleCard(
     msg: FfiMessageView,
@@ -155,131 +157,151 @@ internal fun ChatFileBubbleCard(
                     modifier = Modifier.size(19.dp),
                 )
             }
-            Column(
+            Text(
+                text = displayName,
                 modifier = Modifier.weight(1f),
+                fontSize = 13.5.sp,
+                lineHeight = 18.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = bubbleFg,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    text = displayName,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = bubbleFg,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(palette.controlTrack)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(palette.controlTrack)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    ) {
+                    Text(
+                        text = extBadge,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = metaFg,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                when {
+                    isPreparing -> {
                         Text(
-                            text = extBadge,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = metaFg,
+                            text = strings.filePreparing,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.primary,
                             maxLines = 1,
+                            softWrap = false,
                         )
                     }
-                    when {
-                        isPreparing -> {
+                    isDownloading -> {
+                        Text(
+                            text = "${pct ?: 0}%",
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            color = palette.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        if (speedBps != null && speedBps > 0L) {
                             Text(
-                                text = strings.filePreparing,
+                                text = "↓ ${formatSpeed(speedBps)}",
+                                modifier = Modifier.align(Alignment.CenterVertically),
                                 fontSize = 11.sp,
+                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                color = palette.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                    isPaused -> {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .clip(CircleShape)
+                                .background(palette.badgeBg(palette.warning))
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        ) {
+                            Text(
+                                text = strings.filePaused,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = palette.primary,
+                                color = palette.warning,
                                 maxLines = 1,
+                                softWrap = false,
                             )
                         }
-                        isDownloading -> {
+                    }
+                    file != null && isSaved -> {
+                        Text(
+                            text = formatBytes(file.sizeBytes),
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            fontSize = 11.sp,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            color = metaFg,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .clip(CircleShape)
+                                .background(palette.badgeBg(palette.success))
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Icon(
+                                imageVector = BlinkIcons.Check,
+                                contentDescription = null,
+                                tint = palette.success,
+                                modifier = Modifier.size(10.dp),
+                            )
                             Text(
-                                text = "${pct ?: 0}%",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                color = palette.primary,
+                                text = strings.fileReadyShort,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.success,
                                 maxLines = 1,
-                            )
-                            if (speedBps != null && speedBps > 0L) {
-                                Text(
-                                    text = "↓ ${formatSpeed(speedBps)}",
-                                    fontSize = 11.sp,
-                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                    color = palette.primary,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                        isPaused -> {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(palette.badgeBg(palette.warning))
-                                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                            ) {
-                                Text(
-                                    text = strings.filePaused,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = palette.warning,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                        file != null && isSaved -> {
-                            Text(
-                                text = formatBytes(file.sizeBytes),
-                                fontSize = 11.sp,
-                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                color = metaFg,
-                                maxLines = 1,
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(palette.badgeBg(palette.success))
-                                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Icon(
-                                    imageVector = BlinkIcons.Check,
-                                    contentDescription = null,
-                                    tint = palette.success,
-                                    modifier = Modifier.size(10.dp),
-                                )
-                                Text(
-                                    text = strings.fileReadyShort,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = palette.success,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                        file != null -> {
-                            Text(
-                                text = formatBytes(file.sizeBytes),
-                                fontSize = 11.sp,
-                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                color = metaFg,
-                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
-                        photo != null -> {
-                            Text(
-                                text = strings.previewImage,
-                                fontSize = 11.sp,
-                                color = metaFg,
-                                maxLines = 1,
-                            )
-                        }
+                    }
+                    file != null -> {
+                        Text(
+                            text = formatBytes(file.sizeBytes),
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            fontSize = 11.sp,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            color = metaFg,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    photo != null -> {
+                        Text(
+                            text = strings.previewImage,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            fontSize = 11.sp,
+                            color = metaFg,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             }
