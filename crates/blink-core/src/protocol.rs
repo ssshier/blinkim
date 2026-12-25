@@ -316,5 +316,8 @@ pub enum BlinkEvent {
     AppBackupRestored {
         report: AppRestoreReport,
     },
+    UpdateStatusChanged {
+        status: crate::updater::UpdateStatus,
+    },
 }
 

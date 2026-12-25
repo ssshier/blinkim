@@ -17,6 +17,7 @@ mod self_cluster;
 mod signing;
 mod totp;
 mod transfer;
+mod updater;
 #[cfg(test)]
 mod tests;
 
@@ -26,9 +27,9 @@ pub use adapters::DesktopAdapters;
 pub use backup::{inspect_app_backup_file, restore_app_backup_replace_identity};
 pub use blink_core::{
     default_backup_filename, AppBackupScope, AppBackupSummary, AppRestoreMode, AppRestoreReport,
-    BlobGcReport, BlobStorageStats, PairingQrPayload, QuickDropDirection, QuickDropFileMeta,
-    QuickDropReceivePolicy, QuickDropSessionView, QuickDropStatus, TotpImportReport,
-    DEFAULT_CHUNK_SIZE,
+    BlobGcReport, BlobStorageStats, PairingQrPayload, PendingUpdateRecord, QuickDropDirection,
+    QuickDropFileMeta, QuickDropReceivePolicy, QuickDropSessionView, QuickDropStatus,
+    TotpImportReport, UpdatePlatform, UpdateReleaseInfo, UpdateStatus, DEFAULT_CHUNK_SIZE,
 };
 pub use quick_drop::{
     sanitize_quick_drop_rel_path, QUICK_DROP_MAX_HISTORY, QUICK_DROP_PREHASH_LIMIT_BYTES,
@@ -93,6 +94,7 @@ pub struct BlinkClient {
     pub(crate) roster_sync_cooldown: Mutex<HashMap<DeviceId, Instant>>,
     pub(crate) quick_drop: Mutex<quick_drop::QuickDropState>,
     pub(crate) backup_op_lock: Mutex<()>,
+    pub(crate) updater: Arc<updater::UpdaterManager>,
     pub(crate) lifecycle: RwLock<AppLifecycleState>,
     pub(crate) auto_clipboard_sync: Arc<AtomicBool>,
     pub(crate) shutdown_flag: Arc<AtomicBool>,
@@ -208,6 +210,10 @@ impl BlinkClient {
         let shutdown_flag = Arc::new(AtomicBool::new(false));
 
         let is_memory_mode = config.data_dir == ":memory:";
+        let updater = Arc::new(updater::UpdaterManager::new(
+            config.data_dir.clone(),
+            events_tx.clone(),
+        ));
         let client = Arc::new(Self {
             config,
             runtime,
@@ -236,6 +242,7 @@ impl BlinkClient {
             roster_sync_cooldown: Mutex::new(HashMap::new()),
             quick_drop: Mutex::new(quick_drop::QuickDropState::default()),
             backup_op_lock: Mutex::new(()),
+            updater,
             lifecycle: RwLock::new(AppLifecycleState::Foreground),
             auto_clipboard_sync,
             shutdown_flag,

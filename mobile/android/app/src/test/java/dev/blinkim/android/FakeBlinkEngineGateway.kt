@@ -12,6 +12,7 @@ import uniffi.blink_ffi.FfiDeliveryState
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMessageView
 import uniffi.blink_ffi.FfiMsgType
+import uniffi.blink_ffi.FfiPendingUpdate
 import uniffi.blink_ffi.FfiQuickDropReceivePolicy
 import uniffi.blink_ffi.FfiQuickDropSessionView
 import uniffi.blink_ffi.FfiSearchHit
@@ -19,6 +20,8 @@ import uniffi.blink_ffi.FfiTotpAlgorithm
 import uniffi.blink_ffi.FfiTotpCodeView
 import uniffi.blink_ffi.FfiTotpImportReport
 import uniffi.blink_ffi.FfiTotpParsedPreview
+import uniffi.blink_ffi.FfiUpdatePlatform
+import uniffi.blink_ffi.FfiUpdateStatusSnapshot
 
 internal class FakeBlinkEngineGateway : BlinkEngineGateway {
     val devices = mutableListOf<FfiDeviceInfo>()
@@ -306,4 +309,61 @@ internal class FakeBlinkEngineGateway : BlinkEngineGateway {
 
     override fun defaultAppBackupFilename(deviceName: String?, exportedAtMs: ULong): String =
         "blinkim-backup-test.blinkbackup"
+
+    var updateStatusValue: FfiUpdateStatusSnapshot = idleUpdateStatusSnapshot()
+    var pendingUpdateValue: FfiPendingUpdate? = null
+    var updateManifestUrlValue: String? = null
+    val updateLocaleCalls = mutableListOf<String>()
+    val startupCleanupCalls = mutableListOf<Pair<String, UInt?>>()
+    val checkForUpdatesCalls = mutableListOf<Triple<Boolean, String, UInt?>>()
+    var checkForUpdatesError: Throwable? = null
+    var startUpdateDownloadCount = 0
+    var startUpdateDownloadError: Throwable? = null
+    var cancelUpdateDownloadCount = 0
+    val prepareInstallCalls = mutableListOf<Pair<String, UInt?>>()
+    var prepareInstallResult: FfiPendingUpdate? = null
+    var prepareInstallError: Throwable? = null
+    val recordedInstallErrors = mutableListOf<String>()
+    var clearPendingUpdateCount = 0
+
+    override fun getUpdateStatus(): FfiUpdateStatusSnapshot = updateStatusValue
+    override fun getPendingUpdate(): FfiPendingUpdate? = pendingUpdateValue
+    override fun setUpdateManifestUrl(url: String?) { updateManifestUrlValue = url }
+    override fun setUpdateLocale(locale: String) { updateLocaleCalls += locale }
+    override fun cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UInt?) {
+        startupCleanupCalls += currentVersion to currentVersionCode
+    }
+    override fun checkForUpdates(manual: Boolean, currentVersion: String, currentVersionCode: UInt?) {
+        checkForUpdatesCalls += Triple(manual, currentVersion, currentVersionCode)
+        checkForUpdatesError?.let { throw it }
+    }
+    override fun startUpdateDownload() {
+        startUpdateDownloadCount += 1
+        startUpdateDownloadError?.let { throw it }
+    }
+    override fun cancelUpdateDownload() { cancelUpdateDownloadCount += 1 }
+    override fun prepareVerifiedUpdateInstall(
+        currentVersion: String,
+        currentVersionCode: UInt?,
+    ): FfiPendingUpdate {
+        prepareInstallCalls += currentVersion to currentVersionCode
+        prepareInstallError?.let { throw it }
+        return prepareInstallResult ?: pendingUpdateValue ?: FfiPendingUpdate(
+            version = "0.3.0",
+            versionCode = 3u,
+            platform = FfiUpdatePlatform.ANDROID_UNIVERSAL,
+            artifactPath = "/tmp/BlinkIM-0.3.0-android-universal.apk",
+            sha256Hex = "a".repeat(64),
+            sizeBytes = 51_200_000uL,
+            attempts = 1u,
+            createdAtMs = 1_700_000_000_000uL,
+            lastError = null,
+        )
+    }
+    override fun recordUpdateInstallError(err: String) { recordedInstallErrors += err }
+    override fun clearPendingUpdate() {
+        clearPendingUpdateCount += 1
+        pendingUpdateValue = null
+        updateStatusValue = idleUpdateStatusSnapshot()
+    }
 }

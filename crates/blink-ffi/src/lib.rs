@@ -16,12 +16,13 @@ pub use enums::{
     FfiAppLifecycleState, FfiAppRestoreMode, FfiBlinkError, FfiClipboardContentType,
     FfiConversationType, FfiDeliveryState, FfiMsgType, FfiQuickDropDirection,
     FfiQuickDropReceivePolicy, FfiQuickDropStatus, FfiTotpAlgorithm, FfiTrustLevel,
+    FfiUpdatePlatform, FfiUpdateStateKind,
 };
 pub use events::{FfiBlinkEvent, FfiBlinkEventListener, FfiPlatformAdapters};
 pub use records::{
     FfiAppBackupOptions, FfiAppBackupSummary, FfiAppRestoreReport, FfiBlinkConfig,
     FfiBlobGcReport, FfiBlobRecord, FfiBlobStorageStats, FfiClipboardItemRecord,
-    FfiConversationSummary, FfiDeviceInfo, FfiImageAttachment, FfiMessageView,
+    FfiConversationSummary, FfiDeviceInfo, FfiImageAttachment, FfiMessageView, FfiPendingUpdate,
     FfiQuickDropFileMeta, FfiQuickDropSessionView, FfiSearchHit, FfiTotpCodeView,
-    FfiTotpImportReport, FfiTotpParsedPreview,
+    FfiTotpImportReport, FfiTotpParsedPreview, FfiUpdateReleaseInfo, FfiUpdateStatusSnapshot,
 };

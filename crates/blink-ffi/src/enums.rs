@@ -1,7 +1,7 @@
 use blink_core::{
     AppLifecycleState, AppRestoreMode, BlinkError, ClipboardContentType, ConversationType,
     DeliveryState, MsgType, QuickDropDirection, QuickDropReceivePolicy, QuickDropStatus,
-    TotpAlgorithm, TrustLevel,
+    TotpAlgorithm, TrustLevel, UpdatePlatform,
 };
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -277,4 +277,34 @@ impl From<FfiAppRestoreMode> for AppRestoreMode {
             FfiAppRestoreMode::MergeIntoCurrent => Self::MergeIntoCurrent,
         }
     }
+}
+
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiUpdatePlatform {
+    WindowsX64,
+    MacosArm64,
+    LinuxX64,
+    AndroidUniversal,
+}
+
+impl From<UpdatePlatform> for FfiUpdatePlatform {
+    fn from(value: UpdatePlatform) -> Self {
+        match value {
+            UpdatePlatform::WindowsX64 => Self::WindowsX64,
+            UpdatePlatform::MacosArm64 => Self::MacosArm64,
+            UpdatePlatform::LinuxX64 => Self::LinuxX64,
+            UpdatePlatform::AndroidUniversal => Self::AndroidUniversal,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiUpdateStateKind {
+    Idle,
+    Checking,
+    Available,
+    Downloading,
+    ReadyToInstall,
+    Failed,
 }

@@ -937,6 +937,28 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -984,6 +1006,14 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_update_download(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_check_for_updates(`ptr`: Pointer,`manual`: Byte,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cleanup_updates_on_startup(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_clear_pending_update(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_confirm_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`pin`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1011,6 +1041,10 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,`targetConvId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_get_pending_update(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_get_update_status(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(`ptr`: Pointer,`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1050,6 +1084,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_open_direct_chat(`ptr`: Pointer,`peerDeviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_prepare_verified_update_install(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_preview_totp_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`nowSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1059,6 +1095,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_record_update_install_error(`ptr`: Pointer,`err`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_remove_device(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1104,10 +1142,16 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(`ptr`: Pointer,`dir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_locale(`ptr`: Pointer,`locale`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_manifest_url(`ptr`: Pointer,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_update_download(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_subscribe_events(`ptr`: Pointer,`listener`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_fn_method_ffiblinkclient_suppress_clipboard_sync_text(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1262,6 +1306,14 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_update_download(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_check_for_updates(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cleanup_updates_on_startup(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_pending_update(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing(
@@ -1289,6 +1341,10 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_get_pending_update(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_get_update_status(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration(
     ): Short
@@ -1328,6 +1384,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_open_direct_chat(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_prepare_verified_update_install(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_preview_totp_uri(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard(
@@ -1337,6 +1395,8 @@ internal interface UniffiLib : Library {
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_record_update_install_error(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device(
     ): Short
@@ -1382,9 +1442,15 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir(
     ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_locale(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_manifest_url(
+    ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_start_pairing(
+    ): Short
+    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_start_update_download(
     ): Short
     fun uniffi_blink_ffi_checksum_method_ffiblinkclient_subscribe_events(
     ): Short
@@ -1461,6 +1527,18 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade() != 6199.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_update_download() != 57633.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_check_for_updates() != 57555.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_cleanup_updates_on_startup() != 27431.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_pending_update() != 21699.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history() != 59226.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1501,6 +1579,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message() != 55438.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_get_pending_update() != 64015.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_get_update_status() != 46129.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration() != 25411.toShort()) {
@@ -1560,6 +1644,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_open_direct_chat() != 13613.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_prepare_verified_update_install() != 58733.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_preview_totp_uri() != 48998.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1573,6 +1660,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message() != 15526.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_record_update_install_error() != 38538.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device() != 46424.toShort()) {
@@ -1641,10 +1731,19 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir() != 44041.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_locale() != 60166.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_manifest_url() != 19134.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown() != 48477.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_start_pairing() != 51902.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_start_update_download() != 24586.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_method_ffiblinkclient_subscribe_events() != 7047.toShort()) {
@@ -2125,6 +2224,14 @@ public interface FfiBlinkClientInterface {
     
     fun `cancelSelfUpgrade`(`deviceId`: kotlin.ByteArray)
     
+    fun `cancelUpdateDownload`()
+    
+    fun `checkForUpdates`(`manual`: kotlin.Boolean, `currentVersion`: kotlin.String, `currentVersionCode`: kotlin.UInt?)
+    
+    fun `cleanupUpdatesOnStartup`(`currentVersion`: kotlin.String, `currentVersionCode`: kotlin.UInt?)
+    
+    fun `clearPendingUpdate`()
+    
     fun `clearQuickDropHistory`()
     
     fun `confirmPairing`(`deviceId`: kotlin.ByteArray, `pin`: kotlin.String, `markAsSelf`: kotlin.Boolean)
@@ -2152,6 +2259,10 @@ public interface FfiBlinkClientInterface {
     fun `findBlob`(`hash`: kotlin.ByteArray): FfiBlobRecord?
     
     fun `forwardMessage`(`msgId`: kotlin.ByteArray, `targetConvId`: kotlin.ByteArray): FfiMessageView
+    
+    fun `getPendingUpdate`(): FfiPendingUpdate?
+    
+    fun `getUpdateStatus`(): FfiUpdateStatusSnapshot
     
     fun `importGoogleAuthenticatorMigration`(`uri`: kotlin.String): FfiTotpImportReport
     
@@ -2191,6 +2302,8 @@ public interface FfiBlinkClientInterface {
     
     fun `openDirectChat`(`peerDeviceId`: kotlin.ByteArray): FfiConversationSummary
     
+    fun `prepareVerifiedUpdateInstall`(`currentVersion`: kotlin.String, `currentVersionCode`: kotlin.UInt?): FfiPendingUpdate
+    
     fun `previewTotpUri`(`uri`: kotlin.String, `nowSecs`: kotlin.ULong): FfiTotpParsedPreview
     
     fun `pushClipboard`(`convId`: kotlin.ByteArray): FfiMessageView
@@ -2200,6 +2313,8 @@ public interface FfiBlinkClientInterface {
     fun `readClipboardFullText`(`hash`: kotlin.ByteArray): kotlin.String?
     
     fun `recallMessage`(`msgId`: kotlin.ByteArray)
+    
+    fun `recordUpdateInstallError`(`err`: kotlin.String)
     
     fun `removeDevice`(`deviceId`: kotlin.ByteArray)
     
@@ -2245,9 +2360,15 @@ public interface FfiBlinkClientInterface {
     
     fun `setQuickDropSaveDir`(`dir`: kotlin.String?)
     
+    fun `setUpdateLocale`(`locale`: kotlin.String)
+    
+    fun `setUpdateManifestUrl`(`url`: kotlin.String?)
+    
     fun `shutdown`()
     
     fun `startPairing`(`deviceId`: kotlin.ByteArray): kotlin.String
+    
+    fun `startUpdateDownload`()
     
     fun `subscribeEvents`(`listener`: FfiBlinkEventListener)
     
@@ -2466,6 +2587,51 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
     
 
+    override fun `cancelUpdateDownload`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_update_download(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `checkForUpdates`(`manual`: kotlin.Boolean, `currentVersion`: kotlin.String, `currentVersionCode`: kotlin.UInt?)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_check_for_updates(
+        it, FfiConverterBoolean.lower(`manual`),FfiConverterString.lower(`currentVersion`),FfiConverterOptionalUInt.lower(`currentVersionCode`),_status)
+}
+    }
+    
+    
+
+    override fun `cleanupUpdatesOnStartup`(`currentVersion`: kotlin.String, `currentVersionCode`: kotlin.UInt?)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_cleanup_updates_on_startup(
+        it, FfiConverterString.lower(`currentVersion`),FfiConverterOptionalUInt.lower(`currentVersionCode`),_status)
+}
+    }
+    
+    
+
+    override fun `clearPendingUpdate`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_clear_pending_update(
+        it, _status)
+}
+    }
+    
+    
+
     override fun `clearQuickDropHistory`()
         = 
     callWithPointer {
@@ -2634,6 +2800,30 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(
         it, FfiConverterByteArray.lower(`msgId`),FfiConverterByteArray.lower(`targetConvId`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `getPendingUpdate`(): FfiPendingUpdate? {
+            return FfiConverterOptionalTypeFfiPendingUpdate.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_get_pending_update(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `getUpdateStatus`(): FfiUpdateStatusSnapshot {
+            return FfiConverterTypeFfiUpdateStatusSnapshot.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_get_update_status(
+        it, _status)
 }
     }
     )
@@ -2878,6 +3068,19 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
 
     
+    @Throws(FfiBlinkException::class)override fun `prepareVerifiedUpdateInstall`(`currentVersion`: kotlin.String, `currentVersionCode`: kotlin.UInt?): FfiPendingUpdate {
+            return FfiConverterTypeFfiPendingUpdate.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_prepare_verified_update_install(
+        it, FfiConverterString.lower(`currentVersion`),FfiConverterOptionalUInt.lower(`currentVersionCode`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiBlinkException::class)override fun `previewTotpUri`(`uri`: kotlin.String, `nowSecs`: kotlin.ULong): FfiTotpParsedPreview {
             return FfiConverterTypeFfiTotpParsedPreview.lift(
     callWithPointer {
@@ -2935,6 +3138,17 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     uniffiRustCallWithError(FfiBlinkException) { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(
         it, FfiConverterByteArray.lower(`msgId`),_status)
+}
+    }
+    
+    
+
+    override fun `recordUpdateInstallError`(`err`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_record_update_install_error(
+        it, FfiConverterString.lower(`err`),_status)
 }
     }
     
@@ -3212,6 +3426,28 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     
     
 
+    override fun `setUpdateLocale`(`locale`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_locale(
+        it, FfiConverterString.lower(`locale`),_status)
+}
+    }
+    
+    
+
+    override fun `setUpdateManifestUrl`(`url`: kotlin.String?)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_manifest_url(
+        it, FfiConverterOptionalString.lower(`url`),_status)
+}
+    }
+    
+    
+
     override fun `shutdown`()
         = 
     callWithPointer {
@@ -3234,6 +3470,18 @@ open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
     }
     )
     }
+    
+
+    
+    @Throws(FfiBlinkException::class)override fun `startUpdateDownload`()
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiBlinkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_method_ffiblinkclient_start_update_download(
+        it, _status)
+}
+    }
+    
     
 
     override fun `subscribeEvents`(`listener`: FfiBlinkEventListener)
@@ -3999,6 +4247,66 @@ public object FfiConverterTypeFfiMessageView: FfiConverterRustBuffer<FfiMessageV
 
 
 
+data class FfiPendingUpdate (
+    var `version`: kotlin.String, 
+    var `versionCode`: kotlin.UInt?, 
+    var `platform`: FfiUpdatePlatform, 
+    var `artifactPath`: kotlin.String, 
+    var `sha256Hex`: kotlin.String, 
+    var `sizeBytes`: kotlin.ULong, 
+    var `attempts`: kotlin.UInt, 
+    var `createdAtMs`: kotlin.ULong, 
+    var `lastError`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPendingUpdate: FfiConverterRustBuffer<FfiPendingUpdate> {
+    override fun read(buf: ByteBuffer): FfiPendingUpdate {
+        return FfiPendingUpdate(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterTypeFfiUpdatePlatform.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPendingUpdate) = (
+            FfiConverterString.allocationSize(value.`version`) +
+            FfiConverterOptionalUInt.allocationSize(value.`versionCode`) +
+            FfiConverterTypeFfiUpdatePlatform.allocationSize(value.`platform`) +
+            FfiConverterString.allocationSize(value.`artifactPath`) +
+            FfiConverterString.allocationSize(value.`sha256Hex`) +
+            FfiConverterULong.allocationSize(value.`sizeBytes`) +
+            FfiConverterUInt.allocationSize(value.`attempts`) +
+            FfiConverterULong.allocationSize(value.`createdAtMs`) +
+            FfiConverterOptionalString.allocationSize(value.`lastError`)
+    )
+
+    override fun write(value: FfiPendingUpdate, buf: ByteBuffer) {
+            FfiConverterString.write(value.`version`, buf)
+            FfiConverterOptionalUInt.write(value.`versionCode`, buf)
+            FfiConverterTypeFfiUpdatePlatform.write(value.`platform`, buf)
+            FfiConverterString.write(value.`artifactPath`, buf)
+            FfiConverterString.write(value.`sha256Hex`, buf)
+            FfiConverterULong.write(value.`sizeBytes`, buf)
+            FfiConverterUInt.write(value.`attempts`, buf)
+            FfiConverterULong.write(value.`createdAtMs`, buf)
+            FfiConverterOptionalString.write(value.`lastError`, buf)
+    }
+}
+
+
+
 data class FfiQuickDropFileMeta (
     var `transferId`: kotlin.ByteArray, 
     var `relativePath`: kotlin.String, 
@@ -4338,6 +4646,110 @@ public object FfiConverterTypeFfiTotpParsedPreview: FfiConverterRustBuffer<FfiTo
             FfiConverterUInt.write(value.`remainingSecs`, buf)
             FfiConverterOptionalByteArray.write(value.`duplicateEntryId`, buf)
             FfiConverterOptionalString.write(value.`duplicateLabel`, buf)
+    }
+}
+
+
+
+data class FfiUpdateReleaseInfo (
+    var `version`: kotlin.String, 
+    var `publishedAt`: kotlin.String, 
+    var `releaseNotes`: kotlin.String, 
+    var `downloadUrl`: kotlin.String, 
+    var `sha256Hex`: kotlin.String, 
+    var `sizeBytes`: kotlin.ULong, 
+    var `versionCode`: kotlin.UInt?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUpdateReleaseInfo: FfiConverterRustBuffer<FfiUpdateReleaseInfo> {
+    override fun read(buf: ByteBuffer): FfiUpdateReleaseInfo {
+        return FfiUpdateReleaseInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiUpdateReleaseInfo) = (
+            FfiConverterString.allocationSize(value.`version`) +
+            FfiConverterString.allocationSize(value.`publishedAt`) +
+            FfiConverterString.allocationSize(value.`releaseNotes`) +
+            FfiConverterString.allocationSize(value.`downloadUrl`) +
+            FfiConverterString.allocationSize(value.`sha256Hex`) +
+            FfiConverterULong.allocationSize(value.`sizeBytes`) +
+            FfiConverterOptionalUInt.allocationSize(value.`versionCode`)
+    )
+
+    override fun write(value: FfiUpdateReleaseInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`version`, buf)
+            FfiConverterString.write(value.`publishedAt`, buf)
+            FfiConverterString.write(value.`releaseNotes`, buf)
+            FfiConverterString.write(value.`downloadUrl`, buf)
+            FfiConverterString.write(value.`sha256Hex`, buf)
+            FfiConverterULong.write(value.`sizeBytes`, buf)
+            FfiConverterOptionalUInt.write(value.`versionCode`, buf)
+    }
+}
+
+
+
+data class FfiUpdateStatusSnapshot (
+    var `kind`: FfiUpdateStateKind, 
+    var `manual`: kotlin.Boolean, 
+    var `info`: FfiUpdateReleaseInfo?, 
+    var `pending`: FfiPendingUpdate?, 
+    var `downloadedBytes`: kotlin.ULong, 
+    var `totalBytes`: kotlin.ULong, 
+    var `errorMessage`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUpdateStatusSnapshot: FfiConverterRustBuffer<FfiUpdateStatusSnapshot> {
+    override fun read(buf: ByteBuffer): FfiUpdateStatusSnapshot {
+        return FfiUpdateStatusSnapshot(
+            FfiConverterTypeFfiUpdateStateKind.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeFfiUpdateReleaseInfo.read(buf),
+            FfiConverterOptionalTypeFfiPendingUpdate.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiUpdateStatusSnapshot) = (
+            FfiConverterTypeFfiUpdateStateKind.allocationSize(value.`kind`) +
+            FfiConverterBoolean.allocationSize(value.`manual`) +
+            FfiConverterOptionalTypeFfiUpdateReleaseInfo.allocationSize(value.`info`) +
+            FfiConverterOptionalTypeFfiPendingUpdate.allocationSize(value.`pending`) +
+            FfiConverterULong.allocationSize(value.`downloadedBytes`) +
+            FfiConverterULong.allocationSize(value.`totalBytes`) +
+            FfiConverterOptionalString.allocationSize(value.`errorMessage`)
+    )
+
+    override fun write(value: FfiUpdateStatusSnapshot, buf: ByteBuffer) {
+            FfiConverterTypeFfiUpdateStateKind.write(value.`kind`, buf)
+            FfiConverterBoolean.write(value.`manual`, buf)
+            FfiConverterOptionalTypeFfiUpdateReleaseInfo.write(value.`info`, buf)
+            FfiConverterOptionalTypeFfiPendingUpdate.write(value.`pending`, buf)
+            FfiConverterULong.write(value.`downloadedBytes`, buf)
+            FfiConverterULong.write(value.`totalBytes`, buf)
+            FfiConverterOptionalString.write(value.`errorMessage`, buf)
     }
 }
 
@@ -4755,6 +5167,11 @@ sealed class FfiBlinkEvent {
         companion object
     }
     
+    data class UpdateStatusChanged(
+        val `status`: FfiUpdateStatusSnapshot) : FfiBlinkEvent() {
+        companion object
+    }
+    
 
     
     companion object
@@ -4845,6 +5262,9 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 )
             21 -> FfiBlinkEvent.AppBackupRestored(
                 FfiConverterTypeFfiAppRestoreReport.read(buf),
+                )
+            22 -> FfiBlinkEvent.UpdateStatusChanged(
+                FfiConverterTypeFfiUpdateStatusSnapshot.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
@@ -5016,6 +5436,13 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
                 + FfiConverterTypeFfiAppRestoreReport.allocationSize(value.`report`)
             )
         }
+        is FfiBlinkEvent.UpdateStatusChanged -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiUpdateStatusSnapshot.allocationSize(value.`status`)
+            )
+        }
     }
 
     override fun write(value: FfiBlinkEvent, buf: ByteBuffer) {
@@ -5141,6 +5568,11 @@ public object FfiConverterTypeFfiBlinkEvent : FfiConverterRustBuffer<FfiBlinkEve
             is FfiBlinkEvent.AppBackupRestored -> {
                 buf.putInt(21)
                 FfiConverterTypeFfiAppRestoreReport.write(value.`report`, buf)
+                Unit
+            }
+            is FfiBlinkEvent.UpdateStatusChanged -> {
+                buf.putInt(22)
+                FfiConverterTypeFfiUpdateStatusSnapshot.write(value.`status`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -5437,6 +5869,72 @@ public object FfiConverterTypeFfiTrustLevel: FfiConverterRustBuffer<FfiTrustLeve
 
 
 
+enum class FfiUpdatePlatform {
+    
+    WINDOWS_X64,
+    MACOS_ARM64,
+    LINUX_X64,
+    ANDROID_UNIVERSAL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUpdatePlatform: FfiConverterRustBuffer<FfiUpdatePlatform> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiUpdatePlatform.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiUpdatePlatform) = 4UL
+
+    override fun write(value: FfiUpdatePlatform, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiUpdateStateKind {
+    
+    IDLE,
+    CHECKING,
+    AVAILABLE,
+    DOWNLOADING,
+    READY_TO_INSTALL,
+    FAILED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUpdateStateKind: FfiConverterRustBuffer<FfiUpdateStateKind> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiUpdateStateKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiUpdateStateKind) = 4UL
+
+    override fun write(value: FfiUpdateStateKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 
 public interface FfiBlinkEventListener {
     
@@ -5635,6 +6133,38 @@ public object FfiConverterTypeFfiPlatformAdapters: FfiConverterCallbackInterface
 /**
  * @suppress
  */
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
     override fun read(buf: ByteBuffer): kotlin.ULong? {
         if (buf.get().toInt() == 0) {
@@ -5785,6 +6315,70 @@ public object FfiConverterOptionalTypeFfiImageAttachment: FfiConverterRustBuffer
         } else {
             buf.put(1)
             FfiConverterTypeFfiImageAttachment.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiPendingUpdate: FfiConverterRustBuffer<FfiPendingUpdate?> {
+    override fun read(buf: ByteBuffer): FfiPendingUpdate? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiPendingUpdate.read(buf)
+    }
+
+    override fun allocationSize(value: FfiPendingUpdate?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiPendingUpdate.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiPendingUpdate?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiPendingUpdate.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiUpdateReleaseInfo: FfiConverterRustBuffer<FfiUpdateReleaseInfo?> {
+    override fun read(buf: ByteBuffer): FfiUpdateReleaseInfo? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiUpdateReleaseInfo.read(buf)
+    }
+
+    override fun allocationSize(value: FfiUpdateReleaseInfo?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiUpdateReleaseInfo.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiUpdateReleaseInfo?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiUpdateReleaseInfo.write(value, buf)
         }
     }
 }

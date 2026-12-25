@@ -49,10 +49,16 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\dev.blinkim.windows"; Value
 
 [Run]
 Filename: "{app}\BlinkIM.exe"; Description: "Launch BlinkIM"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\BlinkIM.exe"; Flags: nowait postinstall; Check: ShouldAutoStart
 
 [Code]
 const
   WM_CLOSE = $0010;
+
+function ShouldAutoStart(): Boolean;
+begin
+  Result := ExpandConstant('{param:AUTOSTART|0}') = '1';
+end;
 
 procedure CloseRunningBlinkIM();
 var

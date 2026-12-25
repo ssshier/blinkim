@@ -238,6 +238,7 @@ internal fun BlinkRootApp(
                 Lifecycle.Event.ON_RESUME -> {
                     vm.onAppLifecycle(FfiAppLifecycleState.FOREGROUND)
                     vm.refreshTotpCodes()
+                    vm.updater.onResumeForeground()
                     if (vm.uiState.value.keepAliveEnabled) {
                         BlinkKeepAliveService.start(context)
                     }
@@ -276,7 +277,7 @@ internal fun BlinkRootApp(
         }
     }
 
-    val navItems = remember(strings, state.totalUnreadCount, state.onlinePeerCount) {
+    val navItems = remember(strings, state.totalUnreadCount, state.onlinePeerCount, state.hasUpdateIndicator) {
         listOf(
             NavBarItemSpec(
                 id = BlinkTab.CHATS.name,
@@ -299,6 +300,8 @@ internal fun BlinkRootApp(
                 id = BlinkTab.SETTINGS.name,
                 label = strings.navSettings,
                 icon = BlinkIcons.Settings,
+                showDot = state.hasUpdateIndicator,
+                dotContentDescription = strings.update.badgeDotContentDesc,
             ),
         )
     }
@@ -420,6 +423,11 @@ internal fun BlinkRootApp(
                                         onRefreshStorageStats = vm::refreshStorageStats,
                                         onCleanCache = vm::cleanBlobCache,
                                         onOpenAppBackup = { showAppBackupDialog = true },
+                                        onToggleAutoCheckUpdates = vm.updater::setAutoCheckUpdates,
+                                        onCheckForUpdates = { vm.updater.checkForUpdates(manual = true) },
+                                        onStartUpdateDownload = vm.updater::startDownload,
+                                        onCancelUpdateDownload = vm.updater::cancelDownload,
+                                        onInstallUpdate = vm.updater::installVerifiedUpdate,
                                     )
                                 }
                             }

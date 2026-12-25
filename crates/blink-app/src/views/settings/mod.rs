@@ -5,6 +5,8 @@ use crate::state::{BlinkApp, SettingsTab, UiActions};
 use crate::theme::DshPalette;
 mod appearance_lang;
 mod transport_identity;
+mod updater;
+mod updater_banner;
 
 use cpui::{CursorIcon, Ui};
 
@@ -159,19 +161,33 @@ impl BlinkApp {
                     });
             });
 
+        let show_update_top = matches!(
+            self.updater.status,
+            blink_core::UpdateStatus::Available { .. }
+                | blink_core::UpdateStatus::Downloading { .. }
+                | blink_core::UpdateStatus::ReadyToInstall { .. }
+        );
         ui.scroll().fill().px(20).py(16).gap(16).children(|ui| {
-            ui.column().max_w(720).w_fill().gap(16).children(|ui| match self.settings_tab {
-                SettingsTab::Appearance => {
-                    self.render_settings_appearance_tab(ui, pal, &cat_appearance, act);
+            ui.column().max_w(720).w_fill().gap(16).children(|ui| {
+                if show_update_top {
+                    self.render_settings_update_card(ui, pal);
                 }
-                SettingsTab::Language => {
-                    self.render_settings_language_tab(ui, pal, &cat_language, act);
+                match self.settings_tab {
+                    SettingsTab::Appearance => {
+                        self.render_settings_appearance_tab(ui, pal, &cat_appearance, act);
+                    }
+                    SettingsTab::Language => {
+                        self.render_settings_language_tab(ui, pal, &cat_language, act);
+                    }
+                    SettingsTab::Transport => {
+                        self.render_settings_transport_tab(ui, pal, &cat_transport, local_addr, act);
+                    }
+                    SettingsTab::Identity => {
+                        self.render_settings_identity_tab(ui, pal, &cat_identity, self_fp, act);
+                    }
                 }
-                SettingsTab::Transport => {
-                    self.render_settings_transport_tab(ui, pal, &cat_transport, local_addr, act);
-                }
-                SettingsTab::Identity => {
-                    self.render_settings_identity_tab(ui, pal, &cat_identity, self_fp, act);
+                if !show_update_top {
+                    self.render_settings_update_card(ui, pal);
                 }
             });
         });

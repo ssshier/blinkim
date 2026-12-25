@@ -22,9 +22,12 @@ mod media;
 mod os_helpers;
 mod quick_drop_and_qr;
 mod transfer;
+mod updater;
 mod webdav;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use updater::CURRENT_VERSION;
 
 pub use transfer::TransferStat;
 pub(crate) use transfer::update_transfer_stat;
@@ -254,6 +257,9 @@ pub struct BlinkApp {
     pub notifications_enabled: bool,
     pub close_to_background: bool,
     pub launch_at_login: bool,
+    pub auto_check_updates: bool,
+    pub(crate) updater: updater::DesktopUpdaterState,
+    pub(crate) pending_restart_for_update: bool,
     pub drafts: std::collections::HashMap<ConversationId, String>,
     pub(crate) typing_peers:
         std::collections::HashMap<ConversationId, std::collections::HashMap<DeviceId, Instant>>,
@@ -400,10 +406,13 @@ impl BlinkApp {
             preview_image: None,
             preview_zoom: 1.0,
             forward_msg_id: None,
-            prefs_file,
+            prefs_file: prefs_file.clone(),
             notifications_enabled: prefs.notifications_enabled,
             close_to_background: prefs.close_to_background,
             launch_at_login: prefs.launch_at_login,
+            auto_check_updates: prefs.auto_check_updates,
+            updater: updater::DesktopUpdaterState::default(),
+            pending_restart_for_update: false,
             drafts,
             typing_peers: std::collections::HashMap::new(),
             last_typing_sent: None,
@@ -454,6 +463,7 @@ impl BlinkApp {
         app.refresh_scoped(false, true, true, true, true);
         app.refresh_totp();
         app.refresh_quick_drop();
+        app.init_updater(is_memory);
         if !is_memory && app.webdav.enabled {
             app.start_webdav();
         }

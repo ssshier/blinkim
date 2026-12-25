@@ -50,6 +50,7 @@ pub(crate) struct DesktopPrefs {
     pub notifications_enabled: bool,
     pub close_to_background: bool,
     pub launch_at_login: bool,
+    pub auto_check_updates: bool,
     pub drafts: HashMap<String, String>,
     pub webdav: WebDavPrefs,
     pub last_backup_dir: Option<String>,
@@ -66,6 +67,7 @@ impl Default for DesktopPrefs {
             notifications_enabled: true,
             close_to_background: true,
             launch_at_login: false,
+            auto_check_updates: true,
             drafts: HashMap::new(),
             webdav: WebDavPrefs::default(),
             last_backup_dir: None,
@@ -194,6 +196,7 @@ mod tests {
             notifications_enabled: false,
             close_to_background: true,
             launch_at_login: true,
+            auto_check_updates: true,
             drafts: DesktopPrefs::encode_drafts(&drafts),
             webdav: WebDavPrefs {
                 enabled: true,

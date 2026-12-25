@@ -4,6 +4,7 @@
 mod bindings;
 mod check_loc;
 mod lucide_icons;
+mod release_manifest;
 mod windows_icon;
 
 use std::env;
@@ -48,6 +49,23 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        "gen-update-key" => match release_manifest::gen_update_key() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("{err}");
+                ExitCode::FAILURE
+            }
+        },
+        "build-release-manifest" => {
+            let extra: Vec<String> = env::args().skip(2).collect();
+            match release_manifest::build_release_manifest(&extra) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => {
+                    eprintln!("{err}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         "test" => {
             if run("cargo", &["test", "--workspace"]) {
                 ExitCode::SUCCESS

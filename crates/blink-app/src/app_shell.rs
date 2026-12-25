@@ -11,12 +11,21 @@ use cpui::{App, AppControl, Attention, Options, Shortcut, Ui, Window};
 impl App for BlinkApp {
     fn update(&mut self, app: &mut AppControl<'_>) {
         self.ensure_event_waker(app.waker());
+        if self.pending_restart_for_update {
+            desktop_os::shutdown_tray();
+            app.quit();
+            return;
+        }
         let tray_action = if self.prefs_file.is_some() {
             desktop_os::take_pending_tray_action()
         } else {
             None
         };
         if matches!(tray_action, Some(desktop_os::TrayAction::Quit)) {
+            self.apply_pending_update_on_exit();
+            if let Some(mut srv) = self.webdav.server.take() {
+                srv.stop();
+            }
             desktop_os::shutdown_tray();
             app.quit();
             return;
@@ -40,6 +49,10 @@ impl App for BlinkApp {
                 }
                 app.open_window(Window::named("main"), self.window_options());
             } else if !self.close_to_background {
+                self.apply_pending_update_on_exit();
+                if let Some(mut srv) = self.webdav.server.take() {
+                    srv.stop();
+                }
                 desktop_os::shutdown_tray();
                 app.quit();
             } else if self.prefs_file.is_some() {
@@ -162,6 +175,8 @@ impl App for BlinkApp {
                 win_minimize = tb.win_minimize;
                 win_toggle_max = tb.win_toggle_max;
                 win_close = tb.win_close;
+
+                self.render_floating_update_banner(ui, pal);
 
                 ui.row().fill().px(10).pb(10).gap(10).children(|ui| {
                     self.render_nav_rail(ui, pal, &self_fp);

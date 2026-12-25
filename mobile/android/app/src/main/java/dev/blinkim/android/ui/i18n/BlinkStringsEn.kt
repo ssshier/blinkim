@@ -435,5 +435,6 @@ internal object EnUsStrings : BlinkStrings {
     override val actionNextMatch = "Next match"
     override val actionAttachFile = "Attach file"
     override val toastActionFailed = "Action failed. Try again."
+    override val update = BlinkUpdateStringsEn
 }
 

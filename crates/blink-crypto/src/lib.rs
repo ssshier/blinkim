@@ -16,6 +16,7 @@ pub mod backup_v2;
 pub mod chunk;
 pub mod group;
 pub mod totp;
+pub mod update_sig;
 
 pub use blink_core::DEFAULT_CHUNK_SIZE;
 pub use chunk::{hash_stream, FileChunkCipher};

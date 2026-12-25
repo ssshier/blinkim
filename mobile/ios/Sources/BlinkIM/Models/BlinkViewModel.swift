@@ -373,6 +373,8 @@ public final class BlinkViewModel: ObservableObject {
                 refreshAll()
                 showToast(strings.appBackupMergeSuccess)
             }
+        case .updateStatusChanged:
+            break
         }
     }
 

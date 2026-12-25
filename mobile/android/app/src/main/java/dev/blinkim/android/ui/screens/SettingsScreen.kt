@@ -72,6 +72,11 @@ fun SettingsScreen(
     onRefreshStorageStats: () -> Unit = {},
     onCleanCache: () -> Unit = {},
     onOpenAppBackup: () -> Unit = {},
+    onToggleAutoCheckUpdates: (Boolean) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onStartUpdateDownload: () -> Unit = {},
+    onCancelUpdateDownload: () -> Unit = {},
+    onInstallUpdate: () -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -417,6 +422,18 @@ fun SettingsScreen(
                         Text(strings.appBackupManageBtn)
                     }
                 }
+            }
+
+            // 6. App Auto-Update Card
+            item(key = "app_update_card") {
+                SettingsUpdateCard(
+                    state = state,
+                    onToggleAutoCheck = onToggleAutoCheckUpdates,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onStartDownload = onStartUpdateDownload,
+                    onCancelDownload = onCancelUpdateDownload,
+                    onInstallUpdate = onInstallUpdate,
+                )
             }
         }
     }

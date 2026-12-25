@@ -150,6 +150,19 @@ mod tests {
                 "notif-preview-file",
                 "notif-preview-clipboard",
                 "toast-sync-keys-no-peer",
+                "update-settings-title",
+                "update-privacy-caption",
+                "update-btn-manual-check",
+                "update-btn-update",
+                "update-btn-cancel",
+                "update-btn-restart-now",
+                "update-btn-later",
+                "update-btn-retry",
+                "update-ready-effective",
+                "update-later-toast",
+                "update-toast-manual-install",
+                "update-release-notes-title",
+                "update-nav-dot-tip",
             ] {
                 assert_ne!(bundle.t(key), key, "missing key {key} in {:?}", bundle.locale());
             }

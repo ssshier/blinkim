@@ -63,6 +63,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -184,6 +186,8 @@ data class NavBarItemSpec(
     val label: String,
     val icon: ImageVector,
     val badgeCount: Int = 0,
+    val showDot: Boolean = false,
+    val dotContentDescription: String? = null,
 )
 
 /**
@@ -315,6 +319,22 @@ private fun FloatingNavBarItem(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 8.dp, y = (-5).dp),
+                )
+            } else if (item.showDot) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 4.dp, y = (-2).dp)
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(palette.primary)
+                        .then(
+                            if (item.dotContentDescription != null) {
+                                Modifier.semantics { contentDescription = item.dotContentDescription }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         }

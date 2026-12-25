@@ -423,5 +423,6 @@ internal object ZhCnStrings : BlinkStrings {
     override val actionNextMatch = "下一处匹配"
     override val actionAttachFile = "发送文件"
     override val toastActionFailed = "操作失败，请重试"
+    override val update = BlinkUpdateStringsZh
 }
 

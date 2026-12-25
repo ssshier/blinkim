@@ -67,6 +67,8 @@ impl BlinkApp {
                 ui.spacer();
 
                 ui.row().gap(4).items_center().children(|ui| {
+                    self.render_title_bar_update_pill(ui, pal);
+
                     let lang_code = self.i18n.locale().short_code();
                     if ui
                         .button(lang_code)
@@ -287,7 +289,11 @@ impl BlinkApp {
                 ui.spacer();
 
                 let settings_active = self.nav == NavView::Settings;
-                let settings_tip = self.i18n.t("nav-settings");
+                let has_update_dot = self.has_update_attention_dot();
+                let settings_tip = match self.update_attention_version() {
+                    Some(ver) => self.i18n.t_vars("update-nav-dot-tip", &[("version", ver)]),
+                    None => self.i18n.t("nav-settings"),
+                };
                 let s_bg = if settings_active {
                     pal.tint_soft(dark)
                 } else {
@@ -304,16 +310,32 @@ impl BlinkApp {
                     pal.control_track(dark)
                 };
                 let (_, s_resp) = ui
-                    .row()
+                    .stack()
                     .w(44)
                     .h(44)
                     .rounded(12)
                     .bg(s_bg)
-                    .items_center()
-                    .justify_center()
                     .hover(|s| s.bg(s_hover))
                     .children_with_response(|ui| {
-                        icons::draw(ui, BlinkIcon::Settings, 19.0, s_fg);
+                        ui.row()
+                            .fill()
+                            .items_center()
+                            .justify_center()
+                            .children(|ui| {
+                                icons::draw(ui, BlinkIcon::Settings, 19.0, s_fg);
+                            });
+                        if has_update_dot {
+                            ui.row()
+                                .absolute()
+                                .top(6)
+                                .right(6)
+                                .w(8)
+                                .h(8)
+                                .rounded_full()
+                                .bg(pal.error)
+                                .border(1.5, pal.surface)
+                                .children(|_| {});
+                        }
                     });
                 if s_resp.hovered() {
                     ui.set_cursor(cpui::CursorIcon::Pointer);

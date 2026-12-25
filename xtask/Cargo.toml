@@ -5,5 +5,9 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+blink-core.workspace = true
+blink-crypto.workspace = true
+hex.workspace = true
 ico = "0.6"
 resvg = { version = "0.44", default-features = false }
+serde_json.workspace = true

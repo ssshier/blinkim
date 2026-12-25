@@ -75,6 +75,7 @@ impl BlinkApp {
         if self.auto_sync_clip {
             new_client.set_auto_clipboard_sync(true);
         }
+        new_client.set_update_locale(self.i18n.locale().tag().to_string());
         let new_rx = new_client.subscribe_channel();
         let conversations = new_client.list_conversations()?;
         let active_conv = conversations.first().map(|c| c.conv_id);

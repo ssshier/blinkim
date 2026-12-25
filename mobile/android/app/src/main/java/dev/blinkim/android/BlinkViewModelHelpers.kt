@@ -2,9 +2,11 @@ package dev.blinkim.android
 
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import androidx.core.content.pm.PackageInfoCompat
 import dev.blinkim.android.ui.i18n.BlinkStrings
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMsgType
@@ -115,6 +117,19 @@ internal const val KEY_ACCENT = "accent"
 internal const val KEY_LOCALE = "locale"
 internal const val KEY_KEEP_ALIVE = "keep_alive_enabled"
 internal const val KEY_AUTO_CLIPBOARD_SYNC = "auto_clipboard_sync"
+internal const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
+
+internal fun resolveAppVersionInfo(app: Application): AppVersionInfo = runCatching {
+    val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        app.packageManager.getPackageInfo(app.packageName, 0)
+    }
+    val versionName = pkgInfo.versionName?.trim().orEmpty().ifBlank { "0.0.0" }
+    val versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo).coerceAtLeast(0L).toUInt()
+    AppVersionInfo(versionName = versionName, versionCode = versionCode)
+}.getOrDefault(AppVersionInfo(versionName = "0.0.0", versionCode = 0u))
 internal const val REFRESH_COALESCE_WINDOW_MS = 80L
 internal const val MAX_EVENT_BATCH_SIZE = 128
 internal const val SEARCH_DEBOUNCE_MS = 220L

@@ -33,6 +33,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     private val locations = application.getSharedPreferences("download_locations", Context.MODE_PRIVATE)
     private val uiPrefs = application.getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
     private val draftPrefs = application.getSharedPreferences(PREFS_DRAFTS, Context.MODE_PRIVATE)
+    private val appVersion = resolveAppVersionInfo(application)
     private var gateway: BlinkEngineGateway? = null
     @Volatile private var isForeground: Boolean = true
     @Volatile private var pendingNotificationConvId: ByteArray? = null
@@ -42,6 +43,9 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             drafts = loadStoredDrafts(),
             autoClipboardSync = uiPrefs.getBoolean(KEY_AUTO_CLIPBOARD_SYNC, false),
             keepAliveEnabled = uiPrefs.getBoolean(KEY_KEEP_ALIVE, false),
+            appVersionName = appVersion.versionName,
+            appVersionCode = appVersion.versionCode,
+            autoCheckUpdates = uiPrefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true),
             themeMode = parseStoredEnum(uiPrefs.getString(KEY_THEME_MODE, null), enumValues(), ThemeMode.SYSTEM),
             accent = parseStoredEnum(uiPrefs.getString(KEY_ACCENT, null), enumValues(), DshAccent.MIST),
             locale = parseStoredEnum(uiPrefs.getString(KEY_LOCALE, null), enumValues(), BlinkLocale.ZH_CN),
@@ -145,6 +149,13 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         onAfterMerge = ::refreshAll, onShowToast = ::showToast,
     )
 
+    internal val updater = UpdateController(
+        scope = viewModelScope, uiState = _uiState, gatewayProvider = { gateway }, strings = ::strings,
+        appVersion = appVersion, apkInstaller = AndroidUpdateApkInstaller(application),
+        persistAutoCheckUpdates = { enabled -> uiPrefs.edit().putBoolean(KEY_AUTO_CHECK_UPDATES, enabled).apply() },
+        onShowToast = ::showToast,
+    )
+
     private val eventCoordinator: BlinkEventCoordinator = BlinkEventCoordinator(
         scope = viewModelScope,
         uiState = _uiState,
@@ -159,6 +170,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         onRefreshQuickDrop = { quickDropController.refreshQuickDrop() },
         onHandleQuickDropTerminal = { session -> quickDropController.handleQuickDropTerminal(session) },
         onHandleTransferProgress = { event, batch -> fileTransferController.handleTransferProgress(event, batch) },
+        onUpdateStatusChanged = { status -> updater.onStatusChanged(status) },
         onSystemNotify = { s, convId, title, body, unreadCount ->
             BlinkNotifications.notifyMessage(
                 context = getApplication(),
@@ -242,6 +254,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                 devicesController.refreshDevices()
                 clipboardController.refreshClipboard()
                 totpController.refreshTotpCodesSync(engine)
+                updater.onEngineStarted(engine)
                 val pending = pendingNotificationConvId
                 if (pending != null) {
                     pendingNotificationConvId = null
@@ -330,6 +343,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(locale = locale) }
         uiPrefs.edit().putString(KEY_LOCALE, locale.name).apply()
         BlinkNotifications.ensureChannel(getApplication(), blinkStringsFor(locale))
+        updater.onLocaleChanged(locale)
     }
 
     fun consumeToast() = _uiState.update { it.copy(toastMessage = null) }

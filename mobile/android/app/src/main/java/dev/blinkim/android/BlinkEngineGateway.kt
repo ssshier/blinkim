@@ -10,6 +10,7 @@ import uniffi.blink_ffi.FfiClipboardItemRecord
 import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMessageView
+import uniffi.blink_ffi.FfiPendingUpdate
 import uniffi.blink_ffi.FfiQuickDropReceivePolicy
 import uniffi.blink_ffi.FfiQuickDropSessionView
 import uniffi.blink_ffi.FfiSearchHit
@@ -17,6 +18,7 @@ import uniffi.blink_ffi.FfiTotpAlgorithm
 import uniffi.blink_ffi.FfiTotpCodeView
 import uniffi.blink_ffi.FfiTotpImportReport
 import uniffi.blink_ffi.FfiTotpParsedPreview
+import uniffi.blink_ffi.FfiUpdateStatusSnapshot
 
 /**
  * Abstraction over [FfiBlinkClient] so domain controllers can be unit-tested
@@ -118,6 +120,19 @@ interface BlinkEngineGateway {
     fun mergeAppBackupFile(inputPath: String, passphrase: String): uniffi.blink_ffi.FfiAppRestoreReport
     fun restoreAppBackupReplaceIdentity(dataDir: String, archivePath: String, passphrase: String): uniffi.blink_ffi.FfiAppRestoreReport
     fun defaultAppBackupFilename(deviceName: String?, exportedAtMs: ULong): String
+
+    // App Auto-Update
+    fun getUpdateStatus(): FfiUpdateStatusSnapshot
+    fun getPendingUpdate(): FfiPendingUpdate?
+    fun setUpdateManifestUrl(url: String?)
+    fun setUpdateLocale(locale: String)
+    fun cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UInt?)
+    fun checkForUpdates(manual: Boolean, currentVersion: String, currentVersionCode: UInt?)
+    fun startUpdateDownload()
+    fun cancelUpdateDownload()
+    fun prepareVerifiedUpdateInstall(currentVersion: String, currentVersionCode: UInt?): FfiPendingUpdate
+    fun recordUpdateInstallError(err: String)
+    fun clearPendingUpdate()
 }
 
 class FfiBlinkEngineGateway(
@@ -262,4 +277,19 @@ class FfiBlinkEngineGateway(
 
     override fun defaultAppBackupFilename(deviceName: String?, exportedAtMs: ULong): String =
         uniffi.blink_ffi.ffiDefaultAppBackupFilename(deviceName, exportedAtMs)
+
+    override fun getUpdateStatus(): FfiUpdateStatusSnapshot = client.getUpdateStatus()
+    override fun getPendingUpdate(): FfiPendingUpdate? = client.getPendingUpdate()
+    override fun setUpdateManifestUrl(url: String?) = client.setUpdateManifestUrl(url)
+    override fun setUpdateLocale(locale: String) = client.setUpdateLocale(locale)
+    override fun cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UInt?) =
+        client.cleanupUpdatesOnStartup(currentVersion, currentVersionCode)
+    override fun checkForUpdates(manual: Boolean, currentVersion: String, currentVersionCode: UInt?) =
+        client.checkForUpdates(manual, currentVersion, currentVersionCode)
+    override fun startUpdateDownload() = client.startUpdateDownload()
+    override fun cancelUpdateDownload() = client.cancelUpdateDownload()
+    override fun prepareVerifiedUpdateInstall(currentVersion: String, currentVersionCode: UInt?): FfiPendingUpdate =
+        client.prepareVerifiedUpdateInstall(currentVersion, currentVersionCode)
+    override fun recordUpdateInstallError(err: String) = client.recordUpdateInstallError(err)
+    override fun clearPendingUpdate() = client.clearPendingUpdate()
 }

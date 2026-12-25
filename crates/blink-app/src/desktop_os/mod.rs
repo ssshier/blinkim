@@ -215,6 +215,8 @@ mod windows_tray;
 #[cfg(target_os = "linux")]
 mod linux_tray;
 
+pub(crate) mod updater;
+
 pub(crate) fn set_launch_at_login(enabled: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {

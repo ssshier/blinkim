@@ -3,9 +3,11 @@ mod chat;
 mod devices;
 mod quick_drop;
 mod totp;
+mod updater;
 
 pub use backup::{ffi_default_app_backup_filename, ffi_restore_app_backup_replace_identity};
 pub(crate) use backup::map_restore_report;
+pub(crate) use updater::map_update_status;
 
 use crate::enums::{FfiAppLifecycleState, FfiBlinkError};
 use crate::events::{

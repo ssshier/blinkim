@@ -15,6 +15,8 @@ import uniffi.blink_ffi.FfiQuickDropSessionView
 import uniffi.blink_ffi.FfiSearchHit
 import uniffi.blink_ffi.FfiTotpCodeView
 import uniffi.blink_ffi.FfiTotpParsedPreview
+import uniffi.blink_ffi.FfiUpdateStateKind
+import uniffi.blink_ffi.FfiUpdateStatusSnapshot
 import java.io.File
 
 // Raw values exported by blink_core::ConversationType via UniFFI.
@@ -70,6 +72,21 @@ data class PendingShare(
     val isEmpty: Boolean get() = text.isNullOrBlank() && uris.isEmpty()
 }
 
+data class AppVersionInfo(
+    val versionName: String,
+    val versionCode: UInt,
+)
+
+fun idleUpdateStatusSnapshot(): FfiUpdateStatusSnapshot = FfiUpdateStatusSnapshot(
+    kind = FfiUpdateStateKind.IDLE,
+    manual = false,
+    info = null,
+    pending = null,
+    downloadedBytes = 0uL,
+    totalBytes = 0uL,
+    errorMessage = null,
+)
+
 data class BlinkUiState(
     val isReady: Boolean = false,
     val initError: String? = null,
@@ -122,6 +139,11 @@ data class BlinkUiState(
     val transferSpeed: Map<String, Long> = emptyMap(),
     val autoClipboardSync: Boolean = false,
     val keepAliveEnabled: Boolean = false,
+    val appVersionName: String = "",
+    val appVersionCode: UInt = 0u,
+    val autoCheckUpdates: Boolean = true,
+    val updateStatus: FfiUpdateStatusSnapshot = idleUpdateStatusSnapshot(),
+    val updateCheckedUpToDate: Boolean = false,
     val storageStats: FfiBlobStorageStats? = null,
     val isCleaningCache: Boolean = false,
     val pendingShare: PendingShare? = null,
@@ -145,4 +167,8 @@ data class BlinkUiState(
 
     val totalUnreadCount: Int
         get() = conversations.sumOf { it.unreadCount.toInt() }
+
+    val hasUpdateIndicator: Boolean
+        get() = updateStatus.kind == FfiUpdateStateKind.AVAILABLE ||
+            updateStatus.kind == FfiUpdateStateKind.READY_TO_INSTALL
 }

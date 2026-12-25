@@ -380,6 +380,9 @@ impl BlinkApp {
                             need_clipboard = true;
                             self.refresh_totp();
                         }
+                        BlinkEvent::UpdateStatusChanged { status } => {
+                            self.handle_update_status_changed(status);
+                        }
                     }
                 }
                 Err(TryRecvError::Lagged(_)) => {
@@ -446,6 +449,7 @@ impl BlinkApp {
             notifications_enabled: self.notifications_enabled,
             close_to_background: self.close_to_background,
             launch_at_login: self.launch_at_login,
+            auto_check_updates: self.auto_check_updates,
             drafts: crate::desktop_prefs::DesktopPrefs::encode_drafts(&self.drafts),
             last_backup_dir: self.last_backup_dir.clone(),
             webdav: self.webdav.to_prefs(),

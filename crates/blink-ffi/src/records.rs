@@ -216,3 +216,39 @@ pub struct FfiAppRestoreReport {
     pub blobs_restored: u32,
     pub restart_required: bool,
 }
+
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiUpdateReleaseInfo {
+    pub version: String,
+    pub published_at: String,
+    pub release_notes: String,
+    pub download_url: String,
+    pub sha256_hex: String,
+    pub size_bytes: u64,
+    pub version_code: Option<u32>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiPendingUpdate {
+    pub version: String,
+    pub version_code: Option<u32>,
+    pub platform: crate::enums::FfiUpdatePlatform,
+    pub artifact_path: String,
+    pub sha256_hex: String,
+    pub size_bytes: u64,
+    pub attempts: u32,
+    pub created_at_ms: u64,
+    pub last_error: Option<String>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiUpdateStatusSnapshot {
+    pub kind: crate::enums::FfiUpdateStateKind,
+    pub manual: bool,
+    pub info: Option<FfiUpdateReleaseInfo>,
+    pub pending: Option<FfiPendingUpdate>,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+    pub error_message: Option<String>,
+}

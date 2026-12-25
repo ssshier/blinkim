@@ -584,6 +584,14 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func cancelSelfUpgrade(deviceId: Data) throws 
     
+    func cancelUpdateDownload() 
+    
+    func checkForUpdates(manual: Bool, currentVersion: String, currentVersionCode: UInt32?) throws 
+    
+    func cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UInt32?) 
+    
+    func clearPendingUpdate() 
+    
     func clearQuickDropHistory() 
     
     func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool) throws 
@@ -611,6 +619,10 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func findBlob(hash: Data) throws  -> FfiBlobRecord?
     
     func forwardMessage(msgId: Data, targetConvId: Data) throws  -> FfiMessageView
+    
+    func getPendingUpdate()  -> FfiPendingUpdate?
+    
+    func getUpdateStatus()  -> FfiUpdateStatusSnapshot
     
     func importGoogleAuthenticatorMigration(uri: String) throws  -> FfiTotpImportReport
     
@@ -650,6 +662,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func openDirectChat(peerDeviceId: Data) throws  -> FfiConversationSummary
     
+    func prepareVerifiedUpdateInstall(currentVersion: String, currentVersionCode: UInt32?) throws  -> FfiPendingUpdate
+    
     func previewTotpUri(uri: String, nowSecs: UInt64) throws  -> FfiTotpParsedPreview
     
     func pushClipboard(convId: Data) throws  -> FfiMessageView
@@ -659,6 +673,8 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func readClipboardFullText(hash: Data) throws  -> String?
     
     func recallMessage(msgId: Data) throws 
+    
+    func recordUpdateInstallError(err: String) 
     
     func removeDevice(deviceId: Data) throws 
     
@@ -704,9 +720,15 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     
     func setQuickDropSaveDir(dir: String?) 
     
+    func setUpdateLocale(locale: String) 
+    
+    func setUpdateManifestUrl(url: String?) 
+    
     func shutdown() 
     
     func startPairing(deviceId: Data) throws  -> String
+    
+    func startUpdateDownload() throws 
     
     func subscribeEvents(listener: FfiBlinkEventListener) 
     
@@ -862,6 +884,35 @@ open func cancelSelfUpgrade(deviceId: Data)throws  {try rustCallWithError(FfiCon
 }
 }
     
+open func cancelUpdateDownload() {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_update_download(self.uniffiClonePointer(),$0
+    )
+}
+}
+    
+open func checkForUpdates(manual: Bool, currentVersion: String, currentVersionCode: UInt32?)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_check_for_updates(self.uniffiClonePointer(),
+        FfiConverterBool.lower(manual),
+        FfiConverterString.lower(currentVersion),
+        FfiConverterOptionUInt32.lower(currentVersionCode),$0
+    )
+}
+}
+    
+open func cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UInt32?) {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_cleanup_updates_on_startup(self.uniffiClonePointer(),
+        FfiConverterString.lower(currentVersion),
+        FfiConverterOptionUInt32.lower(currentVersionCode),$0
+    )
+}
+}
+    
+open func clearPendingUpdate() {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_clear_pending_update(self.uniffiClonePointer(),$0
+    )
+}
+}
+    
 open func clearQuickDropHistory() {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(self.uniffiClonePointer(),$0
     )
@@ -969,6 +1020,20 @@ open func forwardMessage(msgId: Data, targetConvId: Data)throws  -> FfiMessageVi
     uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(self.uniffiClonePointer(),
         FfiConverterData.lower(msgId),
         FfiConverterData.lower(targetConvId),$0
+    )
+})
+}
+    
+open func getPendingUpdate() -> FfiPendingUpdate? {
+    return try!  FfiConverterOptionTypeFfiPendingUpdate.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_get_pending_update(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func getUpdateStatus() -> FfiUpdateStatusSnapshot {
+    return try!  FfiConverterTypeFfiUpdateStatusSnapshot.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_get_update_status(self.uniffiClonePointer(),$0
     )
 })
 }
@@ -1122,6 +1187,15 @@ open func openDirectChat(peerDeviceId: Data)throws  -> FfiConversationSummary {
 })
 }
     
+open func prepareVerifiedUpdateInstall(currentVersion: String, currentVersionCode: UInt32?)throws  -> FfiPendingUpdate {
+    return try  FfiConverterTypeFfiPendingUpdate.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_prepare_verified_update_install(self.uniffiClonePointer(),
+        FfiConverterString.lower(currentVersion),
+        FfiConverterOptionUInt32.lower(currentVersionCode),$0
+    )
+})
+}
+    
 open func previewTotpUri(uri: String, nowSecs: UInt64)throws  -> FfiTotpParsedPreview {
     return try  FfiConverterTypeFfiTotpParsedPreview.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_preview_totp_uri(self.uniffiClonePointer(),
@@ -1157,6 +1231,13 @@ open func readClipboardFullText(hash: Data)throws  -> String? {
 open func recallMessage(msgId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(self.uniffiClonePointer(),
         FfiConverterData.lower(msgId),$0
+    )
+}
+}
+    
+open func recordUpdateInstallError(err: String) {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_record_update_install_error(self.uniffiClonePointer(),
+        FfiConverterString.lower(err),$0
     )
 }
 }
@@ -1346,6 +1427,20 @@ open func setQuickDropSaveDir(dir: String?) {try! rustCall() {
 }
 }
     
+open func setUpdateLocale(locale: String) {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_locale(self.uniffiClonePointer(),
+        FfiConverterString.lower(locale),$0
+    )
+}
+}
+    
+open func setUpdateManifestUrl(url: String?) {try! rustCall() {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_manifest_url(self.uniffiClonePointer(),
+        FfiConverterOptionString.lower(url),$0
+    )
+}
+}
+    
 open func shutdown() {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(self.uniffiClonePointer(),$0
     )
@@ -1358,6 +1453,12 @@ open func startPairing(deviceId: Data)throws  -> String {
         FfiConverterData.lower(deviceId),$0
     )
 })
+}
+    
+open func startUpdateDownload()throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+    uniffi_blink_ffi_fn_method_ffiblinkclient_start_update_download(self.uniffiClonePointer(),$0
+    )
+}
 }
     
 open func subscribeEvents(listener: FfiBlinkEventListener) {try! rustCall() {
@@ -2788,6 +2889,128 @@ public func FfiConverterTypeFfiMessageView_lower(_ value: FfiMessageView) -> Rus
 }
 
 
+public struct FfiPendingUpdate {
+    public var version: String
+    public var versionCode: UInt32?
+    public var platform: FfiUpdatePlatform
+    public var artifactPath: String
+    public var sha256Hex: String
+    public var sizeBytes: UInt64
+    public var attempts: UInt32
+    public var createdAtMs: UInt64
+    public var lastError: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(version: String, versionCode: UInt32?, platform: FfiUpdatePlatform, artifactPath: String, sha256Hex: String, sizeBytes: UInt64, attempts: UInt32, createdAtMs: UInt64, lastError: String?) {
+        self.version = version
+        self.versionCode = versionCode
+        self.platform = platform
+        self.artifactPath = artifactPath
+        self.sha256Hex = sha256Hex
+        self.sizeBytes = sizeBytes
+        self.attempts = attempts
+        self.createdAtMs = createdAtMs
+        self.lastError = lastError
+    }
+}
+
+
+
+extension FfiPendingUpdate: Equatable, Hashable {
+    public static func ==(lhs: FfiPendingUpdate, rhs: FfiPendingUpdate) -> Bool {
+        if lhs.version != rhs.version {
+            return false
+        }
+        if lhs.versionCode != rhs.versionCode {
+            return false
+        }
+        if lhs.platform != rhs.platform {
+            return false
+        }
+        if lhs.artifactPath != rhs.artifactPath {
+            return false
+        }
+        if lhs.sha256Hex != rhs.sha256Hex {
+            return false
+        }
+        if lhs.sizeBytes != rhs.sizeBytes {
+            return false
+        }
+        if lhs.attempts != rhs.attempts {
+            return false
+        }
+        if lhs.createdAtMs != rhs.createdAtMs {
+            return false
+        }
+        if lhs.lastError != rhs.lastError {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(version)
+        hasher.combine(versionCode)
+        hasher.combine(platform)
+        hasher.combine(artifactPath)
+        hasher.combine(sha256Hex)
+        hasher.combine(sizeBytes)
+        hasher.combine(attempts)
+        hasher.combine(createdAtMs)
+        hasher.combine(lastError)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiPendingUpdate: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiPendingUpdate {
+        return
+            try FfiPendingUpdate(
+                version: FfiConverterString.read(from: &buf), 
+                versionCode: FfiConverterOptionUInt32.read(from: &buf), 
+                platform: FfiConverterTypeFfiUpdatePlatform.read(from: &buf), 
+                artifactPath: FfiConverterString.read(from: &buf), 
+                sha256Hex: FfiConverterString.read(from: &buf), 
+                sizeBytes: FfiConverterUInt64.read(from: &buf), 
+                attempts: FfiConverterUInt32.read(from: &buf), 
+                createdAtMs: FfiConverterUInt64.read(from: &buf), 
+                lastError: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiPendingUpdate, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.version, into: &buf)
+        FfiConverterOptionUInt32.write(value.versionCode, into: &buf)
+        FfiConverterTypeFfiUpdatePlatform.write(value.platform, into: &buf)
+        FfiConverterString.write(value.artifactPath, into: &buf)
+        FfiConverterString.write(value.sha256Hex, into: &buf)
+        FfiConverterUInt64.write(value.sizeBytes, into: &buf)
+        FfiConverterUInt32.write(value.attempts, into: &buf)
+        FfiConverterUInt64.write(value.createdAtMs, into: &buf)
+        FfiConverterOptionString.write(value.lastError, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiPendingUpdate_lift(_ buf: RustBuffer) throws -> FfiPendingUpdate {
+    return try FfiConverterTypeFfiPendingUpdate.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiPendingUpdate_lower(_ value: FfiPendingUpdate) -> RustBuffer {
+    return FfiConverterTypeFfiPendingUpdate.lower(value)
+}
+
+
 public struct FfiQuickDropFileMeta {
     public var transferId: Data
     public var relativePath: String
@@ -3487,6 +3710,218 @@ public func FfiConverterTypeFfiTotpParsedPreview_lower(_ value: FfiTotpParsedPre
     return FfiConverterTypeFfiTotpParsedPreview.lower(value)
 }
 
+
+public struct FfiUpdateReleaseInfo {
+    public var version: String
+    public var publishedAt: String
+    public var releaseNotes: String
+    public var downloadUrl: String
+    public var sha256Hex: String
+    public var sizeBytes: UInt64
+    public var versionCode: UInt32?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(version: String, publishedAt: String, releaseNotes: String, downloadUrl: String, sha256Hex: String, sizeBytes: UInt64, versionCode: UInt32?) {
+        self.version = version
+        self.publishedAt = publishedAt
+        self.releaseNotes = releaseNotes
+        self.downloadUrl = downloadUrl
+        self.sha256Hex = sha256Hex
+        self.sizeBytes = sizeBytes
+        self.versionCode = versionCode
+    }
+}
+
+
+
+extension FfiUpdateReleaseInfo: Equatable, Hashable {
+    public static func ==(lhs: FfiUpdateReleaseInfo, rhs: FfiUpdateReleaseInfo) -> Bool {
+        if lhs.version != rhs.version {
+            return false
+        }
+        if lhs.publishedAt != rhs.publishedAt {
+            return false
+        }
+        if lhs.releaseNotes != rhs.releaseNotes {
+            return false
+        }
+        if lhs.downloadUrl != rhs.downloadUrl {
+            return false
+        }
+        if lhs.sha256Hex != rhs.sha256Hex {
+            return false
+        }
+        if lhs.sizeBytes != rhs.sizeBytes {
+            return false
+        }
+        if lhs.versionCode != rhs.versionCode {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(version)
+        hasher.combine(publishedAt)
+        hasher.combine(releaseNotes)
+        hasher.combine(downloadUrl)
+        hasher.combine(sha256Hex)
+        hasher.combine(sizeBytes)
+        hasher.combine(versionCode)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiUpdateReleaseInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiUpdateReleaseInfo {
+        return
+            try FfiUpdateReleaseInfo(
+                version: FfiConverterString.read(from: &buf), 
+                publishedAt: FfiConverterString.read(from: &buf), 
+                releaseNotes: FfiConverterString.read(from: &buf), 
+                downloadUrl: FfiConverterString.read(from: &buf), 
+                sha256Hex: FfiConverterString.read(from: &buf), 
+                sizeBytes: FfiConverterUInt64.read(from: &buf), 
+                versionCode: FfiConverterOptionUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiUpdateReleaseInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.version, into: &buf)
+        FfiConverterString.write(value.publishedAt, into: &buf)
+        FfiConverterString.write(value.releaseNotes, into: &buf)
+        FfiConverterString.write(value.downloadUrl, into: &buf)
+        FfiConverterString.write(value.sha256Hex, into: &buf)
+        FfiConverterUInt64.write(value.sizeBytes, into: &buf)
+        FfiConverterOptionUInt32.write(value.versionCode, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdateReleaseInfo_lift(_ buf: RustBuffer) throws -> FfiUpdateReleaseInfo {
+    return try FfiConverterTypeFfiUpdateReleaseInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdateReleaseInfo_lower(_ value: FfiUpdateReleaseInfo) -> RustBuffer {
+    return FfiConverterTypeFfiUpdateReleaseInfo.lower(value)
+}
+
+
+public struct FfiUpdateStatusSnapshot {
+    public var kind: FfiUpdateStateKind
+    public var manual: Bool
+    public var info: FfiUpdateReleaseInfo?
+    public var pending: FfiPendingUpdate?
+    public var downloadedBytes: UInt64
+    public var totalBytes: UInt64
+    public var errorMessage: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: FfiUpdateStateKind, manual: Bool, info: FfiUpdateReleaseInfo?, pending: FfiPendingUpdate?, downloadedBytes: UInt64, totalBytes: UInt64, errorMessage: String?) {
+        self.kind = kind
+        self.manual = manual
+        self.info = info
+        self.pending = pending
+        self.downloadedBytes = downloadedBytes
+        self.totalBytes = totalBytes
+        self.errorMessage = errorMessage
+    }
+}
+
+
+
+extension FfiUpdateStatusSnapshot: Equatable, Hashable {
+    public static func ==(lhs: FfiUpdateStatusSnapshot, rhs: FfiUpdateStatusSnapshot) -> Bool {
+        if lhs.kind != rhs.kind {
+            return false
+        }
+        if lhs.manual != rhs.manual {
+            return false
+        }
+        if lhs.info != rhs.info {
+            return false
+        }
+        if lhs.pending != rhs.pending {
+            return false
+        }
+        if lhs.downloadedBytes != rhs.downloadedBytes {
+            return false
+        }
+        if lhs.totalBytes != rhs.totalBytes {
+            return false
+        }
+        if lhs.errorMessage != rhs.errorMessage {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(kind)
+        hasher.combine(manual)
+        hasher.combine(info)
+        hasher.combine(pending)
+        hasher.combine(downloadedBytes)
+        hasher.combine(totalBytes)
+        hasher.combine(errorMessage)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiUpdateStatusSnapshot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiUpdateStatusSnapshot {
+        return
+            try FfiUpdateStatusSnapshot(
+                kind: FfiConverterTypeFfiUpdateStateKind.read(from: &buf), 
+                manual: FfiConverterBool.read(from: &buf), 
+                info: FfiConverterOptionTypeFfiUpdateReleaseInfo.read(from: &buf), 
+                pending: FfiConverterOptionTypeFfiPendingUpdate.read(from: &buf), 
+                downloadedBytes: FfiConverterUInt64.read(from: &buf), 
+                totalBytes: FfiConverterUInt64.read(from: &buf), 
+                errorMessage: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiUpdateStatusSnapshot, into buf: inout [UInt8]) {
+        FfiConverterTypeFfiUpdateStateKind.write(value.kind, into: &buf)
+        FfiConverterBool.write(value.manual, into: &buf)
+        FfiConverterOptionTypeFfiUpdateReleaseInfo.write(value.info, into: &buf)
+        FfiConverterOptionTypeFfiPendingUpdate.write(value.pending, into: &buf)
+        FfiConverterUInt64.write(value.downloadedBytes, into: &buf)
+        FfiConverterUInt64.write(value.totalBytes, into: &buf)
+        FfiConverterOptionString.write(value.errorMessage, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdateStatusSnapshot_lift(_ buf: RustBuffer) throws -> FfiUpdateStatusSnapshot {
+    return try FfiConverterTypeFfiUpdateStatusSnapshot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdateStatusSnapshot_lower(_ value: FfiUpdateStatusSnapshot) -> RustBuffer {
+    return FfiConverterTypeFfiUpdateStatusSnapshot.lower(value)
+}
+
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
@@ -3803,6 +4238,8 @@ public enum FfiBlinkEvent {
     )
     case appBackupRestored(report: FfiAppRestoreReport
     )
+    case updateStatusChanged(status: FfiUpdateStatusSnapshot
+    )
 }
 
 
@@ -3876,6 +4313,9 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         )
         
         case 21: return .appBackupRestored(report: try FfiConverterTypeFfiAppRestoreReport.read(from: &buf)
+        )
+        
+        case 22: return .updateStatusChanged(status: try FfiConverterTypeFfiUpdateStatusSnapshot.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -4007,6 +4447,11 @@ public struct FfiConverterTypeFfiBlinkEvent: FfiConverterRustBuffer {
         case let .appBackupRestored(report):
             writeInt(&buf, Int32(21))
             FfiConverterTypeFfiAppRestoreReport.write(report, into: &buf)
+            
+        
+        case let .updateStatusChanged(status):
+            writeInt(&buf, Int32(22))
+            FfiConverterTypeFfiUpdateStatusSnapshot.write(status, into: &buf)
             
         }
     }
@@ -4714,6 +5159,176 @@ extension FfiTrustLevel: Equatable, Hashable {}
 
 
 
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiUpdatePlatform {
+    
+    case windowsX64
+    case macosArm64
+    case linuxX64
+    case androidUniversal
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiUpdatePlatform: FfiConverterRustBuffer {
+    typealias SwiftType = FfiUpdatePlatform
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiUpdatePlatform {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .windowsX64
+        
+        case 2: return .macosArm64
+        
+        case 3: return .linuxX64
+        
+        case 4: return .androidUniversal
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiUpdatePlatform, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .windowsX64:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .macosArm64:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .linuxX64:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .androidUniversal:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdatePlatform_lift(_ buf: RustBuffer) throws -> FfiUpdatePlatform {
+    return try FfiConverterTypeFfiUpdatePlatform.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdatePlatform_lower(_ value: FfiUpdatePlatform) -> RustBuffer {
+    return FfiConverterTypeFfiUpdatePlatform.lower(value)
+}
+
+
+
+extension FfiUpdatePlatform: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiUpdateStateKind {
+    
+    case idle
+    case checking
+    case available
+    case downloading
+    case readyToInstall
+    case failed
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiUpdateStateKind: FfiConverterRustBuffer {
+    typealias SwiftType = FfiUpdateStateKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiUpdateStateKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .idle
+        
+        case 2: return .checking
+        
+        case 3: return .available
+        
+        case 4: return .downloading
+        
+        case 5: return .readyToInstall
+        
+        case 6: return .failed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiUpdateStateKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .idle:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .checking:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .available:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .downloading:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .readyToInstall:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .failed:
+            writeInt(&buf, Int32(6))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdateStateKind_lift(_ buf: RustBuffer) throws -> FfiUpdateStateKind {
+    return try FfiConverterTypeFfiUpdateStateKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUpdateStateKind_lower(_ value: FfiUpdateStateKind) -> RustBuffer {
+    return FfiConverterTypeFfiUpdateStateKind.lower(value)
+}
+
+
+
+extension FfiUpdateStateKind: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4998,6 +5613,30 @@ extension FfiConverterCallbackInterfaceFfiPlatformAdapters : FfiConverter {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = UInt32?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt32.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionUInt64: FfiConverterRustBuffer {
     typealias SwiftType = UInt64?
 
@@ -5110,6 +5749,54 @@ fileprivate struct FfiConverterOptionTypeFfiImageAttachment: FfiConverterRustBuf
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeFfiImageAttachment.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeFfiPendingUpdate: FfiConverterRustBuffer {
+    typealias SwiftType = FfiPendingUpdate?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeFfiPendingUpdate.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeFfiPendingUpdate.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeFfiUpdateReleaseInfo: FfiConverterRustBuffer {
+    typealias SwiftType = FfiUpdateReleaseInfo?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeFfiUpdateReleaseInfo.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeFfiUpdateReleaseInfo.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -5466,6 +6153,18 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade() != 6199) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_update_download() != 57633) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_check_for_updates() != 57555) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_cleanup_updates_on_startup() != 27431) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_pending_update() != 21699) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history() != 59226) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5506,6 +6205,12 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message() != 55438) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_get_pending_update() != 64015) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_get_update_status() != 46129) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration() != 25411) {
@@ -5565,6 +6270,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_open_direct_chat() != 13613) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_prepare_verified_update_install() != 58733) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_preview_totp_uri() != 48998) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5578,6 +6286,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message() != 15526) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_record_update_install_error() != 38538) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device() != 46424) {
@@ -5646,10 +6357,19 @@ private var initializationResult: InitializationResult = {
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir() != 44041) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_locale() != 60166) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_manifest_url() != 19134) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown() != 48477) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_start_pairing() != 51902) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_method_ffiblinkclient_start_update_download() != 24586) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_method_ffiblinkclient_subscribe_events() != 7047) {

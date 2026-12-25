@@ -16,6 +16,7 @@ import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiMessageView
 import uniffi.blink_ffi.FfiQuickDropSessionView
 import uniffi.blink_ffi.FfiTrustLevel
+import uniffi.blink_ffi.FfiUpdateStatusSnapshot
 
 internal class BlinkEventCoordinator(
     private val scope: CoroutineScope,
@@ -31,6 +32,7 @@ internal class BlinkEventCoordinator(
     private val onRefreshQuickDrop: () -> Unit,
     private val onHandleQuickDropTerminal: (FfiQuickDropSessionView) -> Unit,
     private val onHandleTransferProgress: (FfiBlinkEvent.TransferProgress, EventRefreshBatch<FfiMessageView>?) -> Unit,
+    private val onUpdateStatusChanged: (FfiUpdateStatusSnapshot) -> Unit = {},
     private val onSystemNotify: (BlinkStrings, ByteArray, String, String, Int) -> Unit,
     private val onShowToast: (String) -> Unit,
     private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() },
@@ -117,7 +119,8 @@ internal class BlinkEventCoordinator(
         is FfiBlinkEvent.SelfClusterMemberRevoked,
         is FfiBlinkEvent.QuickDropOffered,
         is FfiBlinkEvent.QuickDropUpdated,
-        is FfiBlinkEvent.AppBackupRestored -> false
+        is FfiBlinkEvent.AppBackupRestored,
+        is FfiBlinkEvent.UpdateStatusChanged -> false
     }
 
     private fun accumulateRefreshEvent(event: FfiBlinkEvent, batch: EventRefreshBatch<FfiMessageView>) {
@@ -342,6 +345,7 @@ internal class BlinkEventCoordinator(
                     onShowToast(strings().appBackupMergeSuccess)
                 }
             }
+            is FfiBlinkEvent.UpdateStatusChanged -> onUpdateStatusChanged(event.status)
             else -> Unit
         }
     }

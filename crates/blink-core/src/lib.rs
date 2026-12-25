@@ -9,6 +9,7 @@ pub mod ids;
 pub mod protocol;
 pub mod quick_drop;
 pub mod totp;
+pub mod updater;
 
 pub use backup::*;
 pub use chat::*;
@@ -18,6 +19,7 @@ pub use ids::*;
 pub use protocol::*;
 pub use quick_drop::*;
 pub use totp::*;
+pub use updater::*;
 
 pub const PROTOCOL_VERSION: u16 = 2;
 /// Default encrypted file transfer chunk size (1 MiB).
