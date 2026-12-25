@@ -19,35 +19,36 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  build-macos:
-    name: Build macOS (arm64 DMG)
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: release-macos-arm64
-      - name: Build BlinkIM.app (ad-hoc signed)
-        run: ./scripts/build-macos.sh
-      - name: Package DMG
-        run: |
-          VER="${{ inputs.tag || github.ref_name }}"
-          VER="${VER#v}"
-          mkdir -p staging
-          cp -R dist/BlinkIM.app staging/
-          ln -s /Applications staging/Applications
-          hdiutil create -volname "BlinkIM" \
-            -srcfolder staging \
-            -ov -format UDZO \
-            "dist/BlinkIM-${VER}-macos-arm64.dmg"
-          rm -rf staging
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-macos-arm64
-          path: dist/BlinkIM-*-macos-arm64.dmg
-          if-no-files-found: error
+  # Temporarily disabled due to GitHub-hosted macOS arm64 runner capacity constraints.
+  # build-macos:
+  #   name: Build macOS (arm64 DMG)
+  #   runs-on: macos-latest
+  #   timeout-minutes: 30
+  #   steps:
+  #     - uses: actions/checkout@v6
+  #     - uses: dtolnay/rust-toolchain@stable
+  #     - uses: Swatinem/rust-cache@v2
+  #       with:
+  #         shared-key: release-macos-arm64
+  #     - name: Build BlinkIM.app (ad-hoc signed)
+  #       run: ./scripts/build-macos.sh
+  #     - name: Package DMG
+  #       run: |
+  #         VER="${{ inputs.tag || github.ref_name }}"
+  #         VER="${VER#v}"
+  #         mkdir -p staging
+  #         cp -R dist/BlinkIM.app staging/
+  #         ln -s /Applications staging/Applications
+  #         hdiutil create -volname "BlinkIM" \
+  #           -srcfolder staging \
+  #           -ov -format UDZO \
+  #           "dist/BlinkIM-${VER}-macos-arm64.dmg"
+  #         rm -rf staging
+  #     - uses: actions/upload-artifact@v7
+  #       with:
+  #         name: release-macos-arm64
+  #         path: dist/BlinkIM-*-macos-arm64.dmg
+  #         if-no-files-found: error
 
   build-windows:
     name: Build Windows (x86_64 Setup)
@@ -183,7 +184,7 @@ jobs:
 
   publish-release:
     name: Assemble Draft GitHub Release
-    needs: [build-macos, build-windows, build-linux, build-android]
+    needs: [build-windows, build-linux, build-android] # re-add build-macos when enabled
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
