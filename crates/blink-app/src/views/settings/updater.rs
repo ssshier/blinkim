@@ -1,6 +1,6 @@
 //! Settings "App Update" card (version info, zero-telemetry notice, auto-check toggle, controls).
 
-use crate::icons::{self, BlinkIcon};
+use crate::icons::BlinkIcon;
 use crate::state::{format_bytes, BlinkApp, CURRENT_VERSION};
 use crate::theme::{primary_pill_button, toggle_switch, tonal_pill_button, DshPalette};
 use blink_core::UpdateStatus;
@@ -39,7 +39,6 @@ impl BlinkApp {
             .shadow(18, 4, pal.glass_shadow)
             .children(|ui| {
                 ui.row().w_fill().items_center().gap(10).children(|ui| {
-                    icons::show(ui, BlinkIcon::RefreshCw, pal.primary);
                     ui.column().fill().min_w(0).gap(2).children(|ui| {
                         ui.text(self.i18n.t("update-settings-title"))
                             .text_size(14)
