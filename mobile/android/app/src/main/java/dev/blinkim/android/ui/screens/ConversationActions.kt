@@ -315,6 +315,7 @@ internal fun SwipeConversationRow(
                         modifier = Modifier
                             .requiredWidth(width - 8.dp)
                             .fillMaxHeight()
+                            .padding(end = 12.dp, top = 6.dp, bottom = 6.dp)
                             .graphicsLayer {
                                 alpha = actionAlpha
                                 scaleX = actionScaleX
@@ -322,7 +323,7 @@ internal fun SwipeConversationRow(
                                 translationX = (1f - progress) * (distance * 0.25f)
                                 transformOrigin = TransformOrigin(1f, 0.5f)
                             }
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(palette.error)
                             .clickable(enabled = revealed && !isDragging, onClick = onDelete),
                         horizontalAlignment = Alignment.CenterHorizontally,

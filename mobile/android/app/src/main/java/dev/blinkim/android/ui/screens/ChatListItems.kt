@@ -100,6 +100,11 @@ internal fun ConversationRow(
     val strings = LocalBlinkStrings.current
     val isSelfCluster = conv.convType == ConversationType.SELF_CLUSTER
     val isGroup = conv.convType == ConversationType.GROUP
+    val displayTitle = if (isSelfCluster && (conv.title.isBlank() || conv.title == "我的设备")) {
+        strings.filterSelfDevices
+    } else {
+        conv.title
+    }
     val timeLabel = formatHlcTime(conv.lastMsgHlc)
 
     Row(
@@ -164,7 +169,7 @@ internal fun ConversationRow(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = conv.title,
+                        text = displayTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.onSurface,
                         maxLines = 1,

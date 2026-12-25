@@ -21,6 +21,13 @@ public struct ChatListView: View {
 
     public init() {}
 
+    private func displayTitle(for conv: FfiConversationSummary) -> String {
+        if conv.convType == .selfCluster && (conv.title.isEmpty || conv.title == "我的设备") {
+            return strings.filterMyDevices
+        }
+        return conv.title
+    }
+
     private var filteredConversations: [FfiConversationSummary] {
         vm.conversations.filter { conv in
             let matchesFilter: Bool
@@ -30,7 +37,9 @@ public struct ChatListView: View {
             case .groups: matchesFilter = conv.convType == .group
             case .myDevices: matchesFilter = conv.convType == .selfCluster
             }
+            let title = displayTitle(for: conv)
             let matchesQuery = searchText.trimmingCharacters(in: .whitespaces).isEmpty
+                || title.localizedCaseInsensitiveContains(searchText)
                 || conv.title.localizedCaseInsensitiveContains(searchText)
                 || (conv.lastPreview?.localizedCaseInsensitiveContains(searchText) ?? false)
             return matchesFilter && matchesQuery
@@ -103,32 +112,31 @@ public struct ChatListView: View {
                         }
                         .padding(.vertical, 48)
                     } else {
-                        BlinkGlassCard(cornerRadius: 18, padding: 6) {
-                            LazyVStack(spacing: 0) {
-                                ForEach(Array(filteredConversations.enumerated()), id: \.element.convId) { idx, conv in
-                                    NavigationLink(value: conv.convId) {
-                                        conversationRow(conv)
+                        LazyVStack(spacing: 0) {
+                            ForEach(filteredConversations, id: \.convId) { conv in
+                                NavigationLink(value: conv.convId) {
+                                    conversationRow(conv)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button {
+                                        vm.togglePin(conv)
+                                    } label: {
+                                        Label(conv.pinned ? strings.unpinAction : strings.pinAction,
+                                              systemImage: conv.pinned ? "pin.slash" : "pin")
                                     }
-                                    .buttonStyle(.plain)
-                                    .contextMenu {
-                                        Button {
-                                            vm.togglePin(conv)
-                                        } label: {
-                                            Label(conv.pinned ? strings.unpinAction : strings.pinAction,
-                                                  systemImage: conv.pinned ? "pin.slash" : "pin")
-                                        }
+                                    if conv.convType != .selfCluster {
                                         Button(role: .destructive) {
                                             vm.deleteConversation(conv.convId)
                                         } label: {
                                             Label(strings.deleteConversation, systemImage: "trash")
                                         }
                                     }
-                                    if idx < filteredConversations.count - 1 {
-                                        Divider()
-                                            .padding(.leading, 68)
-                                            .overlay(pal.outlineVariant)
-                                    }
                                 }
+                                Rectangle()
+                                    .fill(pal.outlineVariant)
+                                    .frame(height: 0.5)
+                                    .padding(.leading, 56)
                             }
                         }
                     }
@@ -226,7 +234,7 @@ public struct ChatListView: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    Text(conv.title)
+                    Text(displayTitle(for: conv))
                         .font(.system(size: BlinkType.body, weight: conv.unreadCount > 0 ? .semibold : .medium))
                         .foregroundStyle(pal.onSurface)
                         .lineLimit(1)
@@ -264,8 +272,8 @@ public struct ChatListView: View {
                 }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 0)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 
