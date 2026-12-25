@@ -76,6 +76,50 @@ public struct BlinkStatusPill: View {
     }
 }
 
+public func blinkFormatBadgeCount(_ count: Int) -> String {
+    guard count > 0 else { return "" }
+    return count > 99 ? "99+" : "\(count)"
+}
+
+/// Unified numeric count badge: perfect circle for 1-9, smooth horizontal capsule for 10-99 and 99+.
+public struct BlinkCountBadge: View {
+    let count: Int
+    let containerColor: Color
+    let contentColor: Color
+    var size: CGFloat = 20
+    var fontSize: CGFloat = 11
+
+    public init(
+        count: Int,
+        containerColor: Color,
+        contentColor: Color,
+        size: CGFloat = 20,
+        fontSize: CGFloat = 11
+    ) {
+        self.count = count
+        self.containerColor = containerColor
+        self.contentColor = contentColor
+        self.size = size
+        self.fontSize = fontSize
+    }
+
+    public var body: some View {
+        let label = blinkFormatBadgeCount(count)
+        if !label.isEmpty {
+            let hPad: CGFloat = label.count <= 1 ? 0 : (size >= 20 ? 6 : 4.5)
+            Text(label)
+                .font(.system(size: fontSize, weight: .bold).monospacedDigit())
+                .foregroundStyle(contentColor)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, hPad)
+                .frame(minWidth: size, minHeight: size)
+                .frame(height: size)
+                .background(Capsule().fill(containerColor))
+        }
+    }
+}
+
 public struct BlinkCheckCircle: View {
     @Environment(\.blinkPalette) private var pal
     let checked: Bool
@@ -156,5 +200,109 @@ public struct BlinkSelfAvatar: View {
                 .fill(pal.success)
                 .frame(width: 9, height: 9)
         }
+    }
+}
+
+// MARK: - Floating Mist Glass Pill Toast
+
+public enum BlinkToastTone: Equatable {
+    case info, success, warning, error
+}
+
+private let blinkToastErrorKeywords = [
+    "失败", "错误", "无效", "无法",
+    "fail", "error", "invalid", "unable", "expired",
+    "失敗", "エラー", "無効",
+    "실패", "오류", "유효하지",
+]
+
+private let blinkToastWarningKeywords = [
+    "为空", "没有", "无可", "取消", "拒绝",
+    "empty", "nothing", "cancel", "declined", "unavailable",
+    "空です", "ありません", "キャンセル", "拒否",
+    "비어", "없습니다", "취소", "거절",
+]
+
+private let blinkToastSuccessKeywords = [
+    "已", "成功", "完成", "保存",
+    "copied", "sent", "saved", "verified", "synced", "created",
+    "deleted", "removed", "cleaned", "pinned", "unpinned",
+    "forwarded", "pushed", "left", "rotated", "submitted", "added", "updated",
+    "完了", "コピー", "送信", "保存", "作成", "削除", "しました",
+    "했습니다", "완료", "복사", "전송",
+]
+
+public func blinkClassifyToastTone(_ message: String) -> BlinkToastTone {
+    let lower = message.lowercased()
+    if blinkToastErrorKeywords.contains(where: { lower.contains($0) }) { return .error }
+    if blinkToastWarningKeywords.contains(where: { lower.contains($0) }) { return .warning }
+    if blinkToastSuccessKeywords.contains(where: { lower.contains($0) }) { return .success }
+    return .info
+}
+
+public struct BlinkFloatingToast: View {
+    @Environment(\.blinkPalette) private var pal
+    let message: String
+    let onDismiss: () -> Void
+
+    public init(message: String, onDismiss: @escaping () -> Void) {
+        self.message = message
+        self.onDismiss = onDismiss
+    }
+
+    private var tone: BlinkToastTone { blinkClassifyToastTone(message) }
+
+    private var accentColor: Color {
+        switch tone {
+        case .error: return pal.error
+        case .warning: return pal.warning
+        case .success: return pal.success
+        case .info: return pal.primary
+        }
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        HStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(accentColor.opacity(pal.isDark ? 0.22 : 0.14))
+                    .frame(width: 20, height: 20)
+                switch tone {
+                case .success:
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(accentColor)
+                case .warning, .error:
+                    Image(systemName: "exclamationmark")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(accentColor)
+                case .info:
+                    Circle()
+                        .fill(accentColor)
+                        .frame(width: 7, height: 7)
+                }
+            }
+            Text(message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(pal.onSurface)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 360)
+        .background(
+            shape
+                .fill(pal.floatingNavGradient)
+                .shadow(color: pal.glassShadow, radius: pal.isDark ? 12 : 10, x: 0, y: 4)
+        )
+        .overlay(
+            shape.strokeBorder(pal.isDark ? pal.glassBorder : pal.outlineVariant, lineWidth: 0.75)
+        )
+        .contentShape(shape)
+        .onTapGesture(perform: onDismiss)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }

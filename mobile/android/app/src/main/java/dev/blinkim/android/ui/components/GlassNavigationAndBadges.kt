@@ -149,7 +149,11 @@ fun CountBadge(
 ) {
     if (count <= 0) return
     val label = formatBadgeCount(count)
-    val horizontalPadding = if (label.length <= 1) 0.dp else 4.dp
+    val horizontalPadding = when {
+        label.length <= 1 -> 0.dp
+        size >= 20.dp -> 6.dp
+        else -> 4.dp
+    }
     Box(
         modifier = modifier
             .height(size)

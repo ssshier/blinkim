@@ -55,6 +55,7 @@ public struct ToolboxView: View {
                                         icon: tool.icon,
                                         title: tool.title(strings),
                                         desc: tool.desc(strings),
+                                        badgeCount: summary.badgeCount,
                                         badge: summary.badge,
                                         badgeGreen: summary.badgeGreen,
                                         footer: summary.footer
@@ -97,11 +98,14 @@ public struct ToolboxView: View {
         icon: String,
         title: String,
         desc: String,
+        badgeCount: Int,
         badge: String?,
         badgeGreen: Bool,
         footer: String
     ) -> some View {
-        BlinkGlassCard(cornerRadius: 18, padding: 14) {
+        let badgeFg = badgeGreen ? pal.success : pal.onSurfaceVariant
+        let badgeBg = badgeGreen ? pal.badgeBg(pal.success) : pal.controlTrack
+        return BlinkGlassCard(cornerRadius: 18, padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Image(systemName: icon)
@@ -110,13 +114,21 @@ public struct ToolboxView: View {
                         .frame(width: 40, height: 40)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.tintSoft))
                     Spacer()
-                    if let badge {
+                    if badgeCount > 0 {
+                        BlinkCountBadge(
+                            count: badgeCount,
+                            containerColor: badgeBg,
+                            contentColor: badgeFg,
+                            size: 22,
+                            fontSize: 11
+                        )
+                    } else if let badge {
                         Text(badge)
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(badgeGreen ? pal.success : pal.onSurfaceVariant)
-                            .padding(.horizontal, 7)
+                            .foregroundStyle(badgeFg)
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Capsule().fill(badgeGreen ? pal.badgeBg(pal.success) : pal.controlTrack))
+                            .background(Capsule().fill(badgeBg))
                     }
                 }
 

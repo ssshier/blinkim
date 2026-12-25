@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +42,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.blinkim.android.ui.components.BlinkFloatingToast
 import dev.blinkim.android.ui.components.FloatingGlassNavBar
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.MistGlassBackdrop
@@ -75,7 +74,6 @@ internal fun BlinkRootApp(
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val view = LocalView.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val saveableStateHolder = rememberSaveableStateHolder()
     var currentTab by rememberSaveable { mutableStateOf(BlinkTab.CHATS) }
     var scannerMode by rememberSaveable { mutableStateOf<ScannerMode?>(null) }
@@ -253,8 +251,8 @@ internal fun BlinkRootApp(
     }
 
     LaunchedEffect(state.toastMessage) {
-        val msg = state.toastMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        if (state.toastMessage == null) return@LaunchedEffect
+        delay(2_400L)
         vm.consumeToast()
     }
 
@@ -469,19 +467,20 @@ internal fun BlinkRootApp(
                 },
             )
 
-            // Snackbar overlay above floating nav bar or detail composer
-            val snackbarBottomPadding = when {
+            // Compact floating Mist Glass pill toast above floating nav bar or detail composer
+            val toastBottomPadding = when {
                 state.activeConvId != null -> 76.dp
                 state.activeToolboxTool != null -> 20.dp
-                else -> 84.dp
+                else -> 88.dp
             }
-            SnackbarHost(
-                hostState = snackbarHostState,
+            BlinkFloatingToast(
+                message = state.toastMessage,
+                onDismiss = { vm.consumeToast() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .imePadding()
                     .navigationBarsPadding()
-                    .padding(bottom = snackbarBottomPadding, start = 16.dp, end = 16.dp),
+                    .padding(bottom = toastBottomPadding, start = 24.dp, end = 24.dp),
             )
         }
     }

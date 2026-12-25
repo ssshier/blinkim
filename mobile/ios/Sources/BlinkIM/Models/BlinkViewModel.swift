@@ -307,6 +307,12 @@ public final class BlinkViewModel: ObservableObject {
         }
     }
 
+    public func dismissToast() {
+        toastTask?.cancel()
+        toastTask = nil
+        toastMessage = nil
+    }
+
     public func refreshAll() {
         guard gateway != nil else { return }
         devicesStore.refresh()

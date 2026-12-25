@@ -12,6 +12,12 @@ public struct RootTabView: View {
         vm.conversations.reduce(0) { $0 + Int($1.unreadCount) }
     }
 
+    private var toastBottomPadding: CGFloat {
+        if vm.activeConvId != nil { return 76 }
+        if vm.hideTabBar { return 20 }
+        return 88
+    }
+
     public var body: some View {
         BlinkBackdrop {
             ZStack(alignment: .bottom) {
@@ -40,16 +46,13 @@ public struct RootTabView: View {
                 }
 
                 if let toast = vm.toastMessage {
-                    Text(toast)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(pal.onPrimary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(Capsule().fill(pal.primary.opacity(0.95)))
-                        .shadow(color: pal.glassShadow, radius: 10, y: 4)
-                        .padding(.bottom, vm.activeConvId == nil ? 86 : 24)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .zIndex(20)
+                    BlinkFloatingToast(message: toast) {
+                        vm.dismissToast()
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, toastBottomPadding)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(20)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: vm.toastMessage != nil)
@@ -110,13 +113,14 @@ public struct RootTabView: View {
                         .font(.system(size: 18, weight: active ? .semibold : .regular))
                         .frame(width: 24, height: 22)
                     if badge > 0 {
-                        Text(badge > 99 ? "99+" : "\(badge)")
-                            .font(.system(size: BlinkType.badge, weight: .bold))
-                            .foregroundStyle(pal.onPrimary)
-                            .padding(.horizontal, 4.5)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(pal.primary))
-                            .offset(x: 9, y: -4)
+                        BlinkCountBadge(
+                            count: badge,
+                            containerColor: pal.primary,
+                            contentColor: pal.onPrimary,
+                            size: 16,
+                            fontSize: 10
+                        )
+                        .offset(x: 9, y: -4)
                     }
                 }
                 Text(title)

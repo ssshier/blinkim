@@ -296,5 +296,27 @@ final class BlinkStoresTests: XCTestCase {
             XCTAssertFalse(s.upgradePendingTitle.isEmpty)
         }
     }
+
+    func testFloatingToastToneClassificationAndDismiss() {
+        XCTAssertEqual(blinkClassifyToastTone("当前系统剪贴板为空"), .warning)
+        XCTAssertEqual(blinkClassifyToastTone("System clipboard is empty"), .warning)
+        XCTAssertEqual(blinkClassifyToastTone("Pairing failed or expired"), .error)
+        XCTAssertEqual(blinkClassifyToastTone("已推送当前系统剪贴板"), .success)
+        XCTAssertEqual(blinkClassifyToastTone("Copied to local clipboard"), .success)
+        XCTAssertEqual(blinkClassifyToastTone("Syncing keys"), .info)
+
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+        vm.showToast("Copied")
+        XCTAssertEqual(vm.toastMessage, "Copied")
+        vm.dismissToast()
+        XCTAssertNil(vm.toastMessage)
+
+        XCTAssertEqual(blinkFormatBadgeCount(0), "")
+        XCTAssertEqual(blinkFormatBadgeCount(1), "1")
+        XCTAssertEqual(blinkFormatBadgeCount(9), "9")
+        XCTAssertEqual(blinkFormatBadgeCount(99), "99")
+        XCTAssertEqual(blinkFormatBadgeCount(100), "99+")
+    }
 }
 #endif

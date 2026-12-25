@@ -10,11 +10,13 @@ public enum BlinkToolId: String, CaseIterable, Identifiable, Hashable {
 }
 
 public struct BlinkToolStatusSummary: Equatable {
+    public let badgeCount: Int
     public let badge: String?
     public let badgeGreen: Bool
     public let footer: String
 
-    public init(badge: String?, badgeGreen: Bool, footer: String) {
+    public init(badgeCount: Int = 0, badge: String? = nil, badgeGreen: Bool, footer: String) {
+        self.badgeCount = badgeCount
         self.badge = badge
         self.badgeGreen = badgeGreen
         self.footer = footer
@@ -52,7 +54,7 @@ public enum BlinkToolboxRegistry {
             desc: { $0.toolQuickDropDesc },
             status: { onlinePeers, _, _, _, strings in
                 BlinkToolStatusSummary(
-                    badge: onlinePeers > 0 ? "\(onlinePeers)" : nil,
+                    badgeCount: onlinePeers,
                     badgeGreen: onlinePeers > 0,
                     footer: onlinePeers > 0 ? "\(onlinePeers) \(strings.onlineSuffix)" : strings.noOnlineLabel
                 )
@@ -65,8 +67,8 @@ public enum BlinkToolboxRegistry {
             desc: { $0.toolTotpDesc },
             status: { _, totpCount, _, _, _ in
                 BlinkToolStatusSummary(
-                    badge: totpCount > 0 ? "\(totpCount)" : nil,
-                    badgeGreen: false,
+                    badgeCount: totpCount,
+                    badgeGreen: totpCount > 0,
                     footer: "\(totpCount)"
                 )
             }
@@ -78,7 +80,7 @@ public enum BlinkToolboxRegistry {
             desc: { $0.toolClipboardDesc },
             status: { _, _, clipCount, autoSync, _ in
                 BlinkToolStatusSummary(
-                    badge: clipCount > 0 ? "\(clipCount)" : nil,
+                    badgeCount: clipCount,
                     badgeGreen: autoSync,
                     footer: "\(clipCount)"
                 )

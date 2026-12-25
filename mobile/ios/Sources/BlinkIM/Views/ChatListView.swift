@@ -195,11 +195,13 @@ public struct ChatListView: View {
                 Text(label)
                     .font(.system(size: 12.5, weight: active ? .semibold : .medium))
                 if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(active ? pal.onPrimary.opacity(0.22) : pal.tintSoft))
+                    BlinkCountBadge(
+                        count: count,
+                        containerColor: active ? pal.onPrimary.opacity(0.22) : pal.tintSoft,
+                        contentColor: active ? pal.onPrimary : pal.primary,
+                        size: 17,
+                        fontSize: 10
+                    )
                 }
             }
             .foregroundStyle(active ? pal.onPrimary : pal.onSurfaceVariant)
@@ -262,12 +264,13 @@ public struct ChatListView: View {
                             .foregroundStyle(pal.onSurfaceVariant.opacity(0.7))
                     }
                     if conv.unreadCount > 0 {
-                        Text("\(conv.unreadCount)")
-                            .font(.system(size: BlinkType.badge, weight: .bold))
-                            .foregroundStyle(pal.onPrimary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(pal.primary))
+                        BlinkCountBadge(
+                            count: Int(conv.unreadCount),
+                            containerColor: pal.primary,
+                            contentColor: pal.onPrimary,
+                            size: 20,
+                            fontSize: 11
+                        )
                     }
                 }
             }

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.ClipboardFilter
 import dev.blinkim.android.ToolboxTool
+import dev.blinkim.android.ui.components.CountBadge
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassCircleIconButton
 import dev.blinkim.android.ui.components.GlassHeader
@@ -78,6 +79,7 @@ data class ToolboxToolDescriptor(
     val requiresSecureFlag: Boolean = false,
     val title: (BlinkStrings) -> String,
     val description: (BlinkStrings) -> String,
+    val badgeCount: (BlinkUiState) -> Int = { 0 },
     val badgeText: (BlinkUiState, BlinkStrings) -> String? = { _, _ -> null },
     val isBadgeActive: (BlinkUiState) -> Boolean = { false },
     val summaryText: (BlinkUiState, BlinkStrings) -> String,
@@ -93,7 +95,7 @@ object ToolboxRegistry {
             requiresSecureFlag = false,
             title = { it.toolboxToolQuickDrop },
             description = { it.toolboxQuickDropDesc },
-            badgeText = { state, _ -> state.onlinePeerCount.takeIf { it > 0 }?.toString() },
+            badgeCount = { state -> state.onlinePeerCount },
             isBadgeActive = { state -> state.onlinePeerCount > 0 },
             summaryText = { state, strings -> strings.toolboxQuickDropSummary(state.onlinePeerCount) },
         ),
@@ -105,7 +107,7 @@ object ToolboxRegistry {
             requiresSecureFlag = true,
             title = { it.toolboxToolTotp },
             description = { it.toolboxTotpDesc },
-            badgeText = { state, _ -> state.totpCodes.size.takeIf { it > 0 }?.toString() },
+            badgeCount = { state -> state.totpCodes.size },
             isBadgeActive = { state -> state.totpCodes.isNotEmpty() },
             summaryText = { state, strings -> strings.toolboxTotpSummary(state.totpCodes.size) },
         ),
@@ -117,13 +119,8 @@ object ToolboxRegistry {
             requiresSecureFlag = false,
             title = { it.toolboxToolClipboard },
             description = { it.toolboxClipboardDesc },
-            badgeText = { state, strings ->
-                when {
-                    state.autoClipboardSync -> strings.toolboxAutoOn
-                    state.clipboardItems.isNotEmpty() -> state.clipboardItems.size.toString()
-                    else -> null
-                }
-            },
+            badgeCount = { state -> if (state.autoClipboardSync) 0 else state.clipboardItems.size },
+            badgeText = { state, strings -> if (state.autoClipboardSync) strings.toolboxAutoOn else null },
             isBadgeActive = { state -> state.autoClipboardSync },
             summaryText = { state, strings ->
                 strings.toolboxClipboardSummary(state.clipboardItems.size, state.autoClipboardSync)
@@ -202,8 +199,15 @@ private fun ToolboxFeatureCard(
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
     val accent = descriptor.accentColor(palette)
+    val badgeCount = descriptor.badgeCount(state)
     val badgeText = descriptor.badgeText(state, strings)
     val badgeActive = descriptor.isBadgeActive(state)
+    val badgeContainer = if (badgeActive) {
+        palette.success.copy(alpha = 0.14f)
+    } else {
+        palette.controlTrack
+    }
+    val badgeContent = if (badgeActive) palette.success else palette.onSurfaceVariant
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -231,15 +235,19 @@ private fun ToolboxFeatureCard(
                 )
             }
 
-            if (!badgeText.isNullOrBlank()) {
+            if (badgeCount > 0) {
+                CountBadge(
+                    count = badgeCount,
+                    containerColor = badgeContainer,
+                    contentColor = badgeContent,
+                    size = 22.dp,
+                    fontSize = 11.sp,
+                )
+            } else if (!badgeText.isNullOrBlank()) {
                 StatusBadgePill(
                     text = badgeText,
-                    containerColor = if (badgeActive) {
-                        palette.success.copy(alpha = 0.14f)
-                    } else {
-                        palette.controlTrack
-                    },
-                    contentColor = if (badgeActive) palette.success else palette.onSurfaceVariant,
+                    containerColor = badgeContainer,
+                    contentColor = badgeContent,
                 )
             }
         }
