@@ -88,7 +88,7 @@ object ToolboxRegistry {
         ToolboxToolDescriptor(
             id = ToolboxTool.QUICK_DROP,
             category = ToolboxCategory.SECURITY_SYNC,
-            icon = BlinkIcons.Forward,
+            icon = BlinkIcons.Zap,
             accentColor = { it.primary },
             requiresSecureFlag = false,
             title = { it.toolboxToolQuickDrop },

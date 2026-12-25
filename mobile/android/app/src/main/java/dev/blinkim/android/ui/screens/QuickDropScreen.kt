@@ -445,7 +445,7 @@ fun QuickDropScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = BlinkIcons.Forward,
+                                imageVector = BlinkIcons.Zap,
                                 contentDescription = null,
                                 tint = pal.primary.copy(alpha = 0.72f),
                                 modifier = Modifier.size(22.dp),

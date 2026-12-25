@@ -47,7 +47,7 @@ public enum BlinkToolboxRegistry {
     public static let tools: [BlinkToolDescriptor] = [
         BlinkToolDescriptor(
             id: .quickDrop,
-            icon: "arrow.up.forward",
+            icon: "bolt",
             title: { $0.toolQuickDropTitle },
             desc: { $0.toolQuickDropDesc },
             status: { onlinePeers, _, _, _, strings in

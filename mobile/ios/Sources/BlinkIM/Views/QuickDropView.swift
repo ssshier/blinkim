@@ -172,7 +172,7 @@ public struct QuickDropView: View {
 
                     if vm.quickDropSessions.isEmpty {
                         VStack(spacing: 10) {
-                            Image(systemName: "arrow.up.forward")
+                            Image(systemName: "bolt")
                                 .font(.system(size: 20))
                                 .foregroundStyle(pal.primary.opacity(0.7))
                                 .frame(width: 50, height: 50)
