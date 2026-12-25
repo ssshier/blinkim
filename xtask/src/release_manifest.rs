@@ -4,7 +4,7 @@
 use blink_core::{UpdateManifest, UpdatePlatform, UpdatePlatformAsset};
 use blink_crypto::update_sig::{
     generate_update_signing_keypair, sha256_file_hex, sign_update_manifest,
-    DEFAULT_UPDATE_KEY_ID,
+    verify_update_manifest_signature, DEFAULT_UPDATE_KEY_ID,
 };
 use std::collections::BTreeMap;
 use std::env;
@@ -108,9 +108,131 @@ pub fn build_release_manifest(args: &[String]) -> Result<(), String> {
         );
     }
     let base_url = base_url.trim_end_matches('/');
+    let platforms = scan_platform_assets(&assets_dir, base_url, android_version_code, min_version)?;
 
+    let mut release_notes = BTreeMap::new();
+    if let Some(path) = notes_file {
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| format!("failed to read notes file {}: {e}", path.display()))?;
+        release_notes.extend(parse_localized_notes(&raw));
+    }
+    if !notes_en.trim().is_empty() {
+        release_notes.insert("en-US".to_string(), notes_en.trim().to_string());
+    }
+    if !notes_zh.trim().is_empty() {
+        release_notes.insert("zh-CN".to_string(), notes_zh.trim().to_string());
+    }
+
+    let manifest = UpdateManifest {
+        schema_version: 1,
+        key_id,
+        version,
+        published_at,
+        release_notes,
+        platforms,
+    };
+    finalize_manifest_and_sig(
+        &assets_dir,
+        &manifest,
+        signing_key_hex,
+        require_signature,
+        false,
+    )
+}
+
+/// Merge newly built platform assets (e.g. local `macos-arm64`) into an existing `latest.json`
+/// and re-sign `latest.json.sig` without re-downloading other platforms' installers.
+pub fn merge_release_manifest(args: &[String]) -> Result<(), String> {
+    let mut manifest_in = PathBuf::new();
+    let mut assets_dir = PathBuf::new();
+    let mut out_dir: Option<PathBuf> = None;
+    let mut base_url = String::new();
+    let mut signing_key_hex = env::var("UPDATE_SIGNING_KEY_HEX").ok();
+    let mut require_signature = false;
+    let mut verify_builtin = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        let flag = args[i].as_str();
+        let next = || {
+            args.get(i + 1)
+                .cloned()
+                .ok_or_else(|| format!("missing value for {flag}"))
+        };
+        match flag {
+            "--manifest" => {
+                manifest_in = PathBuf::from(next()?);
+                i += 2;
+            }
+            "--assets-dir" => {
+                assets_dir = PathBuf::from(next()?);
+                i += 2;
+            }
+            "--out-dir" => {
+                out_dir = Some(PathBuf::from(next()?));
+                i += 2;
+            }
+            "--base-url" => {
+                base_url = next()?;
+                i += 2;
+            }
+            "--signing-key-hex" => {
+                signing_key_hex = Some(next()?);
+                i += 2;
+            }
+            "--require-signature" => {
+                require_signature = true;
+                i += 1;
+            }
+            "--verify-builtin-key" => {
+                verify_builtin = true;
+                i += 1;
+            }
+            other => return Err(format!("unknown flag: {other}")),
+        }
+    }
+
+    if manifest_in.as_os_str().is_empty()
+        || assets_dir.as_os_str().is_empty()
+        || base_url.trim().is_empty()
+    {
+        return Err(
+            "usage: xtask merge-release-manifest --manifest <latest.json> --assets-dir <dir> --base-url <https-prefix>".into(),
+        );
+    }
+
+    let raw = fs::read(&manifest_in)
+        .map_err(|e| format!("failed to read {}: {e}", manifest_in.display()))?;
+    let mut manifest: UpdateManifest = serde_json::from_slice(&raw)
+        .map_err(|e| format!("invalid {}: {e}", manifest_in.display()))?;
+    let added = scan_platform_assets(&assets_dir, base_url.trim_end_matches('/'), None, None)?;
+    if added.is_empty() {
+        return Err(format!(
+            "no recognized release artifacts found in {}",
+            assets_dir.display()
+        ));
+    }
+    for (k, v) in added {
+        manifest.platforms.insert(k, v);
+    }
+    let target_dir = out_dir.unwrap_or(assets_dir);
+    finalize_manifest_and_sig(
+        &target_dir,
+        &manifest,
+        signing_key_hex,
+        require_signature,
+        verify_builtin,
+    )
+}
+
+fn scan_platform_assets(
+    assets_dir: &Path,
+    base_url: &str,
+    android_version_code: Option<u32>,
+    min_version: Option<String>,
+) -> Result<BTreeMap<String, UpdatePlatformAsset>, String> {
     let mut platforms = BTreeMap::new();
-    let entries = fs::read_dir(&assets_dir)
+    let entries = fs::read_dir(assets_dir)
         .map_err(|e| format!("failed to read {}: {e}", assets_dir.display()))?;
     for entry in entries.flatten() {
         let path = entry.path();
@@ -141,31 +263,19 @@ pub fn build_release_manifest(args: &[String]) -> Result<(), String> {
             },
         );
     }
+    Ok(platforms)
+}
 
-    let mut release_notes = BTreeMap::new();
-    if let Some(path) = notes_file {
-        let raw = fs::read_to_string(&path)
-            .map_err(|e| format!("failed to read notes file {}: {e}", path.display()))?;
-        release_notes.extend(parse_localized_notes(&raw));
-    }
-    if !notes_en.trim().is_empty() {
-        release_notes.insert("en-US".to_string(), notes_en.trim().to_string());
-    }
-    if !notes_zh.trim().is_empty() {
-        release_notes.insert("zh-CN".to_string(), notes_zh.trim().to_string());
-    }
-
-    let manifest = UpdateManifest {
-        schema_version: 1,
-        key_id,
-        version,
-        published_at,
-        release_notes,
-        platforms,
-    };
-    let manifest_bytes = serde_json::to_vec_pretty(&manifest)
+fn finalize_manifest_and_sig(
+    out_dir: &Path,
+    manifest: &UpdateManifest,
+    signing_key_hex: Option<String>,
+    require_signature: bool,
+    verify_builtin: bool,
+) -> Result<(), String> {
+    let manifest_bytes = serde_json::to_vec_pretty(manifest)
         .map_err(|e| format!("serialize latest.json failed: {e}"))?;
-    let manifest_path = assets_dir.join("latest.json");
+    let manifest_path = out_dir.join("latest.json");
     fs::write(&manifest_path, &manifest_bytes)
         .map_err(|e| format!("write {} failed: {e}", manifest_path.display()))?;
     println!(
@@ -176,7 +286,12 @@ pub fn build_release_manifest(args: &[String]) -> Result<(), String> {
     );
 
     if let Some(hex_seed) = signing_key_hex.filter(|s| !s.trim().is_empty()) {
-        write_signature(&assets_dir, &manifest_bytes, hex_seed.trim())?;
+        let sig_b64 = write_signature(out_dir, &manifest_bytes, hex_seed.trim())?;
+        if verify_builtin {
+            verify_update_manifest_signature(&manifest.key_id, &manifest_bytes, &sig_b64)
+                .map_err(|e| format!("built-in pubkey verification failed: {e}"))?;
+            println!("Verified latest.json.sig against built-in trusted pubkey");
+        }
     } else if require_signature {
         return Err(
             "UPDATE_SIGNING_KEY_HEX is required (--require-signature) to generate latest.json.sig"
@@ -241,7 +356,7 @@ fn normalize_notes_locale(heading: &str) -> Option<&'static str> {
     }
 }
 
-fn write_signature(assets_dir: &Path, manifest_bytes: &[u8], hex_seed: &str) -> Result<(), String> {
+fn write_signature(assets_dir: &Path, manifest_bytes: &[u8], hex_seed: &str) -> Result<String, String> {
     let raw = hex::decode(hex_seed).map_err(|e| format!("invalid UPDATE_SIGNING_KEY_HEX: {e}"))?;
     let seed: [u8; 32] = raw
         .try_into()
@@ -251,7 +366,7 @@ fn write_signature(assets_dir: &Path, manifest_bytes: &[u8], hex_seed: &str) -> 
     fs::write(&sig_path, format!("{sig_b64}\n"))
         .map_err(|e| format!("write {} failed: {e}", sig_path.display()))?;
     println!("Signed {}", sig_path.display());
-    Ok(())
+    Ok(sig_b64)
 }
 
 fn classify_artifact(name: &str) -> Option<UpdatePlatform> {
@@ -270,100 +385,5 @@ fn classify_artifact(name: &str) -> Option<UpdatePlatform> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use blink_crypto::update_sig::verify_update_manifest_signature_with_keys;
-
-    #[test]
-    fn parse_localized_notes_supports_bilingual_and_plain_markdown() {
-        let bilingual = "\
-# Release v0.2.1
-
-## zh-CN
-- 修复桌面端图片预览分辨率换行
-- 新增 Mist Glass 悬浮胶囊提示
-
-## en-US
-- Fix single-line resolution label in image preview
-- Add Mist Glass floating pill toasts
-";
-        let map = parse_localized_notes(bilingual);
-        assert_eq!(map.len(), 2);
-        assert!(map["zh-CN"].contains("悬浮胶囊"));
-        assert!(map["en-US"].contains("floating pill toasts"));
-
-        let plain = "- fix(desktop): keep image preview dimensions on a single line\n";
-        let fallback = parse_localized_notes(plain);
-        assert_eq!(fallback.len(), 1);
-        assert_eq!(
-            fallback["en-US"],
-            "- fix(desktop): keep image preview dimensions on a single line"
-        );
-    }
-
-    #[test]
-    fn build_release_manifest_enforces_signature_and_embeds_notes_file() {
-        let dir = env::temp_dir().join(format!(
-            "blinkim_xtask_manifest_test_{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let apk = dir.join("BlinkIM-0.2.1-android-universal.apk");
-        fs::write(&apk, b"fake-apk-bytes").unwrap();
-        let notes = dir.join("notes.md");
-        fs::write(&notes, "## zh-CN\n更新日志\n\n## en-US\nRelease notes\n").unwrap();
-
-        let err = build_release_manifest(&[
-            "--version".into(),
-            "0.2.1".into(),
-            "--assets-dir".into(),
-            dir.to_string_lossy().into_owned(),
-            "--base-url".into(),
-            "https://example.com/releases/download/v0.2.1".into(),
-            "--notes-file".into(),
-            notes.to_string_lossy().into_owned(),
-            "--signing-key-hex".into(),
-            "".into(),
-            "--require-signature".into(),
-        ])
-        .unwrap_err();
-        assert!(err.contains("UPDATE_SIGNING_KEY_HEX"));
-
-        let (seed, pubk) = generate_update_signing_keypair();
-        build_release_manifest(&[
-            "--version".into(),
-            "0.2.1".into(),
-            "--assets-dir".into(),
-            dir.to_string_lossy().into_owned(),
-            "--base-url".into(),
-            "https://example.com/releases/download/v0.2.1".into(),
-            "--android-version-code".into(),
-            "3".into(),
-            "--notes-file".into(),
-            notes.to_string_lossy().into_owned(),
-            "--signing-key-hex".into(),
-            hex::encode(seed),
-            "--require-signature".into(),
-        ])
-        .unwrap();
-
-        let manifest_bytes = fs::read(dir.join("latest.json")).unwrap();
-        let sig_b64 = fs::read_to_string(dir.join("latest.json.sig")).unwrap();
-        verify_update_manifest_signature_with_keys(
-            &[(DEFAULT_UPDATE_KEY_ID, pubk)],
-            DEFAULT_UPDATE_KEY_ID,
-            &manifest_bytes,
-            &sig_b64,
-        )
-        .unwrap();
-        let parsed: UpdateManifest = serde_json::from_slice(&manifest_bytes).unwrap();
-        assert_eq!(parsed.release_notes_for("zh-CN"), "更新日志");
-        assert_eq!(parsed.release_notes_for("en-US"), "Release notes");
-        assert_eq!(
-            parsed.platforms["android-universal"].version_code,
-            Some(3)
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-}
+#[path = "release_manifest_tests.rs"]
+mod tests;

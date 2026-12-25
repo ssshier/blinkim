@@ -66,6 +66,16 @@ fn main() -> ExitCode {
                 }
             }
         }
+        "merge-release-manifest" => {
+            let extra: Vec<String> = env::args().skip(2).collect();
+            match release_manifest::merge_release_manifest(&extra) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => {
+                    eprintln!("{err}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         "test" => {
             if run("cargo", &["test", "--workspace"]) {
                 ExitCode::SUCCESS
