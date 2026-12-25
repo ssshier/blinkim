@@ -45,13 +45,16 @@ public final class DevicesStore: ObservableObject {
     @Published public var outgoingUpgrade: SelfUpgradePrompt?
 
     private let gatewayProvider: () -> BlinkEngineGateway?
+    private let stringsProvider: () -> BlinkStrings
     private let onToast: (String) -> Void
 
     public init(
         gatewayProvider: @escaping () -> BlinkEngineGateway?,
+        stringsProvider: @escaping () -> BlinkStrings = { .forLocale(.zhCN) },
         onToast: @escaping (String) -> Void
     ) {
         self.gatewayProvider = gatewayProvider
+        self.stringsProvider = stringsProvider
         self.onToast = onToast
     }
 
@@ -86,7 +89,7 @@ public final class DevicesStore: ObservableObject {
         let trimmed = addr.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             try gatewayProvider()?.connectManualAddress(ipPort: trimmed)
-            onToast("Connecting \(addr)")
+            onToast(stringsProvider().connectingAddressToast(trimmed))
         } catch {
             onToast(error.localizedDescription)
         }
@@ -130,7 +133,7 @@ public final class DevicesStore: ObservableObject {
     public func connectAndPairViaQr(uri: String, markAsSelf: Bool) {
         do {
             _ = try gatewayProvider()?.connectAndPairViaUri(uri: uri, markAsSelf: markAsSelf)
-            onToast("Pairing started")
+            onToast(stringsProvider().pairingStartedToast)
         } catch {
             onToast(error.localizedDescription)
         }
@@ -184,7 +187,7 @@ public final class DevicesStore: ObservableObject {
     public func onPairingFailed(deviceId: Data) {
         if incomingPairing?.deviceId == deviceId { incomingPairing = nil }
         if outgoingPairing?.deviceId == deviceId { outgoingPairing = nil }
-        onToast("Pairing failed")
+        onToast(stringsProvider().pairingFailedToast)
     }
 
     public func onSelfUpgradeRequested(deviceId: Data, shortFp: String) {
@@ -193,6 +196,6 @@ public final class DevicesStore: ObservableObject {
 
     public func onSelfUpgradeDeclined(deviceId: Data) {
         if outgoingUpgrade?.deviceId == deviceId { outgoingUpgrade = nil }
-        onToast("Upgrade declined")
+        onToast(stringsProvider().upgradeDeclinedToast)
     }
 }

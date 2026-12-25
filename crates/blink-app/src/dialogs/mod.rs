@@ -11,6 +11,23 @@ use crate::theme::DshPalette;
 use cpui::Ui;
 
 impl BlinkApp {
+    pub(crate) fn has_open_dialog(ui: &Ui<'_>) -> bool {
+        const DIALOG_KEYS: [&str; 11] = [
+            "cmd_palette",
+            "new_chat_dialog",
+            "invite_group_dialog",
+            "forward_msg_dialog",
+            "image_preview_dialog",
+            "totp_form_dialog",
+            "totp_delete_dialog",
+            "pairing_qr_dialog",
+            "totp_backup_dialog",
+            "app_backup_dialog",
+            "app_backup_replace_confirm",
+        ];
+        DIALOG_KEYS.iter().any(|key| ui.is_dialog_open(key))
+    }
+
     pub(crate) fn render_dialogs(
         &mut self,
         ui: &mut Ui<'_>,

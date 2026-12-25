@@ -206,5 +206,95 @@ final class BlinkStoresTests: XCTestCase {
         XCTAssertEqual(gw.replacedIdentityCalls.count, 1)
         XCTAssertTrue(store.restartRequired)
     }
+
+    func testSensitiveClipboardSuppressionForTotpExportAndPairingQr() {
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+
+        vm.exportTotpUrisToClipboard()
+        XCTAssertEqual(gw.suppressedClipboardTexts, ["otpauth://totp/GitHub:dev?secret=JBSWY3DPEHPK3PXP"])
+
+        vm.copySensitiveLocal("blinkim://pair?id=secret")
+        XCTAssertEqual(gw.suppressedClipboardTexts.last, "blinkim://pair?id=secret")
+    }
+
+    func testTotpTickerOnlyRunsWhenVisibleAndForegroundAndStopsOnShutdown() async {
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+
+        // Not active initially
+        XCTAssertFalse(vm.isTotpTickerActive)
+
+        // Active only while TotpView is visible in foreground
+        vm.setTotpViewVisible(true)
+        XCTAssertTrue(vm.isTotpTickerActive)
+
+        // Suspended in background, resumed in foreground
+        vm.handleLifecycle(.background)
+        XCTAssertFalse(vm.isTotpTickerActive)
+        vm.handleLifecycle(.foreground)
+        XCTAssertTrue(vm.isTotpTickerActive)
+
+        // Stopped when leaving TotpView
+        vm.setTotpViewVisible(false)
+        XCTAssertFalse(vm.isTotpTickerActive)
+
+        // Re-enable and verify shutdown stops it before replacing identity
+        vm.setTotpViewVisible(true)
+        XCTAssertTrue(vm.isTotpTickerActive)
+        let pass = "StrongPass123!"
+        guard let url = await vm.appBackupStore.exportBackupURL(
+            passphrase: pass, includeIdentity: true, includeBlobs: false, includeClipboard: false
+        ) else {
+            return XCTFail("Expected backup URL")
+        }
+        defer { try? FileManager.default.removeItem(at: url) }
+        await vm.appBackupStore.inspectBackup(url: url, passphrase: pass)
+        let ok = await vm.appBackupStore.replaceIdentityWithInspectedBackup(passphrase: pass)
+        XCTAssertTrue(ok)
+        XCTAssertFalse(vm.isTotpTickerActive)
+    }
+
+    func testOpenDirectChatCloseConversationAndClipboardFullText() {
+        let gw = MockBlinkEngineGateway()
+        let hash = Data([0x0A, 0x0B])
+        gw.clipboardFullTextByHash[hash] = "Full 100KB payload"
+        let vm = BlinkViewModel(gateway: gw)
+
+        vm.selectedTab = .devices
+        let peerId = Data([0x07])
+        let conv = vm.openDirectChat(peerId: peerId)
+        XCTAssertNotNil(conv)
+        XCTAssertEqual(vm.selectedTab, .messages)
+        XCTAssertEqual(vm.activeConvId, peerId)
+
+        vm.sendText(convId: peerId, text: "Ping")
+        XCTAssertEqual(vm.activeMessages.count, 1)
+
+        vm.closeActiveConversation()
+        XCTAssertNil(vm.activeConvId)
+        XCTAssertTrue(vm.activeMessages.isEmpty)
+        XCTAssertFalse(vm.hideTabBar)
+
+        XCTAssertEqual(vm.readClipboardFullText(hash: hash, fallback: "short"), "Full 100KB payload")
+        XCTAssertEqual(vm.readClipboardFullText(hash: nil, fallback: "short"), "short")
+    }
+
+    func testLocalizedStoreToastsAcrossAllFourLocales() {
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+
+        for loc in BlinkLocale.allCases {
+            vm.locale = loc
+            let s = vm.strings
+            vm.devicesStore.onPairingFailed(deviceId: Data([1]))
+            XCTAssertEqual(vm.toastMessage, s.pairingFailedToast)
+            vm.devicesStore.onSelfUpgradeDeclined(deviceId: Data([1]))
+            XCTAssertEqual(vm.toastMessage, s.upgradeDeclinedToast)
+            XCTAssertFalse(s.chatE2eeSubtitle.isEmpty)
+            XCTAssertFalse(s.totpMigrationTitle.isEmpty)
+            XCTAssertFalse(s.upgradePendingTitle.isEmpty)
+        }
+    }
 }
 #endif

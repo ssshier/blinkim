@@ -128,6 +128,7 @@ internal fun TotpDeleteDialog(
         onDismissRequest = onDismiss,
         title = strings.totpDeleteTitle,
         showCloseButton = true,
+        secure = true,
         subtitle = {
             Text(
                 text = label,
@@ -187,6 +188,7 @@ internal fun TotpBackupDialog(
         onDismissRequest = onDismiss,
         title = strings.totpBackupTabMigrate,
         showCloseButton = true,
+        secure = true,
         footer = {
             OutlinedButton(
                 onClick = onDismiss,

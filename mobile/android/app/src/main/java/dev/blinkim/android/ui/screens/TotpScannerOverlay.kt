@@ -1,6 +1,7 @@
 package dev.blinkim.android.ui.screens
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,33 +20,22 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -57,23 +47,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -99,9 +83,22 @@ fun TotpScannerOverlay(
     showManualEntry: Boolean = true,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
+
+    DisposableEffect(view) {
+        val controller = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val lightStatus = controller?.isAppearanceLightStatusBars
+        val lightNav = controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            if (lightStatus != null) controller.isAppearanceLightStatusBars = lightStatus
+            if (lightNav != null) controller.isAppearanceLightNavigationBars = lightNav
+        }
+    }
 
     var hasPermission by remember {
         mutableStateOf(
@@ -266,93 +263,12 @@ fun TotpScannerOverlay(
                 }
             }
 
-            // Dimmed scrim with transparent rounded viewfinder cutout & corner brackets
-            val bracketColor = palette.primary
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
-            ) {
-                drawRect(Color(0x99000000))
-                val boxSize = (size.minDimension * 0.68f).coerceAtMost(290.dp.toPx())
-                val left = (size.width - boxSize) / 2f
-                val top = (size.height - boxSize) / 2f - 28.dp.toPx()
-                val radius = 24.dp.toPx()
-
-                drawRoundRect(
-                    color = Color.Transparent,
-                    topLeft = Offset(left, top),
-                    size = androidx.compose.ui.geometry.Size(boxSize, boxSize),
-                    cornerRadius = CornerRadius(radius, radius),
-                    blendMode = BlendMode.Clear,
-                )
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.25f),
-                    topLeft = Offset(left, top),
-                    size = androidx.compose.ui.geometry.Size(boxSize, boxSize),
-                    cornerRadius = CornerRadius(radius, radius),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-
-                val cornerLen = 28.dp.toPx()
-                val stroke = 3.5.dp.toPx()
-                // Top-left
-                drawLine(bracketColor, Offset(left, top + radius), Offset(left, top + radius + cornerLen), stroke, StrokeCap.Round)
-                drawLine(bracketColor, Offset(left + radius, top), Offset(left + radius + cornerLen, top), stroke, StrokeCap.Round)
-                // Top-right
-                drawLine(bracketColor, Offset(left + boxSize - radius, top), Offset(left + boxSize - radius - cornerLen, top), stroke, StrokeCap.Round)
-                drawLine(bracketColor, Offset(left + boxSize, top + radius), Offset(left + boxSize, top + radius + cornerLen), stroke, StrokeCap.Round)
-                // Bottom-left
-                drawLine(bracketColor, Offset(left, top + boxSize - radius), Offset(left, top + boxSize - radius - cornerLen), stroke, StrokeCap.Round)
-                drawLine(bracketColor, Offset(left + radius, top + boxSize), Offset(left + radius + cornerLen, top + boxSize), stroke, StrokeCap.Round)
-                // Bottom-right
-                drawLine(bracketColor, Offset(left + boxSize - radius, top + boxSize), Offset(left + boxSize - radius - cornerLen, top + boxSize), stroke, StrokeCap.Round)
-                drawLine(bracketColor, Offset(left + boxSize, top + boxSize - radius), Offset(left + boxSize, top + boxSize - radius - cornerLen), stroke, StrokeCap.Round)
-            }
+            ScannerViewfinderScrim(bracketColor = palette.primary)
         } else {
-            // Permission fallback card
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 28.dp)
-                    .widthIn(max = 360.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF1A1D24))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = BlinkIcons.ScanQrCode,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(36.dp),
-                )
-                Text(
-                    text = strings.totpScannerPermTitle,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = strings.totpScannerPermDesc,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.76f),
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(4.dp))
-                Button(
-                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primary,
-                        contentColor = palette.onPrimary,
-                    ),
-                ) {
-                    Text(strings.totpScannerPermGrant)
-                }
-            }
+            ScannerPermissionCard(
+                modifier = Modifier.align(Alignment.Center),
+                onGrantPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+            )
         }
 
         // Top controls
@@ -363,7 +279,7 @@ fun TotpScannerOverlay(
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GlassCircleIconButton(
                 onClick = onDismiss,
@@ -379,6 +295,10 @@ fun TotpScannerOverlay(
                 text = title ?: strings.totpScannerTitle,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
             )
 
             val hasFlash = camera?.cameraInfo?.hasFlashUnit() == true
@@ -420,11 +340,11 @@ fun TotpScannerOverlay(
                     Text(
                         text = err,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White,
+                        color = palette.onError,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xD9B91C1C))
+                            .background(palette.error)
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
@@ -463,38 +383,5 @@ fun TotpScannerOverlay(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ScannerActionPill(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = CircleShape,
-        modifier = Modifier.heightIn(min = 44.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.White.copy(alpha = 0.12f),
-            contentColor = Color.White,
-        ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.size(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

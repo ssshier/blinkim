@@ -133,9 +133,10 @@ public struct SettingsView: View {
                                             .font(.system(size: 12, weight: selected ? .semibold : .medium))
                                             .foregroundStyle(selected ? pal.primary : pal.onSurface)
                                             .lineLimit(1)
+                                            .minimumScaleFactor(0.8)
                                         Spacer(minLength: 0)
                                     }
-                                    .padding(.horizontal, 9)
+                                    .padding(.horizontal, 8)
                                     .padding(.vertical, 9)
                                     .background(RoundedRectangle(cornerRadius: 12).fill(selected ? pal.tintSoft : pal.surfaceLow))
                                     .overlay(
@@ -258,11 +259,26 @@ public struct SettingsView: View {
                             .font(.system(size: 12))
                             .foregroundStyle(pal.onSurfaceVariant)
                         if vm.appBackupStore.restartRequired {
-                            BlinkStatusPill(
-                                strings.appBackupRestartNotice,
-                                foreground: pal.warning,
-                                background: pal.badgeBg(pal.warning),
-                                systemImage: "arrow.clockwise.circle.fill"
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "arrow.clockwise.circle.fill")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(pal.warning)
+                                    .padding(.top, 1)
+                                Text(strings.appBackupRestartNotice)
+                                    .font(.system(size: BlinkType.caption, weight: .medium))
+                                    .foregroundStyle(pal.warning)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(pal.badgeBg(pal.warning))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(pal.warning.opacity(0.28), lineWidth: 0.5)
                             )
                         }
                         Button {
@@ -286,6 +302,9 @@ public struct SettingsView: View {
         }
         .onAppear {
             nameDraft = vm.deviceName
+        }
+        .onChange(of: vm.deviceName) { _, newName in
+            nameDraft = newName
         }
     }
 }

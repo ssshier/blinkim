@@ -99,7 +99,7 @@ internal fun ChatComposerBar(
             ) {
                 Icon(
                     imageVector = BlinkIcons.X,
-                    contentDescription = null,
+                    contentDescription = strings.actionClose,
                     tint = palette.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
                 )
@@ -136,7 +136,7 @@ internal fun ChatComposerBar(
             ) {
                 Icon(
                     imageVector = BlinkIcons.Paperclip,
-                    contentDescription = null,
+                    contentDescription = strings.actionAttachFile,
                     tint = palette.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )

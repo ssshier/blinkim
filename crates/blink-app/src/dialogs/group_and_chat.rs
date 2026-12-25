@@ -120,12 +120,21 @@ impl BlinkApp {
                                     if !title.is_empty() {
                                         let peer_ids: Vec<DeviceId> =
                                             self.new_group_selected.iter().copied().collect();
-                                        if let Ok(g) = self.client.create_group(title, peer_ids) {
-                                            act.select_conv = Some(g.conv_id);
-                                            self.new_group_title.clear();
-                                            self.new_group_selected.clear();
-                                            self.toast_msg = Some(toast_group_created.clone());
-                                            ui.close_dialog("new_chat_dialog");
+                                        match self.client.create_group(title, peer_ids) {
+                                            Ok(g) => {
+                                                act.select_conv = Some(g.conv_id);
+                                                self.new_group_title.clear();
+                                                self.new_group_selected.clear();
+                                                self.toast_msg = Some(toast_group_created.clone());
+                                                ui.close_dialog("new_chat_dialog");
+                                            }
+                                            Err(err) => {
+                                                let err_str = err.to_string();
+                                                self.toast_msg = Some(self.i18n.t_vars(
+                                                    "toast-create-group-failed",
+                                                    &[("err", &err_str)],
+                                                ));
+                                            }
                                         }
                                     }
                                 }
@@ -275,6 +284,7 @@ impl BlinkApp {
         }
         let dialog_forward_title = self.i18n.t("dialog-forward-title");
         let dialog_forward_desc = self.i18n.t("dialog-forward-desc");
+        let badge_self_cluster = self.i18n.t("badge-self-cluster");
 
         ui.dialog("forward_msg_dialog")
             .title(&dialog_forward_title)
@@ -292,6 +302,11 @@ impl BlinkApp {
                                 ConversationType::Group => BlinkIcon::Users,
                                 ConversationType::Chat => BlinkIcon::User,
                             };
+                            let display_title = if c.conv_type == ConversationType::SelfCluster {
+                                badge_self_cluster.as_str()
+                            } else {
+                                c.title.as_str()
+                            };
                             let (_, resp) = ui
                                 .row()
                                 .w_fill()
@@ -304,7 +319,7 @@ impl BlinkApp {
                                 .border(1, pal.outline_variant)
                                 .children_with_response(|ui| {
                                     icons::show(ui, icon, pal.on_surface_variant);
-                                    ui.text(&c.title).truncate().text_size(13).font_semibold();
+                                    ui.text(display_title).truncate().text_size(13).font_semibold();
                                     ui.spacer();
                                     if c.pinned {
                                         icons::show(ui, BlinkIcon::Pin, pal.on_surface_variant);
@@ -330,6 +345,9 @@ impl BlinkApp {
                     });
                 });
             });
+        if ui.dialog_dismissed("forward_msg_dialog") {
+            self.forward_msg_id = None;
+        }
 
     }
 }

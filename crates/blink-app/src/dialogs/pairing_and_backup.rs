@@ -137,7 +137,8 @@ impl BlinkApp {
                             false,
                         ) {
                             if let Some(ref uri) = self.pairing_qr_uri {
-                                let _ = self.client.write_clipboard_text(uri);
+                                let _ = self.client.write_sensitive_clipboard_text(uri);
+                                ui.copy_text(uri);
                                 self.toast_msg = Some(pair_qr_uri_copied.clone());
                             }
                         }
@@ -149,6 +150,9 @@ impl BlinkApp {
                     });
                 });
             });
+        if ui.dialog_dismissed("pairing_qr_dialog") {
+            self.clear_pairing_qr();
+        }
 
         // ================================================================
         // DIALOG 9: 2FA URI Migration (otpauth:// & Google Authenticator)
@@ -263,7 +267,9 @@ impl BlinkApp {
                                         Ok(uris) => {
                                             let count = uris.len().to_string();
                                             let joined = uris.join("\n");
-                                            let _ = self.client.write_clipboard_text(&joined);
+                                            let _ =
+                                                self.client.write_sensitive_clipboard_text(&joined);
+                                            ui.copy_text(&joined);
                                             self.toast_msg = Some(self.i18n.t_vars(
                                                 "totp-backup-uris-copied",
                                                 &[("count", &count)],
@@ -278,10 +284,14 @@ impl BlinkApp {
                     ui.row().w_fill().children(|ui| {
                         ui.spacer();
                         if tonal_pill_button(ui, &action_close, None, pal, None, false) {
+                            self.totp_backup_uri_input.clear();
                             ui.close_dialog("totp_backup_dialog");
                         }
                     });
                 });
             });
+        if ui.dialog_dismissed("totp_backup_dialog") {
+            self.totp_backup_uri_input.clear();
+        }
     }
 }

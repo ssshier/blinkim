@@ -79,6 +79,16 @@ pub enum ClipFilter {
     Files,
 }
 
+impl ClipFilter {
+    pub(crate) fn matches(self, content_type: blink_core::ClipboardContentType) -> bool {
+        match self {
+            ClipFilter::All => true,
+            ClipFilter::TextCode => content_type == blink_core::ClipboardContentType::Text,
+            ClipFilter::Files => content_type != blink_core::ClipboardContentType::Text,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsTab {
     Appearance,
@@ -134,7 +144,7 @@ pub(crate) struct UiActions {
     pub send_clip: Option<ConversationId>,
     pub handle_composer_paste: Option<(String, Option<Vec<u8>>)>,
     pub remove_attachment: Option<(ConversationId, usize)>,
-    pub forward_clip_text: Option<String>,
+    pub forward_clip_text: Option<(Option<[u8; 32]>, String)>,
     pub copy_text: Option<String>,
     pub copy_clip_blob: Option<([u8; 32], String)>,
     pub sync_keys: bool,

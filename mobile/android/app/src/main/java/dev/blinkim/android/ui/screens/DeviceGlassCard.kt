@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +68,7 @@ import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiTrustLevel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DeviceGlassCard(
     device: FfiDeviceInfo,
@@ -131,6 +134,7 @@ internal fun DeviceGlassCard(
                         color = palette.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (device.trustLevel != FfiTrustLevel.UNVERIFIED) {
                         Icon(
@@ -172,79 +176,97 @@ internal fun DeviceGlassCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(
-                onClick = onOpenDirectChat,
-                shape = CircleShape,
-                border = BorderStroke(0.5.dp, palette.outlineVariant),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.controlTrack,
-                    contentColor = palette.primary,
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = BlinkIcons.MessageSquare,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.size(5.dp))
-                Text(strings.actionOpenChat, fontSize = 12.sp, color = palette.primary, maxLines = 1)
-            }
-            when (device.trustLevel) {
-                FfiTrustLevel.UNVERIFIED -> OutlinedButton(
-                    onClick = onStartPairing,
+                OutlinedButton(
+                    onClick = onOpenDirectChat,
                     shape = CircleShape,
                     border = BorderStroke(0.5.dp, palette.outlineVariant),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = palette.controlTrack,
                         contentColor = palette.primary,
                     ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 ) {
                     Icon(
-                        imageVector = BlinkIcons.KeyRound,
+                        imageVector = BlinkIcons.MessageSquare,
                         contentDescription = null,
                         tint = palette.primary,
                         modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.size(5.dp))
-                    Text(strings.actionStartPair, fontSize = 12.sp, color = palette.primary, maxLines = 1)
+                    Text(
+                        text = strings.actionOpenChat,
+                        fontSize = 12.sp,
+                        color = palette.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                FfiTrustLevel.VERIFIED -> {
-                    val canUpgrade = device.online && !isUpgradeOutgoing && !isUpgradeIncoming
-                    val accent = if (canUpgrade) palette.primary else palette.onSurfaceVariant.copy(alpha = 0.5f)
-                    OutlinedButton(
-                        onClick = onRequestSelfUpgrade,
-                        enabled = canUpgrade,
+                when (device.trustLevel) {
+                    FfiTrustLevel.UNVERIFIED -> OutlinedButton(
+                        onClick = onStartPairing,
                         shape = CircleShape,
                         border = BorderStroke(0.5.dp, palette.outlineVariant),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = palette.controlTrack,
                             contentColor = palette.primary,
-                            disabledContainerColor = palette.surfaceLow,
-                            disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Icon(
-                            imageVector = BlinkIcons.ShieldCheck,
+                            imageVector = BlinkIcons.KeyRound,
                             contentDescription = null,
-                            tint = accent,
+                            tint = palette.primary,
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.size(5.dp))
                         Text(
-                            text = if (isUpgradeOutgoing) strings.selfUpgradeBadgeWait else strings.actionUpgradeSelf,
+                            text = strings.actionStartPair,
                             fontSize = 12.sp,
-                            color = accent,
+                            color = palette.primary,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    FfiTrustLevel.VERIFIED -> {
+                        val canUpgrade = device.online && !isUpgradeOutgoing && !isUpgradeIncoming
+                        val accent = if (canUpgrade) palette.primary else palette.onSurfaceVariant.copy(alpha = 0.5f)
+                        OutlinedButton(
+                            onClick = onRequestSelfUpgrade,
+                            enabled = canUpgrade,
+                            shape = CircleShape,
+                            border = BorderStroke(0.5.dp, palette.outlineVariant),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = palette.controlTrack,
+                                contentColor = palette.primary,
+                                disabledContainerColor = palette.surfaceLow,
+                                disabledContentColor = palette.onSurfaceVariant.copy(alpha = 0.5f),
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Icon(
+                                imageVector = BlinkIcons.ShieldCheck,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.size(5.dp))
+                            Text(
+                                text = if (isUpgradeOutgoing) strings.selfUpgradeBadgeWait else strings.actionUpgradeSelf,
+                                fontSize = 12.sp,
+                                color = accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    FfiTrustLevel.SELF_CLUSTER -> Unit
                 }
-                FfiTrustLevel.SELF_CLUSTER -> Unit
             }
-            Spacer(Modifier.weight(1f))
             GlassCircleIconButton(
                 onClick = onRemove,
                 icon = BlinkIcons.Trash2,

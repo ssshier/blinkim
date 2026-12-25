@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.formatHlcTime
+import dev.blinkim.android.toHexPrefix
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -262,7 +263,8 @@ internal fun MessageBubbleRow(
                         val trimmed = raw.trim()
                         val (lineCount, charCount) = remember(raw) { clipTextStats(raw) }
                         val isLong = trimmed.isNotEmpty() && (lineCount > CLIP_COLLAPSE_LINES || charCount > CLIP_COLLAPSE_CHARS)
-                        var expanded by remember(msg.msgId) { mutableStateOf(false) }
+                        val msgKey = msg.msgId.toHexPrefix(16)
+                        var expanded by remember(msgKey) { mutableStateOf(false) }
                         val metaLabel = remember(raw, strings.clipMetaLines, strings.clipMetaChars) {
                             formatClipMeta(raw, strings.clipMetaLines, strings.clipMetaChars)
                         }
@@ -310,7 +312,7 @@ internal fun MessageBubbleRow(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -326,31 +328,29 @@ internal fun MessageBubbleRow(
                                         modifier = Modifier.size(13.5.dp),
                                     )
                                 }
-                                Text(
-                                    text = strings.clipSnapshot,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = bubbleFg,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (trimmed.isNotEmpty()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(palette.controlTrack)
-                                            .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                                    ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = strings.clipSnapshot,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = bubbleFg,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (trimmed.isNotEmpty()) {
                                         Text(
                                             text = metaLabel,
                                             fontSize = 10.5.sp,
                                             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                             color = metaFg,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
-                                Spacer(Modifier.weight(1f))
                                 if (trimmed.isNotEmpty()) {
                                     CompactCardPill(
                                         label = strings.actionWriteClipShort,

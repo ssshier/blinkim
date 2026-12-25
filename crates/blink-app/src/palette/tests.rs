@@ -83,6 +83,17 @@ fn clipboard_actions_use_original_text_or_image_hash() {
     let mut act = UiActions::default();
     Entry::Clip(&item).activate(&mut act);
     assert_eq!(act.copy_text.as_deref(), Some("First\nSecond"));
+
+    // Large text clipboard items with blob_hash must copy full blob rather than truncated preview.
+    item.blob_hash = Some([9; 32]);
+    let mut act = UiActions::default();
+    Entry::Clip(&item).activate(&mut act);
+    assert_eq!(
+        act.copy_clip_blob,
+        Some(([9; 32], "First\nSecond".to_string()))
+    );
+    assert!(act.copy_text.is_none());
+
     item.content_type = ClipboardContentType::Image;
     item.preview_text = "[Image 12 KB]".into();
     item.blob_hash = Some([2; 32]);
@@ -93,5 +104,11 @@ fn clipboard_actions_use_original_text_or_image_hash() {
     app.palette_entries()[0].activate(&mut act);
     assert_eq!(act.copy_image_blob, Some([2; 32]));
     assert!(act.copy_text.is_none());
+
+    // SelfCluster matches localized English title in command palette search.
+    app.i18n = blink_i18n::I18n::new(blink_i18n::Locale::EnUs);
+    app.palette.scope = Scope::Chats;
+    app.palette.query = "My Devices".into();
+    assert_eq!(app.palette_entries().len(), 1);
     app.client.shutdown();
 }

@@ -80,21 +80,26 @@ public struct ClipboardView: View {
                                         Text(item.sourceFingerprint)
                                             .font(.system(size: 11, design: .monospaced))
                                             .foregroundStyle(pal.onSurfaceVariant)
+                                            .lineLimit(1)
                                         if item.contentType == .text && !item.previewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                             Text(meta)
                                                 .font(.system(size: BlinkType.badge).monospacedDigit())
                                                 .foregroundStyle(pal.onSurfaceVariant)
+                                                .lineLimit(1)
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 1.5)
                                                 .background(Capsule().fill(pal.controlTrack))
+                                                .fixedSize()
                                         }
                                         if item.contentType == .text && item.previewText.utf8.count >= 64 * 1024 - 4 {
                                             Text(strings.clipFullBlob)
                                                 .font(.system(size: BlinkType.badge, weight: .medium))
                                                 .foregroundStyle(pal.success)
+                                                .lineLimit(1)
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 1.5)
                                                 .background(Capsule().fill(pal.badgeBg(pal.success)))
+                                                .fixedSize()
                                         }
                                         Spacer()
                                     }
@@ -139,7 +144,7 @@ public struct ClipboardView: View {
 
                                         if item.contentType == .text {
                                             Button {
-                                                forwardingText = item.previewText
+                                                forwardingText = vm.readClipboardFullText(hash: item.blake3Hash, fallback: item.previewText)
                                             } label: {
                                                 Label(strings.actionForward, systemImage: "arrowshape.turn.up.right")
                                             }
@@ -208,6 +213,6 @@ public struct ClipboardView: View {
 }
 
 private struct ForwardTextItem: Identifiable {
+    let id = UUID()
     let text: String
-    var id: String { text }
 }

@@ -21,10 +21,20 @@ public struct ChatDetailView: View {
     @State private var showDetailsSheet = false
     @State private var expandedClipIds: Set<Data> = []
     @State private var previewURL: URL?
+    @State private var pendingPreviewURL: URL?
     @State private var forwardingMsg: FfiMessageView?
     @State private var isAwayFromBottom = false
     @State private var unreadBelowCount = 0
-    @State private var prevMessageCount = 0
+    @State private var prevTailMsgId: Data?
+
+    private struct MessageTailKey: Equatable {
+        let count: Int
+        let lastMsgId: Data?
+    }
+
+    private var messageTailKey: MessageTailKey {
+        MessageTailKey(count: vm.activeMessages.count, lastMsgId: vm.activeMessages.last?.msgId)
+    }
 
     private static let bottomSentinelId = "chat-bottom-sentinel"
 
@@ -52,10 +62,6 @@ public struct ChatDetailView: View {
         }
     }
 
-    private var isZh: Bool {
-        strings.totpTitle == "动态口令"
-    }
-
     public var body: some View {
         BlinkBackdrop {
             VStack(spacing: 0) {
@@ -67,16 +73,33 @@ public struct ChatDetailView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { vm.hideTabBar = true }
-        .onDisappear { vm.hideTabBar = false }
+        .onAppear {
+            vm.hideTabBar = true
+            if vm.activeConvId != convId {
+                vm.openConversation(convId)
+            }
+        }
+        .onDisappear {
+            vm.hideTabBar = false
+            if vm.activeConvId == convId {
+                vm.closeActiveConversation()
+            }
+        }
         .quickLookPreview($previewURL)
-        .sheet(isPresented: $showDetailsSheet) {
+        .sheet(isPresented: $showDetailsSheet, onDismiss: {
+            if let url = pendingPreviewURL {
+                pendingPreviewURL = nil
+                previewURL = url
+            }
+        }) {
             ChatDetailsSheet(
                 convId: convId,
                 conversation: conversation,
                 sharedFiles: sharedFiles,
-                isZh: isZh,
-                onPreview: { previewURL = $0 },
+                onPreview: { url in
+                    pendingPreviewURL = url
+                    showDetailsSheet = false
+                },
                 onDismiss: { showDetailsSheet = false }
             )
             .presentationDetents([.medium, .large])
@@ -99,12 +122,12 @@ public struct ChatDetailView: View {
         }
         .onChange(of: selectedPhoto) { _, item in
             guard let item else { return }
+            let failMsg = strings.mediaLoadFailed
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    let tmp = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("photo_\(UUID().uuidString).jpg")
-                    try? data.write(to: tmp)
+                if let tmp = await loadBlinkPickedMediaURL(from: item, prefix: "photo") {
                     await MainActor.run { vm.sendFile(convId: convId, url: tmp) }
+                } else {
+                    await MainActor.run { vm.showToast(failMsg) }
                 }
                 await MainActor.run { selectedPhoto = nil }
             }
@@ -121,6 +144,7 @@ public struct ChatDetailView: View {
                     .background(Circle().fill(pal.controlTrack))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(strings.actionBack)
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
@@ -132,7 +156,7 @@ public struct ChatDetailView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(pal.success)
                 }
-                Text(isZh ? "端到端加密会话" : "End-to-end encrypted")
+                Text(strings.chatE2eeSubtitle)
                     .font(.system(size: BlinkType.badge))
                     .foregroundStyle(pal.onSurfaceVariant)
                     .lineLimit(1)
@@ -153,6 +177,7 @@ public struct ChatDetailView: View {
                     .background(Circle().fill(searchOpen ? pal.tintSoft : pal.controlTrack))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(searchOpen ? strings.actionClose : strings.chatSearchInChat)
 
             Button { showDetailsSheet = true } label: {
                 Image(systemName: "checkmark.shield")
@@ -162,6 +187,7 @@ public struct ChatDetailView: View {
                     .background(Circle().fill(pal.controlTrack))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(strings.chatSecurityDetailsTitle)
         }
         .padding(.horizontal, 14)
         .padding(.top, 8)
@@ -171,7 +197,7 @@ public struct ChatDetailView: View {
     private var searchBar: some View {
         HStack(spacing: 8) {
             BlinkSearchField(
-                isZh ? "搜索会话内消息或文件…" : "Search in chat…",
+                strings.chatSearchInChat,
                 text: $searchQuery
             )
             if !searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -206,7 +232,7 @@ public struct ChatDetailView: View {
                             .id(msg.msgId)
                         }
                         if searchOpen && !searchQuery.isEmpty && visibleMessages.isEmpty {
-                            Text(isZh ? "没有匹配的消息" : "No matching messages")
+                            Text(strings.chatSearchNoMatches)
                                 .font(.system(size: BlinkType.meta))
                                 .foregroundStyle(pal.onSurfaceVariant)
                                 .padding(.vertical, 28)
@@ -239,25 +265,34 @@ public struct ChatDetailView: View {
                     .padding(.vertical, 12)
                 }
                 .onAppear {
-                    prevMessageCount = vm.activeMessages.count
+                    prevTailMsgId = vm.activeMessages.last?.msgId
                     isAwayFromBottom = false
                     unreadBelowCount = 0
                     if !visibleMessages.isEmpty {
                         proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
                     }
                 }
-                .onChange(of: vm.activeMessages.count) { _, newCount in
-                    let addedCount = max(0, newCount - prevMessageCount)
-                    let addedSlice = addedCount > 0 ? Array(vm.activeMessages.suffix(addedCount)) : []
-                    prevMessageCount = newCount
-                    let lastIsSelf = vm.activeMessages.last?.senderId == vm.selfDeviceId
-                    if !isAwayFromBottom || lastIsSelf {
+                .onChange(of: messageTailKey) { _, newKey in
+                    let msgs = vm.activeMessages
+                    let hadPrev = prevTailMsgId != nil
+                    let addedSlice: [FfiMessageView]
+                    if let prevId = prevTailMsgId, let idx = msgs.lastIndex(where: { $0.msgId == prevId }) {
+                        let nextIdx = msgs.index(after: idx)
+                        addedSlice = nextIdx < msgs.endIndex ? Array(msgs[nextIdx...]) : []
+                    } else {
+                        addedSlice = msgs
+                    }
+                    prevTailMsgId = newKey.lastMsgId
+
+                    guard !addedSlice.isEmpty else { return }
+                    let lastIsSelf = msgs.last?.senderId == vm.selfDeviceId
+                    if !hadPrev || !isAwayFromBottom || lastIsSelf {
                         isAwayFromBottom = false
                         unreadBelowCount = 0
                         withAnimation(.easeOut(duration: 0.22)) {
                             proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
                         }
-                    } else if addedCount > 0 {
+                    } else {
                         let incomingNew = addedSlice.filter {
                             $0.senderId != vm.selfDeviceId && $0.msgType != .system && !$0.isRecalled
                         }.count
@@ -333,6 +368,7 @@ public struct ChatDetailView: View {
                     .foregroundStyle(pal.onSurfaceVariant)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(strings.chatCancelReply)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
@@ -340,7 +376,7 @@ public struct ChatDetailView: View {
     }
 
     private var composerCapsule: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .bottom, spacing: 8) {
             Menu {
                 Button { showFilePicker = true } label: {
                     Label(strings.sendFileAction, systemImage: "doc")
@@ -352,13 +388,17 @@ public struct ChatDetailView: View {
                 Image(systemName: "plus.circle.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(pal.primary)
+                    .frame(height: 32)
             }
+            .accessibilityLabel(strings.chatAttachmentsMenu)
 
             PhotosPicker(selection: $selectedPhoto, matching: .any(of: [.images, .videos])) {
                 Image(systemName: "photo")
                     .font(.system(size: 19))
                     .foregroundStyle(pal.onSurfaceVariant)
+                    .frame(height: 32)
             }
+            .accessibilityLabel(strings.sendPhotoAction)
 
             TextField(strings.messagePlaceholder, text: $draft, axis: .vertical)
                 .lineLimit(1...4)
@@ -378,18 +418,20 @@ public struct ChatDetailView: View {
                             ? pal.onSurfaceVariant.opacity(0.35)
                             : pal.primary
                     )
+                    .frame(height: 32)
             }
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityLabel(strings.sendAction)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(
-            Capsule(style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(pal.glassGradient)
                 .shadow(color: pal.glassShadow, radius: 10, y: 3)
         )
         .overlay(
-            Capsule(style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(pal.glassBorder, lineWidth: 0.75)
         )
         .padding(.horizontal, 12)

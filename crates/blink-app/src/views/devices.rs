@@ -244,14 +244,11 @@ impl BlinkApp {
                     .border(1, pal.tint_border(pal.is_dark()))
                     .shadow(18, 4, pal.glass_shadow)
                     .children(|ui| {
-                        ui.column().fill().gap(4).children(|ui| {
-                            ui.row().gap(8).items_center().children(|ui| {
+                        ui.column().fill().min_w(0).gap(4).children(|ui| {
+                            ui.row().w_fill().min_w(0).gap(8).items_center().children(|ui| {
                                 icons::show(ui, BlinkIcon::ShieldCheck, pal.primary);
                                 ui.text(&self_upgrade_outgoing_title).font_semibold();
-                                ui.text(&peer_label)
-                                    .text_size(12)
-                                    .font_semibold()
-                                    .text_color(pal.on_surface);
+                                ui.text(&peer_label).truncate().text_size(12).font_semibold().text_color(pal.on_surface);
                                 ui.text(target.short_fingerprint())
                                     .mono()
                                     .text_size(12)
@@ -285,14 +282,11 @@ impl BlinkApp {
                     .border(1, pal.tint_border(pal.is_dark()))
                     .shadow(18, 4, pal.glass_shadow)
                     .children(|ui| {
-                        ui.column().fill().gap(4).children(|ui| {
-                            ui.row().gap(8).items_center().children(|ui| {
+                        ui.column().fill().min_w(0).gap(4).children(|ui| {
+                            ui.row().w_fill().min_w(0).gap(8).items_center().children(|ui| {
                                 icons::show(ui, BlinkIcon::ShieldCheck, pal.primary);
                                 ui.text(&self_upgrade_incoming_title).font_semibold();
-                                ui.text(&peer_label)
-                                    .text_size(12)
-                                    .font_semibold()
-                                    .text_color(pal.on_surface);
+                                ui.text(&peer_label).truncate().text_size(12).font_semibold().text_color(pal.on_surface);
                                 ui.text(target.short_fingerprint())
                                     .mono()
                                     .text_size(12)
@@ -366,9 +360,9 @@ impl BlinkApp {
                                 .children(|ui| {
                                     icons::show(ui, os_icon(dev.os), pal.on_surface);
                                 });
-                            ui.column().fill().gap(4).children(|ui| {
-                                ui.row().gap(8).items_center().children(|ui| {
-                                    ui.text(&dev.nickname).text_size(15).font_semibold();
+                            ui.column().fill().min_w(0).gap(4).children(|ui| {
+                                ui.row().w_fill().min_w(0).gap(8).items_center().children(|ui| {
+                                    ui.text(&dev.nickname).truncate().tooltip(&dev.nickname).text_size(15).font_semibold();
                                     ui.text(dev.device_id.short_fingerprint())
                                         .mono()
                                         .text_size(12)
@@ -423,6 +417,7 @@ impl BlinkApp {
                                     )
                                 };
                                 ui.text(addr_line)
+                                    .truncate()
                                     .mono()
                                     .text_size(12)
                                     .text_color(pal.on_surface_variant);

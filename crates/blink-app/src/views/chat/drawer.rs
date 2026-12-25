@@ -3,7 +3,7 @@
 use crate::icons::{self, BlinkIcon};
 use crate::state::{format_bytes, BlinkApp, DrawerTab, NavView, UiActions};
 use crate::theme::{primary_pill_button, segmented_option, tonal_pill_button, DshPalette};
-use blink_core::{ConversationType, DeviceId};
+use blink_core::{ClipboardContentType, ConversationType, DeviceId};
 use cpui::Ui;
 
 impl BlinkApp {
@@ -13,6 +13,7 @@ impl BlinkApp {
         pal: DshPalette,
         self_id: DeviceId,
         self_fp: &str,
+        drawer_w: f32,
         act: &mut UiActions,
     ) {
         let _trust_verified_txt = self.i18n.t("trust-verified");
@@ -44,7 +45,7 @@ impl BlinkApp {
             let action_go_devices = self.i18n.t("action-go-devices");
 
             ui.column()
-                .w(300)
+                .w(drawer_w)
                 .h_fill()
                 .p(14)
                 .gap(12)
@@ -190,8 +191,20 @@ impl BlinkApp {
                                                         .ghost()
                                                         .clicked()
                                                     {
-                                                        act.copy_text =
-                                                            Some(c.preview_text.clone());
+                                                        if c.content_type
+                                                            == ClipboardContentType::Image
+                                                        {
+                                                            act.copy_image_blob = Some(
+                                                                c.blob_hash
+                                                                    .unwrap_or(c.blake3_hash),
+                                                            );
+                                                        } else if let Some(h) = c.blob_hash {
+                                                            act.copy_clip_blob =
+                                                                Some((h, c.preview_text.clone()));
+                                                        } else {
+                                                            act.copy_text =
+                                                                Some(c.preview_text.clone());
+                                                        }
                                                     }
                                                 });
                                             });

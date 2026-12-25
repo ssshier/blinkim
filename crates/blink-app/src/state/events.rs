@@ -85,10 +85,11 @@ impl BlinkApp {
                             self.pairing_target = Some(device_id);
                             self.pairing_pin_display.clear();
                             self.pairing_pin_input.clear();
-                            self.toast_msg = Some(format!(
-                                "SPAKE2 pairing request from {}",
-                                device_id.short_fingerprint()
-                            ));
+                            let fp = device_id.short_fingerprint();
+                            self.toast_msg = Some(
+                                self.i18n
+                                    .t_vars("toast-pair-requested", &[("device", &fp)]),
+                            );
                         }
                         BlinkEvent::PairingFailed { device_id } => {
                             need_devices = true;
@@ -284,7 +285,7 @@ impl BlinkApp {
                                         pending_notifs.push((
                                             msg.conv_id,
                                             msg.sender_id,
-                                            notification_preview(&msg.body),
+                                            notification_preview(&msg.body, &self.i18n),
                                         ));
                                     }
                                 }

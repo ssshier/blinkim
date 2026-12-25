@@ -45,7 +45,11 @@ public struct BlinkStrings {
     public let actionClose: String
     public let actionRefresh: String
     public let actionForward: String
+    public let actionBack: String
+    public let actionClearSearch: String
+    public let actionMoreActions: String
     public let copiedToast: String
+    public let forwardedToast: String
 
     // Chats
     public let chatTitle: String
@@ -76,6 +80,16 @@ public struct BlinkStrings {
     public let sendFileAction: String
     public let pushClipboardAction: String
     public let chatJumpToBottom: String
+    public let chatE2eeSubtitle: String
+    public let chatSearchInChat: String
+    public let chatSearchNoMatches: String
+    public let chatSecurityDetailsTitle: String
+    public let chatE2eeBadge: String
+    public let chatPinConversation: String
+    public let chatSharedFilesEmpty: String
+    public let chatAttachmentsMenu: String
+    public let chatCancelReply: String
+    public let mediaLoadFailed: String
 
     // Devices
     public let devicesTitle: String
@@ -101,6 +115,10 @@ public struct BlinkStrings {
     public let pairingConfirmTrust: String
     public let pairingQrTitle: String
     public let pairingQrAllowSelf: String
+    public let upgradePendingTitle: String
+    public let pairingStartedToast: String
+    public let pairingFailedToast: String
+    public let upgradeDeclinedToast: String
 
     // Toolbox
     public let toolboxTitle: String
@@ -160,6 +178,12 @@ public struct BlinkStrings {
     public let totpPassphraseLabel: String
     public let totpSyncNow: String
     public let totpDeleteTitle: String
+    public let totpMigrationTitle: String
+    public let totpMigrationDesc: String
+    public let totpBatchPlaceholder: String
+    public let totpExportAll: String
+    public let totpBatchImport: String
+    public let totpNoEntriesToast: String
 
     // Clipboard
     public let clipTitle: String
@@ -287,6 +311,69 @@ public struct BlinkStrings {
         case .enUS: return count == 1 ? "1 new message" : "\(count) new messages"
         case .jaJP: return "\(count) 件の新着メッセージ"
         case .koKR: return "새 메시지 \(count)개"
+        }
+    }
+
+    public func chatSharedFilesHeader(_ count: Int) -> String {
+        switch locale {
+        case .zhCN: return "共享文件 (\(count))"
+        case .enUS: return "Shared Files (\(count))"
+        case .jaJP: return "共有ファイル (\(count))"
+        case .koKR: return "공유 파일 (\(count))"
+        }
+    }
+
+    public func connectingAddressToast(_ addr: String) -> String {
+        switch locale {
+        case .zhCN: return "正在连接 \(addr)"
+        case .enUS: return "Connecting \(addr)"
+        case .jaJP: return "\(addr) に接続中"
+        case .koKR: return "\(addr)에 연결 중"
+        }
+    }
+
+    public func autoLinkedToast(_ devName: String) -> String {
+        switch locale {
+        case .zhCN: return "已自动关联 \(devName)"
+        case .enUS: return "Auto-linked \(devName)"
+        case .jaJP: return "\(devName) を自動リンクしました"
+        case .koKR: return "\(devName) 자동 연결됨"
+        }
+    }
+
+    public func removedDeviceToast(_ devName: String) -> String {
+        switch locale {
+        case .zhCN: return "已移除 \(devName)"
+        case .enUS: return "Removed \(devName)"
+        case .jaJP: return "\(devName) を削除しました"
+        case .koKR: return "\(devName) 제거됨"
+        }
+    }
+
+    public func totpImportedToast(_ count: UInt32) -> String {
+        switch locale {
+        case .zhCN: return "已导入 \(count) 条"
+        case .enUS: return "Imported \(count)"
+        case .jaJP: return "\(count) 件インポートしました"
+        case .koKR: return "\(count)개 가져옴"
+        }
+    }
+
+    public func totpBatchImportToast(imported: UInt32, dup: UInt32, invalid: UInt32) -> String {
+        switch locale {
+        case .zhCN: return "已导入 \(imported) · 重复 \(dup) · 无效 \(invalid)"
+        case .enUS: return "Imported \(imported) · dup \(dup) · invalid \(invalid)"
+        case .jaJP: return "インポート \(imported) · 重複 \(dup) · 無効 \(invalid)"
+        case .koKR: return "가져옴 \(imported) · 중복 \(dup) · 무효 \(invalid)"
+        }
+    }
+
+    public func freedCacheToast(_ bytesLabel: String) -> String {
+        switch locale {
+        case .zhCN: return "已释放 \(bytesLabel)"
+        case .enUS: return "Freed \(bytesLabel)"
+        case .jaJP: return "\(bytesLabel) を解放しました"
+        case .koKR: return "\(bytesLabel) 확보됨"
         }
     }
 

@@ -138,7 +138,7 @@ fun QuickDropScreen(
         ) {
             GlassCircleIconButton(
                 icon = BlinkIcons.ArrowLeft,
-                contentDescription = strings.qdTitle,
+                contentDescription = strings.actionBack,
                 onClick = onBack,
                 containerColor = pal.controlTrack,
                 borderColor = Color.Transparent,
@@ -360,6 +360,7 @@ fun QuickDropScreen(
                                     text = strings.qdPickFiles,
                                     maxLines = 1,
                                     softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )

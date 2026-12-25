@@ -49,6 +49,7 @@ import dev.blinkim.android.ui.components.GlassDialogSection
 import dev.blinkim.android.ui.components.GlassFilterChip
 import dev.blinkim.android.ui.components.GlassTextField
 import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.components.WarningNoticeBanner
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -171,11 +172,7 @@ internal fun AppBackupDialog(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (state.appBackupRestartRequired) {
-                StatusBadgePill(
-                    text = strings.appBackupRestartNotice,
-                    containerColor = palette.warning.copy(alpha = 0.14f),
-                    contentColor = palette.warning,
-                )
+                WarningNoticeBanner(text = strings.appBackupRestartNotice)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

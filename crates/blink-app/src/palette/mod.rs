@@ -49,13 +49,20 @@ impl Entry<'_> {
             Self::Clip(item) if item.content_type == ClipboardContentType::Image => {
                 act.copy_image_blob = Some(item.blob_hash.unwrap_or(item.blake3_hash));
             }
-            Self::Clip(item) => act.copy_text = Some(item.preview_text.clone()),
+            Self::Clip(item) => {
+                if let Some(h) = item.blob_hash {
+                    act.copy_clip_blob = Some((h, item.preview_text.clone()));
+                } else {
+                    act.copy_text = Some(item.preview_text.clone());
+                }
+            }
         }
     }
 
     fn row(&self, ui: &mut Ui<'_>, pal: DshPalette, selected: bool, i18n: &I18n) -> Response {
         let fallback;
         let image_title;
+        let self_title;
         let (icon, title, detail, time) = match self {
             Self::Chat(c) => {
                 let icon = match c.conv_type {
@@ -63,9 +70,15 @@ impl Entry<'_> {
                     ConversationType::Group => BlinkIcon::Users,
                     ConversationType::Chat => BlinkIcon::User,
                 };
+                let title = if c.conv_type == ConversationType::SelfCluster {
+                    self_title = i18n.t("badge-self-cluster");
+                    &self_title
+                } else {
+                    &c.title
+                };
                 (
                     icon,
-                    &c.title,
+                    title,
                     Some(match c.last_preview.as_deref() {
                         Some(text) => text,
                         None => {
@@ -76,12 +89,20 @@ impl Entry<'_> {
                     c.last_msg_hlc.wall_ms(),
                 )
             }
-            Self::Message(c, h) => (
-                BlinkIcon::MessageSquare,
-                &c.title,
-                Some(h.snippet.as_str()),
-                h.hlc_ts.wall_ms(),
-            ),
+            Self::Message(c, h) => {
+                let title = if c.conv_type == ConversationType::SelfCluster {
+                    self_title = i18n.t("badge-self-cluster");
+                    &self_title
+                } else {
+                    &c.title
+                };
+                (
+                    BlinkIcon::MessageSquare,
+                    title,
+                    Some(h.snippet.as_str()),
+                    h.hlc_ts.wall_ms(),
+                )
+            }
             Self::Clip(item) => {
                 let icon = match item.content_type {
                     ClipboardContentType::Image => BlinkIcon::Image,
@@ -242,10 +263,16 @@ impl BlinkApp {
         let limit = if scope == Scope::All { 3 } else { 50 };
         let mut entries = Vec::new();
         if matches!(scope, Scope::All | Scope::Chats) {
+            let self_cluster_title = self.i18n.t("badge-self-cluster").to_lowercase();
             entries.extend(
                 self.conversations
                     .iter()
-                    .filter(|c| q.is_empty() || c.title.to_lowercase().contains(&q))
+                    .filter(|c| {
+                        q.is_empty()
+                            || c.title.to_lowercase().contains(&q)
+                            || (c.conv_type == ConversationType::SelfCluster
+                                && self_cluster_title.contains(&q))
+                    })
                     .take(limit)
                     .map(Entry::Chat),
             );

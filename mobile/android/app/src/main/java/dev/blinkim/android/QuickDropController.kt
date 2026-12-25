@@ -90,7 +90,7 @@ internal class QuickDropController(
                 onShowToast(strings().qdSentToast)
             } catch (err: Exception) {
                 stageDir.deleteRecursively()
-                onShowToast(err.message ?: "Quick Drop failed")
+                onShowToast(err.message ?: strings().toastActionFailed)
             } finally {
                 uiState.update { it.copy(isSendingQuickDrop = false) }
             }
@@ -116,7 +116,7 @@ internal class QuickDropController(
                 onShowToast(strings().qdSentToast)
             } catch (err: Exception) {
                 stageDir.deleteRecursively()
-                onShowToast(err.message ?: "Quick Drop folder failed")
+                onShowToast(err.message ?: strings().toastActionFailed)
             } finally {
                 uiState.update { it.copy(isSendingQuickDrop = false) }
             }
@@ -128,7 +128,7 @@ internal class QuickDropController(
         scope.launch(ioDispatcher) {
             runCatching { engine.respondQuickDrop(sessionId, accept, null) }
                 .onSuccess { refreshQuickDrop() }
-                .onFailure { err -> onShowToast(err.message ?: "Quick Drop error") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 

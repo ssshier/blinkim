@@ -205,6 +205,37 @@ pub(super) fn clear_conversation(conv_id: ConversationId) {
     }
 }
 
+pub(super) fn set_dock_badge(unread: u32) {
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if app.is_null() {
+            return;
+        }
+        let tile: *mut AnyObject = msg_send![app, dockTile];
+        if tile.is_null() {
+            return;
+        }
+        if unread > 0 {
+            let label = NSString::from_str(&unread.to_string());
+            let _: () = msg_send![tile, setBadgeLabel: &*label];
+        } else {
+            let nil: *const AnyObject = std::ptr::null();
+            let _: () = msg_send![tile, setBadgeLabel: nil];
+        }
+    }
+}
+
+pub(super) fn request_dock_attention() {
+    const INFORMATIONAL_REQUEST: usize = 10;
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if app.is_null() {
+            return;
+        }
+        let _: isize = msg_send![app, requestUserAttention: INFORMATIONAL_REQUEST];
+    }
+}
+
 pub(super) fn activate_app() {
     unsafe {
         let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];

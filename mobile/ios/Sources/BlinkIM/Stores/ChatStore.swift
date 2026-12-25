@@ -46,6 +46,12 @@ public final class ChatStore: ObservableObject {
         refreshConversations()
     }
 
+    public func closeConversation() {
+        activeConvId = nil
+        activeMessages = []
+        activeTypingSender = nil
+    }
+
     public func openDirectChat(peerId: Data) -> FfiConversationSummary? {
         guard let engine = gatewayProvider() else { return nil }
         do {
@@ -109,7 +115,7 @@ public final class ChatStore: ObservableObject {
     public func forwardMessage(msgId: Data, targetConvId: Data) {
         do {
             _ = try gatewayProvider()?.forwardMessage(msgId: msgId, targetConvId: targetConvId)
-            onToast(stringsProvider().actionForward)
+            onToast(stringsProvider().forwardedToast)
         } catch {
             onToast(error.localizedDescription)
         }
@@ -118,7 +124,7 @@ public final class ChatStore: ObservableObject {
     public func forwardMessage(_ msgId: Data, to targetConvId: Data) {
         do {
             _ = try gatewayProvider()?.forwardMessage(msgId: msgId, targetConvId: targetConvId)
-            onToast(stringsProvider().copiedToast == "已复制" ? "已转发" : "Forwarded")
+            onToast(stringsProvider().forwardedToast)
             if activeConvId == targetConvId { refreshMessages(convId: targetConvId) }
         } catch {
             onToast(error.localizedDescription)
@@ -128,7 +134,7 @@ public final class ChatStore: ObservableObject {
     public func forwardText(_ text: String, to targetConvId: Data) {
         do {
             _ = try gatewayProvider()?.sendText(convId: targetConvId, text: text, replyTo: nil, mentions: [])
-            onToast(stringsProvider().copiedToast == "已复制" ? "已转发" : "Forwarded")
+            onToast(stringsProvider().forwardedToast)
             if activeConvId == targetConvId { refreshMessages(convId: targetConvId) }
         } catch {
             onToast(error.localizedDescription)

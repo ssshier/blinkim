@@ -16,7 +16,7 @@ use blob_io::{
 };
 use blink_core::{
     current_wall_ms, AppBackupScope, AppBackupSummary, AppRestoreMode, AppRestoreReport,
-    BlinkError, BlinkEvent, BlinkResult, PlatformOs, TotpEntry,
+    BlinkError, BlinkEvent, BlinkResult, ConversationId, ConversationType, PlatformOs, TotpEntry,
 };
 use blink_crypto::backup_v2::{
     inspect_backup_reader, AppBackupManifest, BackupRecordTag, BackupV2Reader, BackupV2Writer,
@@ -285,6 +285,7 @@ impl BlinkClient {
         };
 
         let mut core = core_opt.unwrap_or_default();
+        self.remap_foreign_self_cluster_for_merge(&mut core, &mut message_batches);
         let (dedup_totps, totp_skipped_duplicates) = self.dedup_totp_for_merge(core.totp_entries);
         core.totp_entries = dedup_totps;
 
@@ -356,6 +357,48 @@ impl BlinkClient {
             report: report.clone(),
         });
         Ok(report)
+    }
+
+    /// Remaps any foreign `SelfCluster` conversation IDs in a merged backup into
+    /// this device's canonical `SelfCluster` conversation so merging backups never
+    /// creates duplicate "My Devices" rows.
+    fn remap_foreign_self_cluster_for_merge(
+        &self,
+        core: &mut BackupCoreTables,
+        message_batches: &mut [BackupMessageBatch],
+    ) {
+        let local_self = self.self_conversation_id();
+        let foreign_ids: HashSet<ConversationId> = core
+            .conversations
+            .iter()
+            .filter(|c| c.conv_type == ConversationType::SelfCluster && c.conv_id != local_self)
+            .map(|c| c.conv_id)
+            .collect();
+        if foreign_ids.is_empty() {
+            return;
+        }
+        for conv in &mut core.conversations {
+            if foreign_ids.contains(&conv.conv_id) {
+                conv.conv_id = local_self;
+            }
+        }
+        for member in &mut core.conversation_members {
+            if foreign_ids.contains(&member.conv_id) {
+                member.conv_id = local_self;
+            }
+        }
+        for (cid, _, _) in &mut core.group_keys {
+            if foreign_ids.contains(cid) {
+                *cid = local_self;
+            }
+        }
+        for batch in message_batches {
+            for msg in &mut batch.messages {
+                if foreign_ids.contains(&msg.conv_id) {
+                    msg.conv_id = local_self;
+                }
+            }
+        }
     }
 
     fn dedup_totp_for_merge(&self, incoming: Vec<TotpEntry>) -> (Vec<TotpEntry>, u32) {

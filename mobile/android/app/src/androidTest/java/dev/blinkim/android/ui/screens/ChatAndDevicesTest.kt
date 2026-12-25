@@ -11,8 +11,11 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import uniffi.blink_ffi.FfiDeliveryState
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMessageView
+import uniffi.blink_ffi.FfiMsgType
+import uniffi.blink_ffi.FfiTrustLevel
 
 class ChatAndDevicesTest {
     @get:Rule val compose = createComposeRule()
@@ -28,7 +31,8 @@ class ChatAndDevicesTest {
                     Column(Modifier.width(if (text == narrow) 240.dp else 360.dp)) {
                         val message = FfiMessageView(
                             byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), "1234-5678",
-                            1_750_000_000_000uL shl 16, 0u, null, text, 2u, false, emptyList(), null, null,
+                            1_750_000_000_000uL shl 16, FfiMsgType.TEXT, null, text,
+                            FfiDeliveryState.DELIVERED, false, emptyList(), null, null,
                         )
                         MessageBubbleRow(
                             msg = message, isSelf = text != narrow, replySnippet = null,
@@ -49,7 +53,9 @@ class ChatAndDevicesTest {
     }
 
     @Test fun deleteRequiresConfirmationAndTargetsExactPeer() {
-        val first = FfiDeviceInfo(ByteArray(16), ByteArray(32), "ABCD-0001", "QA", 0u, "macOS", null, 123u, false)
+        val first = FfiDeviceInfo(
+            ByteArray(16), ByteArray(32), "ABCD-0001", "QA", FfiTrustLevel.UNVERIFIED, "macOS", null, 123u, false,
+        )
         val second = first.copy(deviceId = ByteArray(16).apply { this[15] = 2 }, shortFingerprint = "ABCD-0002")
         val removed = mutableListOf<ByteArray>()
         compose.setContent {
@@ -59,6 +65,8 @@ class ChatAndDevicesTest {
                 onOpenDirectChat = {}, onStartPairing = {}, onRemoveDevice = { removed.add(it) },
                 onConfirmPairing = { _, _, _ -> }, onDismissPairing = {},
                 onRequestSelfUpgrade = {}, onRespondSelfUpgrade = { _, _ -> }, onCancelSelfUpgrade = {},
+                onOpenPairingQr = {}, onDismissPairingQr = {},
+                onOpenPairingScanner = {}, onCopyPairingUri = {},
             )
         }
         val button = compose.onNodeWithContentDescription("删除设备 · ABCD-0002")

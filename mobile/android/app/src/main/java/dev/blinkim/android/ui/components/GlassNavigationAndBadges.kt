@@ -375,6 +375,43 @@ fun StatusBadgePill(
 }
 
 /**
+ * Multi-line semantic warning notice banner for long guidance such as backup restart prompts.
+ */
+@Composable
+fun WarningNoticeBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalBlinkPalette.current
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.warning.copy(alpha = 0.14f))
+            .border(0.5.dp, palette.warning.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = BlinkIcons.CircleAlert,
+            contentDescription = null,
+            tint = palette.warning,
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .size(16.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
  * Soft hairline border that stays visible in light mode (where [DshPalette.glassBorder] is transparent).
  */
 internal fun DshPalette.subtleBorder(): Color = if (isDark) glassBorder else outlineVariant

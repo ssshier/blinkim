@@ -42,11 +42,10 @@ impl BlinkApp {
             .iter()
             .find(|c| Some(c.conv_id) == self.active_conv)
             .cloned();
-        let header_title_owned = match active_summary.as_ref() {
-            Some(c) if c.conv_type == ConversationType::SelfCluster => badge_self.clone(),
-            Some(c) => c.title.clone(),
-            None => "BlinkIM".to_string(),
-        };
+        let header_title_owned = active_summary
+            .as_ref()
+            .map(|c| self.conversation_display_title(c))
+            .unwrap_or_else(|| "BlinkIM".to_string());
         let header_title = header_title_owned.as_str();
         let e2ee_badge = match active_summary.as_ref().map(|c| c.conv_type) {
             Some(ConversationType::Group) => format!(
@@ -211,26 +210,6 @@ impl BlinkApp {
                 .children(|ui| {
                     icons::show(ui, BlinkIcon::Paperclip, pal.on_primary);
                     ui.text(&drop_banner).text_color(pal.on_primary);
-                });
-        } else if let Some((msg, _)) = &self.active_toast {
-            ui.row()
-                .w_fill()
-                .px(14)
-                .py(6)
-                .gap(8)
-                .items_center()
-                .rounded(14)
-                .bg(pal.surface_high)
-                .border(1, pal.glass_border)
-                .children(|ui| {
-                    ui.text(msg)
-                        .truncate()
-                        .text_size(12)
-                        .text_color(pal.on_surface);
-                    ui.spacer();
-                    if ui.button("×").small().ghost().clicked() {
-                        act.clear_toast = true;
-                    }
                 });
         }
 

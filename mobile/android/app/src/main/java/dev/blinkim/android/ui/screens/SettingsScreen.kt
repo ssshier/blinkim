@@ -51,7 +51,7 @@ import dev.blinkim.android.ui.components.BlinkSegmentedOption
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassHeader
 import dev.blinkim.android.ui.components.GlassTextField
-import dev.blinkim.android.ui.components.StatusBadgePill
+import dev.blinkim.android.ui.components.WarningNoticeBanner
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.BlinkLocale
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
@@ -280,7 +280,7 @@ fun SettingsScreen(
                                             }
                                         }
                                         Text(
-                                            text = strings.accentName(acc).substringBefore(" "),
+                                            text = strings.accentShortName(acc),
                                             fontSize = 11.5.sp,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                             color = if (selected) palette.primary else palette.onSurface,
@@ -400,11 +400,7 @@ fun SettingsScreen(
                     )
                     if (state.appBackupRestartRequired) {
                         Spacer(Modifier.height(8.dp))
-                        StatusBadgePill(
-                            text = strings.appBackupRestartNotice,
-                            containerColor = palette.warning.copy(alpha = 0.14f),
-                            contentColor = palette.warning,
-                        )
+                        WarningNoticeBanner(text = strings.appBackupRestartNotice)
                     }
                     Spacer(Modifier.height(12.dp))
                     Button(

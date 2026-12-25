@@ -43,7 +43,7 @@ internal class ClipboardController(
                 }
                 .onFailure { err ->
                     onShowToast(
-                        formatFriendlyClipboardError(err.message, strings(), "Push clipboard failed"),
+                        formatFriendlyClipboardError(err.message, strings(), strings().toastActionFailed),
                     )
                 }
         }
@@ -65,7 +65,7 @@ internal class ClipboardController(
                 }
                 .onFailure { err ->
                     onShowToast(
-                        formatFriendlyClipboardError(err.message, strings(), "Forward failed"),
+                        formatFriendlyClipboardError(err.message, strings(), strings().toastActionFailed),
                     )
                 }
         }
@@ -80,7 +80,7 @@ internal class ClipboardController(
                 }
                 .onFailure { err ->
                     onShowToast(
-                        formatFriendlyClipboardError(err.message, strings(), "Copy failed"),
+                        formatFriendlyClipboardError(err.message, strings(), strings().toastActionFailed),
                     )
                 }
         }
@@ -98,7 +98,7 @@ internal class ClipboardController(
                 .onSuccess { onShowToast(strings().toastCopied) }
                 .onFailure { err ->
                     onShowToast(
-                        formatFriendlyClipboardError(err.message, strings(), "Copy failed"),
+                        formatFriendlyClipboardError(err.message, strings(), strings().toastActionFailed),
                     )
                 }
         }

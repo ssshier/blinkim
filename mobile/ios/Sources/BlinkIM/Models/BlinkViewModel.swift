@@ -73,7 +73,12 @@ public final class BlinkViewModel: ObservableObject {
     private var eventProxy: BlinkEventProxy?
     private var toastTask: Task<Void, Never>?
     private var totpTicker: AnyCancellable?
+    private var isTotpViewVisible: Bool = false
+    private var isInForeground: Bool = true
+    private var isEngineShutDown: Bool = false
     private var storeCancellables: Set<AnyCancellable> = []
+
+    public var isTotpTickerActive: Bool { totpTicker != nil }
 
     // MARK: - Computed Theme & I18n
 
@@ -166,26 +171,31 @@ public final class BlinkViewModel: ObservableObject {
         self.locale = BlinkLocale(rawValue: savedLocale ?? "") ?? .zhCN
 
         let gw: () -> BlinkEngineGateway? = { [weak self] in self?.gateway }
+        let str: () -> BlinkStrings = { [weak self] in self?.strings ?? .zhCN }
         let toast: (String) -> Void = { [weak self] msg in self?.showToast(msg) }
         let copy: (String) -> Void = { [weak self] text in self?.copyLocal(text) }
 
-        self.devicesStore = DevicesStore(gatewayProvider: gw, onToast: toast)
-        self.chatStore = ChatStore(gatewayProvider: gw, stringsProvider: { [weak self] in self?.strings ?? .zhCN }, onToast: toast)
+        self.devicesStore = DevicesStore(gatewayProvider: gw, stringsProvider: str, onToast: toast)
+        self.chatStore = ChatStore(gatewayProvider: gw, stringsProvider: str, onToast: toast)
         self.quickDropStore = QuickDropStore(gatewayProvider: gw, onToast: toast)
-        self.totpStore = TotpStore(gatewayProvider: gw, onCopyLocal: copy, onToast: toast)
-        self.clipboardStore = ClipboardStore(gatewayProvider: gw, onCopyLocal: copy, onToast: toast)
+        self.totpStore = TotpStore(gatewayProvider: gw, stringsProvider: str, onCopyLocal: copy, onToast: toast)
+        self.clipboardStore = ClipboardStore(gatewayProvider: gw, stringsProvider: str, onCopyLocal: copy, onToast: toast)
         self.appBackupStore = AppBackupStore(
             gatewayProvider: gw,
             dataDirProvider: { [weak self] in self?.activeDataDir ?? "" },
-            stringsProvider: { [weak self] in self?.strings ?? .zhCN },
+            stringsProvider: str,
             onAfterMerge: { [weak self] in self?.refreshAll() },
+            onWillShutdown: { [weak self] in
+                self?.isEngineShutDown = true
+                self?.stopTotpTicker()
+            },
             onToast: toast
         )
 
         bindStoreChanges()
 
         if let injected = gateway {
-            attachGateway(injected, startTicker: false)
+            attachGateway(injected)
         }
     }
 
@@ -199,18 +209,19 @@ public final class BlinkViewModel: ObservableObject {
         appBackupStore.objectWillChange.sink { _ in forward() }.store(in: &storeCancellables)
     }
 
-    private func attachGateway(_ engine: BlinkEngineGateway, startTicker: Bool) {
+    private func attachGateway(_ engine: BlinkEngineGateway) {
         let proxy = BlinkEventProxy(owner: self)
         engine.subscribeEvents(listener: proxy)
         self.gateway = engine
         self.eventProxy = proxy
+        self.isEngineShutDown = false
         self.selfDeviceId = engine.selfDeviceId()
         self.selfFingerprint = engine.selfFingerprint()
         self.listenPort = engine.localPort()
         self.clipboardStore.loadInitialSettings()
         self.isReady = true
         refreshAll()
-        if startTicker { startTotpTicker() }
+        updateTotpTickerState()
     }
 
     public func startIfNeeded() {
@@ -242,7 +253,7 @@ public final class BlinkViewModel: ObservableObject {
         do {
             let client = try FfiBlinkClient.start(config: cfg, adapters: BlinkIosAdapters())
             client.setQuickDropSaveDir(dir: quickDropDir.path)
-            attachGateway(UniFfiBlinkGateway(client: client), startTicker: true)
+            attachGateway(UniFfiBlinkGateway(client: client))
             NSLog("[BlinkIM] started fp=%@ port=%u", self.selfFingerprint, self.listenPort)
         } catch {
             showToast(error.localizedDescription)
@@ -250,15 +261,41 @@ public final class BlinkViewModel: ObservableObject {
     }
 
     public func handleLifecycle(_ state: FfiAppLifecycleState) {
+        isInForeground = (state == .foreground)
         gateway?.onAppLifecycle(state: state)
-        if state == .foreground { refreshAll() }
+        if state == .foreground && !isEngineShutDown { refreshAll() }
+        updateTotpTickerState()
     }
 
-    private func startTotpTicker() {
+    public func setTotpViewVisible(_ visible: Bool) {
+        isTotpViewVisible = visible
+        if visible && !isEngineShutDown {
+            totpStore.refresh()
+        }
+        updateTotpTickerState()
+    }
+
+    public func stopTotpTicker() {
         totpTicker?.cancel()
-        totpTicker = Timer.publish(every: 1.0, on: .main, in: .common)
-            .autoconnect()
-            .sink { [weak self] _ in self?.refreshTotp() }
+        totpTicker = nil
+    }
+
+    private func updateTotpTickerState() {
+        if isTotpViewVisible && isInForeground && !isEngineShutDown && gateway != nil {
+            guard totpTicker == nil else { return }
+            totpTicker = Timer.publish(every: 1.0, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in
+                    guard let self else { return }
+                    guard self.isTotpViewVisible && self.isInForeground && !self.isEngineShutDown else {
+                        self.stopTotpTicker()
+                        return
+                    }
+                    self.totpStore.refreshIfNonEmpty()
+                }
+        } else {
+            stopTotpTicker()
+        }
     }
 
     public func showToast(_ message: String) {
@@ -324,10 +361,10 @@ public final class BlinkViewModel: ObservableObject {
             quickDropStore.refresh()
         case .selfClusterAutoLinked(_, let devName, _, _):
             devicesStore.refresh()
-            showToast("Auto-linked \(devName)")
+            showToast(strings.autoLinkedToast(devName))
         case .selfClusterMemberRevoked(_, let devName, _, _):
             devicesStore.refresh()
-            showToast("Removed \(devName)")
+            showToast(strings.removedDeviceToast(devName))
         case .appBackupRestored(let report):
             if report.restartRequired {
                 appBackupStore.restartRequired = true
@@ -342,6 +379,10 @@ public final class BlinkViewModel: ObservableObject {
     // MARK: - Action Forwarding
 
     public func openConversation(_ convId: Data) { chatStore.openConversation(convId) }
+    public func closeActiveConversation() {
+        chatStore.closeConversation()
+        hideTabBar = false
+    }
     public func openDirectChat(peerId: Data) -> FfiConversationSummary? {
         let conv = chatStore.openDirectChat(peerId: peerId)
         if conv != nil { selectedTab = .messages }
@@ -389,6 +430,7 @@ public final class BlinkViewModel: ObservableObject {
     public func exportTotpUrisToClipboard() { totpStore.exportUrisToClipboard() }
     public func importTotpBatchText(_ raw: String) { totpStore.importBatchText(raw) }
 
+    public func readClipboardFullText(hash: Data?, fallback: String) -> String { clipboardStore.readFullText(hash: hash, fallback: fallback) }
     public func copyClipboardFullText(hash: Data?, fallback: String) { clipboardStore.copyFullText(hash: hash, fallback: fallback) }
     public func setAutoClipboardSync(_ enabled: Bool) { clipboardStore.setAutoSync(enabled) }
     public func setDeviceName(_ newName: String?) { clipboardStore.setDeviceName(newName) }
@@ -397,6 +439,11 @@ public final class BlinkViewModel: ObservableObject {
     public func syncKeysNow() {
         refreshAll()
         showToast(strings.actionSyncKeys)
+    }
+
+    public func copySensitiveLocal(_ text: String) {
+        gateway?.suppressClipboardSyncText(text: text)
+        copyLocal(text)
     }
 
     public func copyLocal(_ text: String) {

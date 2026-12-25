@@ -390,3 +390,59 @@ fn t8_replace_identity_rejects_backup_without_identity() {
     assert!(matches!(err, Err(BlinkError::InvalidArgument(_))));
     assert!(fs::read_dir(&dst_dir.0).unwrap().next().is_none());
 }
+
+/// T9: Merging a backup from another device remaps its SelfCluster conversation
+/// into the current device's canonical SelfCluster so no duplicate "My Devices" row appears.
+#[test]
+fn t9_merge_remaps_foreign_self_cluster_without_duplicate() {
+    let src_dir = TempDirGuard::new("t9_src");
+    let dst_dir = TempDirGuard::new("t9_dst");
+    let archive_path = src_dir.0.join("src_self.blinkbackup");
+
+    let src = BlinkClient::start(
+        test_config(&src_dir.0, "Src"),
+        Arc::new(MemoryAdapters::default()),
+    )
+    .unwrap();
+    src.send_text(src.self_conversation_id(), "from-src-self".into(), None, vec![])
+        .unwrap();
+    src.export_app_backup_to_file_with_iterations(
+        &archive_path,
+        "merge-self-pass",
+        &AppBackupScope::default(),
+        MIN_PBKDF2_ITERATIONS,
+    )
+    .unwrap();
+    src.shutdown();
+
+    let dst = BlinkClient::start(
+        test_config(&dst_dir.0, "Dst"),
+        Arc::new(MemoryAdapters::default()),
+    )
+    .unwrap();
+    dst.send_text(dst.self_conversation_id(), "from-dst-self".into(), None, vec![])
+        .unwrap();
+    dst.merge_app_backup_file(&archive_path, "merge-self-pass")
+        .unwrap();
+
+    let self_convs: Vec<_> = dst
+        .list_conversations()
+        .unwrap()
+        .into_iter()
+        .filter(|c| c.conv_type == ConversationType::SelfCluster)
+        .collect();
+    assert_eq!(self_convs.len(), 1, "must not duplicate SelfCluster conversation");
+    let msgs = dst
+        .list_messages(dst.self_conversation_id(), None, 50)
+        .unwrap();
+    let texts: Vec<&str> = msgs
+        .iter()
+        .filter_map(|m| match &m.body {
+            MessageBody::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(texts.contains(&"from-src-self"));
+    assert!(texts.contains(&"from-dst-self"));
+    dst.shutdown();
+}

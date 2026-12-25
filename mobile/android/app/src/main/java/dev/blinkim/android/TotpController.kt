@@ -186,7 +186,7 @@ internal class TotpController(
                     refreshTotpCodesSync(engine)
                     onShowToast(strings().totpToastUpdated)
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Update failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -196,7 +196,7 @@ internal class TotpController(
         scope.launch(ioDispatcher) {
             runCatching { engine.updateTotpEntry(entry.id, entry.issuer, entry.account, entry.note, pinned) }
                 .onSuccess { refreshTotpCodesSync(engine) }
-                .onFailure { err -> onShowToast(err.message ?: "Update failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -208,7 +208,7 @@ internal class TotpController(
                     refreshTotpCodesSync(engine)
                     onShowToast(strings().totpToastDeleted)
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Delete failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -222,7 +222,7 @@ internal class TotpController(
             }.onSuccess {
                 onShowToast(strings().totpToastCopied)
             }.onFailure { err ->
-                onShowToast(err.message ?: "Copy failed")
+                onShowToast(err.message ?: strings().toastActionFailed)
             }
         }
     }
@@ -232,7 +232,7 @@ internal class TotpController(
         scope.launch(ioDispatcher) {
             runCatching { engine.syncTotpVaultNow() }
                 .onSuccess { onShowToast(strings().totpToastSynced) }
-                .onFailure { err -> onShowToast(err.message ?: "Sync failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -265,7 +265,7 @@ internal class TotpController(
                 refreshTotpCodesSync(engine)
                 onShowToast(strings().totpBackupImported(imported, duplicates, invalid))
             } catch (err: Exception) {
-                onShowToast(err.message ?: "Batch import failed")
+                onShowToast(err.message ?: strings().toastActionFailed)
             } finally {
                 uiState.update { it.copy(isProcessingBackup = false) }
             }
@@ -286,7 +286,7 @@ internal class TotpController(
                     writeSensitiveClipboard(joined)
                     onShowToast(strings().totpBackupUrisCopied(uris.size))
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Export URIs failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 }

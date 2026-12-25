@@ -41,7 +41,7 @@ impl BlinkApp {
         } else {
             self.i18n.t("webdav-show-pass")
         };
-        let remove_label = self.i18n.t("action-remove-member");
+        let remove_label = self.i18n.t("webdav-remove-folder");
         let empty_title = self.i18n.t("webdav-empty-title");
         let empty_desc = self.i18n.t("webdav-empty-desc");
         let shares_snapshot = self.webdav.shares.clone();
@@ -211,7 +211,7 @@ impl BlinkApp {
                 .shadow(18, 4, pal.glass_shadow)
                 .children(|ui| {
                     ui.row().w_fill().items_center().gap(10).children(|ui| {
-                        ui.column().w_fill().gap(2).children(|ui| {
+                        ui.column().w_fill().min_w(0).gap(2).children(|ui| {
                             ui.text(format!("{shares_title} ({})", shares_snapshot.len()))
                                 .truncate()
                                 .text_size(14)
@@ -271,12 +271,15 @@ impl BlinkApp {
                                         .children(|ui| {
                                             icons::show(ui, BlinkIcon::Folder, pal.primary);
                                         });
-                                    ui.column().w_fill().gap(2).children(|ui| {
+                                    ui.column().w_fill().min_w(0).gap(2).children(|ui| {
                                         ui.text(format!("/{}", share.alias))
+                                            .truncate()
                                             .mono()
                                             .text_size(13)
                                             .font_semibold();
                                         ui.text(&path_str)
+                                            .truncate()
+                                            .tooltip(&path_str)
                                             .text_size(11)
                                             .text_color(pal.on_surface_variant);
                                     });

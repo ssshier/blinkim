@@ -217,7 +217,7 @@ fun GlassHeader(
             .statusBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -233,6 +233,7 @@ fun GlassHeader(
                 color = palette.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (!badgeText.isNullOrBlank()) {
                 Box(
@@ -248,6 +249,7 @@ fun GlassHeader(
                         style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                         color = palette.onSurfaceVariant,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -279,6 +281,7 @@ fun GlassSearchBar(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
     val searchShape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
@@ -320,7 +323,7 @@ fun GlassSearchBar(
             GlassCircleIconButton(
                 onClick = { onQueryChange("") },
                 icon = BlinkIcons.X,
-                contentDescription = null,
+                contentDescription = strings.actionClear,
                 size = 24.dp,
                 iconSize = 14.dp,
                 containerColor = Color.Transparent,

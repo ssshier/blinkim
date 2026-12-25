@@ -72,6 +72,7 @@ import uniffi.blink_ffi.FfiTotpAlgorithm
 fun TotpScreen(
     state: BlinkUiState,
     isVisible: Boolean,
+    isSecure: Boolean = true,
     showManualAddDialog: Boolean,
     onBack: () -> Unit,
     onOpenScanner: () -> Unit,
@@ -97,14 +98,14 @@ fun TotpScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
-    // Enforce FLAG_SECURE strictly while the TOTP screen is actively visible.
-    DisposableEffect(context, isVisible) {
+    // Enforce FLAG_SECURE while TOTP screen, its 200ms exit transition, or TOTP QR scanner is active.
+    DisposableEffect(context, isSecure) {
         val window = context.findActivity()?.window
         if (window != null) {
-            val isSecure = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
-            if (isVisible && !isSecure) {
+            val hasSecure = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+            if (isSecure && !hasSecure) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            } else if (!isVisible && isSecure) {
+            } else if (!isSecure && hasSecure) {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         }
@@ -202,13 +203,14 @@ fun TotpScreen(
         ToolboxDetailHeader(
             title = strings.totpTitle,
             onBack = onBack,
+            actionsSpacing = 6.dp,
             actions = {
                 GlassCircleIconButton(
                     onClick = { showBackupDialog = true },
                     icon = BlinkIcons.Download,
                     contentDescription = strings.totpBackupBtn,
-                    size = 34.dp,
-                    iconSize = 16.dp,
+                    size = 32.dp,
+                    iconSize = 15.dp,
                     containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
                     borderColor = Color.Transparent,
@@ -217,8 +219,8 @@ fun TotpScreen(
                     onClick = onToggleMask,
                     icon = if (state.totpMasked) BlinkIcons.Eye else BlinkIcons.EyeOff,
                     contentDescription = if (state.totpMasked) strings.totpMaskShow else strings.totpMaskHide,
-                    size = 34.dp,
-                    iconSize = 16.dp,
+                    size = 32.dp,
+                    iconSize = 15.dp,
                     containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
                     borderColor = Color.Transparent,
@@ -227,8 +229,8 @@ fun TotpScreen(
                     onClick = onRequestManualAdd,
                     icon = BlinkIcons.Plus,
                     contentDescription = strings.totpAddManual,
-                    size = 34.dp,
-                    iconSize = 16.dp,
+                    size = 32.dp,
+                    iconSize = 15.dp,
                     containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
                     borderColor = Color.Transparent,
@@ -237,8 +239,8 @@ fun TotpScreen(
                     onClick = onOpenScanner,
                     icon = BlinkIcons.ScanQrCode,
                     contentDescription = strings.totpScanAdd,
-                    size = 36.dp,
-                    iconSize = 18.dp,
+                    size = 34.dp,
+                    iconSize = 17.dp,
                     containerColor = palette.tintSoft,
                     contentColor = palette.primary,
                     borderColor = Color.Transparent,

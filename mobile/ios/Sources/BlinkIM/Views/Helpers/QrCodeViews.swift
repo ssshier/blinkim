@@ -44,6 +44,7 @@ public struct BlinkQrCodeView: View {
 }
 
 public struct BlinkQrScannerSheet: View {
+    @Environment(\.blinkStrings) private var strings
     @Environment(\.dismiss) private var dismiss
     let title: String
     let onScan: (String) -> Void
@@ -69,6 +70,7 @@ public struct BlinkQrScannerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: {
@@ -78,6 +80,7 @@ public struct BlinkQrScannerSheet: View {
                             .frame(width: 30, height: 30)
                             .background(Circle().fill(Color.black.opacity(0.45)))
                     }
+                    .accessibilityLabel(strings.actionClose)
                 }
             }
         }

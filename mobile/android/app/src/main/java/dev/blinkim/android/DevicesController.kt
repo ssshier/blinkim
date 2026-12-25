@@ -50,7 +50,7 @@ internal class DevicesController(
                         refreshDevices()
                         onShowToast("QUIC -> $target")
                     }
-                    .onFailure { err -> onShowToast(err.message ?: "Connection failed") }
+                    .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
             }
         }
     }
@@ -67,7 +67,7 @@ internal class DevicesController(
                         )
                     }
                 }
-                .onFailure { err -> onShowToast(err.message ?: "QR generation failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -86,7 +86,7 @@ internal class DevicesController(
         scope.launch(ioDispatcher) {
             runCatching { engine.writeClipboardText(uri) }
                 .onSuccess { onShowToast(strings().pairQrUriCopied) }
-                .onFailure { err -> onShowToast(err.message ?: "Copy failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -145,7 +145,7 @@ internal class DevicesController(
                         )
                     }
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Pairing start failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastPairFailed) }
         }
     }
 
@@ -162,7 +162,7 @@ internal class DevicesController(
                         } else state
                     }
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Pairing verification failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastPairFailed) }
         }
     }
 

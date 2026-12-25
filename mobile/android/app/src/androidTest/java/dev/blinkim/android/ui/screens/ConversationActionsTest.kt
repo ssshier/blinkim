@@ -13,13 +13,17 @@ import org.junit.Rule
 import org.junit.Test
 import uniffi.blink_ffi.FfiBlobRecord
 import uniffi.blink_ffi.FfiConversationSummary
+import uniffi.blink_ffi.FfiConversationType
+import uniffi.blink_ffi.FfiDeliveryState
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMessageView
+import uniffi.blink_ffi.FfiMsgType
+import uniffi.blink_ffi.FfiTrustLevel
 
 class ConversationActionsTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun conversation(id: Byte, type: UByte, name: String) = FfiConversationSummary(
+    private fun conversation(id: Byte, type: FfiConversationType, name: String) = FfiConversationSummary(
         ByteArray(32).apply { this[31] = id }, type, name, 0uL, false, 0u, 0uL, null,
     )
 
@@ -68,8 +72,8 @@ class ConversationActionsTest {
     @Test fun fileActionsLiveInTheMessageSheetAndRememberTheSavedDirectory() {
         val file = FfiBlobRecord(ByteArray(32), "report.pdf", 42uL, "application/pdf", null, 0u, 1u)
         val message = FfiMessageView(
-            ByteArray(16), direct.convId, byteArrayOf(3), "1234-5678", 0uL, 2u, null,
-            "report.pdf", 2u, false, emptyList(), null, file,
+            ByteArray(16), direct.convId, byteArrayOf(3), "1234-5678", 0uL, FfiMsgType.FILE, null,
+            "report.pdf", FfiDeliveryState.DELIVERED, false, emptyList(), null, file,
         )
         val state = mutableStateOf(
             BlinkUiState(conversations = chats, activeConvId = direct.convId, messages = listOf(message)),
@@ -85,10 +89,10 @@ class ConversationActionsTest {
                 onOpenLocation = { opened.add(it) },
             )
         }
-        compose.onNodeWithText("下载").assertDoesNotExist()
+        compose.onNodeWithText("下载").assertIsDisplayed()
         compose.onNodeWithText("report.pdf").performClick()
         compose.onNodeWithText("打开文件位置").assertIsNotEnabled()
-        compose.onNodeWithText("下载").performClick()
+        compose.onAllNodesWithText("下载").onLast().performClick()
         compose.runOnIdle {
             assertSame(message, downloads.single())
             state.value = state.value.copy(fileLocations = mapOf(message.msgId.toHexPrefix(16) to folder))
@@ -132,7 +136,7 @@ class ConversationActionsTest {
     @Test fun groupInviteRechecksSelectionWhenDevicesChange() {
         fun device(id: Byte) = FfiDeviceInfo(
             ByteArray(32).apply { this[31] = id }, ByteArray(32), "ABCD-000$id", "QA",
-            0u, "macOS", null, 0u, true,
+            FfiTrustLevel.UNVERIFIED, "macOS", null, 0u, true,
         )
         val first = device(1)
         val second = device(2)

@@ -141,6 +141,7 @@ internal fun TotpFormDialog(
         onDismissRequest = onDismiss,
         title = if (isEdit) strings.totpEditTitle else strings.totpAddManual,
         showCloseButton = true,
+        secure = true,
         footer = {
             OutlinedButton(
                 onClick = onDismiss,
@@ -312,6 +313,7 @@ internal fun TotpPreviewDialog(
         onDismissRequest = onDismiss,
         title = strings.totpPreviewTitle,
         showCloseButton = true,
+        secure = true,
         subtitle = {
             Text(
                 text = strings.totpPreviewSubtitle,

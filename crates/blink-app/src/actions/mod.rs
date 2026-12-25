@@ -24,7 +24,10 @@ impl BlinkApp {
                     }));
                     self.refresh();
                 }
-                Err(e) => self.toast_msg = Some(format!("Pin failed: {e}")),
+                Err(e) => {
+                    let err = e.to_string();
+                    self.toast_msg = Some(self.i18n.t_vars("toast-pin-failed", &[("err", &err)]));
+                }
             }
         }
         if let Some(cid) = act.delete_conv.take() {
@@ -57,7 +60,9 @@ impl BlinkApp {
                     self.refresh();
                 }
                 Err(e) => {
-                    self.toast_msg = Some(format!("Delete failed: {e}"));
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-delete-failed", &[("err", &err)]));
                 }
             }
         }
@@ -77,7 +82,11 @@ impl BlinkApp {
                     self.toast_msg = Some(self.i18n.t("toast-group-left"));
                     self.refresh();
                 }
-                Err(e) => self.toast_msg = Some(format!("Leave group failed: {e}")),
+                Err(e) => {
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-leave-group-failed", &[("err", &err)]));
+                }
             }
         }
         if let Some(cid) = act.rotate_group_key.take() {
@@ -86,7 +95,11 @@ impl BlinkApp {
                     self.toast_msg = Some(self.i18n.t("toast-key-rotated"));
                     self.refresh();
                 }
-                Err(e) => self.toast_msg = Some(format!("Rotate key failed: {e}")),
+                Err(e) => {
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-rotate-key-failed", &[("err", &err)]));
+                }
             }
         }
         if let Some((cid, target_id)) = act.remove_group_member.take() {
@@ -95,7 +108,13 @@ impl BlinkApp {
                     self.toast_msg = Some(self.i18n.t("toast-member-removed"));
                     self.refresh();
                 }
-                Err(e) => self.toast_msg = Some(format!("Remove member failed: {e}")),
+                Err(e) => {
+                    let err = e.to_string();
+                    self.toast_msg = Some(
+                        self.i18n
+                            .t_vars("toast-remove-member-failed", &[("err", &err)]),
+                    );
+                }
             }
         }
         if let Some((mid, target_conv)) = act.forward_msg_to.take() {
@@ -107,7 +126,11 @@ impl BlinkApp {
                     self.toast_msg = Some(self.i18n.t("toast-forwarded"));
                     self.refresh();
                 }
-                Err(e) => self.toast_msg = Some(format!("Forward failed: {e}")),
+                Err(e) => {
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-forward-failed", &[("err", &err)]));
+                }
             }
         }
         if let Some(pid) = act.open_peer_chat.take() {
@@ -137,7 +160,11 @@ impl BlinkApp {
                     self.refresh();
                 }
                 Err(e) => {
-                    self.toast_msg = Some(format!("Remove device failed: {e}"));
+                    let err = e.to_string();
+                    self.toast_msg = Some(
+                        self.i18n
+                            .t_vars("toast-remove-device-failed", &[("err", &err)]),
+                    );
                 }
             }
         }
@@ -217,7 +244,9 @@ impl BlinkApp {
                         self.refresh();
                     }
                     Err(e) => {
-                        self.toast_msg = Some(format!("Invite failed: {e}"));
+                        let err = e.to_string();
+                        self.toast_msg =
+                            Some(self.i18n.t_vars("toast-invite-failed", &[("err", &err)]));
                     }
                 }
             }
@@ -234,7 +263,9 @@ impl BlinkApp {
                     self.toast_msg = Some(self.i18n.t("spake-waiting"));
                 }
                 Err(e) => {
-                    self.toast_msg = Some(format!("SPAKE2 error: {e}"));
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-pair-error", &[("err", &err)]));
                 }
             }
         }
@@ -247,7 +278,9 @@ impl BlinkApp {
                         self.manual_peer_addr.clear();
                     }
                     Err(e) => {
-                        self.toast_msg = Some(format!("Pairing link error: {e}"));
+                        let err = e.to_string();
+                        self.toast_msg =
+                            Some(self.i18n.t_vars("toast-pair-link-error", &[("err", &err)]));
                     }
                 }
             } else {
@@ -257,7 +290,9 @@ impl BlinkApp {
                         self.manual_peer_addr.clear();
                     }
                     Err(e) => {
-                        self.toast_msg = Some(format!("Invalid address: {e}"));
+                        let err = e.to_string();
+                        self.toast_msg =
+                            Some(self.i18n.t_vars("toast-invalid-address", &[("err", &err)]));
                     }
                 }
             }

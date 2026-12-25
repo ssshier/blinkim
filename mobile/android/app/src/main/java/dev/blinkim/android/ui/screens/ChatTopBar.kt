@@ -325,7 +325,7 @@ internal fun ChatDetailTopBar(
                     GlassCircleIconButton(
                         onClick = onPrevMatch,
                         icon = BlinkIcons.ArrowUp,
-                        contentDescription = null,
+                        contentDescription = strings.actionPrevMatch,
                         enabled = hasMatches,
                         size = 28.dp,
                         iconSize = 15.dp,
@@ -336,7 +336,7 @@ internal fun ChatDetailTopBar(
                     GlassCircleIconButton(
                         onClick = onNextMatch,
                         icon = BlinkIcons.ArrowDown,
-                        contentDescription = null,
+                        contentDescription = strings.actionNextMatch,
                         enabled = hasMatches,
                         size = 28.dp,
                         iconSize = 15.dp,
@@ -350,7 +350,7 @@ internal fun ChatDetailTopBar(
                             onSearchQueryChange("")
                         },
                         icon = BlinkIcons.X,
-                        contentDescription = null,
+                        contentDescription = strings.actionClose,
                         size = 28.dp,
                         iconSize = 15.dp,
                         containerColor = Color.Transparent,

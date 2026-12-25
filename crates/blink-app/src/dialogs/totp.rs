@@ -261,6 +261,10 @@ impl BlinkApp {
                     });
                 });
             });
+        if ui.dialog_dismissed("totp_form_dialog") {
+            self.totp_form_secret.clear();
+            self.totp_edit_id = None;
+        }
 
         // ================================================================
         // DIALOG 7: Confirm Delete TOTP Entry
@@ -306,6 +310,9 @@ impl BlinkApp {
                     });
                 });
             });
+        if ui.dialog_dismissed("totp_delete_dialog") {
+            self.totp_delete_target = None;
+        }
 
     }
 }

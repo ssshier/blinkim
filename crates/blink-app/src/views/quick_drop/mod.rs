@@ -34,7 +34,7 @@ impl BlinkApp {
                     chosen_paths.extend(paths.iter().cloned());
                 }
                 Some(FileDialogOutcome::Unavailable) => {
-                    self.toast_msg = Some("File dialog unavailable".into());
+                    self.toast_msg = Some(self.i18n.t("toast-file-dialog-unavailable"));
                 }
                 _ => {}
             }
@@ -206,7 +206,7 @@ impl BlinkApp {
                                                 .children(|ui| {
                                                     icons::show(ui, os_icon(dev.os), icon_fg);
                                                 });
-                                            ui.column().w_fill().gap(2).children(|ui| {
+                                            ui.column().w_fill().min_w(0).gap(2).children(|ui| {
                                                 ui.text(&dev.nickname)
                                                     .truncate()
                                                     .text_size(13)
@@ -383,13 +383,17 @@ impl BlinkApp {
                             .children(|ui| {
                                 icons::show(ui, BlinkIcon::Zap, pal.primary);
                             });
-                        ui.column().w_fill().gap(4).children(|ui| {
+                        ui.column().w_fill().min_w(0).gap(4).children(|ui| {
                             if let Some(ref target) = selected_device {
-                                ui.text(format!("{} · {}", qd_dir_sending, target.nickname))
+                                let label = format!("{} · {}", qd_dir_sending, target.nickname);
+                                ui.text(&label)
+                                    .truncate()
+                                    .tooltip(&label)
                                     .text_size(15)
                                     .font_semibold();
                             } else {
                                 ui.text(&qd_select_device_first)
+                                    .truncate()
                                     .text_size(14)
                                     .text_color(pal.on_surface_variant);
                             }
@@ -398,6 +402,7 @@ impl BlinkApp {
                             } else {
                                 &qd_drop_hint
                             })
+                            .truncate()
                             .text_size(12)
                             .text_color(if files_hovering {
                                 pal.primary

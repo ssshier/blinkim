@@ -254,7 +254,7 @@ fn chat_scroll_follows_new_messages_and_restores_per_conversation() {
     ctx.input.pressed = true;
     ctx.input.released = true;
     let fwd = UiActions {
-        forward_clip_text: Some("forwarded clip".into()),
+        forward_clip_text: Some((None, "forwarded clip".into())),
         ..Default::default()
     };
     let (mut app, _) = run_action_frame(&mut ctx, &mut target, app, fwd);
@@ -309,5 +309,134 @@ fn chat_jump_to_bottom_state_tracks_scroll_and_resets() {
     settle_frames(&mut ctx, &mut target, &mut app);
     let m1 = app.last_chat_scroll.unwrap();
     assert!((m1.offset - m1.max_offset()).abs() <= 1.0, "{m1:?}");
+    app.client.shutdown();
+}
+
+#[test]
+fn clip_filter_matches_content_types() {
+    use blink_core::ClipboardContentType;
+
+    assert!(ClipFilter::All.matches(ClipboardContentType::Text));
+    assert!(ClipFilter::All.matches(ClipboardContentType::Image));
+    assert!(ClipFilter::All.matches(ClipboardContentType::FileRef));
+
+    assert!(ClipFilter::TextCode.matches(ClipboardContentType::Text));
+    assert!(!ClipFilter::TextCode.matches(ClipboardContentType::Image));
+    assert!(!ClipFilter::TextCode.matches(ClipboardContentType::FileRef));
+
+    assert!(!ClipFilter::Files.matches(ClipboardContentType::Text));
+    assert!(ClipFilter::Files.matches(ClipboardContentType::Image));
+    assert!(ClipFilter::Files.matches(ClipboardContentType::FileRef));
+}
+
+#[test]
+fn toggle_switch_checked_thumb_meets_wcag_contrast_all_accents() {
+    use crate::components::toggle_switch_thumb_color;
+    use crate::theme::DshPalette;
+
+    fn linearize(c: f32) -> f64 {
+        let c = c as f64;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    }
+    fn luminance(col: cpui::Color) -> f64 {
+        0.2126 * linearize(col.r) + 0.7152 * linearize(col.g) + 0.0722 * linearize(col.b)
+    }
+    fn contrast(a: cpui::Color, b: cpui::Color) -> f64 {
+        let (l1, l2) = (luminance(a), luminance(b));
+        let (hi, lo) = if l1 > l2 { (l1, l2) } else { (l2, l1) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    for dark in [false, true] {
+        for accent in DshAccent::ALL {
+            let pal = DshPalette::for_mode(dark, accent);
+            let thumb = toggle_switch_thumb_color(true, pal);
+            let ratio = contrast(pal.primary, thumb);
+            assert!(
+                ratio >= 4.5,
+                "low contrast {ratio:.2}:1 for dark={dark} accent={accent:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn self_cluster_localized_search_and_notification_title() {
+    let cfg = BlinkConfig {
+        data_dir: ":memory:".into(),
+        enable_lan_discovery: false,
+        ..Default::default()
+    };
+    let mut app = BlinkApp::initialize(cfg).unwrap();
+    app.i18n = blink_i18n::I18n::new(Locale::EnUs);
+    let self_conv = app.client.self_conversation_id();
+    let self_id = app.client.self_device_id();
+
+    app.search_query = "my devices".into();
+    let filtered = app.filtered_conversations();
+    assert!(
+        filtered.iter().any(|c| c.conv_id == self_conv),
+        "expected SelfCluster to match localized English title"
+    );
+    assert_eq!(app.notification_title_for(self_conv, self_id), "My Devices");
+    app.client.shutdown();
+}
+
+#[test]
+fn chat_layout_metrics_keeps_center_pane_usable_at_min_width() {
+    use crate::views::chat::chat_layout_metrics;
+
+    for win_w in [860.0_f32, 960.0, 1040.0, 1120.0, 1240.0] {
+        for drawer_open in [false, true] {
+            let (show_sidebar, drawer_w) = chat_layout_metrics(win_w, drawer_open);
+            let mut used = 20.0 + 60.0 + 10.0; // outer padding + nav rail + gap
+            if show_sidebar {
+                used += crate::theme::layout::PANEL_SIDEBAR_W + 10.0;
+            }
+            if drawer_open {
+                used += drawer_w + 10.0;
+            }
+            let center_w = win_w - used;
+            assert!(
+                center_w >= 360.0,
+                "center chat pane too narrow ({center_w}px) at win_w={win_w}, drawer_open={drawer_open}"
+            );
+        }
+    }
+}
+
+#[test]
+fn global_toast_visible_outside_chat_and_drop_scoped_to_chat() {
+    let cfg = BlinkConfig {
+        data_dir: ":memory:".into(),
+        enable_lan_discovery: false,
+        ..Default::default()
+    };
+    let mut app = BlinkApp::initialize(cfg).unwrap();
+    let conv_id = app.active_conv.expect("self conversation");
+    app.nav = NavView::Settings;
+    app.toast_msg = Some("Settings saved".into());
+
+    let mut target = cpui::Offscreen::new(1024.0, 700.0, 1.0).unwrap();
+    let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    ctx.input
+        .dropped
+        .push(std::path::PathBuf::from("/tmp/should_not_send.txt"));
+    let out = ctx.frame(&mut target, &mut app);
+    assert!(out.wake.is_some());
+    assert_eq!(
+        app.active_toast.as_ref().map(|(m, _)| m.as_str()),
+        Some("Settings saved")
+    );
+    // File dropped while on Settings view must NOT be sent to hidden active_conv.
+    assert!(app
+        .client
+        .list_messages(conv_id, None, 10)
+        .unwrap()
+        .is_empty());
     app.client.shutdown();
 }

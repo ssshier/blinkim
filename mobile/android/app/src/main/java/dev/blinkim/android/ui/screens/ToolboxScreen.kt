@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
@@ -300,6 +301,7 @@ fun ToolboxDetailHeader(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     badgeText: String? = null,
+    actionsSpacing: Dp = 8.dp,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val palette = LocalBlinkPalette.current
@@ -363,7 +365,7 @@ fun ToolboxDetailHeader(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(actionsSpacing),
                 content = actions,
             )
         }
@@ -378,6 +380,7 @@ fun ToolboxDetailScreen(
     tool: ToolboxTool,
     state: BlinkUiState,
     isTotpVisible: Boolean,
+    isTotpSecure: Boolean = true,
     onBack: () -> Unit,
     onOpenScanner: () -> Unit,
     onRequestManualAdd: () -> Unit,
@@ -401,7 +404,7 @@ fun ToolboxDetailScreen(
     onClipFilterChange: (ClipboardFilter) -> Unit,
     onToggleAutoClipSync: (Boolean) -> Unit,
     onPushClipboard: () -> Unit,
-    onCopyClipText: (String) -> Unit,
+    onCopyClipItem: (ByteArray?, String) -> Unit,
     onForwardClipToChat: (String) -> Unit,
     onQdSelectTarget: (ByteArray) -> Unit,
     onQdSetPolicy: (FfiQuickDropReceivePolicy) -> Unit,
@@ -426,6 +429,7 @@ fun ToolboxDetailScreen(
         ToolboxTool.TOTP -> TotpScreen(
             state = state,
             isVisible = isTotpVisible,
+            isSecure = isTotpSecure,
             showManualAddDialog = showManualAddDialog,
             onBack = onBack,
             onOpenScanner = onOpenScanner,
@@ -453,7 +457,7 @@ fun ToolboxDetailScreen(
             onFilterChange = onClipFilterChange,
             onToggleAutoSync = onToggleAutoClipSync,
             onPushClipboard = onPushClipboard,
-            onCopyText = onCopyClipText,
+            onCopyItem = onCopyClipItem,
             onForwardToChat = onForwardClipToChat,
         )
     }

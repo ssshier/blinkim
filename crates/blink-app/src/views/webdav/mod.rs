@@ -26,7 +26,7 @@ impl BlinkApp {
                     }
                 }
                 FileDialogOutcome::Unavailable => {
-                    self.toast_msg = Some("File dialog unavailable".into());
+                    self.toast_msg = Some(self.i18n.t("toast-file-dialog-unavailable"));
                 }
                 _ => {}
             }

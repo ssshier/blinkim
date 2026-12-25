@@ -201,6 +201,7 @@ public struct BlinkTextField: View {
 
 public struct BlinkSearchField: View {
     @Environment(\.blinkPalette) private var pal
+    @Environment(\.blinkStrings) private var strings
     let placeholder: String
     @Binding var text: String
 
@@ -232,6 +233,7 @@ public struct BlinkSearchField: View {
                         .foregroundStyle(pal.onSurfaceVariant.opacity(0.6))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(strings.actionClearSearch)
             }
         }
         .padding(.horizontal, 12)

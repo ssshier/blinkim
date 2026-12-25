@@ -147,7 +147,7 @@ internal class ChatFileTransferController(
                 onShowToast(msg)
             } catch (err: Exception) {
                 uiState.update { it.copy(isCleaningCache = false) }
-                onShowToast(err.message ?: "Cleanup failed")
+                onShowToast(err.message ?: strings().toastActionFailed)
             }
         }
     }
@@ -207,7 +207,7 @@ internal class ChatFileTransferController(
                 onRefreshConversations()
                 onShowToast(strings().toastFileSent)
             }.onFailure { err ->
-                onShowToast(err.message ?: "File send failed")
+                onShowToast(err.message ?: strings().toastActionFailed)
             }
         }
     }

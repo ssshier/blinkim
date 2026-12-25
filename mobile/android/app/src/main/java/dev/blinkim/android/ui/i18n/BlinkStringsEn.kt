@@ -30,7 +30,7 @@ internal object EnUsStrings : BlinkStrings {
     override val groupSelectionChanged = "A selected device went offline or joined the group. Please select again."
     override val groupInvited = "Group invitation started and group key updated."
     override val groupInviteFailed = "Could not invite devices. Try again."
-    override val dialogManualLabel = "2. Manual Direct Connect (IP:Port)"
+    override val dialogManualLabel = "Manual Direct Connect (IP:Port or pairing link)"
     override val actionConnect = "Connect"
     override val actionCancel = "Cancel"
     override val actionClose = "Close"
@@ -284,7 +284,7 @@ internal object EnUsStrings : BlinkStrings {
     override val qdDirReceived = "Received from"
     override val qdSentToast = "Quick Drop started"
     override val qdReceivedToast: (String) -> String = { name -> "Incoming Quick Drop from $name" }
-    override val qdFilesCount: (Int) -> String = { n -> "$n files" }
+    override val qdFilesCount: (Int) -> String = { n -> if (n == 1) "1 file" else "$n files" }
     override val qdShareViaQuickDrop = "Quick Drop (Direct, zero IM storage)"
     override val totpTitle = "Authenticator"
     override val totpSearchPlaceholder = "Search issuer, account, or note..."
@@ -430,5 +430,10 @@ internal object EnUsStrings : BlinkStrings {
     override val appBackupRestartNotice = "Identity and data restored. Please close and reopen BlinkIM to take effect."
     override val appBackupReadFailed = "Unable to read the selected backup file"
     override val appBackupRetryInspectBtn = "Re-verify"
+    override val actionClear = "Clear"
+    override val actionPrevMatch = "Previous match"
+    override val actionNextMatch = "Next match"
+    override val actionAttachFile = "Attach file"
+    override val toastActionFailed = "Action failed. Try again."
 }
 

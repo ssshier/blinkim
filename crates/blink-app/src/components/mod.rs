@@ -37,6 +37,19 @@ pub(crate) fn tonal_pill_button(
     tint: Option<Color>,
     full_width: bool,
 ) -> bool {
+    tonal_pill_button_tip(ui, label, icon, pal, tint, full_width, None)
+}
+
+/// Tonal capsule pill button with an optional hover tooltip (used for symbol-only controls like `−`/`+`).
+pub(crate) fn tonal_pill_button_tip(
+    ui: &mut Ui<'_>,
+    label: &str,
+    icon: Option<crate::icons::BlinkIcon>,
+    pal: DshPalette,
+    tint: Option<Color>,
+    full_width: bool,
+    tooltip: Option<&str>,
+) -> bool {
     let dark = pal.is_dark();
     let fg = tint.unwrap_or(pal.on_surface);
     let bg = pal.control_track(dark);
@@ -71,6 +84,9 @@ pub(crate) fn tonal_pill_button(
         });
     if resp.hovered() {
         ui.set_cursor(CursorIcon::Pointer);
+        if let Some(tip) = tooltip {
+            ui.tooltip(&resp, tip);
+        }
     }
     resp.clicked()
 }
@@ -238,6 +254,17 @@ pub(crate) fn status_badge(ui: &mut Ui<'_>, label: &str, fg: Color, bg: Color) {
         });
 }
 
+/// Thumb fill color for `toggle_switch`, preserving WCAG contrast in both light and dark modes.
+pub(crate) fn toggle_switch_thumb_color(checked: bool, pal: DshPalette) -> Color {
+    if checked {
+        pal.on_primary
+    } else if pal.is_dark() {
+        pal.on_surface
+    } else {
+        Color::hex(0xFFFFFF)
+    }
+}
+
 /// Capsule toggle switch matching iOS/Android `Switch`.
 pub(crate) fn toggle_switch(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) -> bool {
     let dark = pal.is_dark();
@@ -251,6 +278,7 @@ pub(crate) fn toggle_switch(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) -> 
     } else {
         pal.subtle_border(dark)
     };
+    let thumb_bg = toggle_switch_thumb_color(checked, pal);
     let (_, resp) = ui
         .row()
         .w(42)
@@ -268,7 +296,7 @@ pub(crate) fn toggle_switch(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) -> 
                 .w(18)
                 .h(18)
                 .rounded_full()
-                .bg(Color::hex(0xFFFFFF))
+                .bg(thumb_bg)
                 .shadow(4, 1, Color::hex(0x0B152D).alpha(if dark { 0.35 } else { 0.14 }))
                 .children(|_| {});
             if !checked {
@@ -279,4 +307,48 @@ pub(crate) fn toggle_switch(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) -> 
         ui.set_cursor(CursorIcon::Pointer);
     }
     resp.clicked()
+}
+
+/// Root-level floating toast overlay rendered above all views and modal dialogs.
+pub(crate) fn render_global_toast(
+    ui: &mut Ui<'_>,
+    pal: DshPalette,
+    msg: &str,
+    close_tip: &str,
+    top_y: f32,
+) -> bool {
+    let (win_w, _) = ui.window_size();
+    let toast_w = (win_w - 48.0).clamp(240.0, 520.0);
+    let x = ((win_w - toast_w) * 0.5).max(16.0);
+    let mut dismissed = false;
+    ui.overlay(cpui::Place::At(x, top_y))
+        .w(toast_w)
+        .px(14)
+        .py(8)
+        .rounded(14)
+        .bg(pal.surface_high)
+        .border(1, pal.glass_border)
+        .shadow(18, 6, pal.glass_shadow)
+        .children(|ui| {
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                ui.column().fill().min_w(0).children(|ui| {
+                    ui.text(msg)
+                        .truncate()
+                        .tooltip(msg)
+                        .text_size(12.5)
+                        .font_medium()
+                        .text_color(pal.on_surface);
+                });
+                if ui
+                    .button("×")
+                    .small()
+                    .ghost()
+                    .tooltip(close_tip)
+                    .clicked()
+                {
+                    dismissed = true;
+                }
+            });
+        });
+    dismissed
 }

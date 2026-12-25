@@ -325,6 +325,7 @@ internal fun ChatDetailSheets(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .clip(RoundedCornerShape(16.dp))
                         .background(palette.surfaceHigh)
                         .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(16.dp))

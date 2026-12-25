@@ -1,25 +1,18 @@
 package dev.blinkim.android.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,7 +21,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,148 +31,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.IncomingPairingPrompt
 import dev.blinkim.android.OutgoingPairingState
 import dev.blinkim.android.SelfUpgradePrompt
 import dev.blinkim.android.toHexPrefix
-import dev.blinkim.android.ui.components.DeviceIconBadge
 import dev.blinkim.android.ui.components.GlassCard
 import dev.blinkim.android.ui.components.GlassCircleIconButton
-import dev.blinkim.android.ui.components.GlassDialog
-import dev.blinkim.android.ui.components.GlassDialogSection
-import dev.blinkim.android.ui.components.GlassHeader
-import dev.blinkim.android.ui.components.GlassSearchBar
 import dev.blinkim.android.ui.components.GlassTextField
-import dev.blinkim.android.ui.components.PresenceDot
 import dev.blinkim.android.ui.components.StatusBadgePill
-import dev.blinkim.android.ui.components.deviceOsIcon
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
-import uniffi.blink_ffi.FfiDeviceInfo
-import uniffi.blink_ffi.FfiTrustLevel
-
-@Composable
-internal fun PairingQrDialog(
-    uri: String,
-    allowSelf: Boolean,
-    onToggleAllowSelf: (Boolean) -> Unit,
-    onRefresh: () -> Unit,
-    onCopyUri: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val palette = LocalBlinkPalette.current
-    val strings = LocalBlinkStrings.current
-    val qrBitmap = remember(uri) { dev.blinkim.android.ui.components.generateQrImageBitmap(uri, targetPx = 512) }
-
-    GlassDialog(
-        onDismissRequest = onDismiss,
-        title = strings.pairQrTitle,
-        showCloseButton = true,
-        subtitle = {
-            Text(
-                text = strings.pairQrDesc,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.onSurfaceVariant,
-            )
-        },
-        footer = {
-            OutlinedButton(
-                onClick = onRefresh,
-                shape = CircleShape,
-                modifier = Modifier.weight(1f).height(42.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.controlTrack,
-                    contentColor = palette.primary,
-                ),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, palette.outlineVariant),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            ) {
-                Icon(
-                    imageVector = BlinkIcons.RefreshCw,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.size(5.dp))
-                Text(strings.pairQrRefresh, color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-            Button(
-                onClick = onCopyUri,
-                shape = CircleShape,
-                modifier = Modifier.weight(1f).height(42.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary,
-                ),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            ) {
-                Icon(
-                    imageVector = BlinkIcons.Copy,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.size(5.dp))
-                Text(strings.pairQrCopyUri, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
-        },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (qrBitmap != null) {
-                Box(
-                    modifier = Modifier
-                        .size(224.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(androidx.compose.ui.graphics.Color.White)
-                        .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(18.dp))
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        bitmap = qrBitmap,
-                        contentDescription = strings.pairQrTitle,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-            GlassDialogSection(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = strings.pairQrAllowSelf,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onSurface,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
-                    androidx.compose.material3.Switch(
-                        checked = allowSelf,
-                        onCheckedChange = onToggleAllowSelf,
-                        colors = androidx.compose.material3.SwitchDefaults.colors(
-                            checkedThumbColor = palette.onPrimary,
-                            checkedTrackColor = palette.primary,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun OutgoingPairingGlassCard(
@@ -218,7 +83,7 @@ internal fun OutgoingPairingGlassCard(
             ) {
                 Icon(
                     imageVector = BlinkIcons.X,
-                    contentDescription = null,
+                    contentDescription = strings.actionCancel,
                     tint = palette.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
                 )
@@ -273,7 +138,7 @@ internal fun IncomingPairingGlassCard(
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
-    var pinInput by remember { mutableStateOf("") }
+    var pinInput by remember(incoming.deviceId.toHexPrefix(16)) { mutableStateOf("") }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -297,7 +162,7 @@ internal fun IncomingPairingGlassCard(
             ) {
                 Icon(
                     imageVector = BlinkIcons.X,
-                    contentDescription = null,
+                    contentDescription = strings.actionCancel,
                     tint = palette.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
                 )
@@ -333,7 +198,7 @@ internal fun IncomingPairingGlassCard(
                 ),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(strings.actionTrustPeer, maxLines = 1, fontSize = 12.5.sp)
+                Text(strings.actionTrustPeer, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
             }
             OutlinedButton(
                 onClick = { onConfirm(pinInput, true) },
@@ -348,7 +213,7 @@ internal fun IncomingPairingGlassCard(
                 ),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(strings.actionJoinSelf, maxLines = 1, fontSize = 12.5.sp)
+                Text(strings.actionJoinSelf, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
             }
         }
     }
@@ -474,7 +339,7 @@ internal fun IncomingSelfUpgradeGlassCard(
                 ),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(strings.actionDeclineUpgrade, maxLines = 1, fontSize = 12.5.sp)
+                Text(strings.actionDeclineUpgrade, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
             }
             Button(
                 onClick = onAccept,
@@ -492,7 +357,7 @@ internal fun IncomingSelfUpgradeGlassCard(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.size(6.dp))
-                Text(strings.actionAcceptUpgrade, maxLines = 1, fontSize = 12.5.sp)
+                Text(strings.actionAcceptUpgrade, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
             }
         }
     }

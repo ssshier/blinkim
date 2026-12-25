@@ -66,20 +66,19 @@ struct ChatDetailsSheet: View {
     let convId: Data
     let conversation: FfiConversationSummary?
     let sharedFiles: [(FfiMessageView, FfiBlobRecord)]
-    let isZh: Bool
     let onPreview: (URL) -> Void
     let onDismiss: () -> Void
 
     var body: some View {
         BlinkSheetScaffold(
-            title: isZh ? "会话安全与文件" : "Security & Files",
+            title: strings.chatSecurityDetailsTitle,
             subtitle: conversation?.title ?? strings.chatTitle
         ) {
             BlinkGlassCard(cornerRadius: 16, padding: 14) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         BlinkStatusPill(
-                            isZh ? "端到端加密" : "End-to-End Encrypted",
+                            strings.chatE2eeBadge,
                             foreground: pal.success,
                             background: pal.badgeBg(pal.success),
                             systemImage: "lock.fill"
@@ -98,7 +97,7 @@ struct ChatDetailsSheet: View {
                             get: { conv.pinned },
                             set: { vm.togglePinConversation(convId: convId, pinned: $0) }
                         )) {
-                            Text(isZh ? "置顶此会话" : "Pin conversation")
+                            Text(strings.chatPinConversation)
                                 .font(.system(size: BlinkType.ui, weight: .medium))
                                 .foregroundStyle(pal.onSurface)
                         }
@@ -107,14 +106,14 @@ struct ChatDetailsSheet: View {
                 }
             }
 
-            Text(isZh ? "共享文件 (\(sharedFiles.count))" : "Shared Files (\(sharedFiles.count))")
+            Text(strings.chatSharedFilesHeader(sharedFiles.count))
                 .font(.system(size: BlinkType.caption, weight: .semibold))
                 .foregroundStyle(pal.onSurfaceVariant)
                 .padding(.top, 4)
 
             if sharedFiles.isEmpty {
                 BlinkGlassCard(cornerRadius: 16, padding: 16) {
-                    Text(isZh ? "暂无共享文件" : "No shared files yet")
+                    Text(strings.chatSharedFilesEmpty)
                         .font(.system(size: BlinkType.meta))
                         .foregroundStyle(pal.onSurfaceVariant)
                         .frame(maxWidth: .infinity, alignment: .center)

@@ -33,6 +33,7 @@ import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.ConversationType
 import dev.blinkim.android.formatBytes
 import dev.blinkim.android.ui.icons.BlinkIcons
+import dev.blinkim.android.ui.i18n.BlinkLocale
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.DshPalette
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -98,16 +99,23 @@ internal fun localDayKey(millis: Long): Int? {
     return cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
 }
 
-internal fun formatHlcDateLabel(millis: Long): String {
+internal fun BlinkLocale.toJavaLocale(): Locale = when (this) {
+    BlinkLocale.ZH_CN -> Locale.SIMPLIFIED_CHINESE
+    BlinkLocale.EN_US -> Locale.US
+    BlinkLocale.JA_JP -> Locale.JAPAN
+    BlinkLocale.KO_KR -> Locale.KOREA
+}
+
+internal fun formatHlcDateLabel(millis: Long, blinkLocale: BlinkLocale = BlinkLocale.ZH_CN): String {
     if (millis <= 0L) return ""
     val now = Calendar.getInstance()
     val target = Calendar.getInstance().apply { timeInMillis = millis }
-    val locale = Locale.getDefault()
+    val locale = blinkLocale.toJavaLocale()
     val sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR)
-    val pattern = when (locale.language) {
-        "zh", "ja" -> if (sameYear) "M月d日" else "yyyy年M月d日"
-        "ko" -> if (sameYear) "M월 d일" else "yyyy년 M월 d일"
-        else -> if (sameYear) "MMM d" else "MMM d, yyyy"
+    val pattern = when (blinkLocale) {
+        BlinkLocale.ZH_CN, BlinkLocale.JA_JP -> if (sameYear) "M月d日" else "yyyy年M月d日"
+        BlinkLocale.KO_KR -> if (sameYear) "M월 d일" else "yyyy년 M월 d일"
+        BlinkLocale.EN_US -> if (sameYear) "MMM d" else "MMM d, yyyy"
     }
     return SimpleDateFormat(pattern, locale).format(Date(millis))
 }

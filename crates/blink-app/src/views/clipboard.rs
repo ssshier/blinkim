@@ -171,7 +171,10 @@ impl BlinkApp {
             let filtered: Vec<ClipboardItemRecord> = self
                 .clipboard_items
                 .iter()
-                .filter(|c| q.is_empty() || c.preview_text.to_lowercase().contains(&q))
+                .filter(|c| {
+                    self.clip_filter.matches(c.content_type)
+                        && (q.is_empty() || c.preview_text.to_lowercase().contains(&q))
+                })
                 .cloned()
                 .collect();
 
@@ -276,7 +279,8 @@ impl BlinkApp {
                                         .ghost()
                                         .clicked()
                                 {
-                                    act.forward_clip_text = Some(item.preview_text.clone());
+                                    act.forward_clip_text =
+                                        Some((item.blob_hash, item.preview_text.clone()));
                                 }
                             });
 

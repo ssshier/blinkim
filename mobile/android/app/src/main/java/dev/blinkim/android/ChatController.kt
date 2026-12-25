@@ -230,7 +230,7 @@ internal class ChatController(
                         if (pinned) strings().toastConversationPinned else strings().toastConversationUnpinned,
                     )
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Pin failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -271,7 +271,7 @@ internal class ChatController(
                     refreshConversations()
                     openConversation(summary.convId)
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Failed to open chat") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -295,7 +295,7 @@ internal class ChatController(
                     openConversation(targetConvId)
                     onShowToast(strings().toastMessageForwarded)
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Forward failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -326,7 +326,7 @@ internal class ChatController(
                 refreshConversations()
                 openConversation(targetConvId)
                 onShowToast(strings().toastSharedSent)
-            }.onFailure { err -> onShowToast(err.message ?: "Share failed") }
+            }.onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -386,7 +386,7 @@ internal class ChatController(
                     refreshMessages(convId)
                     refreshConversations()
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Send failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -396,7 +396,7 @@ internal class ChatController(
         scope.launch(ioDispatcher) {
             runCatching { engine.addReaction(msgId, emoji) }
                 .onSuccess { refreshMessages(convId) }
-                .onFailure { err -> onShowToast(err.message ?: "Reaction failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 
@@ -409,7 +409,7 @@ internal class ChatController(
                     refreshMessages(convId)
                     refreshConversations()
                 }
-                .onFailure { err -> onShowToast(err.message ?: "Recall failed") }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
         }
     }
 

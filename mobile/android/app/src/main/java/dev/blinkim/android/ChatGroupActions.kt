@@ -15,7 +15,7 @@ internal fun ChatController.createGroup(title: String, memberIds: List<ByteArray
                 openConversation(summary.convId)
                 onShowToast(strings().toastGroupCreated)
             }
-            .onFailure { err -> onShowToast(err.message ?: "Failed to create group") }
+            .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
     }
 }
 
@@ -59,7 +59,7 @@ internal fun ChatController.removeGroupMember(convId: ByteArray, targetId: ByteA
                 refreshConversations()
                 onShowToast(strings().toastMemberRemoved)
             }
-            .onFailure { err -> onShowToast(err.message ?: "Remove failed") }
+            .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
     }
 }
 
@@ -71,7 +71,7 @@ internal fun ChatController.rotateGroupKey(convId: ByteArray) {
                 refreshConversations()
                 onShowToast(strings().toastKeyRotated)
             }
-            .onFailure { err -> onShowToast(err.message ?: "Rotate key failed") }
+            .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
     }
 }
 
@@ -100,6 +100,6 @@ internal fun ChatController.leaveGroup(convId: ByteArray) {
                 }
                 refreshConversations()
             }
-            .onFailure { err -> onShowToast(err.message ?: "Leave group failed") }
+            .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
     }
 }

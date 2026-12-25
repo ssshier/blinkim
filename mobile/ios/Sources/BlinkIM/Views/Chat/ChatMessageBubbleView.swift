@@ -26,19 +26,21 @@ struct ChatMessageBubbleView: View {
                         .padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 14).fill(pal.controlTrack))
                 } else if msg.plainText == "[Message could not be decrypted]" {
-                    HStack(spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
                         Image(systemName: "exclamationmark.shield")
                             .font(.system(size: 14))
                             .foregroundStyle(pal.warning)
                         Text(strings.msgDecryptFailed)
                             .font(.system(size: BlinkType.caption))
                             .foregroundStyle(pal.warning)
+                            .fixedSize(horizontal: false, vertical: true)
                         Button { vm.syncKeysNow() } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "arrow.triangle.2.circlepath")
                                     .font(.system(size: 10.5, weight: .semibold))
                                 Text(strings.actionSyncKeys)
                                     .font(.system(size: BlinkType.caption, weight: .medium))
+                                    .lineLimit(1)
                             }
                             .foregroundStyle(pal.primary)
                             .padding(.horizontal, 8)
@@ -46,11 +48,12 @@ struct ChatMessageBubbleView: View {
                             .background(Capsule().fill(pal.surfaceHigh.opacity(0.9)))
                         }
                         .buttonStyle(.plain)
+                        .fixedSize()
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(Capsule().fill(pal.badgeBg(pal.warning)))
-                    .overlay(Capsule().strokeBorder(pal.warning.opacity(0.28), lineWidth: 0.5))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(pal.badgeBg(pal.warning)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(pal.warning.opacity(0.28), lineWidth: 0.5))
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         if let file = msg.file {

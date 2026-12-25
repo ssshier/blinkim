@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,7 +69,7 @@ fun ClipboardScreen(
     onFilterChange: (ClipboardFilter) -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onPushClipboard: () -> Unit,
-    onCopyText: (String) -> Unit,
+    onCopyItem: (ByteArray?, String) -> Unit,
     onForwardToChat: (String) -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
@@ -237,7 +239,7 @@ fun ClipboardScreen(
                     ClipboardSnapshotCard(
                         item = item,
                         sourceLabel = sourceName,
-                        onCopy = { onCopyText(item.previewText) },
+                        onCopy = { onCopyItem(item.blake3Hash, item.previewText) },
                         onForward = { onForwardToChat(item.previewText) },
                     )
                 }
@@ -246,6 +248,7 @@ fun ClipboardScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ClipboardSnapshotCard(
     item: FfiClipboardItemRecord,
@@ -291,9 +294,9 @@ private fun ClipboardSnapshotCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (timeLabel.isNotEmpty()) {
                         Text(
@@ -301,6 +304,7 @@ private fun ClipboardSnapshotCard(
                             fontSize = 10.5.sp,
                             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                             color = palette.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterVertically),
                         )
                     }
                     if (!isFileRef && item.previewText.isNotBlank()) {
@@ -312,11 +316,13 @@ private fun ClipboardSnapshotCard(
                             fontSize = 10.5.sp,
                             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                             color = palette.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterVertically),
                         )
                     }
                     if (!isFileRef && item.previewText.toByteArray(Charsets.UTF_8).size >= 64 * 1024 - 4) {
                         Box(
                             modifier = Modifier
+                                .align(Alignment.CenterVertically)
                                 .clip(CircleShape)
                                 .background(palette.badgeBg(palette.success))
                                 .padding(horizontal = 6.dp, vertical = 1.dp),
@@ -352,7 +358,8 @@ private fun ClipboardSnapshotCard(
 
         val (lineCount, charCount) = remember(item.previewText) { clipTextStats(item.previewText) }
         val isLong = !isFileRef && (lineCount > CLIP_COLLAPSE_LINES || charCount > CLIP_COLLAPSE_CHARS)
-        var expanded by remember(item.itemId) { mutableStateOf(false) }
+        val itemKey = item.itemId.toHexPrefix(16)
+        var expanded by remember(itemKey) { mutableStateOf(false) }
 
         Column(
             modifier = Modifier

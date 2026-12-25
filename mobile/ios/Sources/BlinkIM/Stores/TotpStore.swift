@@ -6,22 +6,33 @@ public final class TotpStore: ObservableObject {
     @Published public var codes: [FfiTotpCodeView] = []
 
     private let gatewayProvider: () -> BlinkEngineGateway?
+    private let stringsProvider: () -> BlinkStrings
     private let onCopyLocal: (String) -> Void
     private let onToast: (String) -> Void
 
     public init(
         gatewayProvider: @escaping () -> BlinkEngineGateway?,
+        stringsProvider: @escaping () -> BlinkStrings = { .forLocale(.zhCN) },
         onCopyLocal: @escaping (String) -> Void,
         onToast: @escaping (String) -> Void
     ) {
         self.gatewayProvider = gatewayProvider
+        self.stringsProvider = stringsProvider
         self.onCopyLocal = onCopyLocal
         self.onToast = onToast
     }
 
     public func refresh(nowSecs: UInt64 = UInt64(Date().timeIntervalSince1970)) {
         guard let engine = gatewayProvider() else { return }
-        codes = engine.listTotpCodes(nowSecs: nowSecs)
+        let latest = engine.listTotpCodes(nowSecs: nowSecs)
+        if latest != codes {
+            codes = latest
+        }
+    }
+
+    public func refreshIfNonEmpty(nowSecs: UInt64 = UInt64(Date().timeIntervalSince1970)) {
+        guard !codes.isEmpty else { return }
+        refresh(nowSecs: nowSecs)
     }
 
     public func addManual(issuer: String, account: String, secret: String, note: String) {
@@ -45,7 +56,7 @@ public final class TotpStore: ObservableObject {
         do {
             if uri.lowercased().hasPrefix("otpauth-migration://") {
                 let report = try gatewayProvider()?.importGoogleAuthenticatorMigration(uri: uri)
-                onToast("Imported \(report?.imported ?? 0)")
+                onToast(stringsProvider().totpImportedToast(report?.imported ?? 0))
             } else {
                 _ = try gatewayProvider()?.addTotpFromUri(uri: uri, issuerOverride: nil, accountOverride: nil, note: "")
             }
@@ -94,10 +105,12 @@ public final class TotpStore: ObservableObject {
         do {
             let uris = try engine.exportTotpUris()
             if uris.isEmpty {
-                onToast("No TOTP entries")
+                onToast(stringsProvider().totpNoEntriesToast)
                 return
             }
-            onCopyLocal(uris.joined(separator: "\n"))
+            let joined = uris.joined(separator: "\n")
+            engine.suppressClipboardSyncText(text: joined)
+            onCopyLocal(joined)
         } catch {
             onToast(error.localizedDescription)
         }
@@ -137,6 +150,6 @@ public final class TotpStore: ObservableObject {
             }
         }
         refresh()
-        onToast("Imported \(imported) · dup \(dup) · invalid \(invalid)")
+        onToast(stringsProvider().totpBatchImportToast(imported: imported, dup: dup, invalid: invalid))
     }
 }

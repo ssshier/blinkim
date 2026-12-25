@@ -69,7 +69,7 @@ internal fun MessageMetaRow(
         else -> palette.onSurfaceVariant.copy(alpha = 0.68f)
     }
     val iconTint = when {
-        deliveryState == FfiDeliveryState.FAILED -> if (onImage) Color(0xFFFFB4AB) else palette.error
+        deliveryState == FfiDeliveryState.FAILED -> if (onImage) lerp(palette.error, Color.White, 0.45f) else palette.error
         else -> textTint
     }
     Row(

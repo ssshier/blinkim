@@ -224,8 +224,8 @@ impl BlinkApp {
                     .bg(pal.surface_low)
                     .border(1, pal.outline_variant)
                     .children(|ui| {
-                        ui.column().fill().gap(3).children(|ui| {
-                            ui.text(&storage_cache_title).text_size(13).font_semibold();
+                        ui.column().fill().min_w(0).gap(3).children(|ui| {
+                            ui.text(&storage_cache_title).truncate().text_size(13).font_semibold();
                             ui.text(format!(
                                 "{storage_managed_label}: {} ({}) · {storage_orphans_label}: {} · {storage_external_label}: {}",
                                 format_bytes(stats.managed_bytes),
@@ -233,6 +233,7 @@ impl BlinkApp {
                                 format_bytes(stats.orphan_managed_bytes),
                                 format_bytes(stats.external_bytes),
                             ))
+                            .truncate()
                             .text_size(12)
                             .text_color(pal.on_surface_variant);
                         });
@@ -258,9 +259,11 @@ impl BlinkApp {
                     .bg(pal.surface_low)
                     .border(1, pal.outline_variant)
                     .children(|ui| {
-                        ui.column().fill().gap(2).children(|ui| {
-                            ui.text(&data_dir_label).text_size(13).font_semibold();
+                        ui.column().fill().min_w(0).gap(2).children(|ui| {
+                            ui.text(&data_dir_label).truncate().text_size(13).font_semibold();
                             ui.text(&data_dir_display)
+                                .truncate()
+                                .tooltip(&data_dir_display)
                                 .mono()
                                 .text_size(11)
                                 .text_color(pal.on_surface_variant);
@@ -300,9 +303,10 @@ impl BlinkApp {
                     .bg(pal.surface_low)
                     .border(1, pal.outline_variant)
                     .children(|ui| {
-                        ui.column().fill().gap(2).children(|ui| {
-                            ui.text(&backup_card_title).text_size(13).font_semibold();
+                        ui.column().fill().min_w(0).gap(2).children(|ui| {
+                            ui.text(&backup_card_title).truncate().text_size(13).font_semibold();
                             ui.text(&backup_card_desc)
+                                .truncate()
                                 .text_size(11)
                                 .text_color(pal.on_surface_variant);
                         });

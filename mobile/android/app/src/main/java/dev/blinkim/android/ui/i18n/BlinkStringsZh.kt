@@ -418,5 +418,10 @@ internal object ZhCnStrings : BlinkStrings {
     override val appBackupRestartNotice = "身份与数据已恢复，请完全关闭并重新打开 BlinkIM 以生效。"
     override val appBackupReadFailed = "无法读取所选备份文件"
     override val appBackupRetryInspectBtn = "重新校验"
+    override val actionClear = "清除"
+    override val actionPrevMatch = "上一处匹配"
+    override val actionNextMatch = "下一处匹配"
+    override val actionAttachFile = "发送文件"
+    override val toastActionFailed = "操作失败，请重试"
 }
 

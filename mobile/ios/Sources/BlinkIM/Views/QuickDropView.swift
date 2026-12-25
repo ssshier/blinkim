@@ -95,18 +95,23 @@ public struct QuickDropView: View {
                                     Label(strings.qdPickFiles, systemImage: "doc")
                                         .font(.system(size: 12.5, weight: .semibold))
                                         .lineLimit(1)
-                                        .frame(maxWidth: .infinity)
+                                        .minimumScaleFactor(0.85)
+                                        .foregroundStyle(canSend ? pal.onPrimary : pal.onSurfaceVariant.opacity(0.5))
+                                        .frame(maxWidth: .infinity, minHeight: 40)
+                                        .padding(.horizontal, 8)
+                                        .background(Capsule().fill(canSend ? pal.primary : pal.surfaceContainer))
                                 }
-                                .buttonStyle(BlinkPrimaryButtonStyle())
+                                .buttonStyle(.plain)
                                 .disabled(!canSend)
 
                                 PhotosPicker(selection: $selectedPhotos, maxSelectionCount: 20, matching: .any(of: [.images, .videos])) {
                                     Label(strings.qdPickPhotos, systemImage: "photo")
                                         .font(.system(size: 12.5, weight: .medium))
                                         .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
                                         .foregroundStyle(canSend ? pal.onSurface : pal.onSurfaceVariant.opacity(0.45))
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
+                                        .frame(maxWidth: .infinity, minHeight: 40)
+                                        .padding(.horizontal, 8)
                                         .background(Capsule().fill(pal.controlTrack))
                                         .overlay(Capsule().strokeBorder(pal.outlineVariant, lineWidth: 0.5))
                                 }
@@ -116,9 +121,14 @@ public struct QuickDropView: View {
                                     Label(strings.qdPickFolder, systemImage: "folder")
                                         .font(.system(size: 12.5, weight: .medium))
                                         .lineLimit(1)
-                                        .frame(maxWidth: .infinity)
+                                        .minimumScaleFactor(0.85)
+                                        .foregroundStyle(canSend ? pal.primary : pal.onSurfaceVariant.opacity(0.45))
+                                        .frame(maxWidth: .infinity, minHeight: 40)
+                                        .padding(.horizontal, 8)
+                                        .background(Capsule().fill(pal.controlTrack))
+                                        .overlay(Capsule().strokeBorder(pal.outlineVariant, lineWidth: 0.5))
                                 }
-                                .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                                .buttonStyle(.plain)
                                 .disabled(!canSend)
                             }
                         }
@@ -209,18 +219,20 @@ public struct QuickDropView: View {
         }
         .onChange(of: selectedPhotos) { _, items in
             guard !items.isEmpty, let target = selectedPeer?.deviceId else { return }
+            let failMsg = strings.mediaLoadFailed
             Task {
                 var urls: [URL] = []
+                var failedCount = 0
                 for item in items {
-                    if let data = try? await item.loadTransferable(type: Data.self) {
-                        let tmp = FileManager.default.temporaryDirectory
-                            .appendingPathComponent("qd_\(UUID().uuidString).jpg")
-                        try? data.write(to: tmp)
+                    if let tmp = await loadBlinkPickedMediaURL(from: item, prefix: "qd") {
                         urls.append(tmp)
+                    } else {
+                        failedCount += 1
                     }
                 }
                 await MainActor.run {
                     if !urls.isEmpty { vm.sendQuickDrop(targetDeviceId: target, urls: urls) }
+                    if failedCount > 0 { vm.showToast(failMsg) }
                     selectedPhotos = []
                 }
             }
@@ -336,6 +348,26 @@ public struct QuickDropView: View {
                 if sess.status == .transferring, sess.totalBytes > 0 {
                     ProgressView(value: Double(sess.transferredBytes), total: Double(sess.totalBytes))
                         .tint(pal.primary)
+                }
+                if sess.status == .pendingOffer || sess.status == .transferring {
+                    HStack {
+                        Spacer()
+                        Button {
+                            vm.cancelQuickDrop(sessionId: sess.sessionId)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text(strings.actionCancel)
+                                    .font(.system(size: BlinkType.caption, weight: .medium))
+                            }
+                            .foregroundStyle(pal.error)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(pal.badgeBg(pal.error)))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 if isDone && !isSending {
                     Label(strings.qdSavedHint, systemImage: "folder")

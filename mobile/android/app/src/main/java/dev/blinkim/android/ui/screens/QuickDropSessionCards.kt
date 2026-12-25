@@ -105,6 +105,7 @@ internal fun QuickDropSecondaryActionPill(
             color = fg,
             maxLines = 1,
             softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
         )

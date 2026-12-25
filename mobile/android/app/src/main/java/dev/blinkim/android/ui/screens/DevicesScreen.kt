@@ -244,7 +244,7 @@ fun DevicesScreen(
                     ) {
                         Icon(
                             imageVector = BlinkIcons.RefreshCw,
-                            contentDescription = null,
+                            contentDescription = strings.pairQrRefresh,
                             tint = palette.primary,
                             modifier = Modifier.size(18.dp),
                         )

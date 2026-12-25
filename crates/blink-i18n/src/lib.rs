@@ -140,5 +140,19 @@ mod tests {
         assert_eq!(zh.locale().tag(), "zh-CN");
         assert_eq!(ja.locale().tag(), "ja-JP");
         assert_eq!(ko.locale().tag(), "ko-KR");
+        assert_ne!(ko.t("webdav-remove-folder"), ko.t("action-remove-member"));
+        for bundle in [&zh, &en, &ja, &ko] {
+            for key in [
+                "webdav-remove-folder",
+                "action-remove-attachment",
+                "toast-file-dialog-unavailable",
+                "notif-preview-image",
+                "notif-preview-file",
+                "notif-preview-clipboard",
+                "toast-sync-keys-no-peer",
+            ] {
+                assert_ne!(bundle.t(key), key, "missing key {key} in {:?}", bundle.locale());
+            }
+        }
     }
 }

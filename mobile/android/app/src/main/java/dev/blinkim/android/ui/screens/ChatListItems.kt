@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -168,6 +169,7 @@ internal fun ConversationRow(
                         color = palette.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (isSelfCluster || isGroup) {
                         Icon(
@@ -263,7 +265,7 @@ internal fun NewChatOrConnectDialog(
     val fieldBg = if (palette.isDark) palette.surface else palette.surfaceHigh
     val disabledBg = palette.surfaceHighest.copy(alpha = 0.65f)
     val disabledFg = palette.onSurfaceVariant.copy(alpha = 0.55f)
-    val visibleDevices = remember(state.devices) { state.devices.take(5) }
+    val visibleDevices = state.devices
 
     GlassDialog(
         onDismissRequest = onDismiss,
@@ -273,6 +275,7 @@ internal fun NewChatOrConnectDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -298,9 +301,11 @@ internal fun NewChatOrConnectDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(max = 260.dp)
                             .clip(listShape)
                             .background(fieldBg)
-                            .border(0.5.dp, palette.subtleBorder(), listShape),
+                            .border(0.5.dp, palette.subtleBorder(), listShape)
+                            .verticalScroll(rememberScrollState()),
                     ) {
                         visibleDevices.forEachIndexed { index, dev ->
                             val checked = selectedPeers.any { it.contentEquals(dev.deviceId) }

@@ -10,15 +10,18 @@ public final class ClipboardStore: ObservableObject {
     @Published public var isCleaningCache: Bool = false
 
     private let gatewayProvider: () -> BlinkEngineGateway?
+    private let stringsProvider: () -> BlinkStrings
     private let onCopyLocal: (String) -> Void
     private let onToast: (String) -> Void
 
     public init(
         gatewayProvider: @escaping () -> BlinkEngineGateway?,
+        stringsProvider: @escaping () -> BlinkStrings = { .forLocale(.zhCN) },
         onCopyLocal: @escaping (String) -> Void,
         onToast: @escaping (String) -> Void
     ) {
         self.gatewayProvider = gatewayProvider
+        self.stringsProvider = stringsProvider
         self.onCopyLocal = onCopyLocal
         self.onToast = onToast
     }
@@ -35,14 +38,17 @@ public final class ClipboardStore: ObservableObject {
         deviceName = engine.deviceName()
     }
 
-    public func copyFullText(hash: Data?, fallback: String) {
+    public func readFullText(hash: Data?, fallback: String) -> String {
         if let hash = hash,
            let full = try? gatewayProvider()?.readClipboardFullText(hash: hash),
            !full.isEmpty {
-            onCopyLocal(full)
-        } else {
-            onCopyLocal(fallback)
+            return full
         }
+        return fallback
+    }
+
+    public func copyFullText(hash: Data?, fallback: String) {
+        onCopyLocal(readFullText(hash: hash, fallback: fallback))
     }
 
     public func setAutoSync(_ enabled: Bool) {
@@ -70,7 +76,7 @@ public final class ClipboardStore: ObservableObject {
                 await MainActor.run {
                     self.storageStats = stats
                     self.isCleaningCache = false
-                    self.onToast("Freed \(formatBlinkBytes(report.freedBytes))")
+                    self.onToast(self.stringsProvider().freedCacheToast(formatBlinkBytes(report.freedBytes)))
                 }
             } catch {
                 await MainActor.run {

@@ -19,6 +19,7 @@ impl BlinkApp {
         let action_cancel = self.i18n.t("action-cancel");
         let reply_prefix = self.i18n.t("reply-prefix");
         let attach_tip = self.i18n.t("attach-tip");
+        let remove_attachment_tip = self.i18n.t("action-remove-attachment");
         let clip_push_tip = self.i18n.t("clip-push-tip");
         let composer_placeholder = self.i18n.t("composer-placeholder");
         let send_tip = self.i18n.t("send-tip");
@@ -116,7 +117,13 @@ impl BlinkApp {
                                     .mono()
                                     .text_size(10)
                                     .text_color(pal.on_surface_variant);
-                                if ui.button("×").small().ghost().clicked() {
+                                if ui
+                                    .button("×")
+                                    .small()
+                                    .ghost()
+                                    .tooltip(&remove_attachment_tip)
+                                    .clicked()
+                                {
                                     act.remove_attachment = Some((*cid, idx));
                                 }
                             });

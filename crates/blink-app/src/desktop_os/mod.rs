@@ -140,6 +140,19 @@ fn enqueue_open_conversation(conv_id: ConversationId) {
     wake_ui();
 }
 
+/// Updates the macOS Dock unread badge while no window is open (background mode).
+#[allow(unused_variables)]
+pub(crate) fn set_dock_badge(unread: u32) {
+    #[cfg(target_os = "macos")]
+    macos::set_dock_badge(unread);
+}
+
+/// Requests macOS Dock attention bounce while no window is open (background mode).
+pub(crate) fn request_dock_attention() {
+    #[cfg(target_os = "macos")]
+    macos::request_dock_attention();
+}
+
 /// Brings the desktop application to the foreground (called from the UI thread on click).
 pub(crate) fn activate_app() {
     #[cfg(target_os = "macos")]

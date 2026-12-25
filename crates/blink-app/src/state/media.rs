@@ -402,14 +402,18 @@ pub(crate) fn fit_image_size(src_w: u32, src_h: u32, max_w: f32, max_h: f32) -> 
     )
 }
 
-pub(super) fn notification_preview(body: &MessageBody) -> String {
+pub(super) fn notification_preview(body: &MessageBody, i18n: &blink_i18n::I18n) -> String {
     match body {
         MessageBody::Text { text, .. } => text.clone(),
-        MessageBody::Image { file_name, .. } => format!("[Image] {file_name}"),
-        MessageBody::File { file_name, .. } => format!("[File] {file_name}"),
+        MessageBody::Image { file_name, .. } => {
+            format!("{} {file_name}", i18n.t("notif-preview-image"))
+        }
+        MessageBody::File { file_name, .. } => {
+            format!("{} {file_name}", i18n.t("notif-preview-file"))
+        }
         MessageBody::Clipboard { preview_text, .. } => {
             if preview_text.trim().is_empty() {
-                "[Clipboard]".to_string()
+                i18n.t("notif-preview-clipboard")
             } else {
                 preview_text.clone()
             }

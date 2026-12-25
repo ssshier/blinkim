@@ -12,11 +12,9 @@ public struct ChatListView: View {
 
     @State private var searchText = ""
     @State private var filter: ChatFilter = .all
+    @State private var navPath: [Data] = []
     @State private var showNewGroup = false
     @State private var showManualConnect = false
-    #if DEBUG
-    @State private var debugOpenConvId: Data?
-    #endif
     @State private var newGroupTitle = ""
     @State private var selectedMembers: Set<Data> = []
     @State private var manualAddress = ""
@@ -40,7 +38,7 @@ public struct ChatListView: View {
     }
 
     public var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navPath) {
             BlinkBackdrop {
                 ScrollView {
                 VStack(spacing: 12) {
@@ -75,6 +73,7 @@ public struct ChatListView: View {
                             BlinkCircleIconButton(systemImage: "square.and.pencil", tint: pal.primary) {}
                                 .allowsHitTesting(false)
                         }
+                        .accessibilityLabel(strings.actionMoreActions)
                     }
                     .padding(.top, 4)
 
@@ -141,16 +140,19 @@ public struct ChatListView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Data.self) { convId in
                 ChatDetailView(convId: convId)
-                    .onAppear { vm.openConversation(convId) }
-                    .onDisappear { vm.activeConvId = nil }
             }
-            #if DEBUG
-            .navigationDestination(item: $debugOpenConvId) { convId in
-                ChatDetailView(convId: convId)
-                    .onAppear { vm.openConversation(convId) }
-                    .onDisappear { vm.activeConvId = nil }
+            .onChange(of: vm.activeConvId) { _, newId in
+                if let id = newId {
+                    if navPath.last != id { navPath = [id] }
+                } else if !navPath.isEmpty {
+                    navPath = []
+                }
             }
-            #endif
+            .onChange(of: navPath) { _, newPath in
+                if newPath.isEmpty && vm.activeConvId != nil {
+                    vm.closeActiveConversation()
+                }
+            }
             .sheet(isPresented: $showNewGroup) {
                 newGroupSheet
                     .presentationDetents([.medium, .large])
@@ -160,13 +162,16 @@ public struct ChatListView: View {
                     .presentationDetents([.height(250)])
             }
             .onAppear {
+                if let active = vm.activeConvId, navPath.last != active {
+                    navPath = [active]
+                }
                 #if DEBUG
                 let sheet = ProcessInfo.processInfo.environment["BLINK_SHEET"]
                 if sheet == "newgroup" { showNewGroup = true }
                 if sheet == "manual" { showManualConnect = true }
                 if ProcessInfo.processInfo.environment["BLINK_OPEN_FIRST_CHAT"] == "1",
                    let first = vm.conversations.first?.convId {
-                    debugOpenConvId = first
+                    vm.openConversation(first)
                 }
                 #endif
             }

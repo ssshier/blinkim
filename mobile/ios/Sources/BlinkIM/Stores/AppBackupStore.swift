@@ -38,6 +38,7 @@ public final class AppBackupStore: ObservableObject {
     private let dataDirProvider: () -> String
     private let stringsProvider: () -> BlinkStrings
     private let onAfterMerge: () -> Void
+    private let onWillShutdown: () -> Void
     private let onToast: (String) -> Void
     private var inspectedTempURL: URL?
 
@@ -46,12 +47,14 @@ public final class AppBackupStore: ObservableObject {
         dataDirProvider: @escaping () -> String,
         stringsProvider: @escaping () -> BlinkStrings,
         onAfterMerge: @escaping () -> Void,
+        onWillShutdown: @escaping () -> Void = {},
         onToast: @escaping (String) -> Void
     ) {
         self.gatewayProvider = gatewayProvider
         self.dataDirProvider = dataDirProvider
         self.stringsProvider = stringsProvider
         self.onAfterMerge = onAfterMerge
+        self.onWillShutdown = onWillShutdown
         self.onToast = onToast
     }
 
@@ -212,12 +215,19 @@ public final class AppBackupStore: ObservableObject {
         let readFailed = s.appBackupReadFailed
         do {
             // Re-validate archive, passphrase, and identity BEFORE shutting down the live engine.
-            let report = try await Task.detached(priority: .userInitiated) { () -> FfiAppRestoreReport? in
-                let summary = try gwBox.value.inspectAppBackupFile(
+            let summary = try await Task.detached(priority: .userInitiated) {
+                try gwBox.value.inspectAppBackupFile(
                     inputPath: staged.path,
                     passphrase: passphrase
                 )
-                guard summary.includesIdentity else { return nil }
+            }.value
+            guard summary.includesIdentity else {
+                errorMessage = readFailed
+                onToast(readFailed)
+                return false
+            }
+            onWillShutdown()
+            let report = try await Task.detached(priority: .userInitiated) {
                 gwBox.value.shutdown()
                 return try gwBox.value.restoreAppBackupReplaceIdentity(
                     dataDir: dataDir,
@@ -225,11 +235,6 @@ public final class AppBackupStore: ObservableObject {
                     passphrase: passphrase
                 )
             }.value
-            guard let report else {
-                errorMessage = readFailed
-                onToast(readFailed)
-                return false
-            }
             lastReport = report
             restartRequired = true
             clearInspection()

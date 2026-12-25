@@ -17,10 +17,6 @@ public struct TotpView: View {
     @State private var note = ""
     @State private var entryToDelete: FfiTotpCodeView?
 
-    private var isZh: Bool {
-        strings.totpTitle == "动态口令"
-    }
-
     public init() {}
 
     private var filtered: [FfiTotpCodeView] {
@@ -83,16 +79,24 @@ public struct TotpView: View {
         .navigationTitle(strings.totpTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .onAppear { vm.hideTabBar = true }
-        .onDisappear { vm.hideTabBar = false }
+        .onAppear {
+            vm.hideTabBar = true
+            vm.setTotpViewVisible(true)
+        }
+        .onDisappear {
+            vm.setTotpViewVisible(false)
+            vm.hideTabBar = false
+        }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { showBackupSheet = true } label: {
                     Image(systemName: "arrow.down.doc")
                 }
+                .accessibilityLabel(strings.totpMigrationTitle)
                 Button { vm.syncTotpNow() } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
                 }
+                .accessibilityLabel(strings.totpSyncNow)
             }
         }
         .sheet(isPresented: $showBackupSheet) {
@@ -163,25 +167,53 @@ public struct TotpView: View {
     }
 
     private var totpBackupSheet: some View {
-        BlinkSheetScaffold(title: isZh ? "URI 迁移与批量导入" : "URI Migration") {
+        BlinkSheetScaffold(title: strings.totpMigrationTitle) {
             BlinkGlassCard(cornerRadius: 16, padding: 14) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(isZh ? "粘贴 otpauth:// 或 Google Authenticator 迁移链接批量导入，或一键复制全部 URI。" : "Paste otpauth:// or Google Authenticator migration URIs to batch import, or copy all exported URIs.")
+                    Text(strings.totpMigrationDesc)
                         .font(.system(size: BlinkType.meta))
                         .foregroundStyle(pal.onSurfaceVariant)
-                    BlinkTextField(isZh ? "otpauth:// 或 otpauth-migration://..." : "otpauth:// or otpauth-migration://...", text: $backupBatchUris, systemImage: "link", monospaced: true)
+                    ZStack(alignment: .topLeading) {
+                        if backupBatchUris.isEmpty {
+                            Text(strings.totpBatchPlaceholder)
+                                .font(.system(size: BlinkType.meta, design: .monospaced))
+                                .foregroundStyle(pal.onSurfaceVariant.opacity(0.65))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 12)
+                                .allowsHitTesting(false)
+                        }
+                        TextEditor(text: $backupBatchUris)
+                            .font(.system(size: BlinkType.meta, design: .monospaced))
+                            .foregroundStyle(pal.onSurface)
+                            .scrollContentBackground(.hidden)
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .autocorrectionDisabled()
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                    }
+                    .frame(minHeight: 112, maxHeight: 168)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(pal.controlTrack)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(pal.outlineVariant, lineWidth: 0.5)
+                    )
                     HStack(spacing: 10) {
                         Button {
                             vm.exportTotpUrisToClipboard()
                         } label: {
-                            Label(isZh ? "导出全部" : "Export All", systemImage: "doc.on.doc")
+                            Label(strings.totpExportAll, systemImage: "doc.on.doc")
                         }
                         .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
                         Button {
                             vm.importTotpBatchText(backupBatchUris)
                             backupBatchUris = ""
                         } label: {
-                            Text(isZh ? "批量导入" : "Import")
+                            Text(strings.totpBatchImport)
                         }
                         .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
                         .disabled(backupBatchUris.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -268,6 +300,7 @@ public struct TotpView: View {
                             .foregroundStyle(pal.primary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(strings.actionCopy)
                 }
             }
         }

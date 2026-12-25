@@ -122,6 +122,7 @@ internal fun TotpSyncDevicesDialog(
         onDismissRequest = onDismiss,
         title = strings.totpSyncTitle,
         showCloseButton = true,
+        secure = true,
         subtitle = {
             Text(
                 text = strings.totpSyncDesc,
@@ -261,6 +262,7 @@ internal fun TotpEntryActionsDialog(
         onDismissRequest = onDismiss,
         title = title,
         showCloseButton = true,
+        secure = true,
         subtitle = if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
             {
                 Text(

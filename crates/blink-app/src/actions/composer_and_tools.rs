@@ -58,19 +58,33 @@ impl BlinkApp {
                     Err(BlinkError::Clipboard(_)) => {
                         self.toast_msg = Some(self.i18n.t("toast-clip-unavailable"));
                     }
-                    Err(e) => self.toast_msg = Some(format!("Clipboard error: {e}")),
+                    Err(e) => {
+                        let err = e.to_string();
+                        self.toast_msg =
+                            Some(self.i18n.t_vars("toast-clip-error", &[("err", &err)]));
+                    }
                 }
                 self.refresh();
             }
         }
-        if let Some(txt) = act.forward_clip_text {
+        if let Some((blob_hash, fallback)) = act.forward_clip_text {
             if let Some(cid) = self.active_conv {
-                if self.client.send_text(cid, txt, None, vec![]).is_ok() {
-                    self.request_scroll_to_bottom(cid);
+                let full = blob_hash
+                    .and_then(|h| self.client.read_clipboard_full_text(&h).ok().flatten())
+                    .unwrap_or(fallback);
+                match self.client.send_text(cid, full, None, vec![]) {
+                    Ok(_) => {
+                        self.request_scroll_to_bottom(cid);
+                        self.nav = NavView::Chat;
+                        self.toast_msg = Some(self.i18n.t("toast-forwarded"));
+                        self.refresh();
+                    }
+                    Err(e) => {
+                        let err = e.to_string();
+                        self.toast_msg =
+                            Some(self.i18n.t_vars("toast-forward-failed", &[("err", &err)]));
+                    }
                 }
-                self.nav = NavView::Chat;
-                self.toast_msg = Some(self.i18n.t("toast-forwarded"));
-                self.refresh();
             }
         }
         if let Some(txt) = act.copy_text {
@@ -90,8 +104,24 @@ impl BlinkApp {
             self.toast_msg = Some(self.i18n.t("toast-copied"));
         }
         if act.sync_keys {
+            let self_id = self.client.self_device_id();
+            let mut requested = 0usize;
+            if let Some(cid) = self.active_conv {
+                for &member_id in &self.active_members {
+                    if member_id != self_id && self.client.request_sync(member_id, cid).is_ok() {
+                        requested += 1;
+                    }
+                }
+            }
+            self.client.on_network_changed();
             self.refresh();
-            self.toast_msg = Some(self.i18n.t("action-sync-keys"));
+            self.toast_msg = Some(if requested > 0 {
+                let count = requested.to_string();
+                self.i18n
+                    .t_vars("toast-sync-keys-requested", &[("count", &count)])
+            } else {
+                self.i18n.t("toast-sync-keys-no-peer")
+            });
         }
         if let Some(mid) = act.toggle_clip_msg {
             if !self.expanded_clip_msgs.remove(&mid) {
@@ -134,7 +164,11 @@ impl BlinkApp {
         if let Some(hash) = act.copy_image_blob {
             match self.copy_preview_image(&hash) {
                 Ok(_) => self.toast_msg = Some(self.i18n.t("toast-image-copied")),
-                Err(e) => self.toast_msg = Some(format!("Copy image failed: {e}")),
+                Err(e) => {
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-copy-image-failed", &[("err", &err)]));
+                }
             }
         }
         if let Some((peer_id, hash)) = act.download_clip_image {
@@ -147,7 +181,9 @@ impl BlinkApp {
                     self.refresh();
                 }
                 Err(e) => {
-                    self.toast_msg = Some(format!("Download failed: {e}"));
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-download-failed", &[("err", &err)]));
                 }
             }
         }
@@ -242,7 +278,9 @@ impl BlinkApp {
                     self.refresh();
                 }
                 Err(e) => {
-                    self.toast_msg = Some(format!("Download failed: {e}"));
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-download-failed", &[("err", &err)]));
                 }
             }
         }
@@ -275,7 +313,9 @@ impl BlinkApp {
                     }
                 }
                 Err(e) => {
-                    self.toast_msg = Some(format!("GC failed: {e}"));
+                    let err = e.to_string();
+                    self.toast_msg =
+                        Some(self.i18n.t_vars("toast-cache-clean-failed", &[("err", &err)]));
                 }
             }
         }

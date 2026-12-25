@@ -3,7 +3,8 @@
 use crate::icons::BlinkIcon;
 use crate::state::{BlinkApp, UiActions};
 use crate::theme::{
-    check_circle, primary_pill_button, segmented_option, tonal_pill_button, DshPalette,
+    check_circle, destructive_pill_button, primary_pill_button, segmented_option,
+    tonal_pill_button, DshPalette,
 };
 use blink_core::{current_wall_ms, default_backup_filename, AppBackupScope};
 use blink_sdk::inspect_app_backup_file;
@@ -341,6 +342,10 @@ impl BlinkApp {
                     });
                 });
             });
+        if ui.dialog_dismissed("app_backup_dialog") {
+            self.app_backup.clear_secrets();
+            ui.close_dialog("app_backup_replace_confirm");
+        }
 
         ui.dialog("app_backup_replace_confirm")
             .title(&replace_confirm_title)
@@ -354,12 +359,11 @@ impl BlinkApp {
                         if tonal_pill_button(ui, &action_cancel, None, pal, None, false) {
                             ui.close_dialog("app_backup_replace_confirm");
                         }
-                        if primary_pill_button(
+                        if destructive_pill_button(
                             ui,
                             &replace_confirm_btn,
                             None,
                             pal,
-                            true,
                             false,
                         ) {
                             ui.close_dialog("app_backup_replace_confirm");

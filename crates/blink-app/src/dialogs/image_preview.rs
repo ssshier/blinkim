@@ -5,7 +5,7 @@
 use crate::icons::{self, BlinkIcon};
 use crate::state::{fit_image_size, BlinkApp, UiActions};
 use crate::theme::{
-    primary_pill_button, tonal_pill_button, DshPalette,
+    primary_pill_button, tonal_pill_button, tonal_pill_button_tip, DshPalette,
 };
 use cpui::{Shortcut, Ui};
 
@@ -30,6 +30,8 @@ impl BlinkApp {
         let action_open_file = self.i18n.t("action-open-file");
         let action_close = self.i18n.t("action-close");
         let image_unavailable = self.i18n.t("image-unavailable");
+        let image_zoom_in = self.i18n.t("image-zoom-in");
+        let image_zoom_out = self.i18n.t("image-zoom-out");
         let image_zoom_reset = self.i18n.t("image-zoom-reset");
 
         ui.dialog("image_preview_dialog")
@@ -126,7 +128,7 @@ impl BlinkApp {
 
                         ui.row().w_fill().gap(6).items_center().children(|ui| {
                             if bmp.is_some() {
-                                if tonal_pill_button(
+                                if tonal_pill_button_tip(
                                     ui,
                                     "−",
                                     None,
@@ -137,6 +139,7 @@ impl BlinkApp {
                                         None
                                     },
                                     false,
+                                    Some(&image_zoom_out),
                                 ) && zoom > 0.5
                                 {
                                     self.preview_zoom = step_zoom(zoom, false);
@@ -150,7 +153,7 @@ impl BlinkApp {
                                 {
                                     self.preview_zoom = 1.0;
                                 }
-                                if tonal_pill_button(
+                                if tonal_pill_button_tip(
                                     ui,
                                     "+",
                                     None,
@@ -161,6 +164,7 @@ impl BlinkApp {
                                         None
                                     },
                                     false,
+                                    Some(&image_zoom_in),
                                 ) && zoom < 4.0
                                 {
                                     self.preview_zoom = step_zoom(zoom, true);
@@ -197,6 +201,9 @@ impl BlinkApp {
                     });
                 }
             });
+        if ui.dialog_dismissed("image_preview_dialog") {
+            self.clear_image_preview();
+        }
 
     }
 }

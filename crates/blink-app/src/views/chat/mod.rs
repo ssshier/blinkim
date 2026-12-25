@@ -17,8 +17,19 @@ mod timeline;
 
 use crate::state::{BlinkApp, UiActions};
 use crate::theme::DshPalette;
-use blink_core::{ConversationType, DeviceId};
+use blink_core::DeviceId;
 use cpui::{FileDialogOutcome, Ui};
+
+/// Responsive chat layout widths: returns `(show_sidebar, drawer_width)` so opening the right
+/// drawer at the minimum window width (`860px`) never crushes the center chat timeline.
+pub(crate) fn chat_layout_metrics(win_w: f32, drawer_open: bool) -> (bool, f32) {
+    if !drawer_open {
+        return (true, 0.0);
+    }
+    let drawer_w = if win_w < 1120.0 { 260.0 } else { 300.0 };
+    let show_sidebar = win_w >= 1040.0;
+    (show_sidebar, drawer_w)
+}
 
 impl BlinkApp {
     #[allow(clippy::too_many_arguments)]
@@ -46,7 +57,10 @@ impl BlinkApp {
             _ => {}
         }
 
-        self.render_chat_sidebar(ui, pal, self_id, act);
+        let (show_sidebar, drawer_w) = chat_layout_metrics(ui.window_size().0, self.drawer_open);
+        if show_sidebar {
+            self.render_chat_sidebar(ui, pal, self_id, act);
+        }
 
         // ZONE 3: Elastic Center Main Chat Area (Floating Glass Cards)
         let active_summary = self
@@ -54,19 +68,17 @@ impl BlinkApp {
             .iter()
             .find(|c| Some(c.conv_id) == self.active_conv)
             .cloned();
-        let badge_self = self.i18n.t("badge-self-cluster");
-        let header_title = match active_summary.as_ref() {
-            Some(c) if c.conv_type == ConversationType::SelfCluster => badge_self,
-            Some(c) => c.title.clone(),
-            None => "BlinkIM".to_string(),
-        };
+        let header_title = active_summary
+            .as_ref()
+            .map(|c| self.conversation_display_title(c))
+            .unwrap_or_else(|| "BlinkIM".to_string());
 
-        ui.column().fill().gap(10).children(|ui| {
+        ui.column().fill().min_w(0).gap(10).children(|ui| {
             self.render_chat_header(ui, pal, self_id, self_fp, files_hovering, act);
             self.render_chat_timeline(ui, pal, self_id, &active_summary, act);
             self.render_chat_composer(ui, pal, &header_title, attachment_dialog, act);
         });
 
-        self.render_chat_drawer(ui, pal, self_id, self_fp, act);
+        self.render_chat_drawer(ui, pal, self_id, self_fp, drawer_w, act);
     }
 }

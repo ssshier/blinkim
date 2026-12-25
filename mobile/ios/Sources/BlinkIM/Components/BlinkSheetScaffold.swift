@@ -3,6 +3,7 @@ import SwiftUI
 /// Unified themed bottom sheet scaffold matching BlinkIM Mist Glass & Android `ModalBottomSheet` / `GlassDialog`.
 public struct BlinkSheetScaffold<Content: View, Footer: View>: View {
     @Environment(\.blinkPalette) private var pal
+    @Environment(\.blinkStrings) private var strings
     @Environment(\.dismiss) private var dismiss
 
     let title: String
@@ -52,6 +53,7 @@ public struct BlinkSheetScaffold<Content: View, Footer: View>: View {
                         .background(Circle().fill(pal.controlTrack))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(strings.actionClose)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 14)

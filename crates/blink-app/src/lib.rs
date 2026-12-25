@@ -4,6 +4,7 @@
 
 mod actions;
 mod app_shell;
+mod app_shell_chrome;
 mod components;
 mod desktop_os;
 mod desktop_prefs;

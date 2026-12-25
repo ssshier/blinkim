@@ -8,6 +8,8 @@ public struct DevicesView: View {
     @State private var searchText = ""
     @State private var showScanner = false
     @State private var showQrSheet = false
+    @State private var showManualConnect = false
+    @State private var manualAddress = ""
     @State private var allowSelfInQr = true
     @State private var qrPayload: String?
     @State private var pinInput = ""
@@ -41,9 +43,15 @@ public struct DevicesView: View {
                         .padding(.vertical, 3)
                         .background(Capsule().fill(pal.controlTrack))
                     Spacer()
+                    BlinkCircleIconButton(systemImage: "link", tint: pal.primary) {
+                        manualAddress = ""
+                        showManualConnect = true
+                    }
+                    .accessibilityLabel(strings.manualConnectTitle)
                     BlinkCircleIconButton(systemImage: "arrow.clockwise", tint: pal.primary) {
                         vm.refreshAll()
                     }
+                    .accessibilityLabel(strings.actionRefresh)
                 }
                 .padding(.top, 4)
 
@@ -104,15 +112,41 @@ public struct DevicesView: View {
                                     vm.confirmPairing(deviceId: incoming.deviceId, pin: pinInput, markAsSelf: false)
                                     pinInput = ""
                                 }
-                                .buttonStyle(BlinkPrimaryButtonStyle())
+                                .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
                                 .disabled(pinInput.count != 6)
                                 Button(strings.joinSelf) {
                                     vm.confirmPairing(deviceId: incoming.deviceId, pin: pinInput, markAsSelf: true)
                                     pinInput = ""
                                 }
-                                .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
+                                .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
                                 .disabled(pinInput.count != 6)
                             }
+                            Button(strings.actionCancel) {
+                                vm.cancelPairing(deviceId: incoming.deviceId)
+                                pinInput = ""
+                            }
+                            .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+                        }
+                    }
+                }
+
+                if let outgoingUp = vm.outgoingUpgrade {
+                    BlinkGlassCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                BlinkStatusPill(strings.trustSelf, foreground: pal.primary, background: pal.tintSoft, systemImage: "checkmark.shield")
+                                Spacer()
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(pal.primary)
+                            }
+                            Text("\(strings.upgradePendingTitle) · \(outgoingUp.shortFingerprint)")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(pal.onSurface)
+                            Button(strings.actionCancel) {
+                                vm.cancelSelfUpgrade(deviceId: outgoingUp.deviceId)
+                            }
+                            .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
                         }
                     }
                 }
@@ -196,7 +230,7 @@ public struct DevicesView: View {
             } footer: {
                 if let payload = qrPayload {
                     Button {
-                        vm.copyLocal(payload)
+                        vm.copySensitiveLocal(payload)
                     } label: {
                         Label(strings.actionCopy, systemImage: "doc.on.doc")
                     }
@@ -220,6 +254,31 @@ public struct DevicesView: View {
                 .buttonStyle(BlinkDestructiveButtonStyle(fullWidth: true))
             }
             .presentationDetents([.height(210)])
+        }
+        .sheet(isPresented: $showManualConnect) {
+            BlinkSheetScaffold(title: strings.manualConnectTitle) {
+                BlinkGlassCard(cornerRadius: 16, padding: 14) {
+                    BlinkTextField(
+                        strings.manualConnectPlaceholder,
+                        text: $manualAddress,
+                        systemImage: "globe",
+                        monospaced: true
+                    )
+                }
+            } footer: {
+                Button(strings.actionCancel) { showManualConnect = false }
+                    .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+                Button(strings.manualConnectAction) {
+                    vm.connectManualAddress(manualAddress)
+                    showManualConnect = false
+                }
+                .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
+                .disabled(manualAddress.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .presentationDetents([.height(250)])
+        }
+        .onChange(of: vm.incomingPairing?.deviceId) { _, _ in
+            pinInput = ""
         }
         .onAppear {
             #if DEBUG
@@ -312,6 +371,7 @@ public struct DevicesView: View {
                             .background(Circle().fill(pal.controlTrack))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(strings.removeDevice)
                 }
             }
         }

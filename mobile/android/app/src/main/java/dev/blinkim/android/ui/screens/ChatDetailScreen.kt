@@ -246,7 +246,7 @@ fun ChatDetailScreen(
             localDayKey(System.currentTimeMillis())
         }
         val firstDayKey = state.messages.firstOrNull()?.let { localDayKey(hlcMillis(it.hlcTs)) }
-        val dateDividers = remember(state.messages, todayKey) {
+        val dateDividers = remember(state.messages, todayKey, state.locale) {
             val labels = arrayOfNulls<String>(state.messages.size)
             var lastDay: Int? = null
             state.messages.forEachIndexed { idx, item ->
@@ -254,7 +254,7 @@ fun ChatDetailScreen(
                 val day = localDayKey(ms)
                 if (day != null) {
                     val show = if (lastDay == null) day != todayKey else day != lastDay
-                    if (show) labels[idx] = formatHlcDateLabel(ms)
+                    if (show) labels[idx] = formatHlcDateLabel(ms, state.locale)
                     lastDay = day
                 }
             }

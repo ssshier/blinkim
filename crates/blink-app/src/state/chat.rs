@@ -167,6 +167,14 @@ impl BlinkApp {
             .sum()
     }
 
+    pub(crate) fn conversation_display_title(&self, conv: &ConversationSummary) -> String {
+        if conv.conv_type == blink_core::ConversationType::SelfCluster {
+            self.i18n.t("badge-self-cluster")
+        } else {
+            conv.title.clone()
+        }
+    }
+
     pub(crate) fn notification_title_for(
         &self,
         conv_id: ConversationId,
@@ -179,6 +187,9 @@ impl BlinkApp {
             .map(|d| d.nickname.clone())
             .unwrap_or_else(|| sender_id.short_fingerprint());
         match self.conversations.iter().find(|c| c.conv_id == conv_id) {
+            Some(conv) if conv.conv_type == blink_core::ConversationType::SelfCluster => {
+                self.i18n.t("badge-self-cluster")
+            }
             Some(conv) if conv.conv_type == blink_core::ConversationType::Group => {
                 format!("{} · {}", conv.title, sender_name)
             }
@@ -272,7 +283,11 @@ impl BlinkApp {
                             sent = true;
                             self.toast_msg = Some(self.i18n.t("toast-clip-pushed"));
                         }
-                        Err(e) => self.toast_msg = Some(format!("Clipboard error: {e}")),
+                        Err(e) => {
+                            let err = e.to_string();
+                            self.toast_msg =
+                                Some(self.i18n.t_vars("toast-clip-error", &[("err", &err)]));
+                        }
                     }
                 } else if self.client.send_text(cid, text, reply_id, vec![]).is_ok() {
                     sent = true;
@@ -343,11 +358,14 @@ impl BlinkApp {
 
     pub(crate) fn filtered_conversations(&self) -> Vec<ConversationSummary> {
         let q = self.search_query.trim().to_lowercase();
+        let self_cluster_title = self.i18n.t("badge-self-cluster").to_lowercase();
         self.conversations
             .iter()
             .filter(|c| {
                 q.is_empty()
                     || c.title.to_lowercase().contains(&q)
+                    || (c.conv_type == blink_core::ConversationType::SelfCluster
+                        && self_cluster_title.contains(&q))
                     || c.last_preview
                         .as_deref()
                         .unwrap_or("")

@@ -98,13 +98,18 @@ internal fun ChatImagePreview(image: FfiImageAttachment, onClose: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(view) {
         val controller = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
-        val light = controller?.isAppearanceLightStatusBars
+        val lightStatus = controller?.isAppearanceLightStatusBars
+        val lightNav = controller?.isAppearanceLightNavigationBars
         controller?.isAppearanceLightStatusBars = false
-        onDispose { if (light != null) controller.isAppearanceLightStatusBars = light }
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            if (lightStatus != null) controller.isAppearanceLightStatusBars = lightStatus
+            if (lightNav != null) controller.isAppearanceLightNavigationBars = lightNav
+        }
     }
     BackHandler(onBack = onClose)
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF101114)).systemBarsPadding().padding(vertical = 8.dp),
+        Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {

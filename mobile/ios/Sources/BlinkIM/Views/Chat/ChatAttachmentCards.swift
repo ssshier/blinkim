@@ -260,13 +260,17 @@ struct ChatClipboardCardView: View {
                 Text(strings.clipSnapshot)
                     .font(.system(size: BlinkType.meta, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 if !trimmed.isEmpty {
                     Text(meta)
                         .font(.system(size: BlinkType.badge).monospacedDigit())
                         .foregroundStyle(pal.onSurfaceVariant)
+                        .lineLimit(1)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1.5)
                         .background(Capsule().fill(pal.controlTrack))
+                        .fixedSize()
                 }
                 Spacer(minLength: 4)
                 if !trimmed.isEmpty {
@@ -276,6 +280,7 @@ struct ChatClipboardCardView: View {
                                 .font(.system(size: 10.5, weight: .medium))
                             Text(strings.actionCopy)
                                 .font(.system(size: BlinkType.caption, weight: .medium))
+                                .lineLimit(1)
                         }
                         .foregroundStyle(pal.primary)
                         .padding(.horizontal, 8)
@@ -284,6 +289,7 @@ struct ChatClipboardCardView: View {
                         .overlay(Capsule().strokeBorder(pal.outlineVariant, lineWidth: 0.5))
                     }
                     .buttonStyle(.plain)
+                    .fixedSize()
                 }
             }
 

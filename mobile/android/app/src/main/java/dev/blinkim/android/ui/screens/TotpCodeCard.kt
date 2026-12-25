@@ -20,6 +20,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -148,6 +150,7 @@ internal fun effectiveRemaining(baseRemaining: UInt, period: UInt, fetchedAtSec:
     return (baseRemaining.toLong() - elapsed).coerceIn(1L, safePeriod)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TotpEntryCard(
     entry: FfiTotpCodeView,
@@ -287,14 +290,15 @@ internal fun TotpEntryCard(
 
                     if (primaryCopied || showNextPill) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             AnimatedVisibility(
                                 visible = primaryCopied,
                                 enter = fadeIn(tween(120)),
                                 exit = fadeOut(tween(160)),
+                                modifier = Modifier.align(Alignment.CenterVertically),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -347,6 +351,7 @@ internal fun TotpEntryCard(
                                             ),
                                             color = palette.onSurfaceVariant,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }

@@ -30,9 +30,13 @@ public struct RootTabView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if vm.activeConvId == nil && !vm.hideTabBar {
-                    floatingTabBar
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 8)
+                    VStack {
+                        Spacer()
+                        floatingTabBar
+                            .padding(.horizontal, 18)
+                            .padding(.bottom, 8)
+                    }
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
                 }
 
                 if let toast = vm.toastMessage {

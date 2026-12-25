@@ -442,6 +442,11 @@ interface BlinkStrings {
     val appBackupRestartNotice: String
     val appBackupReadFailed: String
     val appBackupRetryInspectBtn: String
+    val actionClear: String
+    val actionPrevMatch: String
+    val actionNextMatch: String
+    val actionAttachFile: String
+    val toastActionFailed: String
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing
@@ -450,6 +455,8 @@ interface BlinkStrings {
         DshAccent.AMBER -> accentAmber
         DshAccent.GRAPHITE -> accentGraphite
     }
+    fun accentShortName(accent: DshAccent): String =
+        accentName(accent).replace(Regex("\\s+[A-Za-z]+$"), "")
 }
 
 fun blinkStringsFor(locale: BlinkLocale): BlinkStrings = when (locale) {
