@@ -19,9 +19,64 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  verify-release:
+    name: Verify Release Versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify tag matches Cargo.toml, Android, and iOS versions
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          IS_TAG_PUSH: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          set -euo pipefail
+          CARGO_VER=$(awk '/^\[workspace\.package\]/{in_pkg=1;next} /^\[/{in_pkg=0} in_pkg && /^version[[:space:]]*=/{sub(/^[^=]*=[[:space:]]*"/,""); sub(/".*$/,""); print; exit}' Cargo.toml)
+          ANDROID_VER=$(grep -Eo 'versionName[[:space:]]*=[[:space:]]*"[^"]+"' mobile/android/app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
+          ANDROID_VC=$(grep -Eo 'versionCode[[:space:]]*=[[:space:]]*[0-9]+' mobile/android/app/build.gradle.kts | head -n1 | grep -Eo '[0-9]+')
+          IOS_VER=$(grep -Eo 'MARKETING_VERSION:[[:space:]]*"[^"]+"' mobile/ios/project.yml | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
+
+          echo "Cargo.toml version      : ${CARGO_VER}"
+          echo "Android versionName     : ${ANDROID_VER} (versionCode=${ANDROID_VC})"
+          echo "iOS MARKETING_VERSION   : ${IOS_VER}"
+
+          if [ -z "${CARGO_VER}" ] || [ -z "${ANDROID_VER}" ] || [ -z "${ANDROID_VC}" ] || [ -z "${IOS_VER}" ]; then
+            echo "::error::Failed to parse version metadata from Cargo.toml, build.gradle.kts, or project.yml"
+            exit 1
+          fi
+
+          EXPECTED=""
+          if [ "${IS_TAG_PUSH}" = "true" ]; then
+            EXPECTED="${REF_NAME#v}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            EXPECTED="${INPUT_TAG#v}"
+          else
+            EXPECTED="${CARGO_VER}"
+          fi
+
+          MISMATCH=0
+          if [ "${CARGO_VER}" != "${EXPECTED}" ]; then
+            echo "::error::Cargo.toml version (${CARGO_VER}) != expected release version (${EXPECTED})"
+            MISMATCH=1
+          fi
+          if [ "${ANDROID_VER}" != "${EXPECTED}" ]; then
+            echo "::error::Android versionName (${ANDROID_VER}) != expected release version (${EXPECTED})"
+            MISMATCH=1
+          fi
+          if [ "${IOS_VER}" != "${EXPECTED}" ]; then
+            echo "::error::iOS MARKETING_VERSION (${IOS_VER}) != expected release version (${EXPECTED})"
+            MISMATCH=1
+          fi
+          if [ "${MISMATCH}" -ne 0 ]; then
+            echo "Please update Cargo.toml, mobile/android/app/build.gradle.kts (versionName + versionCode), and mobile/ios/project.yml before tagging."
+            exit 1
+          fi
+
   # Temporarily disabled due to GitHub-hosted macOS arm64 runner capacity constraints.
   # build-macos:
   #   name: Build macOS (arm64 DMG + ZIP)
+  #   needs: [verify-release]
   #   runs-on: macos-latest
   #   timeout-minutes: 30
   #   steps:
@@ -55,6 +110,7 @@ jobs:
 
   build-windows:
     name: Build Windows (x86_64 Setup)
+    needs: [verify-release]
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -77,6 +133,7 @@ jobs:
 
   build-linux:
     name: Build Linux (x86_64 tar.gz)
+    needs: [verify-release]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -110,6 +167,7 @@ jobs:
 
   build-android:
     name: Build Android (Release APK)
+    needs: [verify-release]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -192,6 +250,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/download-artifact@v8
         with:
@@ -202,16 +262,46 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
           UPDATE_SIGNING_KEY_HEX: ${{ secrets.UPDATE_SIGNING_KEY_HEX }}
         run: |
+          set -euo pipefail
           VER="${RELEASE_TAG#v}"
-          ANDROID_VC=$(grep -Eo 'versionCode\s*=\s*[0-9]+' mobile/android/app/build.gradle.kts | head -n1 | grep -Eo '[0-9]+')
+          ANDROID_VC=$(grep -Eo 'versionCode[[:space:]]*=[[:space:]]*[0-9]+' mobile/android/app/build.gradle.kts | head -n1 | grep -Eo '[0-9]+')
           BASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
           PUB_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          NOTES_FILE=""
+          if [ -f "docs/releases/v${VER}.md" ]; then
+            NOTES_FILE="docs/releases/v${VER}.md"
+          else
+            AUTO_NOTES="${RUNNER_TEMP}/release-notes.md"
+            TAG_MSG="$(git for-each-ref --format='%(contents)' "refs/tags/${RELEASE_TAG}" | sed '/^[[:space:]]*$/d')"
+            if [ -n "${TAG_MSG}" ] && [ "${TAG_MSG}" != "Release ${RELEASE_TAG}" ] && [ "${TAG_MSG}" != "${RELEASE_TAG}" ]; then
+              printf '%s\n' "${TAG_MSG}" > "${AUTO_NOTES}"
+            else
+              PREV_TAG="$(git describe --tags --abbrev=0 --match 'v*' "${RELEASE_TAG}^" 2>/dev/null || true)"
+              if [ -n "${PREV_TAG}" ]; then
+                git log "${PREV_TAG}..${RELEASE_TAG}" --no-merges --pretty=format:"- %s" | head -n 20 > "${AUTO_NOTES}"
+              else
+                git log -n 15 --no-merges --pretty=format:"- %s" > "${AUTO_NOTES}"
+              fi
+            fi
+            if [ -s "${AUTO_NOTES}" ]; then
+              NOTES_FILE="${AUTO_NOTES}"
+            fi
+          fi
+
+          EXTRA_ARGS=()
+          if [ -n "${NOTES_FILE}" ]; then
+            EXTRA_ARGS+=(--notes-file "${NOTES_FILE}")
+          fi
+
           cargo run --locked -p xtask -- build-release-manifest \
             --version "${VER}" \
             --assets-dir release-assets \
             --base-url "${BASE_URL}" \
             --android-version-code "${ANDROID_VC}" \
-            --published-at "${PUB_AT}"
+            --published-at "${PUB_AT}" \
+            --require-signature \
+            "${EXTRA_ARGS[@]}"
       - name: Generate SHA256SUMS
         working-directory: release-assets
         run: sha256sum * > SHA256SUMS
