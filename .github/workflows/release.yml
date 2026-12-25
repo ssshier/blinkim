@@ -133,6 +133,7 @@ jobs:
           tool: cargo-ndk
       - name: Build Android JNI libraries
         run: |
+          export ANDROID_NDK_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/27.2.12479018"
           mkdir -p mobile/android/app/src/main/jniLibs
           cargo ndk \
             --platform 26 \
