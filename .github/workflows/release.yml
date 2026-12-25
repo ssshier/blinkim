@@ -1,0 +1,208 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional version label for manual dispatch (e.g. v0.2.0)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build-macos:
+    name: Build macOS (arm64 DMG)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-macos-arm64
+      - name: Build BlinkIM.app (ad-hoc signed)
+        run: ./scripts/build-macos.sh
+      - name: Package DMG
+        run: |
+          VER="${{ inputs.tag || github.ref_name }}"
+          VER="${VER#v}"
+          mkdir -p staging
+          cp -R dist/BlinkIM.app staging/
+          ln -s /Applications staging/Applications
+          hdiutil create -volname "BlinkIM" \
+            -srcfolder staging \
+            -ov -format UDZO \
+            "dist/BlinkIM-${VER}-macos-arm64.dmg"
+          rm -rf staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-arm64
+          path: dist/BlinkIM-*-macos-arm64.dmg
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows (x86_64 Setup)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-windows-x86_64
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build unsigned Windows installer
+        shell: pwsh
+        run: .\scripts\build-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x86_64
+          path: dist/BlinkIM-*-windows-x86_64-setup.exe
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Linux (x86_64 tar.gz)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-linux-x86_64
+      - name: Install Linux GUI/clipboard build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev pkg-config
+      - name: Build release binary
+        run: cargo build --locked --release -p blink
+      - name: Package tar.gz
+        run: |
+          VER="${{ inputs.tag || github.ref_name }}"
+          VER="${VER#v}"
+          PKG="BlinkIM-${VER}-linux-x86_64"
+          mkdir -p "dist/${PKG}"
+          install -m 755 target/release/blink "dist/${PKG}/blink"
+          cp assets/blinkim-icon.svg LICENSE "dist/${PKG}/"
+          tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x86_64
+          path: dist/BlinkIM-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android (Release APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-android-jni
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          gradle-home-cache-cleanup: true
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - name: Build Android JNI libraries
+        run: |
+          mkdir -p mobile/android/app/src/main/jniLibs
+          cargo ndk \
+            --platform 26 \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o mobile/android/app/src/main/jniLibs \
+            build --locked -p blink-ffi --lib --release
+      - name: Decode optional Android keystore from Secrets
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/blinkim-release.jks"
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+            echo "path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set; building unsigned release APK."
+          fi
+      - name: Assemble Android Release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./mobile/android/gradlew -p mobile/android --build-cache :app:assembleRelease
+      - name: Stage APK artifact
+        run: |
+          VER="${{ inputs.tag || github.ref_name }}"
+          VER="${VER#v}"
+          mkdir -p dist
+          if [ "${{ steps.keystore.outputs.signed }}" = "true" ]; then
+            cp mobile/android/app/build/outputs/apk/release/app-release.apk \
+              "dist/BlinkIM-${VER}-android-universal.apk"
+          else
+            cp mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk \
+              "dist/BlinkIM-${VER}-android-universal-unsigned.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist/BlinkIM-*-android-*.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: Assemble Draft GitHub Release
+    needs: [build-macos, build-windows, build-linux, build-android]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS
+      - name: Create Draft Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: release-assets/*
+          body: |
+            ### Platform Notes (No Paid Code Signing)
+            - **macOS (`arm64` DMG)**: Ad-hoc signed. If Gatekeeper blocks first launch, right-click → Open or run `xattr -cr /Applications/BlinkIM.app`.
+            - **Windows (`x86_64` Setup)**: Unsigned installer. SmartScreen may show an unknown-publisher warning — click *More info* → *Run anyway*.
+            - **Linux (`x86_64` tar.gz)**: Extract and run `./blink`.
+            - **Android (Universal APK)**: Signed with the repository's self-signed release keystore when `ANDROID_KEYSTORE_BASE64` is configured; otherwise uploaded as `-unsigned.apk`.
+            - **iOS**: Real-device distribution requires an Apple Developer certificate and is not included in automated GitHub Releases.
