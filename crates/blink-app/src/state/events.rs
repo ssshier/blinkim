@@ -450,6 +450,7 @@ impl BlinkApp {
             close_to_background: self.close_to_background,
             launch_at_login: self.launch_at_login,
             auto_check_updates: self.auto_check_updates,
+            dismissed_update_version: self.dismissed_update_version.clone(),
             drafts: crate::desktop_prefs::DesktopPrefs::encode_drafts(&self.drafts),
             last_backup_dir: self.last_backup_dir.clone(),
             webdav: self.webdav.to_prefs(),

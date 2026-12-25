@@ -16,7 +16,7 @@ fn parse_localized_notes_supports_bilingual_and_plain_markdown() {
 ";
     let map = parse_localized_notes(bilingual);
     assert_eq!(map.len(), 2);
-    assert!(map["zh-CN"].contains("### Features"));
+    assert!(!map["zh-CN"].contains("###"));
     assert!(map["zh-CN"].contains("新增自动更新"));
     assert!(map["en-US"].contains("Add auto-update"));
 

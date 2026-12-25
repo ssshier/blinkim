@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,7 +72,7 @@ internal fun SettingsUpdateCard(
                 Text(
                     text = u.currentVersion(state.appVersionName.ifBlank { "0.0.0" }),
                     fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                     color = palette.onSurfaceVariant,
                 )
             }
@@ -168,10 +168,16 @@ private fun UpdateStatusBody(
             UpdateStatusBox(bg = palette.surfaceLow, border = palette.tintBorder) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(u.availableBadge(info.version), style = MaterialTheme.typography.titleSmall, color = palette.primary)
-                    Text(formatBytes(info.sizeBytes), fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = palette.onSurfaceVariant)
+                    Text(
+                        formatBytes(info.sizeBytes),
+                        fontSize = 11.5.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        color = palette.onSurfaceVariant,
+                    )
                 }
-                if (info.releaseNotes.isNotBlank()) {
-                    Text(info.releaseNotes, style = MaterialTheme.typography.bodySmall, color = palette.onSurface)
+                val notes = parseConciseReleaseNotes(info.releaseNotes)
+                if (notes.isNotEmpty()) {
+                    ReleaseNotesBulletList(notes = notes)
                 }
                 UpdatePrimaryButton(u.updateButton, BlinkIcons.Download, onStartDownload)
             }
@@ -183,14 +189,31 @@ private fun UpdateStatusBody(
             UpdateStatusBox(bg = palette.surfaceLow, border = palette.outlineVariant) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(u.downloadingLabel(status.info?.version.orEmpty()), style = MaterialTheme.typography.titleSmall, color = palette.onSurface, modifier = Modifier.weight(1f))
-                    Text(progressText, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = palette.onSurfaceVariant)
+                    Text(
+                        progressText,
+                        fontSize = 11.5.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        color = palette.onSurfaceVariant,
+                    )
                 }
                 val barMod = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
                 if (total > 0uL) {
                     val p = (downloaded.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
-                    LinearProgressIndicator(progress = { p }, modifier = barMod, color = palette.primary, trackColor = palette.controlTrack)
+                    LinearProgressIndicator(
+                        progress = { p },
+                        modifier = barMod,
+                        color = palette.primary,
+                        trackColor = palette.controlTrack,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
+                    )
                 } else {
-                    LinearProgressIndicator(modifier = barMod, color = palette.primary, trackColor = palette.controlTrack)
+                    LinearProgressIndicator(
+                        modifier = barMod,
+                        color = palette.primary,
+                        trackColor = palette.controlTrack,
+                        gapSize = 0.dp,
+                    )
                 }
                 OutlinedButton(
                     onClick = onCancelDownload,
@@ -211,8 +234,9 @@ private fun UpdateStatusBody(
                     Icon(BlinkIcons.ShieldCheck, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
                     Text(u.readyNotice, style = MaterialTheme.typography.titleSmall, color = palette.onSurface)
                 }
-                status.info?.releaseNotes?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                val notes = parseConciseReleaseNotes(status.info?.releaseNotes)
+                if (notes.isNotEmpty()) {
+                    ReleaseNotesBulletList(notes = notes)
                 }
                 UpdatePrimaryButton(u.installButton, BlinkIcons.Download, onInstallUpdate)
             }

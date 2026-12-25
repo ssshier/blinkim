@@ -290,5 +290,58 @@ class UpdateControllerTest {
         assertEquals(FfiUpdateStateKind.READY_TO_INSTALL, state.value.updateStatus.kind)
         assertTrue(fake.checkForUpdatesCalls.isEmpty())
         assertNull(state.value.toastMessage)
+        assertTrue(state.value.showUpdateDialog)
+    }
+
+    @Test
+    fun autoPopupShowsOncePerVersionPersistsLaterAndStripsMarkdownHeadings() {
+        val fake = FakeBlinkEngineGateway()
+        val state = MutableStateFlow(BlinkUiState(appVersionName = "0.2.0", appVersionCode = 2u))
+        val persistedDismissed = mutableListOf<String?>()
+        val controller = UpdateController(
+            scope = testScope,
+            uiState = state,
+            gatewayProvider = { fake },
+            strings = { strings },
+            appVersion = currentVersion,
+            apkInstaller = FakeApkInstaller(),
+            persistAutoCheckUpdates = {},
+            onShowToast = {},
+            initialDismissedVersion = null,
+            persistDismissedVersion = { persistedDismissed += it },
+            ioDispatcher = Dispatchers.Unconfined,
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+
+        val v030 = sampleRelease("0.3.0")
+        controller.onStatusChanged(
+            FfiUpdateStatusSnapshot(FfiUpdateStateKind.AVAILABLE, false, v030, null, 0uL, v030.sizeBytes, null),
+        )
+        assertTrue(state.value.showUpdateDialog)
+
+        controller.dismissUpdateForLater()
+        assertFalse(state.value.showUpdateDialog)
+        assertEquals(listOf("0.3.0"), persistedDismissed)
+
+        // Same version from background check does not re-open the dialog.
+        controller.onStatusChanged(idleUpdateStatusSnapshot())
+        controller.onStatusChanged(
+            FfiUpdateStatusSnapshot(FfiUpdateStateKind.AVAILABLE, false, v030, null, 0uL, v030.sizeBytes, null),
+        )
+        assertFalse(state.value.showUpdateDialog)
+
+        // Newer version automatically pops once.
+        val v031 = sampleRelease("0.3.1")
+        controller.onStatusChanged(idleUpdateStatusSnapshot())
+        controller.onStatusChanged(
+            FfiUpdateStatusSnapshot(FfiUpdateStateKind.AVAILABLE, false, v031, null, 0uL, v031.sizeBytes, null),
+        )
+        assertTrue(state.value.showUpdateDialog)
+
+        // Concise release notes parser strips raw Markdown headings & bullet prefixes.
+        val notes = dev.blinkim.android.ui.screens.parseConciseReleaseNotes(
+            "### Features\n- First item\n• Second item\n\n# Ignored\n* Third item",
+        )
+        assertEquals(listOf("First item", "Second item", "Third item"), notes)
     }
 }

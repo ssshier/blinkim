@@ -118,6 +118,7 @@ internal const val KEY_LOCALE = "locale"
 internal const val KEY_KEEP_ALIVE = "keep_alive_enabled"
 internal const val KEY_AUTO_CLIPBOARD_SYNC = "auto_clipboard_sync"
 internal const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
+internal const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
 
 internal fun resolveAppVersionInfo(app: Application): AppVersionInfo = runCatching {
     val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

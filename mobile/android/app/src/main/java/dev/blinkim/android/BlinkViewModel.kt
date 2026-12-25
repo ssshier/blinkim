@@ -154,6 +154,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         appVersion = appVersion, apkInstaller = AndroidUpdateApkInstaller(application),
         persistAutoCheckUpdates = { enabled -> uiPrefs.edit().putBoolean(KEY_AUTO_CHECK_UPDATES, enabled).apply() },
         onShowToast = ::showToast,
+        initialDismissedVersion = uiPrefs.getString(KEY_DISMISSED_UPDATE_VERSION, null),
+        persistDismissedVersion = { ver -> uiPrefs.edit().putString(KEY_DISMISSED_UPDATE_VERSION, ver).apply() },
     )
 
     private val eventCoordinator: BlinkEventCoordinator = BlinkEventCoordinator(

@@ -313,7 +313,7 @@ fn parse_localized_notes(raw: &str) -> BTreeMap<String, String> {
 
     let flush = |out: &mut BTreeMap<String, String>, loc: Option<&'static str>, buf: &mut Vec<&str>| {
         if let Some(code) = loc {
-            let text = buf.join("\n").trim().to_string();
+            let text = sanitize_concise_notes(buf);
             if !text.is_empty() {
                 out.insert(code.to_string(), text);
             }
@@ -338,12 +338,27 @@ fn parse_localized_notes(raw: &str) -> BTreeMap<String, String> {
     flush(&mut out, current_locale, &mut buf);
 
     if !saw_locale_heading {
-        let text = raw.trim().to_string();
+        let lines: Vec<&str> = raw.lines().collect();
+        let text = sanitize_concise_notes(&lines);
         if !text.is_empty() {
             out.insert("en-US".to_string(), text);
         }
     }
     out
+}
+
+/// Keeps in-app release notes clean and concise by stripping raw Markdown heading lines (`#`, `###`)
+/// so update dialogs never display unrendered heading tokens.
+fn sanitize_concise_notes(lines: &[&str]) -> String {
+    let mut cleaned = Vec::new();
+    for line in lines {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        cleaned.push(trimmed);
+    }
+    cleaned.join("\n")
 }
 
 fn normalize_notes_locale(heading: &str) -> Option<&'static str> {

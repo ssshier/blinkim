@@ -176,8 +176,6 @@ impl App for BlinkApp {
                 win_toggle_max = tb.win_toggle_max;
                 win_close = tb.win_close;
 
-                self.render_floating_update_banner(ui, pal);
-
                 ui.row().fill().px(10).pb(10).gap(10).children(|ui| {
                     self.render_nav_rail(ui, pal, &self_fp);
 

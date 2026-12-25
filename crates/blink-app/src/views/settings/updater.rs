@@ -1,6 +1,7 @@
 //! Settings "App Update" card (version info, zero-telemetry notice, auto-check toggle, controls).
 
 use crate::icons::BlinkIcon;
+use crate::state::updater::release_note_lines;
 use crate::state::{format_bytes, BlinkApp, CURRENT_VERSION};
 use crate::theme::{primary_pill_button, toggle_switch, tonal_pill_button, DshPalette};
 use blink_core::UpdateStatus;
@@ -129,14 +130,18 @@ impl BlinkApp {
                                         do_download = true;
                                     }
                                 });
-                                if !info.release_notes.trim().is_empty() {
+                                let notes = release_note_lines(&info.release_notes);
+                                if !notes.is_empty() {
                                     ui.text(self.i18n.t("update-release-notes-title"))
                                         .text_size(11.5)
                                         .font_semibold()
                                         .text_color(pal.on_surface_variant);
-                                    ui.text(info.release_notes.trim())
-                                        .text_size(12)
-                                        .text_color(pal.on_surface);
+                                    for line in notes {
+                                        ui.text(format!("• {line}"))
+                                            .text_size(12)
+                                            .line_height(18.0)
+                                            .text_color(pal.on_surface);
+                                    }
                                 }
                             });
                     }
@@ -229,14 +234,18 @@ impl BlinkApp {
                                         do_restart = true;
                                     }
                                 });
-                                if !info.release_notes.trim().is_empty() {
+                                let notes = release_note_lines(&info.release_notes);
+                                if !notes.is_empty() {
                                     ui.text(self.i18n.t("update-release-notes-title"))
                                         .text_size(11.5)
                                         .font_semibold()
                                         .text_color(pal.on_surface_variant);
-                                    ui.text(info.release_notes.trim())
-                                        .text_size(12)
-                                        .text_color(pal.on_surface);
+                                    for line in notes {
+                                        ui.text(format!("• {line}"))
+                                            .text_size(12)
+                                            .line_height(18.0)
+                                            .text_color(pal.on_surface);
+                                    }
                                 }
                             });
                     }

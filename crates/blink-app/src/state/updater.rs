@@ -12,9 +12,34 @@ pub(crate) struct DesktopUpdaterState {
     pub status: UpdateStatus,
     pub manual_check_pending: bool,
     pub up_to_date_checked: bool,
-    pub banner_dismissed: bool,
-    pub banner_expanded: bool,
+    pub dialog_open_requested: bool,
+    pub dialog_close_requested: bool,
+    pub ready_prompted_version: Option<String>,
     pub install_handed_off: bool,
+}
+
+/// Parses concise in-app release notes into clean display lines, stripping bullet markers
+/// and any stray Markdown heading lines (`#`, `###`) so dialogs never show raw Markdown tokens.
+pub(crate) fn release_note_lines(raw: &str) -> Vec<&str> {
+    raw.lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                return None;
+            }
+            let item = trimmed
+                .strip_prefix("- ")
+                .or_else(|| trimmed.strip_prefix("* "))
+                .or_else(|| trimmed.strip_prefix("• "))
+                .unwrap_or(trimmed)
+                .trim();
+            if item.is_empty() {
+                None
+            } else {
+                Some(item)
+            }
+        })
+        .collect()
 }
 
 impl BlinkApp {
@@ -35,6 +60,12 @@ impl BlinkApp {
         self.client
             .cleanup_updates_on_startup(CURRENT_VERSION, None);
         self.updater.status = self.client.get_update_status();
+        if let UpdateStatus::ReadyToInstall { ref info, .. } = self.updater.status {
+            if self.dismissed_update_version.as_deref() != Some(info.version.as_str()) {
+                self.updater.ready_prompted_version = Some(info.version.clone());
+                self.updater.dialog_open_requested = true;
+            }
+        }
         if self.auto_check_updates
             && !is_memory
             && !matches!(self.updater.status, UpdateStatus::ReadyToInstall { .. })
@@ -47,6 +78,8 @@ impl BlinkApp {
 
     pub(crate) fn handle_update_status_changed(&mut self, status: UpdateStatus) {
         let prev = std::mem::replace(&mut self.updater.status, status.clone());
+        let was_manual = self.updater.manual_check_pending
+            || matches!(prev, UpdateStatus::Checking { manual: true });
         match status {
             UpdateStatus::Checking { manual } => {
                 self.updater.manual_check_pending = manual;
@@ -55,28 +88,34 @@ impl BlinkApp {
                 }
             }
             UpdateStatus::Idle => {
-                let was_manual = self.updater.manual_check_pending
-                    || matches!(prev, UpdateStatus::Checking { manual: true });
                 self.updater.manual_check_pending = false;
-                self.updater.banner_expanded = false;
+                self.updater.dialog_open_requested = false;
                 if was_manual {
                     self.updater.up_to_date_checked = true;
                     self.toast_msg = Some(self.i18n.t("update-status-up-to-date"));
                 }
             }
-            UpdateStatus::Available { .. } => {
+            UpdateStatus::Available { info } => {
                 self.updater.manual_check_pending = false;
                 self.updater.up_to_date_checked = false;
+                let not_dismissed =
+                    self.dismissed_update_version.as_deref() != Some(info.version.as_str());
+                if was_manual || (not_dismissed && !matches!(prev, UpdateStatus::Available { .. })) {
+                    self.updater.dialog_open_requested = true;
+                }
             }
             UpdateStatus::Downloading { .. } => {
                 self.updater.manual_check_pending = false;
                 self.updater.up_to_date_checked = false;
             }
-            UpdateStatus::ReadyToInstall { .. } => {
+            UpdateStatus::ReadyToInstall { info, .. } => {
                 self.updater.manual_check_pending = false;
                 self.updater.up_to_date_checked = false;
-                if !matches!(prev, UpdateStatus::ReadyToInstall { .. }) {
-                    self.updater.banner_dismissed = false;
+                let newly_ready =
+                    self.updater.ready_prompted_version.as_deref() != Some(info.version.as_str());
+                if newly_ready {
+                    self.updater.ready_prompted_version = Some(info.version);
+                    self.updater.dialog_open_requested = true;
                 }
             }
             UpdateStatus::Failed { manual, message } => {
@@ -90,6 +129,10 @@ impl BlinkApp {
                 }
             }
         }
+    }
+
+    pub(crate) fn open_update_dialog(&mut self) {
+        self.updater.dialog_open_requested = true;
     }
 
     pub(crate) fn has_update_attention_dot(&self) -> bool {
@@ -133,9 +176,24 @@ impl BlinkApp {
     }
 
     pub(crate) fn dismiss_update_for_later(&mut self) {
-        self.updater.banner_dismissed = true;
-        self.updater.banner_expanded = false;
-        self.toast_msg = Some(self.i18n.t("update-later-toast"));
+        let is_ready = matches!(self.updater.status, UpdateStatus::ReadyToInstall { .. });
+        if let Some(ver) = self.update_attention_version().map(str::to_string) {
+            self.dismissed_update_version = Some(ver);
+            self.save_prefs();
+        }
+        self.updater.dialog_close_requested = true;
+        if is_ready {
+            self.toast_msg = Some(self.i18n.t("update-later-toast"));
+        }
+    }
+
+    pub(crate) fn handle_update_dialog_dismissed(&mut self) {
+        if let UpdateStatus::Available { ref info } = self.updater.status {
+            if self.dismissed_update_version.as_deref() != Some(info.version.as_str()) {
+                self.dismissed_update_version = Some(info.version.clone());
+                self.save_prefs();
+            }
+        }
     }
 
     pub(crate) fn trigger_restart_to_update(&mut self) {
@@ -293,9 +351,27 @@ mod tests {
         });
         assert!(app.has_update_attention_dot());
         assert_eq!(app.update_attention_version(), Some("0.9.0"));
+        assert!(app.updater.dialog_open_requested);
 
+        app.updater.dialog_open_requested = false;
         app.dismiss_update_for_later();
-        assert!(app.updater.banner_dismissed);
+        assert_eq!(app.dismissed_update_version.as_deref(), Some("0.9.0"));
+        assert!(app.updater.dialog_close_requested);
+
+        // Same version on next background check should not auto-pop again.
+        app.updater.dialog_open_requested = false;
+        app.handle_update_status_changed(UpdateStatus::Idle);
+        app.handle_update_status_changed(UpdateStatus::Available {
+            info: sample_info(),
+        });
+        assert!(!app.updater.dialog_open_requested);
+
+        // Newer version auto-pops once.
+        let mut newer = sample_info();
+        newer.version = "0.9.1".to_string();
+        app.handle_update_status_changed(UpdateStatus::Idle);
+        app.handle_update_status_changed(UpdateStatus::Available { info: newer });
+        assert!(app.updater.dialog_open_requested);
 
         let info = sample_info();
         let pending = PendingUpdateRecord {
@@ -309,9 +385,13 @@ mod tests {
             created_at_ms: 0,
             last_error: None,
         };
+        app.updater.dialog_open_requested = false;
         app.handle_update_status_changed(UpdateStatus::ReadyToInstall { info, pending });
         assert!(app.has_update_attention_dot());
-        assert!(!app.updater.banner_dismissed);
+        assert!(app.updater.dialog_open_requested);
+
+        let notes = release_note_lines("### Features\n- First fix\n• Second item\n");
+        assert_eq!(notes, vec!["First fix", "Second item"]);
         app.client.shutdown();
     }
 }

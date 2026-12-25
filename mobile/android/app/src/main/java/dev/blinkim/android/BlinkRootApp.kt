@@ -56,6 +56,7 @@ import dev.blinkim.android.ui.screens.GroupInviteDialog
 import dev.blinkim.android.ui.screens.GroupMembersDialog
 import dev.blinkim.android.ui.screens.DevicesScreen
 import dev.blinkim.android.ui.screens.PendingShareDialogHost
+import dev.blinkim.android.ui.screens.UpdatePromptDialogHost
 import dev.blinkim.android.ui.screens.SettingsScreen
 import dev.blinkim.android.ui.screens.ToolboxScreen
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
@@ -195,6 +196,7 @@ internal fun BlinkRootApp(
         )
     }
     PendingShareDialogHost(state = state, vm = vm)
+    UpdatePromptDialogHost(state = state, vm = vm, suppressed = scannerMode != null || state.pendingShare != null || showAppBackupDialog)
 
     if (showAppBackupDialog) {
         dev.blinkim.android.ui.screens.AppBackupDialog(

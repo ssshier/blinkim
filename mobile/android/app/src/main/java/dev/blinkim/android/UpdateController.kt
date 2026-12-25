@@ -58,11 +58,19 @@ internal class UpdateController(
     private val apkInstaller: UpdateApkInstaller,
     private val persistAutoCheckUpdates: (Boolean) -> Unit,
     private val onShowToast: (String) -> Unit,
+    initialDismissedVersion: String? = null,
+    private val persistDismissedVersion: (String?) -> Unit = {},
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
     @Volatile
     private var pendingInstallAfterPermission: Boolean = false
+
+    @Volatile
+    private var dismissedVersion: String? = initialDismissedVersion?.takeIf { it.isNotBlank() }
+
+    @Volatile
+    private var readyPromptedVersion: String? = null
 
     fun onEngineStarted(engine: BlinkEngineGateway) {
         runCatching { engine.setUpdateLocale(uiState.value.locale.code) }
@@ -70,7 +78,18 @@ internal class UpdateController(
             engine.cleanupUpdatesOnStartup(appVersion.versionName, appVersion.versionCode)
         }
         val current = runCatching { engine.getUpdateStatus() }.getOrElse { idleUpdateStatusSnapshot() }
-        uiState.update { it.copy(updateStatus = current, updateCheckedUpToDate = false) }
+        val readyVer = current.takeIf { it.kind == FfiUpdateStateKind.READY_TO_INSTALL }?.activeVersion()
+        val autoShowReady = readyVer != null && readyVer != dismissedVersion
+        if (autoShowReady) {
+            readyPromptedVersion = readyVer
+        }
+        uiState.update {
+            it.copy(
+                updateStatus = current,
+                updateCheckedUpToDate = false,
+                showUpdateDialog = autoShowReady,
+            )
+        }
         if (uiState.value.autoCheckUpdates && current.kind == FfiUpdateStateKind.IDLE) {
             runCatching {
                 engine.checkForUpdates(
@@ -84,18 +103,62 @@ internal class UpdateController(
 
     fun onStatusChanged(status: FfiUpdateStatusSnapshot) {
         val prev = uiState.value.updateStatus
+        val wasManual = (prev.kind == FfiUpdateStateKind.CHECKING && prev.manual) || status.manual
         val finishedManualUpToDate =
             prev.kind == FfiUpdateStateKind.CHECKING && prev.manual && status.kind == FfiUpdateStateKind.IDLE
-        uiState.update {
-            it.copy(
+        val activeVer = status.activeVersion()
+        val shouldOpenDialog = when (status.kind) {
+            FfiUpdateStateKind.AVAILABLE ->
+                wasManual || (activeVer != null && activeVer != dismissedVersion && prev.kind != FfiUpdateStateKind.AVAILABLE)
+            FfiUpdateStateKind.READY_TO_INSTALL -> {
+                val newlyReady = activeVer != null && activeVer != readyPromptedVersion
+                if (newlyReady) readyPromptedVersion = activeVer
+                newlyReady
+            }
+            else -> false
+        }
+        uiState.update { cur ->
+            cur.copy(
                 updateStatus = status,
                 updateCheckedUpToDate = finishedManualUpToDate,
+                showUpdateDialog = when {
+                    status.kind == FfiUpdateStateKind.IDLE -> false
+                    shouldOpenDialog -> true
+                    else -> cur.showUpdateDialog
+                },
             )
         }
         if (finishedManualUpToDate) {
             onShowToast(strings().update.statusUpToDate)
         }
     }
+
+    fun openUpdateDialog() {
+        val kind = uiState.value.updateStatus.kind
+        if (kind != FfiUpdateStateKind.IDLE && kind != FfiUpdateStateKind.CHECKING) {
+            uiState.update { it.copy(showUpdateDialog = true) }
+        }
+    }
+
+    fun dismissUpdateForLater() {
+        val ver = uiState.value.updateStatus.activeVersion()
+        if (ver != null) {
+            dismissedVersion = ver
+            persistDismissedVersion(ver)
+        }
+        uiState.update { it.copy(showUpdateDialog = false) }
+    }
+
+    fun closeUpdateDialog() {
+        if (uiState.value.updateStatus.kind == FfiUpdateStateKind.AVAILABLE) {
+            dismissUpdateForLater()
+        } else {
+            uiState.update { it.copy(showUpdateDialog = false) }
+        }
+    }
+
+    private fun FfiUpdateStatusSnapshot.activeVersion(): String? =
+        info?.version?.takeIf { it.isNotBlank() } ?: pending?.version?.takeIf { it.isNotBlank() }
 
     fun onLocaleChanged(locale: BlinkLocale) {
         scope.launch(ioDispatcher) {

@@ -144,6 +144,7 @@ data class BlinkUiState(
     val autoCheckUpdates: Boolean = true,
     val updateStatus: FfiUpdateStatusSnapshot = idleUpdateStatusSnapshot(),
     val updateCheckedUpToDate: Boolean = false,
+    val showUpdateDialog: Boolean = false,
     val storageStats: FfiBlobStorageStats? = null,
     val isCleaningCache: Boolean = false,
     val pendingShare: PendingShare? = null,

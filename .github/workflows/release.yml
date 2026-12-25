@@ -269,8 +269,8 @@ jobs:
           PUB_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
           NOTES_FILE=""
-          if [ -f "docs/releases/v${VER}.md" ]; then
-            NOTES_FILE="docs/releases/v${VER}.md"
+          if [ -f "docs/release_notes/v${VER}.md" ]; then
+            NOTES_FILE="docs/release_notes/v${VER}.md"
           else
             AUTO_NOTES="${RUNNER_TEMP}/release-notes.md"
             TAG_MSG="$(git for-each-ref --format='%(contents)' "refs/tags/${RELEASE_TAG}" | sed '/^[[:space:]]*$/d')"

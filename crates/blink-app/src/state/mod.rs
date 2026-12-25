@@ -22,7 +22,7 @@ mod media;
 mod os_helpers;
 mod quick_drop_and_qr;
 mod transfer;
-mod updater;
+pub(crate) mod updater;
 mod webdav;
 #[cfg(test)]
 mod tests;
@@ -258,6 +258,7 @@ pub struct BlinkApp {
     pub close_to_background: bool,
     pub launch_at_login: bool,
     pub auto_check_updates: bool,
+    pub dismissed_update_version: Option<String>,
     pub(crate) updater: updater::DesktopUpdaterState,
     pub(crate) pending_restart_for_update: bool,
     pub drafts: std::collections::HashMap<ConversationId, String>,
@@ -411,6 +412,7 @@ impl BlinkApp {
             close_to_background: prefs.close_to_background,
             launch_at_login: prefs.launch_at_login,
             auto_check_updates: prefs.auto_check_updates,
+            dismissed_update_version: prefs.dismissed_update_version.clone(),
             updater: updater::DesktopUpdaterState::default(),
             pending_restart_for_update: false,
             drafts,
