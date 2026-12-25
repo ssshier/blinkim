@@ -14,11 +14,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     LoadIconW, PostMessageW, PostQuitMessage, RegisterClassW, SetForegroundWindow,
     TrackPopupMenu, TranslateMessage, HICON, IDI_APPLICATION, LR_DEFAULTCOLOR, MF_SEPARATOR,
     MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP,
-    WM_CLOSE, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
-    WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_CLOSE, WM_DESTROY, WM_ENDSESSION, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_QUERYENDSESSION,
+    WM_RBUTTONUP, WNDCLASSW, WINDOW_EX_STYLE, WINDOW_STYLE,
 };
 
 const WM_TRAY_CALLBACK: u32 = WM_APP + 1;
+const WM_TRAY_SHUTDOWN: u32 = WM_APP + 2;
 const TRAY_UID: u32 = 1;
 const CMD_OPEN: u32 = 1001;
 const CMD_QUIT: u32 = 1002;
@@ -132,7 +133,21 @@ unsafe extern "system" fn tray_wnd_proc(
             }
             LRESULT(0)
         }
+        WM_QUERYENDSESSION => LRESULT(1),
+        WM_ENDSESSION => {
+            if wparam.0 != 0 {
+                enqueue_tray_action(TrayAction::Quit);
+                let _ = unsafe { DestroyWindow(hwnd) };
+            }
+            LRESULT(0)
+        }
         WM_CLOSE => {
+            // External close request (e.g. installer or Restart Manager) should exit the whole app.
+            enqueue_tray_action(TrayAction::Quit);
+            let _ = unsafe { DestroyWindow(hwnd) };
+            LRESULT(0)
+        }
+        WM_TRAY_SHUTDOWN => {
             let _ = unsafe { DestroyWindow(hwnd) };
             LRESULT(0)
         }
@@ -172,7 +187,7 @@ pub(super) fn shutdown() {
                 ..Default::default()
             };
             let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
-            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(Some(hwnd), WM_TRAY_SHUTDOWN, WPARAM(0), LPARAM(0));
         }
     }
 }
