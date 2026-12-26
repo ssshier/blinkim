@@ -28,9 +28,9 @@ use tls::{build_quic_configs, ring_crypto_provider};
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 pub const RAW_CHUNK_HEADER_BYTES: usize = 32 + 4 + 4 + 24;
 pub const CONTROL_CHANNEL_CAPACITY: usize = 512;
-pub const BLOB_CHANNEL_CAPACITY: usize = 32;
+pub const BLOB_CHANNEL_CAPACITY: usize = 64;
 pub(crate) const MAX_CONCURRENT_CONTROL_READS: usize = 128;
-pub(crate) const MAX_CONCURRENT_BLOB_READS: usize = 24;
+pub(crate) const MAX_CONCURRENT_BLOB_READS: usize = 32;
 
 #[derive(Clone, Debug)]
 pub enum NetInbound {
@@ -120,8 +120,14 @@ impl BlinkNetNode {
         let _ = ring_crypto_provider().install_default();
         let (server_cfg, client_cfg) = build_quic_configs(&self_info.device_id)?;
         let bind_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), bind_port);
-        let mut endpoint = Endpoint::server(server_cfg, bind_addr)
-            .map_err(|e| BlinkError::Network(format!("quic bind failed: {e}")))?;
+        let udp_socket = bind_tuned_udp_socket(bind_addr)?;
+        let mut endpoint = Endpoint::new(
+            quinn::EndpointConfig::default(),
+            Some(server_cfg),
+            udp_socket,
+            Arc::new(quinn::TokioRuntime),
+        )
+        .map_err(|e| BlinkError::Network(format!("quic bind failed: {e}")))?;
         endpoint.set_default_client_config(client_cfg);
         let local_addr = endpoint
             .local_addr()
@@ -436,4 +442,37 @@ impl BlinkNetNode {
             let _ = mdns.shutdown();
         }
     }
+}
+
+/// Bind a non-blocking UDP socket with larger OS receive/send buffers (stepping down to the
+/// highest size accepted by the OS) so bursty LAN QUIC file transfers avoid kernel UDP drops.
+fn bind_tuned_udp_socket(bind_addr: SocketAddr) -> BlinkResult<std::net::UdpSocket> {
+    use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+
+    const BUFFER_CANDIDATES: [usize; 4] = [
+        8 * 1024 * 1024,
+        4 * 1024 * 1024,
+        2 * 1024 * 1024,
+        1024 * 1024,
+    ];
+    let domain = match bind_addr {
+        SocketAddr::V4(_) => Domain::IPV4,
+        SocketAddr::V6(_) => Domain::IPV6,
+    };
+    let sock = Socket::new(domain, Type::DGRAM, Some(Protocol::UDP))
+        .map_err(|e| BlinkError::Network(format!("udp socket create failed: {e}")))?;
+    let _ = sock.set_nonblocking(true);
+    for &size in &BUFFER_CANDIDATES {
+        if sock.set_recv_buffer_size(size).is_ok() {
+            break;
+        }
+    }
+    for &size in &BUFFER_CANDIDATES {
+        if sock.set_send_buffer_size(size).is_ok() {
+            break;
+        }
+    }
+    sock.bind(&SockAddr::from(bind_addr))
+        .map_err(|e| BlinkError::Network(format!("quic bind failed: {e}")))?;
+    Ok(sock.into())
 }

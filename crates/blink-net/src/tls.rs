@@ -21,9 +21,9 @@ pub(crate) fn build_quic_configs(device_id: &DeviceId) -> BlinkResult<(ServerCon
         transport.max_idle_timeout(Some(idle));
     }
     transport.max_concurrent_uni_streams(256u32.into());
-    transport.stream_receive_window((4 * 1024 * 1024u32).into());
-    transport.receive_window((32 * 1024 * 1024u32).into());
-    transport.send_window(32 * 1024 * 1024);
+    transport.stream_receive_window((8 * 1024 * 1024u32).into());
+    transport.receive_window((64 * 1024 * 1024u32).into());
+    transport.send_window(64 * 1024 * 1024);
     let transport = Arc::new(transport);
 
     let provider = Arc::new(ring_crypto_provider());

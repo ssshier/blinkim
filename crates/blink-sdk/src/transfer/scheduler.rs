@@ -6,13 +6,14 @@ use super::{
 use crate::{BlinkClient, MAX_CONCURRENT_CHUNK_REQUESTS};
 use blink_core::{BlobFrame, DeviceId, DEFAULT_CHUNK_SIZE, MAX_REQUEST_CHUNKS_PER_FRAME};
 use blink_crypto::FileChunkCipher;
+use std::collections::VecDeque;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::net::SocketAddr;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::Notify;
 
 impl BlinkClient {
     pub(super) fn spawn_download_scheduler(&self, blake3_hash: [u8; 32], notify: Arc<Notify>) {
@@ -71,6 +72,7 @@ impl BlinkClient {
                         } else {
                             1
                         };
+                        let has_expired = !expired.is_empty();
                         for idx in expired {
                             if dl.in_flight.len() >= window {
                                 break;
@@ -80,7 +82,13 @@ impl BlinkClient {
                                 to_send.push(idx);
                             }
                         }
-                        if dl.total_chunks > 0
+                        let batch_step = (window / 4).max(1);
+                        let refill_threshold = window.saturating_sub(batch_step);
+                        let should_refill = has_expired
+                            || dl.in_flight.is_empty()
+                            || dl.in_flight.len() <= refill_threshold;
+                        if should_refill
+                            && dl.total_chunks > 0
                             && dl.in_flight.len() < window
                             && dl.received_count < dl.total_chunks
                         {
@@ -240,53 +248,64 @@ impl BlinkClient {
 
         let started_at = Instant::now();
         let target = self.net.peer_addr(requester_id).unwrap_or(peer_addr);
-        let client = self.clone();
-        let (tx, mut rx) = mpsc::channel::<(u32, [u8; 24], Vec<u8>)>(SEND_PIPELINE_DEPTH);
+        let Ok(file) = self.open_send_file(blake3_hash, &local_path) else {
+            return;
+        };
+        let file_len = file
+            .metadata()
+            .ok()
+            .map(|m| m.len())
+            .unwrap_or(size_bytes);
         let cipher = Arc::new(FileChunkCipher::new(file_key, blake3_hash));
 
-        let producer = tokio::task::spawn_blocking(move || {
-            let Ok(file) = client.open_send_file(blake3_hash, &local_path) else {
-                return;
-            };
-            let file_len = file
-                .metadata()
-                .ok()
-                .map(|m| m.len())
-                .unwrap_or(size_bytes);
-            for chunk_index in chunk_indices {
-                if client.shutdown_flag.load(Ordering::Relaxed)
-                    || client.is_send_cancelled(requester_id, blake3_hash, started_at)
-                {
-                    break;
-                }
-                let Some(offset) = (chunk_index as u64).checked_mul(DEFAULT_CHUNK_SIZE as u64)
-                else {
-                    continue;
-                };
-                let max_len = if file_len > offset {
-                    (file_len - offset).min(DEFAULT_CHUNK_SIZE as u64) as usize
-                } else {
-                    0
-                };
-                let Ok(mut buf) = read_chunk_at_with_spare(&file, offset, max_len, AEAD_TAG_LEN)
-                else {
-                    break;
-                };
-                let Ok(nonce) = cipher.encrypt_chunk_in_place(chunk_index, &mut buf) else {
-                    break;
-                };
-                if tx.blocking_send((chunk_index, nonce, buf)).is_err() {
-                    break;
-                }
-            }
-        });
+        // Overlap multi-core disk read + XChaCha20 encryption ahead of the QUIC writer
+        // while keeping stream writes sequential so each 1 MiB chunk completes at peak wire speed.
+        let mut prep_queue = VecDeque::with_capacity(SEND_PIPELINE_DEPTH);
+        let mut iter = chunk_indices.into_iter();
 
-        while let Some((chunk_index, nonce, ciphertext)) = rx.recv().await {
+        let spawn_prep = |chunk_index: u32| {
+            let offset = (chunk_index as u64).checked_mul(DEFAULT_CHUNK_SIZE as u64)?;
+            let max_len = if file_len > offset {
+                (file_len - offset).min(DEFAULT_CHUNK_SIZE as u64) as usize
+            } else {
+                0
+            };
+            let file_c = file.clone();
+            let cipher_c = cipher.clone();
+            Some(tokio::task::spawn_blocking(move || {
+                let mut buf =
+                    read_chunk_at_with_spare(&file_c, offset, max_len, AEAD_TAG_LEN).ok()?;
+                let nonce = cipher_c.encrypt_chunk_in_place(chunk_index, &mut buf).ok()?;
+                Some((chunk_index, nonce, buf))
+            }))
+        };
+
+        while prep_queue.len() < SEND_PIPELINE_DEPTH {
+            let Some(idx) = iter.next() else {
+                break;
+            };
+            if let Some(handle) = spawn_prep(idx) {
+                prep_queue.push_back(handle);
+            }
+        }
+
+        while let Some(handle) = prep_queue.pop_front() {
             if self.shutdown_flag.load(Ordering::Relaxed)
                 || self.is_send_cancelled(requester_id, blake3_hash, started_at)
             {
                 break;
             }
+            while prep_queue.len() < SEND_PIPELINE_DEPTH {
+                let Some(idx) = iter.next() else {
+                    break;
+                };
+                if let Some(next_handle) = spawn_prep(idx) {
+                    prep_queue.push_back(next_handle);
+                }
+            }
+            let Ok(Some((chunk_index, nonce, ciphertext))) = handle.await else {
+                break;
+            };
             let plain_len = ciphertext.len().saturating_sub(AEAD_TAG_LEN) as u64;
             if self
                 .net
@@ -307,8 +326,6 @@ impl BlinkClient {
                 self.on_quick_drop_chunk_sent(sid, blake3_hash, chunk_index, plain_len);
             }
         }
-        drop(rx);
-        let _ = producer.await;
     }
 
 }

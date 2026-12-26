@@ -36,7 +36,7 @@ pub(super) const BITMAP_PERSIST_INTERVAL: Duration = Duration::from_millis(500);
 pub(super) const TRANSFER_PROGRESS_MIN_INTERVAL: Duration = Duration::from_millis(100);
 pub(super) const MAX_CLIPBOARD_CHUNKS: u32 = 128;
 pub(super) const AEAD_TAG_LEN: usize = 16;
-pub(super) const SEND_PIPELINE_DEPTH: usize = 4;
+pub(super) const SEND_PIPELINE_DEPTH: usize = 6;
 pub(super) const CANCEL_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug)]

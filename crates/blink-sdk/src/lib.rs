@@ -58,8 +58,8 @@ use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
 use tokio::sync::{broadcast, mpsc, Semaphore};
 use transfer::{ActiveDownload, MAX_OPEN_SEND_FILES};
 
-pub(crate) const MAX_CONCURRENT_CHUNK_REQUESTS: usize = 16;
-pub(crate) const MAX_CONCURRENT_BLOB_TASKS: usize = 8;
+pub(crate) const MAX_CONCURRENT_CHUNK_REQUESTS: usize = 32;
+pub(crate) const MAX_CONCURRENT_BLOB_TASKS: usize = 16;
 pub(crate) const DEVICE_LAST_SEEN_PERSIST_INTERVAL_MS: u64 = 60_000;
 pub(crate) const KEY_SYNC_COOLDOWN: Duration = Duration::from_secs(2);
 
@@ -106,7 +106,7 @@ impl BlinkClient {
         adapters: Arc<dyn PlatformAdapters>,
     ) -> BlinkResult<Arc<Self>> {
         let worker_threads = std::thread::available_parallelism()
-            .map(|n| n.get().clamp(2, 4))
+            .map(|n| n.get().clamp(2, 6))
             .unwrap_or(2);
         let runtime = RuntimeBuilder::new_multi_thread()
             .worker_threads(worker_threads)
