@@ -133,6 +133,11 @@ internal object KoKrStrings : BlinkStrings {
     override val clipEmptyDesc = "우측 상단 버튼으로 현재 클립보드를 LAN에 동기화하세요."
 
     override val settingsTitle = "시스템 설정"
+    override val settingsCatGeneral = "일반 및 모양"
+    override val settingsCatTransfer = "전송 및 동기화"
+    override val settingsCatStorage = "저장소 및 백업"
+    override val settingsCatAbout = "신원 및 정보"
+    override val settingsStorageTitle = "로컬 저장소 및 캐시"
     override val settingsIdentityTitle = "이 기기"
     override val deviceNameLabel = "기기 이름"
     override val saveName = "저장"

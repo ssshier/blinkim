@@ -133,6 +133,11 @@ internal object JaJpStrings : BlinkStrings {
     override val clipEmptyDesc = "右上のボタンから現在のクリップボードを LAN へ送信できます。"
 
     override val settingsTitle = "システム設定"
+    override val settingsCatGeneral = "一般と外観"
+    override val settingsCatTransfer = "転送と同期"
+    override val settingsCatStorage = "ストレージとバックアップ"
+    override val settingsCatAbout = "ID とこのアプリ"
+    override val settingsStorageTitle = "ローカル保存とキャッシュ"
     override val settingsIdentityTitle = "このデバイス"
     override val deviceNameLabel = "端末名"
     override val saveName = "保存"

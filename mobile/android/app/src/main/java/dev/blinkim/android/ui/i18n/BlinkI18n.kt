@@ -158,6 +158,11 @@ interface BlinkStrings {
 
     // Settings
     val settingsTitle: String
+    val settingsCatGeneral: String
+    val settingsCatTransfer: String
+    val settingsCatStorage: String
+    val settingsCatAbout: String
+    val settingsStorageTitle: String
     val settingsIdentityTitle: String
     val deviceNameLabel: String
     val saveName: String

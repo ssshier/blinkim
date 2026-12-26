@@ -2,69 +2,58 @@ package dev.blinkim.android.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.blinkim.android.BlinkUiState
 import dev.blinkim.android.formatStorageBytes
-import dev.blinkim.android.ui.components.BlinkSegmentedControl
-import dev.blinkim.android.ui.components.BlinkSegmentedOption
 import dev.blinkim.android.ui.components.GlassCard
-import dev.blinkim.android.ui.components.GlassHeader
-import dev.blinkim.android.ui.components.GlassTextField
 import dev.blinkim.android.ui.components.StatusBadgePill
-import dev.blinkim.android.ui.icons.BlinkIcons
-import dev.blinkim.android.ui.i18n.BlinkLocale
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
-import dev.blinkim.android.ui.theme.DshAccent
+import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
-import dev.blinkim.android.ui.theme.ThemeMode
+
+@Composable
+internal fun SettingsSectionHeader(title: String) {
+    val palette = LocalBlinkPalette.current
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = palette.onSurfaceVariant,
+        modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 2.dp),
+    )
+}
 
 @Composable
 internal fun SettingsTransportCard(
     state: BlinkUiState,
     onToggleAutoClipboard: (Boolean) -> Unit,
     onToggleKeepAlive: (Boolean) -> Unit,
-    onCleanCache: () -> Unit,
 ) {
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
@@ -86,7 +75,7 @@ internal fun SettingsTransportCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(
                     text = strings.settingsAutoSync,
                     style = MaterialTheme.typography.titleSmall,
@@ -110,6 +99,7 @@ internal fun SettingsTransportCard(
 
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 10.dp),
+            thickness = 0.5.dp,
             color = palette.outlineVariant,
         )
 
@@ -119,7 +109,7 @@ internal fun SettingsTransportCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(
                     text = strings.settingsKeepAlive,
                     style = MaterialTheme.typography.titleSmall,
@@ -145,6 +135,7 @@ internal fun SettingsTransportCard(
 
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 10.dp),
+            thickness = 0.5.dp,
             color = palette.outlineVariant,
         )
 
@@ -188,6 +179,7 @@ internal fun SettingsTransportCard(
 
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 10.dp),
+            thickness = 0.5.dp,
             color = palette.outlineVariant,
         )
 
@@ -210,11 +202,27 @@ internal fun SettingsTransportCard(
                 color = palette.onSurfaceVariant,
             )
         }
+    }
+}
 
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 10.dp),
-            color = palette.outlineVariant,
+@Composable
+internal fun SettingsStorageCard(
+    state: BlinkUiState,
+    onCleanCache: () -> Unit,
+) {
+    val palette = LocalBlinkPalette.current
+    val strings = LocalBlinkStrings.current
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        contentPadding = 16.dp,
+    ) {
+        Text(
+            text = strings.settingsStorageTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
         )
+        Spacer(Modifier.height(12.dp))
 
         // Encrypted Storage Status
         Row(
@@ -224,8 +232,8 @@ internal fun SettingsTransportCard(
         ) {
             Text(
                 text = strings.settingsStorage,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.onSurfaceVariant,
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.onSurface,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             StatusBadgePill(
@@ -238,6 +246,7 @@ internal fun SettingsTransportCard(
 
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 10.dp),
+            thickness = 0.5.dp,
             color = palette.outlineVariant,
         )
 

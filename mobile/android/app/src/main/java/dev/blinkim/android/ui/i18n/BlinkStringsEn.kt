@@ -133,6 +133,11 @@ internal object EnUsStrings : BlinkStrings {
     override val clipEmptyDesc = "Tap the top-right button to push your current clipboard over LAN."
 
     override val settingsTitle = "Settings"
+    override val settingsCatGeneral = "General & Appearance"
+    override val settingsCatTransfer = "Transfer & Sync"
+    override val settingsCatStorage = "Storage & Backup"
+    override val settingsCatAbout = "Identity & About"
+    override val settingsStorageTitle = "Local Storage & Cache"
     override val settingsIdentityTitle = "This Device"
     override val deviceNameLabel = "Device name"
     override val saveName = "Save"

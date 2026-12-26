@@ -213,6 +213,10 @@ public struct BlinkStrings {
 
     // Settings
     public let settingsTitle: String
+    public let settingsCatGeneral: String
+    public let settingsCatTransfer: String
+    public let settingsCatStorage: String
+    public let settingsCatAbout: String
     public let settingsThisDevice: String
     public let settingsDeviceName: String
     public let settingsCopyFingerprint: String
@@ -225,10 +229,14 @@ public struct BlinkStrings {
     public let settingsLangDesc: String
     public let settingsTransportTitle: String
     public let settingsListenPort: String
+    public let settingsMdnsActive: String
+    public let settingsStorageTitle: String
     public let settingsStorage: String
     public let settingsEncryptedOk: String
     public let settingsCacheTitle: String
     public let settingsCleanCache: String
+    public let settingsAboutTitle: String
+    public let settingsVersionLabel: String
 
     // App-Level Backup & Restore
     public let appBackupTitle: String

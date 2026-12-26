@@ -133,6 +133,11 @@ internal object ZhCnStrings : BlinkStrings {
     override val clipEmptyDesc = "点击右上角推送按钮，将当前剪贴板加密广播至局域网。"
 
     override val settingsTitle = "系统设置"
+    override val settingsCatGeneral = "通用与外观"
+    override val settingsCatTransfer = "传输与同步"
+    override val settingsCatStorage = "存储与备份"
+    override val settingsCatAbout = "身份与关于"
+    override val settingsStorageTitle = "本地存储与缓存"
     override val settingsIdentityTitle = "本机设备"
     override val deviceNameLabel = "本机设备名"
     override val saveName = "保存"
