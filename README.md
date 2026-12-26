@@ -15,34 +15,69 @@ A LAN-first, local-first, end-to-end encrypted cross-platform messenger & device
 
 </div>
 
+## Preview
+
+### Walkthrough — Pairing · Chat · Groups · Quick Drop · 2FA · Clipboard · LAN WebDAV
+
+<p align="center">
+  <img src="assets/screenshots/demo-overview.gif" alt="BlinkIM 7-in-1 Cross-Platform Demo: Pairing, Chat, Groups, Quick Drop, 2FA, Clipboard, and LAN WebDAV" width="100%">
+</p>
+
+### Desktop (macOS · Windows · Linux)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-chat-dark.png">
+    <img src="assets/screenshots/desktop-chat-light.png" alt="BlinkIM Desktop E2EE Chat" width="100%">
+  </picture>
+</p>
+
+<details>
+  <summary>More Desktop Screenshots (2FA Authenticator Dark Mode · LAN WebDAV Server)</summary>
+  <p align="center">
+    <img src="assets/screenshots/desktop-totp-dark.png" alt="BlinkIM Desktop 2FA Authenticator (Dark Mode)" width="100%">
+  </p>
+  <p align="center">
+    <img src="assets/screenshots/desktop-webdav.png" alt="BlinkIM Desktop LAN WebDAV Server" width="100%">
+  </p>
+</details>
+
+### Mobile (Android · iOS)
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%"><img src="assets/screenshots/android-chat.png" width="210" alt="Android E2EE Chat"><br><sub>Android · E2EE Chat</sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/android-quickdrop.png" width="210" alt="Android Quick Drop"><br><sub>Android · Quick Drop</sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/ios-messages.png" width="210" alt="iOS Messages"><br><sub>iOS · Messages</sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/ios-toolbox.png" width="210" alt="iOS Toolbox"><br><sub>iOS · Toolbox & 2FA</sub></td>
+  </tr>
+</table>
+
 ## Overview
 
-BlinkIM is a zero-server, end-to-end encrypted instant messenger and personal device workspace built on a shared Rust core, UniFFI bindings, and native clients for desktop (`cpui 0.4.3`), Android (Jetpack Compose), and iOS (SwiftUI).
+BlinkIM is a zero-server, end-to-end encrypted LAN messenger and personal device workspace powered by a shared Rust core (`UniFFI`) with native UIs on macOS, Windows, Linux (`cpui`), Android (Jetpack Compose), and iOS (SwiftUI). No accounts, no cloud relay, and no plaintext on disk.
 
-Every device generates its own cryptographic identity (`BLAKE3(Ed25519_pub)`), discovers peers over the local network via mDNS/UDP or direct `IP:Port`, communicates over split-channel QUIC, and seals all local data at rest in SQLite WAL with in-memory full-text search.
-
-| Dimension | Design |
+| Pillar | Highlights |
 | --- | --- |
-| Identity & Trust | Zero-registration `Device-as-Identity`, mutual 6-digit SPAKE2 pairing, `SelfCluster` auto-linking & revocation tombstones |
-| Transport | Split-channel QUIC (`Control/Message` isolated from `BlobChunkRaw`), mDNS (`_blinkim._udp.local.`) + UDP fallback + manual `IP:Port` |
-| File Transfer | 1 MiB in-place XChaCha20-Poly1305 chunked streaming, 4-stage sender pipeline, `.blinkpart` crash-resilient resume & cancel |
-| Local Storage | SQLite WAL v2 binary ChaCha20-Poly1305 sealed rows, in-memory `FTS5` with async hydration (`> 5,000` msgs), automatic 1 GiB quota GC |
-| Encrypted Backup | Cross-platform `.blinkbackup` (`BLINKBK2`) 1 MiB streaming AEAD archive with `O(1)` manifest preview, Merge & Replace Identity restore |
+| **Zero-Server Identity** | Local Ed25519 device identity, 6-digit SPAKE2 pairing, and `SelfCluster` auto-linking across your own devices |
+| **Direct LAN Transport** | Split-channel QUIC (messages isolated from bulk transfers) with mDNS/UDP discovery and manual `IP:Port` |
+| **Sealed Local Storage** | All messages, metadata, and 2FA secrets encrypted at rest in SQLite WAL with pure in-memory FTS5 search |
+| **Cross-Platform Native** | Unified Floating Mist Glass UI (light/dark, 6 accents, 4 locales) and portable encrypted `.blinkbackup` archives |
 
 ## Features
 
-| Area | Capabilities |
+| Feature | What It Does |
 | --- | --- |
-| **Messaging** | 1:1 E2EE chats, Self device-cluster channel, encrypted groups with Epoch key rotation (16-epoch rolling window), pinned chats, reply quotes, emoji reactions, recall, forwarding, in-chat search, typing indicators, persisted drafts, paginated history, floating jump-to-bottom unread pills, and inline image thumbnails with full-screen preview |
-| **Discovery & Trust** | Zero central server; mDNS + UDP broadcast discovery and cross-subnet manual `IP:Port` connect; 6-digit mutual SPAKE2 pairing (`Verified` / `SelfCluster`); PIN-less Ed25519-signed `SelfCluster` upgrade; HLC-versioned `SelfClusterRoster` auto-linking with revocation tombstones |
-| **File Transfer** | 1 MiB (`DEFAULT_CHUNK_SIZE`) raw chunk streams (`StreamKind::BlobChunkRaw`) with in-place `FileChunkCipher`, up to 64-chunk batched requests, `.blinkpart` + 500 ms `chunk_bitmap` resume across restarts, instant cancel (`BlobFrame::Cancel`), full BLAKE3 verification, and auto-download up to 5 MiB |
-| **Quick Drop** | Direct LAN transfer of single/multiple files, photos, and folders to online peers without polluting `blobs/`, chat `messages`, or in-memory `FTS5`; supports desktop drag-and-drop, Android share sheet (`.QuickDropShareActivity`), receive policies (`AutoAcceptSelf` / `AutoAcceptAll` / `AlwaysAsk`), pre-hash skip above 256 MiB, and saves directly to system Downloads (`Downloads/BlinkIM`) |
-| **LAN WebDAV** | Built-in desktop LAN WebDAV server (`blink-webdav`) with per-directory shares, live read-only/read-write toggle, Basic auth, symlink/path-traversal sandboxing, Range streaming, and access logs |
-| **2FA Authenticator** | RFC 6238 TOTP (SHA1 / SHA256 / SHA512, 6/8 digits), `otpauth://totp/` QR scanning, Google Authenticator migration URI import/export, duplicate detection, pinning, and notes; fail-closed encrypted storage, `SelfCluster`-only LWW CRDT sync, Android `FLAG_SECURE`, and clipboard-broadcast suppression on copy |
-| **Clipboard** | Cross-device text and PNG capture, chunked fetch, and write-back (payloads `> 10 MiB` auto-degrade to on-demand file cards), 16-entry BLAKE3 anti-loop ring buffer, 500-item local history trim; auto-sync defaults to off and writes back only within `SelfCluster` |
-| **Encrypted Backup** | Unified cross-platform `.blinkbackup` (`BLINKBK2`) streaming 1 MiB AEAD archive (`PBKDF2-HMAC-SHA256`, 600,000 iterations, ≥ 8-char passphrase) with tail-positioned encrypted Manifest for `O(1)` preview and full-stream BLAKE3 check; supports **Merge into Current** (no silent trust escalation) and **Replace Identity** (pre-validated before engine shutdown, atomic staging + rollback, desktop hot-reload) |
-| **Storage & Search** | SQLite WAL v2 binary sealed columns (plaintext never touches disk), in-memory `FTS5` (`unicode61`) with background hydration above 5,000 messages, strict isolation between managed cache (`is_managed = 1`) and external user files, automatic startup quota GC (1 GiB default) + Settings cleanup |
-| **Interface** | Unified **Floating Mist Glass 60-30-10** design across Desktop, Android, and iOS; 6 low-saturation accent palettes with light/dark modes, 4 locales (`zh-CN` / `en-US` / `ja-JP` / `ko-KR`), desktop `Cmd/Ctrl+K` command palette, macOS/Windows notifications, and Windows/Linux system tray (`close_to_background`) |
+| **Messaging** | 1:1 E2EE chats and a personal `My Devices` channel with replies, reactions, recall, forwarding, search, drafts, and inline image preview |
+| **Encrypted Groups** | LAN group chats with automatic Epoch key rotation and member invite/removal |
+| **Discovery & Pairing** | Automatic mDNS/UDP discovery, cross-subnet `IP:Port` connect, 6-digit SPAKE2 / one-tap QR pairing, and `SelfCluster` trust |
+| **File Transfer** | Resumable, BLAKE3-verified chunked QUIC transfers with instant cancel and auto-download for small files |
+| **Quick Drop** | Direct LAN drop of files, photos, and folders straight to `Downloads/BlinkIM` with zero chat/search clutter; supports desktop drag-and-drop, OS right-click menu, and Android share sheet |
+| **2FA Authenticator** | RFC 6238 TOTP with QR scan and Google Authenticator import/export, synced E2EE only within `SelfCluster` (`FLAG_SECURE` & clipboard-guard protected) |
+| **Clipboard** | Cross-device text and PNG clipboard history with BLAKE3 anti-loop guard and opt-in `SelfCluster` auto-sync |
+| **Desktop LAN WebDAV** | Built-in desktop WebDAV file server (`blink-webdav`) with Basic auth, sandboxed folder shares, live read-only/read-write toggle, and streaming |
+| **Encrypted Backup & Storage** | Password-protected `.blinkbackup` export/restore (Merge or Replace Identity) plus automatic cache quota cleanup |
+| **Native Experience** | Floating Mist Glass UI (light/dark, 6 accents, 4 locales), desktop `Cmd/Ctrl+K` command palette, system tray, signed auto-updates, and Android keep-alive & quick-reply notifications |
 
 ## Platforms
 

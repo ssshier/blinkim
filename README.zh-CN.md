@@ -15,34 +15,69 @@
 
 </div>
 
+## 界面与演示
+
+### 全功能演示 — 配对 · 消息 · 群组 · 快传 · 2FA · 剪贴板 · 桌面 WebDAV
+
+<p align="center">
+  <img src="assets/screenshots/demo-overview.gif" alt="BlinkIM 跨端全功能实机演示：配对、消息、群组、快传、2FA 同步、剪贴板与桌面 WebDAV" width="100%">
+</p>
+
+### 桌面端（macOS · Windows · Linux）
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-chat-dark.png">
+    <img src="assets/screenshots/desktop-chat-light.png" alt="BlinkIM 桌面端端到端加密会话" width="100%">
+  </picture>
+</p>
+
+<details>
+  <summary>查看更多桌面端截图（深色 2FA 验证器 · 局域网 WebDAV 共享）</summary>
+  <p align="center">
+    <img src="assets/screenshots/desktop-totp-dark.png" alt="BlinkIM 桌面端 2FA 验证器（深色模式）" width="100%">
+  </p>
+  <p align="center">
+    <img src="assets/screenshots/desktop-webdav.png" alt="BlinkIM 桌面端局域网 WebDAV 文件共享" width="100%">
+  </p>
+</details>
+
+### 移动端（Android · iOS）
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%"><img src="assets/screenshots/android-chat.png" width="210" alt="Android 端到端加密聊天"><br><sub>Android · 端到端加密会话</sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/android-quickdrop.png" width="210" alt="Android 局域网快传"><br><sub>Android · 局域网快传</sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/ios-messages.png" width="210" alt="iOS 消息列表"><br><sub>iOS · 消息列表</sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/ios-toolbox.png" width="210" alt="iOS 工具箱与 2FA"><br><sub>iOS · 工具箱与 2FA</sub></td>
+  </tr>
+</table>
+
 ## 概述
 
-BlinkIM 是一款零中心服务器、端到端加密的跨平台即时通讯与多设备协同工作台，由共享 Rust 核心引擎、UniFFI 跨语言绑定，以及桌面端（`cpui 0.4.3`）、Android（Jetpack Compose）与 iOS（SwiftUI）原生客户端构成。
+BlinkIM 是一款零中心服务器、端到端加密的局域网即时通讯与多设备效率工具。共享 Rust 核心引擎（UniFFI）驱动 macOS、Windows、Linux（`cpui`）、Android（Jetpack Compose）与 iOS（SwiftUI）五端原生客户端——无需注册账号，不经云端中转，明文不落盘。
 
-每台设备在本地生成独立加密身份（`BLAKE3(Ed25519_pub)`），通过 mDNS / UDP 广播或手动 `IP:Port` 发现局域网节点，经由控制与数据分离的 QUIC 通道通信，并将全部本地数据以二进制密文落盘至 SQLite WAL，配合纯内存全文检索。
-
-| 维度 | 核心设计 |
+| 维度 | 核心亮点 |
 | --- | --- |
-| 身份与信任 | 零注册 `Device-as-Identity`、双向 6 位 SPAKE2 配对、`SelfCluster` 自动互认与撤销墓碑 |
-| 传输层 | QUIC 拆分通道（`Control/Message` 与 `BlobChunkRaw` 隔离）、mDNS（`_blinkim._udp.local.`）+ UDP 兜底 + 手动 `IP:Port` |
-| 分片传输 | 1 MiB 原地 XChaCha20-Poly1305 分片流、发送端 4 级流水线、`.blinkpart` 跨重启断点续传与取消下载 |
-| 本地存储 | SQLite WAL v2 二进制 ChaCha20-Poly1305 密封落盘、内存 `FTS5` 异步水合（`> 5,000` 条消息）、默认 1 GiB 自动配额 GC |
-| 加密备份 | 跨端统一 `.blinkbackup`（`BLINKBK2`）1 MiB 流式 AEAD 归档、`O(1)` 摘要预览、合并导入与整机替换恢复 |
+| **零服务器身份** | 本地 Ed25519 设备即身份、6 位口令 SPAKE2 配对、`SelfCluster` 自有设备自动互认 |
+| **局域网直连传输** | 控制与大文件分离的 QUIC 通道，支持 mDNS/UDP 自动发现与手动 `IP:Port` 直连 |
+| **全密文本地存储** | 消息、元数据与 2FA 密钥全部加密落盘至 SQLite WAL，配合纯内存 FTS5 全文搜索 |
+| **五端原生统一** | 统一 Floating Mist Glass 设计语言（日夜模式 / 6 主题色 / 4 语言）与跨端加密备份 |
 
 ## 功能
 
-| 领域 | 能力 |
+| 功能 | 说明 |
 | --- | --- |
-| **即时通讯** | 1v1 端到端加密会话、Self 设备簇通道、加密群组与 Epoch 密钥轮换（保留 16 个历史 Epoch 窗口）；支持会话置顶、引用回复、表情回应、撤回、转发、会话内搜索、输入状态提示、草稿持久化、分页加载、三端悬浮回到底部未读角标胶囊，以及图片内联缩略图与全屏预览 |
-| **发现与信任** | 零中心服务器；mDNS + UDP 兜底发现与跨网段手动 `IP:Port` 直连；6 位一次性口令双向 SPAKE2 配对（`Verified` / `SelfCluster`）；已验证设备 Ed25519 签名无 PIN 升级 `SelfCluster`；基于 HLC 版本的 `SelfClusterRoster` 自动互认与撤销墓碑防复活 |
-| **分片文件传输** | 1 MiB（`DEFAULT_CHUNK_SIZE`）原始分片流（`StreamKind::BlobChunkRaw`）与原地 `FileChunkCipher` 加密，单帧最多批量请求 64 分片；`.blinkpart` + 每 500 ms 持久化 `chunk_bitmap` 跨重启续传；支持随时取消下载（`BlobFrame::Cancel`）、全量 BLAKE3 校验，≤ 5 MiB 自动下载 |
-| **局域网快传** | 免进会话向局域网在线设备直传单/多文件、照片与文件夹，不写入 `blobs/`、聊天 `messages` 或内存 `FTS5`；桌面端支持拖拽投递，Android 支持系统分享菜单（`.QuickDropShareActivity`）；支持接收策略（`我的设备自动` / `全部自动` / `每次询问`）、超过 256 MiB 自动跳过预哈希，直存系统下载目录（`Downloads/BlinkIM`） |
-| **PC 局域网 WebDAV** | 桌面端内置轻量局域网 WebDAV 共享服务端（`blink-webdav`），支持按目录共享、只读/读写热切、Basic 鉴权、路径穿越与符号链接沙盒、Range 流式播放与访问日志 |
-| **2FA 验证器** | RFC 6238 TOTP（SHA1 / SHA256 / SHA512，6/8 位动态码）、`otpauth://totp/` 扫码、Google Authenticator 迁移 URI 导入/导出、重复检测、置顶与备注；本地 fail-closed 加密存储，仅在 `SelfCluster` 内 LWW CRDT 同步；Android 启用 `FLAG_SECURE` 防截屏，复制时自动屏蔽剪贴板广播 |
-| **跨端剪贴板** | 文本与 PNG 图片捕获、分片拉取与回写（超过 10 MiB 自动降级为按需文件卡片），内置 16 条 BLAKE3 防回环环形缓存与本地 500 条历史自动裁剪；自动同步默认关闭且仅在 `SelfCluster` 内回写 |
-| **应用级加密备份** | 桌面端、Android 与 iOS 统一的 `.blinkbackup`（`BLINKBK2`）1 MiB 流式 AEAD 加密归档（`PBKDF2-HMAC-SHA256` 600,000 次迭代，≥ 8 字符口令），尾部加密 Manifest 支持 `O(1)` 摘要预览与全流 BLAKE3 校验；支持**合并导入（`MergeIntoCurrent`）**（不静默提权）与**整机替换恢复（`ReplaceIdentity`）**（关闭引擎前预校验、暂存目录原子替换与失败回滚、桌面端热重载） |
-| **加密存储与检索** | SQLite WAL v2 二进制密封列（明文不触盘）；纯内存 `FTS5`（`unicode61`）在超过 5,000 条消息时自动后台异步水合；严格隔离托管缓存（`is_managed = 1`）与用户外部文件，启动自动配额 GC（默认 1 GiB）并支持设置页一键清理 |
-| **界面与本地化** | 桌面、Android、iOS 统一采用 **Floating Mist Glass 60-30-10** 视觉体系；6 套低饱和主题色与日夜双模式、4 种语言（简体中文 / English / 日本語 / 한국어）实时切换、桌面端 `Cmd/Ctrl+K` 命令面板、macOS / Windows 系统通知，以及 Windows / Linux 系统托盘（`close_to_background`） |
+| **即时通讯** | 1v1 端到端加密会话与「我的设备」自有通道，支持引用回复、表情回应、撤回、转发、搜索、草稿与图片预览 |
+| **加密群组** | 局域网端到端加密群聊，支持成员邀请/移除与 Epoch 群密钥自动轮换 |
+| **设备发现与配对** | mDNS / UDP 自动发现、跨网段手动 `IP:Port` 直连、6 位 SPAKE2 与扫码一键配对、`SelfCluster` 信任簇 |
+| **分片文件传输** | 断点续传与 BLAKE3 完整性校验，支持随时取消与小文件静默自动下载 |
+| **局域网快传** | 免进会话直传文件、照片与文件夹至 `Downloads/BlinkIM`，零聊天库污染；支持桌面拖拽、系统右键直传与 Android 系统分享 |
+| **2FA 验证器** | RFC 6238 动态口令，支持扫码与 Google Authenticator 迁移，仅在 `SelfCluster` 内加密同步（含防截屏与剪贴板保护） |
+| **跨端剪贴板** | 文本与 PNG 图片跨设备历史与一键推送，内置 BLAKE3 防回环保护，支持按需开启自有设备自动同步 |
+| **桌面局域网 WebDAV** | 内置轻量 WebDAV 文件服务（`blink-webdav`），支持 Basic 鉴权、目录沙盒共享、只读/读写切换与流式播放 |
+| **加密备份与存储** | 跨端通用 `.blinkbackup` 口令加密导出/恢复（支持合并导入与整机替换）及缓存配额自动清理 |
+| **原生体验** | Floating Mist Glass 界面、桌面 `Cmd/Ctrl+K` 命令面板、系统托盘、签名自动更新，以及 Android 保活与通知栏快速回复 |
 
 ## 平台支持
 
