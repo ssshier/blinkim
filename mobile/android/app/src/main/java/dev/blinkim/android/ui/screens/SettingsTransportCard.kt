@@ -141,6 +141,8 @@ internal fun SettingsTransportCard(
             )
         }
 
+        KeepAliveHealthStrip()
+
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 10.dp),
             color = palette.outlineVariant,

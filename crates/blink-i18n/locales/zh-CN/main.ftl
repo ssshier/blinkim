@@ -492,3 +492,17 @@ update-nav-dot-tip = 设置 · 发现新版本 v{ $version }
 update-auto-check-label = 启动时自动检查更新
 toggle-on = 已开启
 toggle-off = 已关闭
+
+# OS Context Menu / Quick Drop Share
+settings-os-share-menu = 系统右键菜单直传
+settings-os-share-menu-desc = 在文件管理器右键菜单中添加「使用 BlinkIM 快传」入口
+settings-os-share-menu-desc-macos = 在访达右键「快速操作」中添加「使用 BlinkIM 快传」入口
+settings-os-share-menu-label = 使用 BlinkIM 快传
+toast-os-share-enabled = 已添加到系统右键菜单
+toast-os-share-disabled = 已从系统右键菜单移除
+toast-os-share-failed = 系统右键菜单设置失败
+share-dialog-title = 使用 BlinkIM 快传
+share-dialog-files-count = 已选择 { $count } 项待发送
+share-dialog-more-files = 以及另外 { $count } 项…
+share-dialog-select-peer = 选择接收设备
+share-dialog-send = 立即快传

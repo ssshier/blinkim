@@ -492,3 +492,17 @@ update-nav-dot-tip = 설정 · 새 버전 v{ $version }
 update-auto-check-label = 시작 시 자동으로 업데이트 확인
 toggle-on = 켜짐
 toggle-off = 꺼짐
+
+# OS Context Menu / Quick Drop Share
+settings-os-share-menu = 우클릭 메뉴 퀵 드롭
+settings-os-share-menu-desc = 파일 탐색기 우클릭 메뉴에 「BlinkIM으로 보내기」 항목 추가
+settings-os-share-menu-desc-macos = Finder 우클릭 「빠른 동작」 메뉴에 「BlinkIM으로 보내기」 항목 추가
+settings-os-share-menu-label = BlinkIM으로 보내기
+toast-os-share-enabled = 시스템 우클릭 메뉴에 추가되었습니다
+toast-os-share-disabled = 시스템 우클릭 메뉴에서 제거되었습니다
+toast-os-share-failed = 우클릭 메뉴 설정에 실패했습니다
+share-dialog-title = BlinkIM 퀵 드롭으로 보내기
+share-dialog-files-count = 보낼 항목 { $count }개 선택됨
+share-dialog-more-files = 외 { $count }개…
+share-dialog-select-peer = 받을 기기 선택
+share-dialog-send = 지금 보내기

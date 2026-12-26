@@ -35,8 +35,21 @@ impl App for BlinkApp {
         } else {
             None
         };
+        let os_share_paths = if self.prefs_file.is_some() {
+            desktop_os::take_pending_os_share_paths()
+        } else {
+            Vec::new()
+        };
+        let has_os_share = !os_share_paths.is_empty();
+        if has_os_share {
+            let merged = std::mem::take(&mut self.pending_os_share_paths)
+                .into_iter()
+                .chain(os_share_paths);
+            self.pending_os_share_paths = desktop_os::share_ipc::dedup_existing_paths(merged);
+            self.os_share_dialog_requested = !self.pending_os_share_paths.is_empty();
+        }
         let tray_show = matches!(tray_action, Some(desktop_os::TrayAction::Show));
-        let should_present = app.reopened() || open_conv.is_some() || tray_show;
+        let should_present = app.reopened() || open_conv.is_some() || tray_show || has_os_share;
         if app.windows().is_empty() {
             self.window_focused = false;
             self.drain_events();
@@ -44,7 +57,7 @@ impl App for BlinkApp {
                 self.open_conversation_from_notification(conv_id);
             }
             if should_present {
-                if open_conv.is_some() || tray_show {
+                if open_conv.is_some() || tray_show || has_os_share {
                     desktop_os::activate_app();
                 }
                 app.open_window(Window::named("main"), self.window_options());
@@ -73,7 +86,7 @@ impl App for BlinkApp {
             }
             if should_present {
                 if let Some(&w) = app.windows().first() {
-                    if open_conv.is_some() || tray_show {
+                    if open_conv.is_some() || tray_show || has_os_share {
                         desktop_os::activate_app();
                     }
                     app.show_window(w);

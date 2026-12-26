@@ -34,7 +34,8 @@ fn main() {
         .init();
 
     let config = BlinkConfig::default();
-    if let Err(err) = blink_app::run_desktop_app(config) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Err(err) = blink_app::run_desktop_app_with_args(config, &args) {
         report_startup_error(&format!("BlinkIM startup error: {err}"));
         std::process::exit(1);
     }

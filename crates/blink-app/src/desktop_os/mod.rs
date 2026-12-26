@@ -29,6 +29,7 @@ pub(crate) enum TrayAction {
 static NOTIF_WAKER: OnceLock<Mutex<Option<cpui::Waker>>> = OnceLock::new();
 static PENDING_OPEN_CONV: OnceLock<Mutex<Option<ConversationId>>> = OnceLock::new();
 static PENDING_TRAY_ACTION: OnceLock<Mutex<Option<TrayAction>>> = OnceLock::new();
+static PENDING_OS_SHARE: OnceLock<Mutex<Vec<std::path::PathBuf>>> = OnceLock::new();
 
 fn waker_slot() -> &'static Mutex<Option<cpui::Waker>> {
     NOTIF_WAKER.get_or_init(|| Mutex::new(None))
@@ -40,6 +41,10 @@ fn pending_conv_slot() -> &'static Mutex<Option<ConversationId>> {
 
 fn pending_tray_slot() -> &'static Mutex<Option<TrayAction>> {
     PENDING_TRAY_ACTION.get_or_init(|| Mutex::new(None))
+}
+
+fn pending_os_share_slot() -> &'static Mutex<Vec<std::path::PathBuf>> {
+    PENDING_OS_SHARE.get_or_init(|| Mutex::new(Vec::new()))
 }
 
 /// Initializes native desktop notifications as early as possible on app startup (before the UI
@@ -72,10 +77,33 @@ pub(crate) fn register_notification_waker(waker: cpui::Waker) {
         || pending_tray_slot()
             .lock()
             .map(|g| g.is_some())
+            .unwrap_or(false)
+        || pending_os_share_slot()
+            .lock()
+            .map(|g| !g.is_empty())
             .unwrap_or(false);
     if has_pending {
         wake_ui();
     }
+}
+
+/// Enqueues file/folder paths received from OS right-click / Quick Action share.
+pub(crate) fn enqueue_os_share_paths(paths: Vec<std::path::PathBuf>) {
+    if paths.is_empty() {
+        return;
+    }
+    if let Ok(mut guard) = pending_os_share_slot().lock() {
+        guard.extend(paths);
+    }
+    wake_ui();
+}
+
+/// Returns and clears all pending OS-shared file/folder paths.
+pub(crate) fn take_pending_os_share_paths() -> Vec<std::path::PathBuf> {
+    pending_os_share_slot()
+        .lock()
+        .map(|mut g| std::mem::take(&mut *g))
+        .unwrap_or_default()
 }
 
 /// Returns and clears the latest conversation requested by clicking an OS notification.
@@ -215,6 +243,8 @@ mod windows_tray;
 #[cfg(target_os = "linux")]
 mod linux_tray;
 
+pub(crate) mod share_ipc;
+pub(crate) mod share_menu;
 pub(crate) mod updater;
 
 pub(crate) fn set_launch_at_login(enabled: bool) -> Result<(), String> {

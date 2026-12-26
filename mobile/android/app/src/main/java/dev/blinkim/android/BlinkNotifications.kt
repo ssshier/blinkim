@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import dev.blinkim.android.ui.i18n.BlinkStrings
 import uniffi.blink_ffi.FfiMsgType
@@ -79,12 +80,23 @@ internal fun formatNotificationPreview(
 internal fun notificationIdFor(convId: ByteArray): Int =
     (convId.contentHashCode() and 0x7FFFFFFF) or 1
 
+internal fun quickDropNotificationIdFor(sessionId: ByteArray): Int =
+    3000 + (sessionId.contentHashCode() and 0x0FFF)
+
 internal object BlinkNotifications {
     const val CHANNEL_MESSAGES = "blinkim_messages"
     const val CHANNEL_KEEP_ALIVE = "blinkim_keep_alive"
+    const val CHANNEL_QUICK_DROP = "blinkim_quick_drop"
+    const val GROUP_KEY_MESSAGES = "dev.blinkim.android.group.MESSAGES"
     const val NOTIFICATION_ID_KEEP_ALIVE = 2001
+    const val NOTIFICATION_ID_MESSAGE_SUMMARY = 2002
     const val ACTION_OPEN_CONVERSATION = "dev.blinkim.android.action.OPEN_CONVERSATION"
+    const val ACTION_OPEN_TOOLBOX = "dev.blinkim.android.action.OPEN_TOOLBOX"
+    const val ACTION_QUICK_REPLY = "dev.blinkim.android.action.QUICK_REPLY"
+    const val ACTION_MARK_READ = "dev.blinkim.android.action.MARK_READ"
     const val EXTRA_CONVERSATION_ID = "dev.blinkim.android.extra.CONVERSATION_ID"
+    const val EXTRA_OPEN_TOOLBOX_TOOL = "dev.blinkim.android.extra.OPEN_TOOLBOX_TOOL"
+    const val KEY_TEXT_REPLY = "dev.blinkim.android.extra.TEXT_REPLY"
 
     fun ensureChannel(context: Context, strings: BlinkStrings) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -97,6 +109,22 @@ internal object BlinkNotifications {
             enableVibration(true)
             setShowBadge(true)
             lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+        }
+        manager.createNotificationChannel(channel)
+        ensureQuickDropChannel(context, strings)
+    }
+
+    fun ensureQuickDropChannel(context: Context, strings: BlinkStrings) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            CHANNEL_QUICK_DROP,
+            strings.keepAlive.notifChannelQuickDrop,
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = strings.keepAlive.notifChannelQuickDropDesc
+            enableVibration(true)
+            setShowBadge(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
     }
@@ -117,7 +145,11 @@ internal object BlinkNotifications {
         manager.createNotificationChannel(channel)
     }
 
-    fun buildKeepAliveNotification(context: Context, strings: BlinkStrings): Notification {
+    fun buildKeepAliveNotification(
+        context: Context,
+        strings: BlinkStrings,
+        onlinePeerCount: Int? = null,
+    ): Notification {
         ensureKeepAliveChannel(context, strings)
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -137,10 +169,15 @@ internal object BlinkNotifications {
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val body = if (onlinePeerCount != null) {
+            strings.keepAlive.keepAliveOnlineBody(onlinePeerCount)
+        } else {
+            strings.keepAliveNotifBody
+        }
         return NotificationCompat.Builder(context, CHANNEL_KEEP_ALIVE)
             .setSmallIcon(R.drawable.ic_stat_blink)
             .setContentTitle(strings.keepAliveNotifTitle)
-            .setContentText(strings.keepAliveNotifBody)
+            .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -173,15 +210,53 @@ internal object BlinkNotifications {
         if (!hasPostPermission(context)) return
 
         val notifId = notificationIdFor(convId)
+        val convHex = convId.toHexPrefix(convId.size)
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN_CONVERSATION
-            putExtra(EXTRA_CONVERSATION_ID, convId.toHexPrefix(convId.size))
+            putExtra(EXTRA_CONVERSATION_ID, convHex)
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
             notifId,
             launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        // Inline Quick Reply action (RemoteInput requires FLAG_MUTABLE on API 31+)
+        val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
+            .setLabel(strings.keepAlive.replyHint)
+            .build()
+        val replyIntent = Intent(context, BlinkNotificationActionReceiver::class.java).apply {
+            action = ACTION_QUICK_REPLY
+            putExtra(EXTRA_CONVERSATION_ID, convHex)
+        }
+        val replyFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val replyPending = PendingIntent.getBroadcast(
+            context,
+            notifId xor 0x10001,
+            replyIntent,
+            replyFlags,
+        )
+        val replyAction = NotificationCompat.Action.Builder(
+            0,
+            strings.keepAlive.actionQuickReply,
+            replyPending,
+        )
+            .addRemoteInput(remoteInput)
+            .setAllowGeneratedReplies(true)
+            .build()
+
+        // Mark as Read action
+        val readIntent = Intent(context, BlinkNotificationActionReceiver::class.java).apply {
+            action = ACTION_MARK_READ
+            putExtra(EXTRA_CONVERSATION_ID, convHex)
+        }
+        val readPending = PendingIntent.getBroadcast(
+            context,
+            notifId xor 0x20002,
+            readIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -195,6 +270,63 @@ internal object BlinkNotifications {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setNumber(unreadCount.coerceAtLeast(1))
+            .setGroup(GROUP_KEY_MESSAGES)
+            .setContentIntent(pendingIntent)
+            .addAction(replyAction)
+            .addAction(0, strings.keepAlive.actionMarkRead, readPending)
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
+            .build()
+
+        val summaryNotification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+            .setSmallIcon(R.drawable.ic_stat_blink)
+            .setContentTitle(strings.navMessages)
+            .setContentText(strings.keepAlive.notifGroupSummary(unreadCount.coerceAtLeast(1)))
+            .setGroup(GROUP_KEY_MESSAGES)
+            .setGroupSummary(true)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        runCatching {
+            val nm = NotificationManagerCompat.from(context)
+            nm.notify(notifId, notification)
+            nm.notify(NOTIFICATION_ID_MESSAGE_SUMMARY, summaryNotification)
+        }
+    }
+
+    fun notifyQuickDropOffer(
+        context: Context,
+        strings: BlinkStrings,
+        sessionId: ByteArray,
+        peerName: String,
+        fileCount: Int,
+    ) {
+        ensureQuickDropChannel(context, strings)
+        if (!hasPostPermission(context)) return
+
+        val notifId = quickDropNotificationIdFor(sessionId)
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            action = ACTION_OPEN_TOOLBOX
+            putExtra(EXTRA_OPEN_TOOLBOX_TOOL, ToolboxTool.QUICK_DROP.name)
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notifId,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val body = strings.keepAlive.notifQuickDropBody(peerName, fileCount.coerceAtLeast(1))
+        val notification = NotificationCompat.Builder(context, CHANNEL_QUICK_DROP)
+            .setSmallIcon(R.drawable.ic_stat_blink)
+            .setContentTitle(strings.keepAlive.notifQuickDropTitle)
+            .setContentText(body)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
@@ -205,9 +337,45 @@ internal object BlinkNotifications {
         }
     }
 
+    fun notifyResumeKeepAlive(context: Context, strings: BlinkStrings) {
+        ensureKeepAliveChannel(context, strings)
+        if (!hasPostPermission(context)) return
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPending = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_KEEP_ALIVE + 2,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_KEEP_ALIVE)
+            .setSmallIcon(R.drawable.ic_stat_blink)
+            .setContentTitle(strings.keepAliveNotifTitle)
+            .setContentText(strings.keepAliveNotifBody)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(openPending)
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_KEEP_ALIVE, notification)
+        }
+    }
+
     fun cancelConversation(context: Context, convId: ByteArray) {
         runCatching {
-            NotificationManagerCompat.from(context).cancel(notificationIdFor(convId))
+            val nm = NotificationManagerCompat.from(context)
+            nm.cancel(notificationIdFor(convId))
+            val sysNm = context.getSystemService(NotificationManager::class.java)
+            val hasRemainingMessages = sysNm?.activeNotifications?.any { sbn ->
+                sbn.id != NOTIFICATION_ID_MESSAGE_SUMMARY &&
+                    sbn.notification.group == GROUP_KEY_MESSAGES
+            } ?: false
+            if (!hasRemainingMessages) {
+                nm.cancel(NOTIFICATION_ID_MESSAGE_SUMMARY)
+            }
         }
     }
 }

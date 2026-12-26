@@ -33,6 +33,7 @@ RestartApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+Name: "contextmenu"; Description: "Add ""Send with BlinkIM"" to Explorer context menu & Send To"; GroupDescription: "OS Integration:"
 
 [Files]
 Source: "{#AppExe}"; DestDir: "{app}"; DestName: "BlinkIM.exe"; Flags: ignoreversion
@@ -42,10 +43,17 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\BlinkIM"; Filename: "{app}\BlinkIM.exe"; WorkingDir: "{app}"; AppUserModelID: "dev.blinkim.windows"
 Name: "{autodesktop}\BlinkIM"; Filename: "{app}\BlinkIM.exe"; WorkingDir: "{app}"; AppUserModelID: "dev.blinkim.windows"; Tasks: desktopicon
+Name: "{usersendto}\BlinkIM"; Filename: "{app}\BlinkIM.exe"; Parameters: "--quick-drop"; WorkingDir: "{app}"; IconFilename: "{app}\BlinkIM.ico"; Tasks: contextmenu
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\dev.blinkim.windows"; ValueType: string; ValueName: "DisplayName"; ValueData: "BlinkIM"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\dev.blinkim.windows"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\BlinkIM.ico"
+Root: HKCU; Subkey: "Software\Classes\*\shell\BlinkIMQuickDrop"; ValueType: string; ValueName: ""; ValueData: "Send with BlinkIM"; Flags: uninsdeletekey; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\*\shell\BlinkIMQuickDrop"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\BlinkIM.exe"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\*\shell\BlinkIMQuickDrop\command"; ValueType: string; ValueName: ""; ValueData: """{app}\BlinkIM.exe"" --quick-drop ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\BlinkIMQuickDrop"; ValueType: string; ValueName: ""; ValueData: "Send with BlinkIM"; Flags: uninsdeletekey; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\BlinkIMQuickDrop"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\BlinkIM.exe"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\BlinkIMQuickDrop\command"; ValueType: string; ValueName: ""; ValueData: """{app}\BlinkIM.exe"" --quick-drop ""%1"""; Tasks: contextmenu
 
 [Run]
 Filename: "{app}\BlinkIM.exe"; Description: "Launch BlinkIM"; Flags: nowait postinstall skipifsilent

@@ -424,5 +424,6 @@ internal object KoKrStrings : BlinkStrings {
     override val actionAttachFile = "파일 첨부"
     override val toastActionFailed = "작업에 실패했습니다. 다시 시도하세요."
     override val update = BlinkUpdateStringsKo
+    override val keepAlive = BlinkKeepAliveStringsKo
 }
 

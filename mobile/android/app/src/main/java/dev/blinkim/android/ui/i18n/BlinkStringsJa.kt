@@ -424,5 +424,6 @@ internal object JaJpStrings : BlinkStrings {
     override val actionAttachFile = "ファイルを添付"
     override val toastActionFailed = "操作に失敗しました。もう一度お試しください。"
     override val update = BlinkUpdateStringsJa
+    override val keepAlive = BlinkKeepAliveStringsJa
 }
 

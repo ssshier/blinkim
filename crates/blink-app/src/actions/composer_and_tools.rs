@@ -260,6 +260,27 @@ impl BlinkApp {
                 }
             }
         }
+        if let Some(enabled) = act.set_os_share_menu {
+            let menu_label = self.i18n.t("settings-os-share-menu-label");
+            let res = if self.prefs_file.is_some() {
+                desktop_os::share_menu::set_os_share_menu_installed(enabled, &menu_label)
+            } else {
+                Ok(())
+            };
+            match res {
+                Ok(()) => {
+                    self.os_share_menu_installed = enabled;
+                    self.toast_msg = Some(self.i18n.t(if enabled {
+                        "toast-os-share-enabled"
+                    } else {
+                        "toast-os-share-disabled"
+                    }));
+                }
+                Err(e) => {
+                    self.toast_msg = Some(format!("{}: {e}", self.i18n.t("toast-os-share-failed")));
+                }
+            }
+        }
         if let Some(p) = act.open_path {
             open_in_file_manager(&p);
         }

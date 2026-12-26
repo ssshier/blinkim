@@ -163,7 +163,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         uiState = _uiState,
         strings = ::strings,
         isForeground = { isForeground },
-        onRefreshDevices = { devicesController.refreshDevices() },
+        onRefreshDevices = { devicesController.refreshDevices(); BlinkKeepAliveService.updateOnlinePeers(getApplication(), _uiState.value.onlinePeerCount) },
         onRefreshConversations = { chatController.refreshConversations() },
         onRefreshMessages = { convId, markRead -> chatController.refreshMessages(convId, markRead) },
         onInvalidateMessageCache = { convId -> chatController.invalidateMessageCache(convId) },
@@ -173,16 +173,8 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         onHandleQuickDropTerminal = { session -> quickDropController.handleQuickDropTerminal(session) },
         onHandleTransferProgress = { event, batch -> fileTransferController.handleTransferProgress(event, batch) },
         onUpdateStatusChanged = { status -> updater.onStatusChanged(status) },
-        onSystemNotify = { s, convId, title, body, unreadCount ->
-            BlinkNotifications.notifyMessage(
-                context = getApplication(),
-                strings = s,
-                convId = convId,
-                title = title,
-                body = body,
-                unreadCount = unreadCount,
-            )
-        },
+        onSystemNotify = { s, cid, t, b, n -> BlinkNotifications.notifyMessage(getApplication(), s, cid, t, b, n) },
+        onQuickDropNotify = { s, sid, peer, cnt -> BlinkNotifications.notifyQuickDropOffer(getApplication(), s, sid, peer, cnt) },
         onShowToast = ::showToast,
     )
 
@@ -228,6 +220,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { engine.setAutoClipboardSync(true) }
                 }
                 gateway = engine
+                BlinkNotificationEngineBridge.register(engine) { cid -> viewModelScope.launch(Dispatchers.IO) { chatController.refreshConversations(); if (_uiState.value.activeConvId?.contentEquals(cid) == true) chatController.refreshMessages(cid, markRead = isForeground) } }
 
                 engine.subscribeEvents(object : FfiBlinkEventListener {
                     override fun onEvent(event: FfiBlinkEvent) {
@@ -383,6 +376,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        BlinkNotificationEngineBridge.clear(gateway)
         adapters.unregisterNetworkObserver()
         runCatching { gateway?.shutdown() }
         adapters.releaseMulticastLock()

@@ -28,6 +28,12 @@ impl BlinkApp {
         };
         let launch_title = self.i18n.t("settings-launch-login");
         let launch_desc = self.i18n.t("settings-launch-login-desc");
+        let share_menu_title = self.i18n.t("settings-os-share-menu");
+        let share_menu_desc = self.i18n.t(if cfg!(target_os = "macos") {
+            "settings-os-share-menu-desc-macos"
+        } else {
+            "settings-os-share-menu-desc"
+        });
         let auto_dl = self.i18n.t("settings-auto-dl");
         let quic_port = self.i18n.t("settings-quic-port");
         let storage_label = self.i18n.t("settings-storage");
@@ -129,6 +135,28 @@ impl BlinkApp {
                         ui.spacer();
                         if toggle_switch(ui, self.launch_at_login, pal) {
                             act.set_launch_at_login = Some(!self.launch_at_login);
+                        }
+                    });
+
+                ui.row()
+                    .w_fill()
+                    .px(14)
+                    .py(12)
+                    .items_center()
+                    .rounded(14)
+                    .bg(pal.surface_low)
+                    .border(1, pal.outline_variant)
+                    .children(|ui| {
+                        ui.column().fill().min_w(0).gap(2).children(|ui| {
+                            ui.text(&share_menu_title).truncate().text_size(13).font_semibold();
+                            ui.text(&share_menu_desc)
+                                .truncate()
+                                .tooltip(&share_menu_desc)
+                                .text_size(11)
+                                .text_color(pal.on_surface_variant);
+                        });
+                        if toggle_switch(ui, self.os_share_menu_installed, pal) {
+                            act.set_os_share_menu = Some(!self.os_share_menu_installed);
                         }
                     });
             });

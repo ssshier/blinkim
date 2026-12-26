@@ -448,6 +448,7 @@ interface BlinkStrings {
     val actionAttachFile: String
     val toastActionFailed: String
     val update: BlinkUpdateStrings
+    val keepAlive: BlinkKeepAliveStrings
     fun accentName(accent: DshAccent): String = when (accent) {
         DshAccent.MIST -> accentMist
         DshAccent.DAIQING -> accentDaiqing

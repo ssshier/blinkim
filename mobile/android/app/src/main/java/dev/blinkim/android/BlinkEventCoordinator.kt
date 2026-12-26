@@ -34,6 +34,7 @@ internal class BlinkEventCoordinator(
     private val onHandleTransferProgress: (FfiBlinkEvent.TransferProgress, EventRefreshBatch<FfiMessageView>?) -> Unit,
     private val onUpdateStatusChanged: (FfiUpdateStatusSnapshot) -> Unit = {},
     private val onSystemNotify: (BlinkStrings, ByteArray, String, String, Int) -> Unit,
+    private val onQuickDropNotify: (BlinkStrings, ByteArray, String, Int) -> Unit = { _, _, _, _ -> },
     private val onShowToast: (String) -> Unit,
     private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -326,7 +327,16 @@ internal class BlinkEventCoordinator(
             is FfiBlinkEvent.TotpVaultUpdated -> onRefreshTotpCodes()
             is FfiBlinkEvent.QuickDropOffered -> {
                 onRefreshQuickDrop()
-                onShowToast(strings().qdReceivedToast(event.session.peerName))
+                if (isForeground()) {
+                    onShowToast(strings().qdReceivedToast(event.session.peerName))
+                } else {
+                    onQuickDropNotify(
+                        strings(),
+                        event.session.sessionId,
+                        event.session.peerName,
+                        event.session.files.size.coerceAtLeast(1),
+                    )
+                }
             }
             is FfiBlinkEvent.QuickDropUpdated -> {
                 onRefreshQuickDrop()

@@ -148,6 +148,12 @@ class MainActivity : ComponentActivity() {
             viewModel.openConversationFromNotification(convHex)
             return
         }
+        val toolName = intent.getStringExtra(BlinkNotifications.EXTRA_OPEN_TOOLBOX_TOOL)
+        if (toolName != null) {
+            intent.removeExtra(BlinkNotifications.EXTRA_OPEN_TOOLBOX_TOOL)
+            runCatching { ToolboxTool.valueOf(toolName) }.getOrNull()?.let { viewModel.openToolboxTool(it) }
+            return
+        }
         val share = extractSharePayload(intent)
         if (share != null) {
             intent.action = Intent.ACTION_MAIN

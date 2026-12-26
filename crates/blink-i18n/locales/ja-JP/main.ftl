@@ -492,3 +492,17 @@ update-nav-dot-tip = 設定 · 新しいバージョン v{ $version }
 update-auto-check-label = 起動時に自動でアップデートを確認
 toggle-on = オン
 toggle-off = オフ
+
+# OS Context Menu / Quick Drop Share
+settings-os-share-menu = 右クリックメニューからクイック転送
+settings-os-share-menu-desc = ファイルマネージャーの右クリックメニューに「BlinkIM で送信」を追加
+settings-os-share-menu-desc-macos = Finder の右クリック「クイックアクション」に「BlinkIM で送信」を追加
+settings-os-share-menu-label = BlinkIM で送信
+toast-os-share-enabled = システムの右クリックメニューに追加しました
+toast-os-share-disabled = システムの右クリックメニューから削除しました
+toast-os-share-failed = 右クリックメニューの設定に失敗しました
+share-dialog-title = BlinkIM クイック転送で送信
+share-dialog-files-count = { $count } 件の項目を送信します
+share-dialog-more-files = ほか { $count } 件…
+share-dialog-select-peer = 送信先デバイスを選択
+share-dialog-send = 今すぐ送信

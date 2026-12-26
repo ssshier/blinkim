@@ -41,8 +41,38 @@ pub(crate) fn application_icon() -> &'static cpui::Bitmap {
 }
 
 pub fn run_desktop_app(config: BlinkConfig) -> BlinkResult<()> {
-    let app = BlinkApp::initialize(config)?;
+    run_desktop_app_with_args(config, &[])
+}
+
+pub fn run_desktop_app_with_args(config: BlinkConfig, args: &[String]) -> BlinkResult<()> {
+    let initial_share_paths = desktop_os::share_ipc::parse_quick_drop_args(args);
+    let data_dir_path = std::path::PathBuf::from(&config.data_dir);
+    let is_memory = config.data_dir == ":memory:";
+
+    if !is_memory
+        && !initial_share_paths.is_empty()
+        && desktop_os::share_ipc::try_forward_share_to_running_instance(
+            &data_dir_path,
+            &initial_share_paths,
+        )
+    {
+        return Ok(());
+    }
+
+    let mut app = BlinkApp::initialize(config)?;
     let has_prefs = app.prefs_file.is_some();
+    if !initial_share_paths.is_empty() {
+        app.pending_os_share_paths = initial_share_paths;
+        app.os_share_dialog_requested = true;
+    }
+    let _share_ipc_guard = if !is_memory && has_prefs {
+        desktop_os::share_ipc::start_share_ipc_listener(&data_dir_path, |paths| {
+            desktop_os::enqueue_os_share_paths(paths);
+        })
+    } else {
+        None
+    };
+
     desktop_os::init_notifications(app.notifications_enabled && has_prefs);
     if has_prefs {
         desktop_os::init_tray(&app.i18n.t("tray-open"), &app.i18n.t("tray-quit"));

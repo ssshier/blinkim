@@ -424,5 +424,6 @@ internal object ZhCnStrings : BlinkStrings {
     override val actionAttachFile = "发送文件"
     override val toastActionFailed = "操作失败，请重试"
     override val update = BlinkUpdateStringsZh
+    override val keepAlive = BlinkKeepAliveStringsZh
 }
 

@@ -492,3 +492,17 @@ update-nav-dot-tip = Settings · Update v{ $version } available
 update-auto-check-label = Check for updates automatically on startup
 toggle-on = On
 toggle-off = Off
+
+# OS Context Menu / Quick Drop Share
+settings-os-share-menu = System context menu Quick Drop
+settings-os-share-menu-desc = Add "Send with BlinkIM" to your file manager's right-click menu
+settings-os-share-menu-desc-macos = Add "Send with BlinkIM" to Finder's right-click Quick Actions menu
+settings-os-share-menu-label = Send with BlinkIM
+toast-os-share-enabled = Added to system context menu
+toast-os-share-disabled = Removed from system context menu
+toast-os-share-failed = Failed to update system context menu
+share-dialog-title = Send with BlinkIM Quick Drop
+share-dialog-files-count = { $count } item(s) ready to send
+share-dialog-more-files = and { $count } more…
+share-dialog-select-peer = Choose recipient device
+share-dialog-send = Send Now
