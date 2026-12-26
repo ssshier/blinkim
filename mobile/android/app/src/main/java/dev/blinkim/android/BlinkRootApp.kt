@@ -244,7 +244,14 @@ internal fun BlinkRootApp(
                     }
                 }
                 Lifecycle.Event.ON_PAUSE -> vm.onAppLifecycle(FfiAppLifecycleState.BACKGROUND)
-                Lifecycle.Event.ON_STOP -> vm.onAppLifecycle(FfiAppLifecycleState.SUSPENDED)
+                Lifecycle.Event.ON_STOP -> {
+                    val bgState = if (vm.uiState.value.keepAliveEnabled) {
+                        FfiAppLifecycleState.BACKGROUND
+                    } else {
+                        FfiAppLifecycleState.SUSPENDED
+                    }
+                    vm.onAppLifecycle(bgState)
+                }
                 else -> Unit
             }
         }

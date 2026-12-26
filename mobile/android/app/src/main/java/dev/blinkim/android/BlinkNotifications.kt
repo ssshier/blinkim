@@ -268,9 +268,11 @@ internal object BlinkNotifications {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setNumber(unreadCount.coerceAtLeast(1))
             .setGroup(GROUP_KEY_MESSAGES)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setContentIntent(pendingIntent)
             .addAction(replyAction)
             .addAction(0, strings.keepAlive.actionMarkRead, readPending)
@@ -278,21 +280,31 @@ internal object BlinkNotifications {
             .setShowWhen(true)
             .build()
 
-        val summaryNotification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
-            .setSmallIcon(R.drawable.ic_stat_blink)
-            .setContentTitle(strings.navMessages)
-            .setContentText(strings.keepAlive.notifGroupSummary(unreadCount.coerceAtLeast(1)))
-            .setGroup(GROUP_KEY_MESSAGES)
-            .setGroupSummary(true)
-            .setAutoCancel(true)
-            .setSilent(true)
-            .setContentIntent(pendingIntent)
-            .build()
-
         runCatching {
             val nm = NotificationManagerCompat.from(context)
             nm.notify(notifId, notification)
-            nm.notify(NOTIFICATION_ID_MESSAGE_SUMMARY, summaryNotification)
+
+            // Only post a silent group summary when 2+ conversations have active notifications,
+            // and use GROUP_ALERT_CHILDREN so the summary never suppresses Heads-Up banners.
+            val sysNm = context.getSystemService(NotificationManager::class.java)
+            val activeChildCount = sysNm?.activeNotifications?.count { sbn ->
+                sbn.id != NOTIFICATION_ID_MESSAGE_SUMMARY &&
+                    sbn.notification.group == GROUP_KEY_MESSAGES
+            } ?: 0
+            if (activeChildCount >= 2) {
+                val summaryNotification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+                    .setSmallIcon(R.drawable.ic_stat_blink)
+                    .setContentTitle(strings.navMessages)
+                    .setContentText(strings.keepAlive.notifGroupSummary(unreadCount.coerceAtLeast(1)))
+                    .setGroup(GROUP_KEY_MESSAGES)
+                    .setGroupSummary(true)
+                    .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                    .setAutoCancel(true)
+                    .setSilent(true)
+                    .setContentIntent(pendingIntent)
+                    .build()
+                nm.notify(NOTIFICATION_ID_MESSAGE_SUMMARY, summaryNotification)
+            }
         }
     }
 
