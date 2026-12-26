@@ -94,10 +94,10 @@ impl ClipFilter {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsTab {
-    Appearance,
-    Language,
-    Transport,
-    Identity,
+    General,
+    Transfer,
+    Storage,
+    About,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -357,7 +357,7 @@ impl BlinkApp {
             drawer_open: false,
             drawer_tab: DrawerTab::Files,
             clip_filter: ClipFilter::All,
-            settings_tab: SettingsTab::Appearance,
+            settings_tab: SettingsTab::General,
             dark_mode: prefs.dark_mode,
             accent: prefs.parsed_accent(),
             font_scale: prefs.parsed_font_scale(),

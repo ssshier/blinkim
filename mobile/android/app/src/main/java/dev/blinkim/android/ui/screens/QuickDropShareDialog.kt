@@ -100,8 +100,8 @@ internal fun QuickDropShareDialog(
             ) {
                 StatusBadgePill(
                     text = strings.qdFilesCount(fileCount),
-                    containerColor = palette.primaryContainer,
-                    contentColor = palette.onPrimaryContainer,
+                    containerColor = palette.tintSoft,
+                    contentColor = palette.primary,
                 )
                 Text(
                     text = strings.qdSubtitle,

@@ -138,6 +138,7 @@ internal fun AppUpdateDialog(
             }
         } else null,
         showCloseButton = true,
+        contentSpacing = 12.dp,
         footer = {
             when (status.kind) {
                 FfiUpdateStateKind.AVAILABLE -> {

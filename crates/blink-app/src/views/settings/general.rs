@@ -1,30 +1,39 @@
-//! Settings tabs: Appearance & Language.
+//! Settings tab 1: General & Appearance (Theme, Language, Desktop & System Integration).
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{BlinkApp, UiActions};
-use crate::theme::{segmented_option, DshAccent, DshPalette, FontScale};
+use crate::theme::{segmented_option, toggle_switch, DshAccent, DshPalette, FontScale};
 use blink_i18n::Locale;
 use cpui::{CursorIcon, Ui};
 
 impl BlinkApp {
-    pub(super) fn render_settings_appearance_tab(
+    pub(super) fn render_settings_general_tab(
         &mut self,
         ui: &mut Ui<'_>,
         pal: DshPalette,
-        cat_appearance: &str,
+        cat_general: &str,
         act: &mut UiActions,
     ) {
+        let general_desc = self.i18n.t("settings-general-desc");
+        ui.column().gap(4).children(|ui| {
+            ui.text(cat_general).text_size(20).font_semibold();
+            ui.text(&general_desc)
+                .text_size(13)
+                .text_color(pal.on_surface_variant);
+        });
+
+        self.render_appearance_card(ui, pal, act);
+        self.render_language_card(ui, pal, act);
+        self.render_desktop_behavior_card(ui, pal, act);
+    }
+
+    fn render_appearance_card(&mut self, ui: &mut Ui<'_>, pal: DshPalette, act: &mut UiActions) {
         let theme_title = self.i18n.t("settings-theme-title");
         let theme_desc = self.i18n.t("settings-theme-desc");
         let mode_light = self.i18n.t("mode-light");
         let mode_dark = self.i18n.t("mode-dark");
-
-        ui.column().gap(4).children(|ui| {
-            ui.text(cat_appearance).text_size(20).font_semibold();
-            ui.text(&theme_desc)
-                .text_size(13)
-                .text_color(pal.on_surface_variant);
-        });
+        let scale_title = self.i18n.t("settings-text-scale-title");
+        let dark = pal.is_dark();
 
         ui.column()
             .w_fill()
@@ -35,8 +44,13 @@ impl BlinkApp {
             .border(1, pal.glass_border)
             .shadow(18, 4, pal.glass_shadow)
             .children(|ui| {
-                ui.text(&theme_title).text_size(14).font_semibold();
-                let dark = pal.is_dark();
+                ui.column().gap(2).children(|ui| {
+                    ui.text(&theme_title).text_size(14).font_semibold();
+                    ui.text(&theme_desc)
+                        .text_size(11.5)
+                        .text_color(pal.on_surface_variant);
+                });
+
                 ui.row()
                     .w(240)
                     .p(3)
@@ -53,7 +67,6 @@ impl BlinkApp {
                         }
                     });
 
-                let scale_title = self.i18n.t("settings-text-scale-title");
                 ui.row().w_fill().items_center().gap(12).children(|ui| {
                     ui.text(&scale_title).text_size(13).font_medium();
                     ui.spacer();
@@ -67,12 +80,7 @@ impl BlinkApp {
                         .children(|ui| {
                             for scale in FontScale::ALL {
                                 let lbl = self.i18n.t(scale.i18n_key());
-                                if segmented_option(
-                                    ui,
-                                    &lbl,
-                                    self.font_scale == scale,
-                                    pal,
-                                ) {
+                                if segmented_option(ui, &lbl, self.font_scale == scale, pal) {
                                     act.set_font_scale = Some(scale);
                                 }
                             }
@@ -85,7 +93,6 @@ impl BlinkApp {
                             for &acc in row_accents {
                                 let selected = self.accent == acc;
                                 let label = self.i18n.t(acc.i18n_key());
-                                let dark = pal.is_dark();
                                 let row_bg = if selected {
                                     pal.tint_soft(dark)
                                 } else {
@@ -96,6 +103,7 @@ impl BlinkApp {
                                 } else {
                                     pal.subtle_border(dark)
                                 };
+                                let border_w = if selected { 1.0 } else { 0.5 };
                                 let (_, resp) = ui
                                     .row()
                                     .fill()
@@ -105,7 +113,7 @@ impl BlinkApp {
                                     .items_center()
                                     .rounded(12)
                                     .bg(row_bg)
-                                    .border(1, border_col)
+                                    .border(border_w, border_col)
                                     .children_with_response(|ui| {
                                         ui.column()
                                             .w(12)
@@ -135,22 +143,10 @@ impl BlinkApp {
             });
     }
 
-    pub(super) fn render_settings_language_tab(
-        &mut self,
-        ui: &mut Ui<'_>,
-        pal: DshPalette,
-        cat_language: &str,
-        act: &mut UiActions,
-    ) {
+    fn render_language_card(&mut self, ui: &mut Ui<'_>, pal: DshPalette, act: &mut UiActions) {
         let lang_title = self.i18n.t("settings-lang-title");
         let lang_desc = self.i18n.t("settings-lang-desc");
-
-        ui.column().gap(4).children(|ui| {
-            ui.text(cat_language).text_size(20).font_semibold();
-            ui.text(&lang_desc)
-                .text_size(13)
-                .text_color(pal.on_surface_variant);
-        });
+        let dark = pal.is_dark();
 
         ui.column()
             .w_fill()
@@ -161,13 +157,17 @@ impl BlinkApp {
             .border(1, pal.glass_border)
             .shadow(18, 4, pal.glass_shadow)
             .children(|ui| {
-                ui.text(&lang_title).text_size(14).font_semibold();
+                ui.column().gap(2).children(|ui| {
+                    ui.text(&lang_title).text_size(14).font_semibold();
+                    ui.text(&lang_desc)
+                        .text_size(11.5)
+                        .text_color(pal.on_surface_variant);
+                });
 
                 for pair in Locale::ALL.chunks(2) {
                     ui.row().w_fill().gap(10).children(|ui| {
                         for &loc in pair {
                             let active = self.i18n.locale() == loc;
-                            let dark = pal.is_dark();
                             let card_bg = if active {
                                 pal.tint_soft(dark)
                             } else {
@@ -178,6 +178,7 @@ impl BlinkApp {
                             } else {
                                 pal.subtle_border(dark)
                             };
+                            let border_w = if active { 1.0 } else { 0.5 };
                             let (_, resp) = ui
                                 .row()
                                 .fill()
@@ -187,7 +188,7 @@ impl BlinkApp {
                                 .items_center()
                                 .rounded(14)
                                 .bg(card_bg)
-                                .border(1, border_col)
+                                .border(border_w, border_col)
                                 .children_with_response(|ui| {
                                     ui.column()
                                         .w(30)
@@ -210,8 +211,9 @@ impl BlinkApp {
                                                     pal.on_surface
                                                 });
                                         });
-                                    ui.column().fill().gap(2).children(|ui| {
+                                    ui.column().fill().min_w(0).gap(2).children(|ui| {
                                         ui.text(loc.native_name())
+                                            .truncate()
                                             .text_size(14)
                                             .font_semibold()
                                             .text_color(pal.on_surface);
@@ -235,4 +237,111 @@ impl BlinkApp {
                 }
             });
     }
+
+    fn render_desktop_behavior_card(
+        &mut self,
+        ui: &mut Ui<'_>,
+        pal: DshPalette,
+        act: &mut UiActions,
+    ) {
+        let desktop_title = self.i18n.t("settings-desktop-title");
+        let notif_title = self.i18n.t("settings-notifications");
+        let notif_desc = self.i18n.t("settings-notifications-desc");
+        let close_bg_title = self.i18n.t("settings-close-bg");
+        let close_bg_desc = if cfg!(target_os = "macos") {
+            self.i18n.t("settings-close-bg-desc")
+        } else {
+            self.i18n.t("settings-close-bg-desc-tray")
+        };
+        let launch_title = self.i18n.t("settings-launch-login");
+        let launch_desc = self.i18n.t("settings-launch-login-desc");
+        let share_menu_title = self.i18n.t("settings-os-share-menu");
+        let share_menu_desc = self.i18n.t(if cfg!(target_os = "macos") {
+            "settings-os-share-menu-desc-macos"
+        } else {
+            "settings-os-share-menu-desc"
+        });
+
+        ui.column()
+            .w_fill()
+            .p(18)
+            .gap(10)
+            .rounded(18)
+            .bg_gradient(pal.glass_gradient())
+            .border(1, pal.glass_border)
+            .shadow(18, 4, pal.glass_shadow)
+            .children(|ui| {
+                ui.text(&desktop_title).text_size(14).font_semibold();
+
+                if render_settings_toggle_row(
+                    ui,
+                    pal,
+                    &notif_title,
+                    &notif_desc,
+                    self.notifications_enabled,
+                ) {
+                    act.set_notifications = Some(!self.notifications_enabled);
+                }
+                if render_settings_toggle_row(
+                    ui,
+                    pal,
+                    &close_bg_title,
+                    &close_bg_desc,
+                    self.close_to_background,
+                ) {
+                    act.set_close_to_bg = Some(!self.close_to_background);
+                }
+                if render_settings_toggle_row(
+                    ui,
+                    pal,
+                    &launch_title,
+                    &launch_desc,
+                    self.launch_at_login,
+                ) {
+                    act.set_launch_at_login = Some(!self.launch_at_login);
+                }
+                if render_settings_toggle_row(
+                    ui,
+                    pal,
+                    &share_menu_title,
+                    &share_menu_desc,
+                    self.os_share_menu_installed,
+                ) {
+                    act.set_os_share_menu = Some(!self.os_share_menu_installed);
+                }
+            });
+    }
+}
+
+pub(super) fn render_settings_toggle_row(
+    ui: &mut Ui<'_>,
+    pal: DshPalette,
+    title: &str,
+    desc: &str,
+    checked: bool,
+) -> bool {
+    let mut toggled = false;
+    ui.row()
+        .w_fill()
+        .px(14)
+        .py(12)
+        .gap(12)
+        .items_center()
+        .rounded(14)
+        .bg(pal.surface_low)
+        .border(0.5, pal.outline_variant)
+        .children(|ui| {
+            ui.column().fill().min_w(0).gap(2).children(|ui| {
+                ui.text(title).truncate().text_size(13).font_semibold();
+                ui.text(desc)
+                    .truncate()
+                    .tooltip(desc)
+                    .text_size(11)
+                    .text_color(pal.on_surface_variant);
+            });
+            if toggle_switch(ui, checked, pal) {
+                toggled = true;
+            }
+        });
+    toggled
 }

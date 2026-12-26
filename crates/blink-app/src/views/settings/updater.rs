@@ -79,7 +79,7 @@ impl BlinkApp {
                     .items_center()
                     .rounded(14)
                     .bg(pal.surface_low)
-                    .border(1, pal.outline_variant)
+                    .border(0.5, pal.outline_variant)
                     .children(|ui| {
                         ui.text(self.i18n.t("update-auto-check-label"))
                             .text_size(13)

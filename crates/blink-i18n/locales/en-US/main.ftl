@@ -102,9 +102,16 @@ action-forward-chat = Forward
 
 settings-title = Settings
 settings-subtitle = Device identity, appearance, language, and LAN transport policies
+settings-cat-general = General & Appearance
+settings-general-desc = Theme, display language, notifications, and desktop integration
 settings-cat-appearance = Appearance
 settings-cat-language = Language
-settings-cat-transport = Transport & Sync
+settings-cat-transport = Transfer & Sync
+settings-transport-desc = Cross-device clipboard sync and LAN QUIC transfer policies
+settings-cat-storage = Storage & Backup
+settings-storage-desc = Sealed local storage, cache cleanup, and encrypted app backups
+settings-storage-title = Local Storage & Cache
+settings-cat-about = Identity & About
 settings-cat-identity = Identity & Security
 settings-device-name = Device name
 action-save = Save

@@ -102,9 +102,16 @@ action-forward-chat = 대화로 전달
 
 settings-title = 시스템 설정
 settings-subtitle = 기기 신원, 외관 테마, 표시 언어 및 LAN 전송 정책
+settings-cat-general = 일반 및 모양
+settings-general-desc = 테마, 표시 언어, 알림 및 데스크톱 시스템 연동
 settings-cat-appearance = 외관 및 테마
 settings-cat-language = 언어 및 지역
 settings-cat-transport = 전송 및 동기화
+settings-transport-desc = 기기 간 클립보드 동기화 및 LAN QUIC 전송 정책
+settings-cat-storage = 저장소 및 백업
+settings-storage-desc = 암호화 로컬 저장소, 캐시 정리 및 암호화 앱 백업
+settings-storage-title = 로컬 저장소 및 캐시
+settings-cat-about = 신원 및 정보
 settings-cat-identity = 기기 신원 및 보안
 settings-device-name = 기기 이름
 action-save = 저장

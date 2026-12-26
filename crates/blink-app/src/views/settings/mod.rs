@@ -1,10 +1,11 @@
-//! VIEW 4: 系统设置 (2-Pane Floating Mist Glass)
+//! VIEW 4: 系统设置 (2-Pane Floating Mist Glass, grouped by functional domain)
 
 use crate::icons::{self, BlinkIcon};
 use crate::state::{BlinkApp, SettingsTab, UiActions};
 use crate::theme::DshPalette;
-mod appearance_lang;
-mod transport_identity;
+mod general;
+mod identity_about;
+mod transfer_storage;
 mod updater;
 mod updater_banner;
 
@@ -21,11 +22,17 @@ impl BlinkApp {
     ) {
         let settings_title = self.i18n.t("settings-title");
         let settings_subtitle = self.i18n.t("settings-subtitle");
-        let cat_appearance = self.i18n.t("settings-cat-appearance");
-        let cat_language = self.i18n.t("settings-cat-language");
-        let cat_transport = self.i18n.t("settings-cat-transport");
-        let cat_identity = self.i18n.t("settings-cat-identity");
+        let cat_general = self.i18n.t("settings-cat-general");
+        let cat_transfer = self.i18n.t("settings-cat-transport");
+        let cat_storage = self.i18n.t("settings-cat-storage");
+        let cat_about = self.i18n.t("settings-cat-about");
         let self_avatar = self.i18n.t("self-avatar");
+        let has_update_badge = matches!(
+            self.updater.status,
+            blink_core::UpdateStatus::Available { .. }
+                | blink_core::UpdateStatus::Downloading { .. }
+                | blink_core::UpdateStatus::ReadyToInstall { .. }
+        );
 
         ui.column()
             .w(crate::theme::layout::PANEL_SIDEBAR_W)
@@ -51,7 +58,7 @@ impl BlinkApp {
                     .items_center()
                     .rounded(16)
                     .bg(pal.surface_low)
-                    .border(1, pal.outline_variant)
+                    .border(0.5, pal.outline_variant)
                     .children(|ui| {
                         ui.column()
                             .w(36)
@@ -65,7 +72,7 @@ impl BlinkApp {
                                     .text_color(pal.on_primary)
                                     .font_semibold();
                             });
-                        ui.column().fill().gap(2).children(|ui| {
+                        ui.column().fill().min_w(0).gap(2).children(|ui| {
                             ui.text(self.client.device_name())
                                 .truncate()
                                 .text_size(13)
@@ -79,24 +86,17 @@ impl BlinkApp {
 
                 ui.column().w_fill().gap(6).children(|ui| {
                     let cats = [
+                        (SettingsTab::General, BlinkIcon::Sun, cat_general.as_str(), false),
+                        (SettingsTab::Transfer, BlinkIcon::Wifi, cat_transfer.as_str(), false),
+                        (SettingsTab::Storage, BlinkIcon::Folder, cat_storage.as_str(), false),
                         (
-                            SettingsTab::Appearance,
-                            BlinkIcon::Sun,
-                            cat_appearance.as_str(),
-                        ),
-                        (SettingsTab::Language, BlinkIcon::Globe, cat_language.as_str()),
-                        (
-                            SettingsTab::Transport,
-                            BlinkIcon::Wifi,
-                            cat_transport.as_str(),
-                        ),
-                        (
-                            SettingsTab::Identity,
+                            SettingsTab::About,
                             BlinkIcon::ShieldCheck,
-                            cat_identity.as_str(),
+                            cat_about.as_str(),
+                            has_update_badge,
                         ),
                     ];
-                    for (tab, icon, label) in cats {
+                    for (tab, icon, label, show_dot) in cats {
                         let active = self.settings_tab == tab;
                         let row_bg = if active {
                             pal.primary
@@ -119,10 +119,21 @@ impl BlinkApp {
                             .bg(row_bg)
                             .children_with_response(|ui| {
                                 icons::show(ui, icon, fg);
-                                ui.text(label)
-                                    .text_size(14)
-                                    .font_semibold()
-                                    .text_color(fg);
+                                ui.column().fill().min_w(0).children(|ui| {
+                                    ui.text(label)
+                                        .truncate()
+                                        .text_size(14)
+                                        .font_semibold()
+                                        .text_color(fg);
+                                });
+                                if show_dot {
+                                    ui.column()
+                                        .w(7)
+                                        .h(7)
+                                        .rounded_full()
+                                        .bg(if active { pal.on_primary } else { pal.primary })
+                                        .children(|_| {});
+                                }
                             });
                         if resp.hovered() {
                             ui.set_cursor(CursorIcon::Pointer);
@@ -161,33 +172,27 @@ impl BlinkApp {
                     });
             });
 
-        let show_update_top = matches!(
-            self.updater.status,
-            blink_core::UpdateStatus::Available { .. }
-                | blink_core::UpdateStatus::Downloading { .. }
-                | blink_core::UpdateStatus::ReadyToInstall { .. }
-        );
         ui.scroll().fill().px(20).py(16).gap(16).children(|ui| {
             ui.column().max_w(720).w_fill().gap(16).children(|ui| {
-                if show_update_top {
-                    self.render_settings_update_card(ui, pal);
-                }
                 match self.settings_tab {
-                    SettingsTab::Appearance => {
-                        self.render_settings_appearance_tab(ui, pal, &cat_appearance, act);
+                    SettingsTab::General => {
+                        self.render_settings_general_tab(ui, pal, &cat_general, act);
                     }
-                    SettingsTab::Language => {
-                        self.render_settings_language_tab(ui, pal, &cat_language, act);
+                    SettingsTab::Transfer => {
+                        self.render_settings_transfer_tab(
+                            ui,
+                            pal,
+                            &cat_transfer,
+                            local_addr,
+                            act,
+                        );
                     }
-                    SettingsTab::Transport => {
-                        self.render_settings_transport_tab(ui, pal, &cat_transport, local_addr, act);
+                    SettingsTab::Storage => {
+                        self.render_settings_storage_tab(ui, pal, &cat_storage, act);
                     }
-                    SettingsTab::Identity => {
-                        self.render_settings_identity_tab(ui, pal, &cat_identity, self_fp, act);
+                    SettingsTab::About => {
+                        self.render_settings_about_tab(ui, pal, &cat_about, self_fp, act);
                     }
-                }
-                if !show_update_top {
-                    self.render_settings_update_card(ui, pal);
                 }
             });
         });

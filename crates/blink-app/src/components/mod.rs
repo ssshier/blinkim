@@ -1,5 +1,8 @@
 //! Reusable Mist Glass UI controls for BlinkIM Desktop.
 
+mod toast;
+pub(crate) use toast::render_global_toast;
+
 use crate::theme::{typo, DshPalette};
 use cpui::{Color, CursorIcon, Ui};
 
@@ -307,48 +310,4 @@ pub(crate) fn toggle_switch(ui: &mut Ui<'_>, checked: bool, pal: DshPalette) -> 
         ui.set_cursor(CursorIcon::Pointer);
     }
     resp.clicked()
-}
-
-/// Root-level floating toast overlay rendered above all views and modal dialogs.
-pub(crate) fn render_global_toast(
-    ui: &mut Ui<'_>,
-    pal: DshPalette,
-    msg: &str,
-    close_tip: &str,
-    top_y: f32,
-) -> bool {
-    let (win_w, _) = ui.window_size();
-    let toast_w = (win_w - 48.0).clamp(240.0, 520.0);
-    let x = ((win_w - toast_w) * 0.5).max(16.0);
-    let mut dismissed = false;
-    ui.overlay(cpui::Place::At(x, top_y))
-        .w(toast_w)
-        .px(14)
-        .py(8)
-        .rounded(14)
-        .bg(pal.surface_high)
-        .border(1, pal.glass_border)
-        .shadow(18, 6, pal.glass_shadow)
-        .children(|ui| {
-            ui.row().w_fill().gap(8).items_center().children(|ui| {
-                ui.column().fill().min_w(0).children(|ui| {
-                    ui.text(msg)
-                        .truncate()
-                        .tooltip(msg)
-                        .text_size(12.5)
-                        .font_medium()
-                        .text_color(pal.on_surface);
-                });
-                if ui
-                    .button("×")
-                    .small()
-                    .ghost()
-                    .tooltip(close_tip)
-                    .clicked()
-                {
-                    dismissed = true;
-                }
-            });
-        });
-    dismissed
 }

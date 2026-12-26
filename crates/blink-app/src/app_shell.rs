@@ -235,7 +235,8 @@ impl App for BlinkApp {
         }
         if let Some((msg, _)) = self.active_toast.as_ref() {
             let close_tip = self.i18n.t("action-close");
-            if render_global_toast(ui, pal, msg, &close_tip, bar_h + 8.0) {
+            let bottom_margin = if self.nav == NavView::Chat { 88.0 } else { 28.0 };
+            if render_global_toast(ui, pal, msg, &close_tip, bar_h + 12.0, bottom_margin) {
                 act.clear_toast = true;
             }
         }

@@ -102,9 +102,16 @@ action-forward-chat = 转发
 
 settings-title = 系统设置
 settings-subtitle = 本机设备身份、外观主题、多语言与局域网传输策略
+settings-cat-general = 通用与外观
+settings-general-desc = 主题风格、显示语言与桌面系统集成
 settings-cat-appearance = 外观与主题
 settings-cat-language = 语言与区域
-settings-cat-transport = 剪贴板与传输
+settings-cat-transport = 传输与同步
+settings-transport-desc = 跨设备剪贴板同步与局域网 QUIC 传输策略
+settings-cat-storage = 存储与备份
+settings-storage-desc = 本地加密存储、缓存空间清理与应用数据加密备份
+settings-storage-title = 本地存储与缓存
+settings-cat-about = 身份与关于
 settings-cat-identity = 设备身份与安全
 settings-device-name = 本机设备名
 action-save = 保存

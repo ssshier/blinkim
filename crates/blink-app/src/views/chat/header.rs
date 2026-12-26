@@ -140,7 +140,7 @@ impl BlinkApp {
                             .items_center()
                             .rounded_full()
                             .bg(pal.surface_container)
-                            .border(1, pal.outline_variant)
+                            .border(0.5, pal.outline_variant)
                             .children(|ui| {
                                 icons::show(ui, BlinkIcon::Lock, pal.success);
                                 ui.text(&e2ee_badge)
@@ -199,6 +199,7 @@ impl BlinkApp {
             });
 
         if files_hovering {
+            let dark = pal.is_dark();
             ui.row()
                 .w_fill()
                 .px(14)
@@ -206,10 +207,14 @@ impl BlinkApp {
                 .gap(8)
                 .items_center()
                 .rounded(14)
-                .bg(pal.primary)
+                .bg(pal.tint_soft(dark))
+                .border(1, pal.tint_border(dark))
                 .children(|ui| {
-                    icons::show(ui, BlinkIcon::Paperclip, pal.on_primary);
-                    ui.text(&drop_banner).text_color(pal.on_primary);
+                    icons::show(ui, BlinkIcon::Paperclip, pal.primary);
+                    ui.text(&drop_banner)
+                        .text_size(12.5)
+                        .font_medium()
+                        .text_color(pal.primary);
                 });
         }
 

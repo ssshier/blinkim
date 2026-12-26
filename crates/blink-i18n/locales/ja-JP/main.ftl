@@ -102,9 +102,16 @@ action-forward-chat = チャットへ転送
 
 settings-title = システム設定
 settings-subtitle = 端末 ID、外観テーマ、表示言語、LAN 転送ポリシー
+settings-cat-general = 一般と外観
+settings-general-desc = テーマ、表示言語、通知とデスクトップ連携
 settings-cat-appearance = 外観とテーマ
 settings-cat-language = 言語と地域
 settings-cat-transport = 転送と同期
+settings-transport-desc = クリップボード同期と LAN QUIC 転送ポリシー
+settings-cat-storage = ストレージとバックアップ
+settings-storage-desc = 暗号化ローカル保存、キャッシュ整理とアプリ暗号化バックアップ
+settings-storage-title = ローカル保存とキャッシュ
+settings-cat-about = ID とこのアプリ
 settings-cat-identity = 端末 ID と安全
 settings-device-name = 端末名
 action-save = 保存

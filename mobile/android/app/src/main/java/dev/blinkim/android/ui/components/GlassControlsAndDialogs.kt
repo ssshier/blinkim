@@ -370,6 +370,7 @@ fun GlassDialog(
     subtitle: (@Composable () -> Unit)? = null,
     showCloseButton: Boolean = false,
     secure: Boolean = false,
+    contentSpacing: Dp = 0.dp,
     footer: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -459,7 +460,15 @@ fun GlassDialog(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            content()
+            if (contentSpacing > 0.dp) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(contentSpacing),
+                    content = content,
+                )
+            } else {
+                content()
+            }
             if (footer != null) {
                 Spacer(Modifier.height(18.dp))
                 Row(

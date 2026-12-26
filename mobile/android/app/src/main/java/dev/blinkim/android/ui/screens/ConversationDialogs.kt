@@ -92,8 +92,8 @@ internal fun ConversationPickerDialog(
                                 icon = BlinkIcons.Zap,
                                 size = 34.dp,
                                 iconSize = 17.dp,
-                                containerColor = palette.primaryContainer,
-                                contentColor = palette.onPrimaryContainer,
+                                containerColor = palette.tintSoft,
+                                contentColor = palette.primary,
                             )
                             Text(
                                 text = dev.nickname,

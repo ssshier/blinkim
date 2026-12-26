@@ -156,6 +156,7 @@ internal fun SettingsKeepAliveDialog(
             )
         },
         showCloseButton = true,
+        contentSpacing = 12.dp,
         footer = {
             OutlinedButton(
                 onClick = onDismiss,
