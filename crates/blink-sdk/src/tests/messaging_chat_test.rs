@@ -412,6 +412,31 @@ use tokio::sync::broadcast;
             .unwrap();
         assert!(pinned.pinned);
 
+        // Even when another pinned conversation receives a newer message and timestamp,
+        // SelfCluster ("我的设备") must remain first in the chat list.
+        client
+            .send_text(g.conv_id, "pinned group newer msg".into(), None, vec![])
+            .unwrap();
+        let mut newer_pinned = client
+            .list_conversations()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.conv_id == g.conv_id)
+            .unwrap();
+        newer_pinned.updated_at = current_wall_ms() + 60_000;
+        client.store.upsert_conversation(&newer_pinned).unwrap();
+
+        let other = client.create_group("Unpinned".into(), vec![]).unwrap();
+        client
+            .send_text(other.conv_id, "unpinned newer msg".into(), None, vec![])
+            .unwrap();
+
+        let ordered = client.list_conversations().unwrap();
+        assert_eq!(ordered[0].conv_id, self_conv);
+        assert_eq!(ordered[0].conv_type, ConversationType::SelfCluster);
+        assert_eq!(ordered[1].conv_id, g.conv_id);
+        assert_eq!(ordered[2].conv_id, other.conv_id);
+
         // Upserting with pinned=false preserves persisted pin state.
         let mut updated = pinned.clone();
         updated.pinned = false;

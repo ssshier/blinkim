@@ -119,7 +119,7 @@ impl BlinkStore {
                 conv.conv_type as i64,
                 conv.title,
                 conv.current_epoch as i64,
-                i64::from(conv.pinned),
+                i64::from(conv.pinned || conv.conv_type == ConversationType::SelfCluster),
                 i64::from(conv.muted),
                 conv.unread_count as i64,
                 conv.last_msg_hlc.as_u64() as i64,
@@ -295,7 +295,7 @@ impl BlinkStore {
                         c.current_epoch, c.pinned, c.muted,
                         c.unread_count, c.last_msg_hlc, c.updated_at, c.last_preview
                  FROM conversations c
-                 ORDER BY c.pinned DESC, c.last_msg_hlc DESC, c.updated_at DESC",
+                 ORDER BY (c.conv_type = 2) DESC, c.pinned DESC, c.last_msg_hlc DESC, c.updated_at DESC",
             )
             .map_err(|e| BlinkError::Storage(e.to_string()))?;
         let rows = stmt
