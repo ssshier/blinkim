@@ -600,7 +600,7 @@ dependencies = [
 
 [[package]]
 name = "blink"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blink-app",
  "blink-sdk",
@@ -611,7 +611,7 @@ dependencies = [
 
 [[package]]
 name = "blink-app"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blink-core",
  "blink-i18n",
@@ -639,7 +639,7 @@ dependencies = [
 
 [[package]]
 name = "blink-bench"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bincode",
  "blake3",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "blink-clipboard"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "arboard",
  "blake3",
@@ -674,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "blink-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blake3",
  "hex",
@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "blink-crypto"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blake3",
  "blink-core",
@@ -704,7 +704,7 @@ dependencies = [
 
 [[package]]
 name = "blink-ffi"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blink-core",
  "blink-sdk",
@@ -714,7 +714,7 @@ dependencies = [
 
 [[package]]
 name = "blink-i18n"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "blink-net"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bincode",
  "blink-core",
@@ -739,7 +739,7 @@ dependencies = [
 
 [[package]]
 name = "blink-sdk"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blake3",
  "blink-clipboard",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "blink-store"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blake3",
  "blink-core",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "blink-webdav"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "percent-encoding",
  "rand 0.8.8",
@@ -5345,7 +5345,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "blink-core",
  "blink-crypto",
