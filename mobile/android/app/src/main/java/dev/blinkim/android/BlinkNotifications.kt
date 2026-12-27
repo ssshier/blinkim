@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import dev.blinkim.android.ui.i18n.BlinkStrings
 import uniffi.blink_ffi.FfiMsgType
@@ -223,43 +222,6 @@ internal object BlinkNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        // Inline Quick Reply action (RemoteInput requires FLAG_MUTABLE on API 31+)
-        val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
-            .setLabel(strings.keepAlive.replyHint)
-            .build()
-        val replyIntent = Intent(context, BlinkNotificationActionReceiver::class.java).apply {
-            action = ACTION_QUICK_REPLY
-            putExtra(EXTRA_CONVERSATION_ID, convHex)
-        }
-        val replyFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-        val replyPending = PendingIntent.getBroadcast(
-            context,
-            notifId xor 0x10001,
-            replyIntent,
-            replyFlags,
-        )
-        val replyAction = NotificationCompat.Action.Builder(
-            0,
-            strings.keepAlive.actionQuickReply,
-            replyPending,
-        )
-            .addRemoteInput(remoteInput)
-            .setAllowGeneratedReplies(true)
-            .build()
-
-        // Mark as Read action
-        val readIntent = Intent(context, BlinkNotificationActionReceiver::class.java).apply {
-            action = ACTION_MARK_READ
-            putExtra(EXTRA_CONVERSATION_ID, convHex)
-        }
-        val readPending = PendingIntent.getBroadcast(
-            context,
-            notifId xor 0x20002,
-            readIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
         val notification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_stat_blink)
             .setContentTitle(title)
@@ -274,8 +236,6 @@ internal object BlinkNotifications {
             .setGroup(GROUP_KEY_MESSAGES)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setContentIntent(pendingIntent)
-            .addAction(replyAction)
-            .addAction(0, strings.keepAlive.actionMarkRead, readPending)
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
             .build()
