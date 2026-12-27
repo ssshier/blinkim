@@ -38,7 +38,7 @@ internal object BlinkNotificationEngineBridge {
     fun currentGateway(): BlinkEngineGateway? = gateway
 
     fun notifyMutated(convId: ByteArray) {
-        runCatching { onAfterMutation?.invoke(convId) }
+        runSafely { onAfterMutation?.invoke(convId) }
     }
 }
 
@@ -55,7 +55,7 @@ internal object BlinkNotificationActionDispatcher {
         if (gateway == null || convId.isEmpty() || clean.isEmpty()) return false
         return runCatching {
             val sent = gateway.sendText(convId, clean, null, emptyList())
-            runCatching { gateway.markRead(convId, sent.hlcTs) }
+            runSafely { gateway.markRead(convId, sent.hlcTs) }
             true
         }.getOrDefault(false)
     }
@@ -112,7 +112,7 @@ class BlinkNotificationActionReceiver : BroadcastReceiver() {
                             putExtra(BlinkNotifications.EXTRA_CONVERSATION_ID, convId.toHexPrefix(convId.size))
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                         }
-                        runCatching { appContext.startActivity(openIntent) }
+                        runSafely { appContext.startActivity(openIntent) }
                     }
                 }
             } finally {

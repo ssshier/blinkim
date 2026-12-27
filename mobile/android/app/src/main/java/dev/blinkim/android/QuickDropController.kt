@@ -146,7 +146,7 @@ internal class QuickDropController(
     fun clearQuickDropHistory() {
         val engine = gatewayProvider() ?: return
         scope.launch(ioDispatcher) {
-            runCatching { engine.clearQuickDropHistory() }
+            runSafely { engine.clearQuickDropHistory() }
             refreshQuickDrop()
         }
     }
@@ -234,7 +234,7 @@ internal class QuickDropController(
             val subFolder = if (relParent.isNotBlank() && relParent != ".") "BlinkIM/$relParent" else "BlinkIM"
             val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(src.extension.lowercase())
                 ?: "application/octet-stream"
-            runCatching {
+            runSafely {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, src.name)

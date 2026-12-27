@@ -190,7 +190,7 @@ fun ChatDetailScreen(
     val subtitleMeta = when {
         state.isConversationTyping(conv?.convId) -> strings.statusTyping
         isSelfCluster -> "${state.selfFingerprint} · ${strings.badgeSelfCluster}"
-        isGroup -> "Epoch ${conv?.currentEpoch ?: 1u} · ${strings.badgeGroupEpoch}"
+        isGroup -> "Epoch ${conv.currentEpoch} · ${strings.badgeGroupEpoch}"
         else -> strings.e2eeSession
     }
 

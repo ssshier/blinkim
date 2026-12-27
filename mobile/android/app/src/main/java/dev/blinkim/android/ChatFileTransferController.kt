@@ -110,7 +110,7 @@ internal class ChatFileTransferController(
             )
         }
         scope.launch(ioDispatcher) {
-            runCatching { engine.cancelDownload(blake3Hash, true) }
+            runSafely { engine.cancelDownload(blake3Hash, true) }
             uiState.value.activeConvId?.let { onRefreshMessages(it, isForeground()) }
             onShowToast(strings().toastDownloadCancelled)
         }
@@ -175,11 +175,11 @@ internal class ChatFileTransferController(
                         }
                         check(bytes == ready.source.length())
                     } catch (error: Exception) {
-                        runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                        runSafely { DocumentsContract.deleteDocument(resolver, uri) }
                         throw error
                     }
                     // Reopen this directory after restart without retaining write access.
-                    runCatching { resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    runSafely { resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     persistFileLocation(ready.messageId, folder.toString())
                     uiState.update {
                         it.copy(fileLocations = it.fileLocations + (ready.messageId to folder))

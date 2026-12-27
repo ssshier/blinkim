@@ -101,7 +101,7 @@ internal class ChatController(
                 }
                 if (!markRead || !isForeground() || uiState.value.activeConvId?.contentEquals(convId) != true) return
                 page.items.lastOrNull()?.let { last ->
-                    runCatching { engine.markRead(convId, last.hlcTs) }
+                    runSafely { engine.markRead(convId, last.hlcTs) }
                 }
             }
         }
@@ -196,7 +196,7 @@ internal class ChatController(
             }
             if (isForeground()) {
                 list?.lastOrNull()?.let { last ->
-                    runCatching { engine.markRead(convId, last.hlcTs) }
+                    runSafely { engine.markRead(convId, last.hlcTs) }
                 }
             }
             refreshConversations()
@@ -351,7 +351,7 @@ internal class ChatController(
         }
         if (shouldSend) {
             scope.launch(ioDispatcher) {
-                runCatching { engine.sendTyping(convId, true) }
+                runSafely { engine.sendTyping(convId, true) }
             }
         }
     }
@@ -367,7 +367,7 @@ internal class ChatController(
         }
         val engine = gatewayProvider() ?: return
         scope.launch(ioDispatcher) {
-            runCatching { engine.sendTyping(target, false) }
+            runSafely { engine.sendTyping(target, false) }
         }
     }
 

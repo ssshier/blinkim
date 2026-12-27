@@ -77,7 +77,7 @@ class BlinkKeepAliveService : Service() {
             val intent = Intent(context, BlinkKeepAliveService::class.java).apply {
                 if (onlinePeers != null) putExtra(EXTRA_ONLINE_PEERS, onlinePeers)
             }
-            runCatching { ContextCompat.startForegroundService(context, intent) }
+            runSafely { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun updateOnlinePeers(context: Context, onlinePeers: Int) {
@@ -87,7 +87,7 @@ class BlinkKeepAliveService : Service() {
             val locale = parseStoredEnum(prefs.getString(KEY_LOCALE, null), enumValues(), BlinkLocale.ZH_CN)
             val strings = blinkStringsFor(locale)
             val notification = BlinkNotifications.buildKeepAliveNotification(context, strings, onlinePeers)
-            runCatching {
+            runSafely {
                 NotificationManagerCompat.from(context)
                     .notify(BlinkNotifications.NOTIFICATION_ID_KEEP_ALIVE, notification)
             }
@@ -95,7 +95,7 @@ class BlinkKeepAliveService : Service() {
 
         fun stop(context: Context) {
             val intent = Intent(context, BlinkKeepAliveService::class.java)
-            runCatching { context.stopService(intent) }
+            runSafely { context.stopService(intent) }
         }
     }
 }

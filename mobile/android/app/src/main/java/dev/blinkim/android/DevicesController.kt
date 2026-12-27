@@ -77,7 +77,7 @@ internal class DevicesController(
         if (!hadQr) return
         val engine = gatewayProvider() ?: return
         scope.launch(ioDispatcher) {
-            runCatching { engine.cancelPairingQr() }
+            runSafely { engine.cancelPairingQr() }
         }
     }
 
@@ -170,7 +170,7 @@ internal class DevicesController(
         val state = uiState.value
         val engine = gatewayProvider()
         listOfNotNull(state.incomingPairing?.deviceId, state.outgoingPairing?.deviceId).forEach { id ->
-            runCatching { engine?.cancelPairing(id) }
+            runSafely { engine?.cancelPairing(id) }
         }
         uiState.update { it.copy(incomingPairing = null, outgoingPairing = null) }
     }
@@ -180,7 +180,7 @@ internal class DevicesController(
         scope.launch(ioDispatcher) {
             val prev = uiState.value.outgoingSelfUpgrade?.deviceId
             if (prev != null && !prev.contentEquals(device.deviceId)) {
-                runCatching { engine.cancelSelfUpgrade(prev) }
+                runSafely { engine.cancelSelfUpgrade(prev) }
             }
             runCatching { engine.requestSelfUpgrade(device.deviceId) }
                 .onSuccess {
@@ -220,7 +220,7 @@ internal class DevicesController(
     fun cancelSelfUpgrade(deviceId: ByteArray) {
         val engine = gatewayProvider()
         scope.launch(ioDispatcher) {
-            runCatching { engine?.cancelSelfUpgrade(deviceId) }
+            runSafely { engine?.cancelSelfUpgrade(deviceId) }
         }
         uiState.update { state ->
             state.copy(

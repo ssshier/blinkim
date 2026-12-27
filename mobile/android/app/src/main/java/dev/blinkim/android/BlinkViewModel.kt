@@ -213,11 +213,11 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
                     dataDir = dataDir,
                     deviceName = deviceName,
                     listenPort = 0u,
-                    autoDownloadLimit = 25u * 1024u * 1024u,
+                    autoDownloadLimit = 26_214_400uL, // 25 MiB (literal avoids Kotlin 2.5 coroutine ULong boxing bug)
                 )
                 val engine = FfiBlinkEngineGateway(FfiBlinkClient.start(cfg, adapters), adapters)
                 if (uiPrefs.getBoolean(KEY_AUTO_CLIPBOARD_SYNC, false)) {
-                    runCatching { engine.setAutoClipboardSync(true) }
+                    runSafely { engine.setAutoClipboardSync(true) }
                 }
                 gateway = engine
                 BlinkNotificationEngineBridge.register(engine) { cid -> viewModelScope.launch(Dispatchers.IO) { chatController.refreshConversations(); if (_uiState.value.activeConvId?.contentEquals(cid) == true) chatController.refreshMessages(cid, markRead = isForeground) } }
@@ -230,7 +230,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
 
                 adapters.registerNetworkObserver {
                     viewModelScope.launch(Dispatchers.IO) {
-                        runCatching { gateway?.onNetworkChanged() }
+                        runSafely { gateway?.onNetworkChanged() }
                     }
                 }
 
@@ -361,7 +361,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
             } else if (state == FfiAppLifecycleState.SUSPENDED && !_uiState.value.keepAliveEnabled) {
                 adapters.releaseMulticastLock()
             }
-            runCatching { gateway?.onAppLifecycle(state) }
+            runSafely { gateway?.onAppLifecycle(state) }
             if (nowForeground && !wasForeground && gateway != null) {
                 val active = _uiState.value.activeConvId
                 if (active != null) {
@@ -378,7 +378,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         BlinkNotificationEngineBridge.clear(gateway)
         adapters.unregisterNetworkObserver()
-        runCatching { gateway?.shutdown() }
+        runSafely { gateway?.shutdown() }
         adapters.releaseMulticastLock()
     }
 

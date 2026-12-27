@@ -73,8 +73,8 @@ internal class UpdateController(
     private var readyPromptedVersion: String? = null
 
     fun onEngineStarted(engine: BlinkEngineGateway) {
-        runCatching { engine.setUpdateLocale(uiState.value.locale.code) }
-        runCatching {
+        runSafely { engine.setUpdateLocale(uiState.value.locale.code) }
+        runSafely {
             engine.cleanupUpdatesOnStartup(appVersion.versionName, appVersion.versionCode)
         }
         val current = runCatching { engine.getUpdateStatus() }.getOrElse { idleUpdateStatusSnapshot() }
@@ -91,7 +91,7 @@ internal class UpdateController(
             )
         }
         if (uiState.value.autoCheckUpdates && current.kind == FfiUpdateStateKind.IDLE) {
-            runCatching {
+            runSafely {
                 engine.checkForUpdates(
                     manual = false,
                     currentVersion = appVersion.versionName,
@@ -162,7 +162,7 @@ internal class UpdateController(
 
     fun onLocaleChanged(locale: BlinkLocale) {
         scope.launch(ioDispatcher) {
-            runCatching { gatewayProvider()?.setUpdateLocale(locale.code) }
+            runSafely { gatewayProvider()?.setUpdateLocale(locale.code) }
         }
     }
 
@@ -174,7 +174,7 @@ internal class UpdateController(
     fun checkForUpdates(manual: Boolean = true) {
         scope.launch(ioDispatcher) {
             val engine = gatewayProvider() ?: return@launch
-            runCatching { engine.setUpdateLocale(uiState.value.locale.code) }
+            runSafely { engine.setUpdateLocale(uiState.value.locale.code) }
             runCatching {
                 engine.checkForUpdates(
                     manual = manual,
@@ -215,7 +215,7 @@ internal class UpdateController(
 
     fun cancelDownload() {
         scope.launch(ioDispatcher) {
-            runCatching { gatewayProvider()?.cancelUpdateDownload() }
+            runSafely { gatewayProvider()?.cancelUpdateDownload() }
         }
     }
 
@@ -252,7 +252,7 @@ internal class UpdateController(
             }
             launchResult.onFailure { err ->
                 val msg = cleanErrorMessage(err)
-                runCatching { engine.recordUpdateInstallError(msg) }
+                runSafely { engine.recordUpdateInstallError(msg) }
                 onShowToast(strings().update.installFailedToast(msg))
             }
         }

@@ -48,11 +48,11 @@ internal class BlinkEventCoordinator(
             var lastRefreshFlushMs = Long.MIN_VALUE
             for (first in eventQueue) {
                 if (!isCoalescedRefreshEvent(first)) {
-                    runCatching { processImmediateEvent(first, batch = null) }
+                    runSafely { processImmediateEvent(first, batch = null) }
                     continue
                 }
                 val batch = EventRefreshBatch<FfiMessageView>()
-                runCatching { accumulateRefreshEvent(first, batch) }
+                runSafely { accumulateRefreshEvent(first, batch) }
                 val waitMs = computeCoalesceDelayMs(elapsedRealtimeMs(), lastRefreshFlushMs)
                 if (waitMs > 0L) {
                     delay(waitMs)
@@ -62,13 +62,13 @@ internal class BlinkEventCoordinator(
                     val next = eventQueue.tryReceive().getOrNull() ?: break
                     drained += 1
                     if (isCoalescedRefreshEvent(next)) {
-                        runCatching { accumulateRefreshEvent(next, batch) }
+                        runSafely { accumulateRefreshEvent(next, batch) }
                     } else {
-                        runCatching { processImmediateEvent(next, batch) }
+                        runSafely { processImmediateEvent(next, batch) }
                     }
                 }
                 if (!batch.isEmpty) {
-                    runCatching { flushRefreshBatch(batch) }
+                    runSafely { flushRefreshBatch(batch) }
                     lastRefreshFlushMs = elapsedRealtimeMs()
                 }
             }
@@ -203,7 +203,7 @@ internal class BlinkEventCoordinator(
                 if (uiState.value.conversations.any {
                         it.convId.contentEquals(peer.directChatId) && it.title != peer.nickname
                     }
-                ) onRefreshConversations()
+                ) ignoreResult(onRefreshConversations())
             }
             is FfiBlinkEvent.DeviceOffline -> onRefreshDevices()
             is FfiBlinkEvent.PairingRequested -> {
@@ -259,7 +259,7 @@ internal class BlinkEventCoordinator(
             }
             is FfiBlinkEvent.SelfClusterAutoLinked -> {
                 onRefreshDevices()
-                onRefreshConversations()
+                ignoreResult(onRefreshConversations())
                 onRefreshTotpCodes()
                 val toast = strings().toastSelfClusterAutoLinked
                     .replace("{voucher}", event.viaDeviceName)
@@ -276,7 +276,7 @@ internal class BlinkEventCoordinator(
             }
             is FfiBlinkEvent.SelfClusterMemberRevoked -> {
                 onRefreshDevices()
-                onRefreshConversations()
+                ignoreResult(onRefreshConversations())
                 val toast = strings().toastSelfClusterRevoked
                     .replace("{voucher}", event.viaDeviceName)
                     .replace("{device}", event.deviceName)
@@ -292,7 +292,7 @@ internal class BlinkEventCoordinator(
             }
             is FfiBlinkEvent.DeviceVerified -> {
                 onRefreshDevices()
-                onRefreshConversations()
+                ignoreResult(onRefreshConversations())
                 if (event.trustLevel == FfiTrustLevel.SELF_CLUSTER) {
                     onRefreshTotpCodes()
                 }
@@ -348,7 +348,7 @@ internal class BlinkEventCoordinator(
                     onShowToast(strings().appBackupRestartNotice)
                 } else {
                     onRefreshDevices()
-                    onRefreshConversations()
+                    ignoreResult(onRefreshConversations())
                     onRefreshClipboard()
                     onRefreshTotpCodes()
                     uiState.value.activeConvId?.let { onRefreshMessages(it, isForeground()) }

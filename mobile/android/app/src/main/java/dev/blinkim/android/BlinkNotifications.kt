@@ -240,7 +240,7 @@ internal object BlinkNotifications {
             .setShowWhen(true)
             .build()
 
-        runCatching {
+        runSafely {
             val nm = NotificationManagerCompat.from(context)
             nm.notify(notifId, notification)
 
@@ -304,7 +304,7 @@ internal object BlinkNotifications {
             .setShowWhen(true)
             .build()
 
-        runCatching {
+        runSafely {
             NotificationManagerCompat.from(context).notify(notifId, notification)
         }
     }
@@ -331,13 +331,13 @@ internal object BlinkNotifications {
             .setSilent(true)
             .setContentIntent(openPending)
             .build()
-        runCatching {
+        runSafely {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_KEEP_ALIVE, notification)
         }
     }
 
     fun cancelConversation(context: Context, convId: ByteArray) {
-        runCatching {
+        runSafely {
             val nm = NotificationManagerCompat.from(context)
             nm.cancel(notificationIdFor(convId))
             val sysNm = context.getSystemService(NotificationManager::class.java)

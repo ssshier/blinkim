@@ -41,7 +41,7 @@ class BlinkAndroidAdapters(private val context: Context) : FfiPlatformAdapters {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     fun acquireMulticastLock() {
-        runCatching {
+        runSafely {
             if (multicastLock?.isHeld == true) return
             val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
             multicastLock = wifi.createMulticastLock("BlinkIM-mDNS").apply {
@@ -52,7 +52,7 @@ class BlinkAndroidAdapters(private val context: Context) : FfiPlatformAdapters {
     }
 
     fun releaseMulticastLock() {
-        runCatching {
+        runSafely {
             multicastLock?.takeIf { it.isHeld }?.release()
             multicastLock = null
         }
@@ -60,7 +60,7 @@ class BlinkAndroidAdapters(private val context: Context) : FfiPlatformAdapters {
 
     fun registerNetworkObserver(onNetworkChanged: () -> Unit) {
         if (networkCallback != null) return
-        runCatching {
+        runSafely {
             val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return
             val request = NetworkRequest.Builder()
@@ -77,7 +77,7 @@ class BlinkAndroidAdapters(private val context: Context) : FfiPlatformAdapters {
     }
 
     fun unregisterNetworkObserver() {
-        runCatching {
+        runSafely {
             val cb = networkCallback ?: return
             val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             cm?.unregisterNetworkCallback(cb)

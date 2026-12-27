@@ -58,6 +58,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.blinkim.android.runSafely
 import dev.blinkim.android.ui.components.GlassCircleIconButton
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
@@ -210,7 +211,7 @@ fun TotpScannerOverlay(
                             imageProxy.close()
                         }
                     }
-                    runCatching {
+                    runSafely {
                         provider.unbindAll()
                         camera = provider.bindToLifecycle(
                             lifecycleOwner,
@@ -223,10 +224,10 @@ fun TotpScannerOverlay(
 
                 onDispose {
                     disposed = true
-                    runCatching { camera?.cameraControl?.enableTorch(false) }
+                    runSafely { camera?.cameraControl?.enableTorch(false) }
                     camera = null
                     torchEnabled = false
-                    runCatching { boundProvider?.unbindAll() }
+                    runSafely { boundProvider?.unbindAll() }
                     executor.shutdown()
                 }
             }
@@ -275,7 +276,7 @@ fun TotpScannerOverlay(
                     onClick = {
                         val next = !torchEnabled
                         torchEnabled = next
-                        runCatching { camera?.cameraControl?.enableTorch(next) }
+                        runSafely { camera?.cameraControl?.enableTorch(next) }
                     },
                     icon = if (torchEnabled) BlinkIcons.FlashlightOff else BlinkIcons.Flashlight,
                     contentDescription = strings.totpScannerTorch,

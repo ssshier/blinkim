@@ -117,7 +117,7 @@ internal class ClipboardController(
         uiState.update { it.copy(autoClipboardSync = enabled) }
         val engine = gatewayProvider() ?: return
         scope.launch(ioDispatcher) {
-            runCatching { engine.setAutoClipboardSync(enabled) }
+            runSafely { engine.setAutoClipboardSync(enabled) }
         }
     }
 }
