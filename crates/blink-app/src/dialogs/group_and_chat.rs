@@ -285,65 +285,153 @@ impl BlinkApp {
         let dialog_forward_title = self.i18n.t("dialog-forward-title");
         let dialog_forward_desc = self.i18n.t("dialog-forward-desc");
         let badge_self_cluster = self.i18n.t("badge-self-cluster");
+        let forward_preview = self.forward_msg_id.and_then(|mid| {
+            self.messages
+                .iter()
+                .find(|m| m.msg_id == mid)
+                .map(|m| m.body.plain_text().replace('\n', " "))
+        });
 
         ui.dialog("forward_msg_dialog")
             .title(&dialog_forward_title)
             .children(|ui| {
-                ui.column().w(400).gap(10).children(|ui| {
+                let dark = pal.is_dark();
+                // Keep hover background opaque (same alpha as surface_low) so cpui's
+                // hover interpolation never dips through translucent mid-frames.
+                let hover_bg = pal.surface_low.mix(pal.primary, if dark { 0.14 } else { 0.08 });
+                let convs = self.conversations.clone();
+                let mut picked_conv = None;
+                let mut do_close = false;
+
+                ui.column().w_fill().gap(12).children(|ui| {
                     ui.text(&dialog_forward_desc)
-                        .text_size(12)
+                        .text_size(12.5)
                         .text_color(pal.on_surface_variant);
-                    let convs = self.conversations.clone();
-                    let list_h = ((convs.len().max(1) as f32) * 44.0).min(320.0);
-                    ui.scroll().w_fill().h(list_h).gap(4).children(|ui| {
+
+                    if let Some(ref preview) = forward_preview {
+                        let trimmed = preview.trim();
+                        if !trimmed.is_empty() {
+                            ui.row()
+                                .w_fill()
+                                .px(10)
+                                .py(7)
+                                .gap(8)
+                                .items_center()
+                                .rounded(10)
+                                .bg(pal.tint_soft(dark))
+                                .border(0.5, pal.tint_border(dark))
+                                .children(|ui| {
+                                    icons::draw(ui, BlinkIcon::Forward, 13.0, pal.primary);
+                                    ui.column().w_fill().min_w(0).children(|ui| {
+                                        ui.text(trimmed)
+                                            .w_fill()
+                                            .truncate()
+                                            .text_size(12)
+                                            .text_color(pal.on_surface);
+                                    });
+                                });
+                        }
+                    }
+
+                    let render_rows = |ui: &mut Ui<'_>, picked: &mut Option<_>| {
                         for c in &convs {
+                            let is_self_cluster = c.conv_type == ConversationType::SelfCluster;
                             let icon = match c.conv_type {
                                 ConversationType::SelfCluster => BlinkIcon::Bookmark,
                                 ConversationType::Group => BlinkIcon::Users,
                                 ConversationType::Chat => BlinkIcon::User,
                             };
-                            let display_title = if c.conv_type == ConversationType::SelfCluster {
+                            let display_title = if is_self_cluster {
                                 badge_self_cluster.as_str()
                             } else {
                                 c.title.as_str()
                             };
+                            let (badge_bg, badge_fg) = if is_self_cluster {
+                                (pal.tint_soft(dark), pal.primary)
+                            } else {
+                                (pal.control_track(dark), pal.on_surface_variant)
+                            };
                             let (_, resp) = ui
                                 .row()
                                 .w_fill()
-                                .px(10)
-                                .py(8)
-                                .gap(8)
+                                .px(12)
+                                .py(9)
+                                .gap(10)
                                 .items_center()
-                                .rounded(10)
-                                .bg(pal.surface)
-                                .border(1, pal.outline_variant)
+                                .rounded(12)
+                                .bg(pal.surface_low)
+                                .border(0.5, pal.outline_variant)
+                                .hover(|s| s.bg(hover_bg))
                                 .children_with_response(|ui| {
-                                    icons::show(ui, icon, pal.on_surface_variant);
-                                    ui.text(display_title).truncate().text_size(13).font_semibold();
-                                    ui.spacer();
+                                    ui.column()
+                                        .w(32)
+                                        .h(32)
+                                        .rounded_full()
+                                        .bg(badge_bg)
+                                        .items_center()
+                                        .justify_center()
+                                        .children(|ui| {
+                                            icons::draw(ui, icon, 15.0, badge_fg);
+                                        });
+                                    ui.column().w_fill().min_w(0).children(|ui| {
+                                        ui.text(display_title)
+                                            .w_fill()
+                                            .truncate()
+                                            .text_size(13)
+                                            .font_semibold()
+                                            .text_color(pal.on_surface);
+                                    });
                                     if c.pinned {
-                                        icons::show(ui, BlinkIcon::Pin, pal.on_surface_variant);
+                                        icons::draw(
+                                            ui,
+                                            BlinkIcon::Pin,
+                                            13.0,
+                                            pal.on_surface_variant.alpha(0.72),
+                                        );
                                     }
+                                    icons::draw(
+                                        ui,
+                                        BlinkIcon::Forward,
+                                        13.0,
+                                        pal.on_surface_variant.alpha(0.55),
+                                    );
                                 });
                             if resp.hovered() {
                                 ui.set_cursor(cpui::CursorIcon::Pointer);
                             }
                             if resp.clicked() {
-                                if let Some(mid) = self.forward_msg_id.take() {
-                                    act.forward_msg_to = Some((mid, c.conv_id));
-                                }
-                                ui.close_dialog("forward_msg_dialog");
+                                *picked = Some(c.conv_id);
                             }
                         }
-                    });
-                    ui.row().w_fill().children(|ui| {
+                    };
+
+                    if convs.len() > 6 {
+                        ui.scroll().w_fill().h(330).scrollbar_gutter().gap(6).children(|ui| {
+                            render_rows(ui, &mut picked_conv);
+                        });
+                    } else {
+                        ui.column().w_fill().gap(6).children(|ui| {
+                            render_rows(ui, &mut picked_conv);
+                        });
+                    }
+
+                    ui.row().w_fill().pt(2).items_center().children(|ui| {
                         ui.spacer();
-                        if ui.button(&action_close).ghost().clicked() {
-                            self.forward_msg_id = None;
-                            ui.close_dialog("forward_msg_dialog");
+                        if tonal_pill_button(ui, &action_close, None, pal, None, false) {
+                            do_close = true;
                         }
                     });
                 });
+
+                if let Some(target_conv) = picked_conv {
+                    if let Some(mid) = self.forward_msg_id.take() {
+                        act.forward_msg_to = Some((mid, target_conv));
+                    }
+                    ui.close_dialog("forward_msg_dialog");
+                } else if do_close {
+                    self.forward_msg_id = None;
+                    ui.close_dialog("forward_msg_dialog");
+                }
             });
         if ui.dialog_dismissed("forward_msg_dialog") {
             self.forward_msg_id = None;
