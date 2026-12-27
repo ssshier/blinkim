@@ -1,6 +1,6 @@
 use super::*;
 use crate::state::UiActions;
-use crate::theme::dsh_theme_scaled;
+use crate::theme::dsh_theme;
 use cpui::Ui;
 
 fn settle_frames(ctx: &mut cpui::Context, target: &mut cpui::Offscreen, app: &mut BlinkApp) {
@@ -75,7 +75,7 @@ fn toast_expires_from_latest_notice_and_can_be_dismissed() {
     assert!(app.active_toast.is_none());
 
     let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
-    let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
     app.toast_msg = Some("文件已发送".into());
     let out = ctx.frame(&mut target, &mut app);
     assert!(out.wake.is_some());
@@ -134,7 +134,7 @@ fn chat_scroll_follows_new_messages_and_restores_per_conversation() {
     app.refresh();
 
     let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
-    let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
     settle_frames(&mut ctx, &mut target, &mut app);
 
     // 1. Initial load of a long conversation lands at bottom.
@@ -293,7 +293,7 @@ fn chat_jump_to_bottom_state_tracks_scroll_and_resets() {
     app.refresh();
 
     let mut target = cpui::Offscreen::new(1240.0, 780.0, 1.0).unwrap();
-    let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
     settle_frames(&mut ctx, &mut target, &mut app);
     assert!(!app.chat_away_from_bottom);
     assert_eq!(app.chat_unread_below, 0);
@@ -422,7 +422,7 @@ fn global_toast_visible_outside_chat_and_drop_scoped_to_chat() {
     app.toast_msg = Some("Settings saved".into());
 
     let mut target = cpui::Offscreen::new(1024.0, 700.0, 1.0).unwrap();
-    let mut ctx = cpui::Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = cpui::Context::new(dsh_theme(false, DshAccent::Mist));
     ctx.input
         .dropped
         .push(std::path::PathBuf::from("/tmp/should_not_send.txt"));

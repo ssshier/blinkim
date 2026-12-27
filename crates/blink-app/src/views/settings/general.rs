@@ -71,7 +71,7 @@ impl BlinkApp {
                     ui.text(&scale_title).text_size(13).font_medium();
                     ui.spacer();
                     ui.row()
-                        .w(280)
+                        .w(300)
                         .p(3)
                         .gap(3)
                         .rounded(12)

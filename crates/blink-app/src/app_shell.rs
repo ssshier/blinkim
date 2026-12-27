@@ -2,11 +2,11 @@
 
 use crate::desktop_os;
 use crate::state::{BlinkApp, NavView, UiActions};
-use crate::theme::{dsh_theme_scaled, render_global_toast, DshPalette};
+use crate::theme::{dsh_theme, render_global_toast, DshPalette};
 #[cfg(target_os = "windows")]
 use crate::application_icon;
 use crate::to_cpui_locale;
-use cpui::{App, AppControl, Attention, Options, Shortcut, Ui, Window};
+use cpui::{App, AppControl, Attention, Options, Shortcut, TextScale, Ui, Window};
 
 impl App for BlinkApp {
     fn update(&mut self, app: &mut AppControl<'_>) {
@@ -267,7 +267,8 @@ impl BlinkApp {
             .size(1240, 780)
             .min_size(860, 580)
             .locale(to_cpui_locale(self.i18n.locale()))
-            .theme(dsh_theme_scaled(self.dark_mode, self.accent, self.font_scale));
+            .theme(dsh_theme(self.dark_mode, self.accent))
+            .text_scale(TextScale::Fixed(self.font_scale.factor()));
         #[cfg(target_os = "windows")]
         let opts = opts.icon(application_icon().clone());
         #[cfg(target_os = "macos")]

@@ -252,7 +252,7 @@ fn step_zoom(current: f32, zoom_in: bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::{dsh_theme_scaled, DshAccent, FontScale};
+    use crate::theme::{dsh_theme, DshAccent};
     use cpui::{Color, Context, Offscreen};
 
     struct HeaderHarness {
@@ -285,7 +285,7 @@ mod tests {
             title_rect: Rect::default(),
             dim_rect: Rect::default(),
         };
-        let mut ctx = Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+        let mut ctx = Context::new(dsh_theme(false, DshAccent::Mist));
         let mut target = Offscreen::new(500.0, 80.0, 1.0).unwrap();
         for _ in 0..3 {
             ctx.frame(&mut target, &mut harness);

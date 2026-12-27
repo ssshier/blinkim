@@ -246,7 +246,7 @@ impl BlinkApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::{dsh_theme_scaled, DshAccent, FontScale};
+    use crate::theme::{dsh_theme, DshAccent};
     use blink_sdk::BlinkConfig;
     use cpui::{Color, Context, Offscreen};
     use std::path::PathBuf;
@@ -299,7 +299,7 @@ mod tests {
             metrics: Vec::new(),
             tray_rect: Rect::default(),
         };
-        let mut ctx = Context::new(dsh_theme_scaled(true, DshAccent::Mist, FontScale::Standard));
+        let mut ctx = Context::new(dsh_theme(true, DshAccent::Mist));
         let mut target = Offscreen::new(900.0, 120.0, 1.0).unwrap();
         for _ in 0..3 {
             ctx.frame(&mut target, &mut harness);
@@ -398,7 +398,7 @@ mod tests {
             ],
         );
 
-        let mut ctx = Context::new(dsh_theme_scaled(true, DshAccent::Mist, FontScale::Standard));
+        let mut ctx = Context::new(dsh_theme(true, DshAccent::Mist));
         let mut target = Offscreen::new(320.0, 120.0, 1.0).unwrap();
         struct ApplyOnce {
             app: BlinkApp,

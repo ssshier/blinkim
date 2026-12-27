@@ -4,11 +4,11 @@ use crate::desktop_os;
 use crate::state::{
     format_bytes, open_in_file_manager, read_system_clipboard_files, BlinkApp, NavView, UiActions,
 };
-use crate::theme::dsh_theme_scaled;
+use crate::theme::dsh_theme;
 use crate::to_cpui_locale;
 use blink_core::BlinkError;
 use blink_i18n::I18n;
-use cpui::Ui;
+use cpui::{TextScale, Ui};
 
 impl BlinkApp {
     pub(super) fn apply_composer_and_tool_actions(&mut self, ui: &mut Ui<'_>, act: UiActions) {
@@ -201,21 +201,21 @@ impl BlinkApp {
         if let Some(dark) = act.set_dark_mode {
             if self.dark_mode != dark {
                 self.dark_mode = dark;
-                ui.set_theme(dsh_theme_scaled(dark, self.accent, self.font_scale));
+                ui.set_theme(dsh_theme(dark, self.accent));
                 self.save_prefs();
             }
         }
         if let Some(acc) = act.set_accent {
             if self.accent != acc {
                 self.accent = acc;
-                ui.set_theme(dsh_theme_scaled(self.dark_mode, acc, self.font_scale));
+                ui.set_theme(dsh_theme(self.dark_mode, acc));
                 self.save_prefs();
             }
         }
         if let Some(scale) = act.set_font_scale {
             if self.font_scale != scale {
                 self.font_scale = scale;
-                ui.set_theme(dsh_theme_scaled(self.dark_mode, self.accent, scale));
+                ui.set_text_scale(TextScale::Fixed(scale.factor()));
                 self.save_prefs();
             }
         }

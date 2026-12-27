@@ -2,7 +2,7 @@
 
 use cpui::{Color, Gradient, Theme};
 
-/// 界面字号缩放档位（紧凑 / 标准 / 舒适），对应 `cpui::Theme::with_text_scale`。
+/// 界面字号缩放档位（紧凑 / 标准 / 舒适），对应 `cpui::TextScale::Fixed`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum FontScale {
     Compact,
@@ -298,12 +298,7 @@ impl DshPalette {
     }
 }
 
-#[cfg(test)]
 pub(crate) fn dsh_theme(dark: bool, accent: DshAccent) -> Theme {
-    dsh_theme_scaled(dark, accent, FontScale::Standard)
-}
-
-pub(crate) fn dsh_theme_scaled(dark: bool, accent: DshAccent, scale: FontScale) -> Theme {
     let p = DshPalette::for_mode(dark, accent);
     let mut t = if dark { Theme::dark() } else { Theme::light() };
     t.background = p.background;
@@ -336,9 +331,6 @@ pub(crate) fn dsh_theme_scaled(dark: bool, accent: DshAccent, scale: FontScale) 
     } else {
         Color::hex(0xFFFFFF)
     };
-    if (scale.factor() - 1.0).abs() > f32::EPSILON {
-        t = t.with_text_scale(scale.factor());
-    }
     t
 }
 

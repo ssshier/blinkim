@@ -1,6 +1,6 @@
 use super::helpers::{BubbleCtx, FileDlState};
 use crate::state::{BlinkApp, UiActions};
-use crate::theme::{dsh_theme_scaled, DshAccent, DshPalette, FontScale};
+use crate::theme::{dsh_theme, DshAccent, DshPalette};
 use blink_core::{DeliveryState, DeviceId, MessageId};
 use blink_sdk::BlinkConfig;
 use cpui::{Color, Context, Offscreen, Rect, Response, Ui};
@@ -140,7 +140,7 @@ fn file_card_bubble_does_not_overflow_long_unbroken_filename() {
         name_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
     let mut target = Offscreen::new(900.0, 260.0, 1.0).unwrap();
-    let mut ctx = Context::new(dsh_theme_scaled(true, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = Context::new(dsh_theme(true, DshAccent::Mist));
     for _ in 0..3 {
         ctx.frame(&mut target, &mut harness);
     }
@@ -195,7 +195,7 @@ fn file_card_bubble_stays_compact_for_short_filename() {
         name_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
     let mut target = Offscreen::new(900.0, 260.0, 1.0).unwrap();
-    let mut ctx = Context::new(dsh_theme_scaled(true, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = Context::new(dsh_theme(true, DshAccent::Mist));
     for _ in 0..3 {
         ctx.frame(&mut target, &mut harness);
     }
@@ -222,7 +222,7 @@ fn text_bubble_does_not_overflow_long_unbroken_token() {
         text_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
     let mut target = Offscreen::new(900.0, 260.0, 1.0).unwrap();
-    let mut ctx = Context::new(dsh_theme_scaled(true, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = Context::new(dsh_theme(true, DshAccent::Mist));
     for _ in 0..3 {
         ctx.frame(&mut target, &mut harness);
     }
@@ -251,7 +251,7 @@ fn text_bubble_stays_compact_for_short_multiline_message() {
         text_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
     let mut target = Offscreen::new(900.0, 260.0, 1.0).unwrap();
-    let mut ctx = Context::new(dsh_theme_scaled(true, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = Context::new(dsh_theme(true, DshAccent::Mist));
     for _ in 0..3 {
         ctx.frame(&mut target, &mut harness);
     }
@@ -311,7 +311,7 @@ fn clipboard_card_bubble_matches_file_card_bounds_and_never_overflows() {
         text_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
     let mut target = Offscreen::new(900.0, 300.0, 1.0).unwrap();
-    let mut ctx = Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    let mut ctx = Context::new(dsh_theme(false, DshAccent::Mist));
     for _ in 0..3 {
         ctx.frame(&mut target, &mut harness);
     }
