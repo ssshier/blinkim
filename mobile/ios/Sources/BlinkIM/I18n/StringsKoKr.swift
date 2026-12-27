@@ -14,7 +14,7 @@ extension BlinkStrings {
         emptyChats: "대화가 없습니다", newGroupTitle: "새 그룹", groupNamePlaceholder: "그룹 이름",
         manualConnectTitle: "수동 QUIC 연결", manualConnectPlaceholder: "예: 192.168.1.10:4433",
         manualConnectAction: "연결", messagePlaceholder: "암호화된 메시지 입력…", sendAction: "보내기",
-        replyAction: "답장", recallAction: "회수", recalledText: "메시지가 회수되었습니다",
+        replyAction: "답장", reactAction: "반응", recallAction: "회수", recalledText: "메시지가 회수되었습니다",
         typingLabel: "입력 중…", pinnedLabel: "고정", pinAction: "고정", unpinAction: "고정 해제",
         deleteConversation: "대화 삭제", downloadAction: "다운로드", cancelDownloadAction: "취소",
         sendPhotoAction: "사진", sendFileAction: "파일", pushClipboardAction: "클립보드 전송",

@@ -14,7 +14,7 @@ extension BlinkStrings {
         emptyChats: "会話はありません", newGroupTitle: "新規グループ", groupNamePlaceholder: "グループ名",
         manualConnectTitle: "手動 QUIC 接続", manualConnectPlaceholder: "例: 192.168.1.10:4433",
         manualConnectAction: "接続", messagePlaceholder: "暗号化メッセージを入力…", sendAction: "送信",
-        replyAction: "返信", recallAction: "取消", recalledText: "送信を取り消しました",
+        replyAction: "返信", reactAction: "リアクション", recallAction: "取消", recalledText: "送信を取り消しました",
         typingLabel: "入力中…", pinnedLabel: "ピン", pinAction: "ピン留め", unpinAction: "ピン解除",
         deleteConversation: "会話を削除", downloadAction: "ダウンロード", cancelDownloadAction: "中止",
         sendPhotoAction: "写真", sendFileAction: "ファイル", pushClipboardAction: "クリップボード送信",

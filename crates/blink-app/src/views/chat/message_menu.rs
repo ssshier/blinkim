@@ -105,15 +105,13 @@ pub(super) fn render_msg_context_menu(
         {
             act.open_forward_msg = Some(msg_id);
         }
-        ui.submenu(action_react)
+        if ui
+            .menu_item(action_react)
             .icon(&icons::bmp(BlinkIcon::Heart, fg))
-            .children(|ui| {
-                for emoji in ["👍", "❤️", "😂", "🔥", "🎉", "👏"] {
-                    if ui.menu_item(emoji).clicked() {
-                        act.react_msg = Some((msg_id, emoji.to_string()));
-                    }
-                }
-            });
+            .clicked()
+        {
+            act.open_react_picker = Some(msg_id);
+        }
 
         ui.menu_separator();
 

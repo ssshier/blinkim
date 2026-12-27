@@ -31,6 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,7 +104,8 @@ internal fun ChatDetailSheets(
                     .padding(horizontal = 18.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Quick Emoji Reactions Bar
+                // Fluent 2D Emoji Reactions Bar (6 quick + expandable Top 50 grid)
+                var showAllReactions by remember(msg.msgId.contentHashCode()) { mutableStateOf(false) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -111,10 +116,10 @@ internal fun ChatDetailSheets(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf("👍", "❤️", "😂", "🔥", "🎉", "👏").forEach { emoji ->
+                    QUICK_REACTION_EMOJIS.forEach { emoji ->
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .clickable {
                                     onReact(msg.msgId, emoji)
@@ -122,7 +127,62 @@ internal fun ChatDetailSheets(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(text = emoji, fontSize = 20.sp)
+                            FluentEmojiIcon(emoji = emoji, size = 24.dp, fallbackFontSize = 20.sp)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(if (showAllReactions) palette.tintSoft else palette.controlTrack)
+                            .clickable { showAllReactions = !showAllReactions },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (showAllReactions) BlinkIcons.X else BlinkIcons.Plus,
+                            contentDescription = null,
+                            tint = if (showAllReactions) palette.primary else palette.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                if (showAllReactions) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.surfaceHigh)
+                            .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FLUENT_2D_REACTIONS.chunked(7).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                row.forEach { item ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                onReact(msg.msgId, item.emoji)
+                                                onDismissActionSheet()
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        FluentEmojiIcon(
+                                            emoji = item.emoji,
+                                            size = 26.dp,
+                                            contentDescription = item.labelEn,
+                                            fallbackFontSize = 20.sp,
+                                        )
+                                    }
+                                }
+                                repeat(7 - row.size) { Spacer(Modifier.size(38.dp)) }
+                            }
                         }
                     }
                 }

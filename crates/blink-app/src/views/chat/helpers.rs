@@ -255,7 +255,11 @@ pub(super) fn render_reactions_row(
                 .rounded_full()
                 .bg(bg)
                 .children_with_response(|ui| {
-                    ui.text(&pill.emoji).text_size(12.5);
+                    if let Some(bmp) = crate::stickers::bitmap_for_emoji(&pill.emoji) {
+                        ui.image(&bmp).size(15.0, 15.0).alt(&pill.emoji);
+                    } else {
+                        ui.text(&pill.emoji).text_size(12.5);
+                    }
                     if let Some((uid, ref initial)) = pill.single_reactor {
                         let (av_bg, av_fg) = if uid == self_id {
                             (pal.primary, pal.on_primary)

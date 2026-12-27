@@ -118,12 +118,13 @@ internal fun ReactionsRow(
     ) {
         reactions.forEach { reaction ->
             val emoji = reaction.substringBefore(' ')
+            val countText = reaction.substringAfter(' ', "")
             val pillBg = if (isSelf) {
                 palette.primary.copy(alpha = 0.14f)
             } else {
                 palette.onSurface.copy(alpha = if (palette.isDark) 0.08f else 0.06f)
             }
-            Box(
+            Row(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(pillBg)
@@ -131,14 +132,20 @@ internal fun ReactionsRow(
                         if (onReact != null && emoji.isNotEmpty()) Modifier.clickable { onReact(emoji) }
                         else Modifier
                     )
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(
-                    text = reaction,
-                    fontSize = 11.5.sp,
-                    color = if (isSelf) palette.onPrimaryContainer else palette.onSurface,
-                    maxLines = 1,
-                )
+                FluentEmojiIcon(emoji = emoji, size = 14.dp, fallbackFontSize = 11.5.sp)
+                if (countText.isNotEmpty()) {
+                    Text(
+                        text = countText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isSelf) palette.onPrimaryContainer else palette.onSurface,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

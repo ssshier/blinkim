@@ -67,6 +67,7 @@ public struct BlinkStrings {
     public let messagePlaceholder: String
     public let sendAction: String
     public let replyAction: String
+    public let reactAction: String
     public let recallAction: String
     public let recalledText: String
     public let typingLabel: String

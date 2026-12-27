@@ -14,7 +14,7 @@ extension BlinkStrings {
         emptyChats: "暂无会话", newGroupTitle: "新建群聊", groupNamePlaceholder: "群聊名称",
         manualConnectTitle: "手动 QUIC 直连", manualConnectPlaceholder: "例如 192.168.1.10:4433",
         manualConnectAction: "直连", messagePlaceholder: "输入端到端加密消息…", sendAction: "发送",
-        replyAction: "回复", recallAction: "撤回", recalledText: "消息已撤回",
+        replyAction: "回复", reactAction: "回应", recallAction: "撤回", recalledText: "消息已撤回",
         typingLabel: "对方正在输入…", pinnedLabel: "置顶", pinAction: "置顶", unpinAction: "取消置顶",
         deleteConversation: "删除会话", downloadAction: "下载", cancelDownloadAction: "取消下载",
         sendPhotoAction: "发送照片", sendFileAction: "发送文件", pushClipboardAction: "发送剪贴板",

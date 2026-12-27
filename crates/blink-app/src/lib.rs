@@ -12,6 +12,7 @@ mod dialogs;
 mod icons;
 mod palette;
 mod state;
+mod stickers;
 mod theme;
 mod toolbox;
 mod views;

@@ -23,6 +23,7 @@ public struct ChatDetailView: View {
     @State private var previewURL: URL?
     @State private var pendingPreviewURL: URL?
     @State private var forwardingMsg: FfiMessageView?
+    @State private var reactingMsg: FfiMessageView?
     @State private var isAwayFromBottom = false
     @State private var unreadBelowCount = 0
     @State private var prevTailMsgId: Data?
@@ -110,6 +111,18 @@ public struct ChatDetailView: View {
         )) { entry in
             ChatForwardSheet(msg: entry.msg, onDismiss: { forwardingMsg = nil })
                 .presentationDetents([.medium, .large])
+        }
+        .sheet(item: Binding(
+            get: { reactingMsg.map { ReactMsgItem(msg: $0) } },
+            set: { reactingMsg = $0?.msg }
+        )) { entry in
+            ChatReactionPickerSheet(
+                onSelect: { emoji in
+                    vm.addReaction(msgId: entry.msg.msgId, emoji: emoji, convId: convId)
+                },
+                onDismiss: { reactingMsg = nil }
+            )
+            .presentationDetents([.medium])
         }
         .sheet(isPresented: $showFilePicker) {
             #if canImport(UIKit)
@@ -227,6 +240,7 @@ public struct ChatDetailView: View {
                                 expandedClipIds: $expandedClipIds,
                                 onReply: { replyTo = $0 },
                                 onForward: { forwardingMsg = $0 },
+                                onReact: { reactingMsg = $0 },
                                 onPreview: { previewURL = $0 }
                             )
                             .id(msg.msgId)

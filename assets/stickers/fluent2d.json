@@ -1,0 +1,357 @@
+{
+  "pack_id": "fluent2d",
+  "style": "2D Color",
+  "count": 50,
+  "stickers": [
+    {
+      "id": "grinning_face",
+      "emoji": "😀",
+      "label_zh": "露齿笑",
+      "label_en": "Grinning",
+      "category": "faces"
+    },
+    {
+      "id": "face_with_tears_of_joy",
+      "emoji": "😂",
+      "label_zh": "笑哭",
+      "label_en": "Tears of joy",
+      "category": "faces"
+    },
+    {
+      "id": "rolling_on_the_floor_laughing",
+      "emoji": "🤣",
+      "label_zh": "笑翻",
+      "label_en": "ROFL",
+      "category": "faces"
+    },
+    {
+      "id": "smiling_face_with_smiling_eyes",
+      "emoji": "😊",
+      "label_zh": "微笑",
+      "label_en": "Smiling",
+      "category": "faces"
+    },
+    {
+      "id": "smiling_face_with_hearts",
+      "emoji": "🥰",
+      "label_zh": "喜爱",
+      "label_en": "Hearts",
+      "category": "faces"
+    },
+    {
+      "id": "smiling_face_with_heart_eyes",
+      "emoji": "😍",
+      "label_zh": "花痴",
+      "label_en": "Heart eyes",
+      "category": "faces"
+    },
+    {
+      "id": "face_blowing_a_kiss",
+      "emoji": "😘",
+      "label_zh": "飞吻",
+      "label_en": "Kiss",
+      "category": "faces"
+    },
+    {
+      "id": "winking_face",
+      "emoji": "😉",
+      "label_zh": "眨眼",
+      "label_en": "Wink",
+      "category": "faces"
+    },
+    {
+      "id": "thinking_face",
+      "emoji": "🤔",
+      "label_zh": "思考",
+      "label_en": "Thinking",
+      "category": "faces"
+    },
+    {
+      "id": "smirking_face",
+      "emoji": "😏",
+      "label_zh": "得意",
+      "label_en": "Smirk",
+      "category": "faces"
+    },
+    {
+      "id": "smiling_face_with_sunglasses",
+      "emoji": "😎",
+      "label_zh": "酷",
+      "label_en": "Cool",
+      "category": "faces"
+    },
+    {
+      "id": "face_with_rolling_eyes",
+      "emoji": "🙄",
+      "label_zh": "无语",
+      "label_en": "Eye roll",
+      "category": "faces"
+    },
+    {
+      "id": "flushed_face",
+      "emoji": "😳",
+      "label_zh": "脸红",
+      "label_en": "Flushed",
+      "category": "faces"
+    },
+    {
+      "id": "loudly_crying_face",
+      "emoji": "😭",
+      "label_zh": "大哭",
+      "label_en": "Loudly crying",
+      "category": "faces"
+    },
+    {
+      "id": "crying_face",
+      "emoji": "😢",
+      "label_zh": "难过",
+      "label_en": "Crying",
+      "category": "faces"
+    },
+    {
+      "id": "pleading_face",
+      "emoji": "🥺",
+      "label_zh": "拜托",
+      "label_en": "Pleading",
+      "category": "faces"
+    },
+    {
+      "id": "face_screaming_in_fear",
+      "emoji": "😱",
+      "label_zh": "震惊",
+      "label_en": "Screaming",
+      "category": "faces"
+    },
+    {
+      "id": "exploding_head",
+      "emoji": "🤯",
+      "label_zh": "炸裂",
+      "label_en": "Mind blown",
+      "category": "faces"
+    },
+    {
+      "id": "sleeping_face",
+      "emoji": "😴",
+      "label_zh": "睡觉",
+      "label_en": "Sleeping",
+      "category": "faces"
+    },
+    {
+      "id": "partying_face",
+      "emoji": "🥳",
+      "label_zh": "庆祝",
+      "label_en": "Partying",
+      "category": "faces"
+    },
+    {
+      "id": "melting_face",
+      "emoji": "🫠",
+      "label_zh": "融化",
+      "label_en": "Melting",
+      "category": "faces"
+    },
+    {
+      "id": "saluting_face",
+      "emoji": "🫡",
+      "label_zh": "敬礼",
+      "label_en": "Saluting",
+      "category": "faces"
+    },
+    {
+      "id": "face_holding_back_tears",
+      "emoji": "🥹",
+      "label_zh": "感动",
+      "label_en": "Holding tears",
+      "category": "faces"
+    },
+    {
+      "id": "pouting_face",
+      "emoji": "😡",
+      "label_zh": "生气",
+      "label_en": "Angry",
+      "category": "faces"
+    },
+    {
+      "id": "skull",
+      "emoji": "💀",
+      "label_zh": "笑死",
+      "label_en": "Skull",
+      "category": "faces"
+    },
+    {
+      "id": "ghost",
+      "emoji": "👻",
+      "label_zh": "幽灵",
+      "label_en": "Ghost",
+      "category": "faces"
+    },
+    {
+      "id": "thumbs_up",
+      "emoji": "👍",
+      "label_zh": "点赞",
+      "label_en": "Thumbs up",
+      "category": "gestures"
+    },
+    {
+      "id": "thumbs_down",
+      "emoji": "👎",
+      "label_zh": "踩",
+      "label_en": "Thumbs down",
+      "category": "gestures"
+    },
+    {
+      "id": "clapping_hands",
+      "emoji": "👏",
+      "label_zh": "鼓掌",
+      "label_en": "Clap",
+      "category": "gestures"
+    },
+    {
+      "id": "folded_hands",
+      "emoji": "🙏",
+      "label_zh": "感谢",
+      "label_en": "Thanks",
+      "category": "gestures"
+    },
+    {
+      "id": "handshake",
+      "emoji": "🤝",
+      "label_zh": "握手",
+      "label_en": "Handshake",
+      "category": "gestures"
+    },
+    {
+      "id": "victory_hand",
+      "emoji": "✌️",
+      "label_zh": "耶",
+      "label_en": "Victory",
+      "category": "gestures"
+    },
+    {
+      "id": "waving_hand",
+      "emoji": "👋",
+      "label_zh": "挥手",
+      "label_en": "Wave",
+      "category": "gestures"
+    },
+    {
+      "id": "flexed_biceps",
+      "emoji": "💪",
+      "label_zh": "加油",
+      "label_en": "Muscle",
+      "category": "gestures"
+    },
+    {
+      "id": "raising_hands",
+      "emoji": "🙌",
+      "label_zh": "欢呼",
+      "label_en": "Raising hands",
+      "category": "gestures"
+    },
+    {
+      "id": "eyes",
+      "emoji": "👀",
+      "label_zh": "围观",
+      "label_en": "Eyes",
+      "category": "gestures"
+    },
+    {
+      "id": "red_heart",
+      "emoji": "❤️",
+      "label_zh": "红心",
+      "label_en": "Red heart",
+      "category": "symbols"
+    },
+    {
+      "id": "sparkles",
+      "emoji": "✨",
+      "label_zh": "闪亮",
+      "label_en": "Sparkles",
+      "category": "symbols"
+    },
+    {
+      "id": "fire",
+      "emoji": "🔥",
+      "label_zh": "火",
+      "label_en": "Fire",
+      "category": "symbols"
+    },
+    {
+      "id": "party_popper",
+      "emoji": "🎉",
+      "label_zh": "礼花",
+      "label_en": "Party",
+      "category": "symbols"
+    },
+    {
+      "id": "hundred_points",
+      "emoji": "💯",
+      "label_zh": "满分",
+      "label_en": "100",
+      "category": "symbols"
+    },
+    {
+      "id": "check_mark_button",
+      "emoji": "✅",
+      "label_zh": "完成",
+      "label_en": "Check",
+      "category": "symbols"
+    },
+    {
+      "id": "cross_mark",
+      "emoji": "❌",
+      "label_zh": "叉号",
+      "label_en": "Cross",
+      "category": "symbols"
+    },
+    {
+      "id": "star",
+      "emoji": "⭐",
+      "label_zh": "星星",
+      "label_en": "Star",
+      "category": "symbols"
+    },
+    {
+      "id": "rocket",
+      "emoji": "🚀",
+      "label_zh": "火箭",
+      "label_en": "Rocket",
+      "category": "symbols"
+    },
+    {
+      "id": "trophy",
+      "emoji": "🏆",
+      "label_zh": "奖杯",
+      "label_en": "Trophy",
+      "category": "symbols"
+    },
+    {
+      "id": "light_bulb",
+      "emoji": "💡",
+      "label_zh": "灵感",
+      "label_en": "Idea",
+      "category": "symbols"
+    },
+    {
+      "id": "hot_beverage",
+      "emoji": "☕",
+      "label_zh": "咖啡",
+      "label_en": "Coffee",
+      "category": "symbols"
+    },
+    {
+      "id": "clinking_beer_mugs",
+      "emoji": "🍻",
+      "label_zh": "干杯",
+      "label_en": "Cheers",
+      "category": "symbols"
+    },
+    {
+      "id": "wrapped_gift",
+      "emoji": "🎁",
+      "label_zh": "礼物",
+      "label_en": "Gift",
+      "category": "symbols"
+    }
+  ]
+}

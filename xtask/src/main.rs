@@ -5,6 +5,7 @@ mod bindings;
 mod check_loc;
 mod lucide_icons;
 mod release_manifest;
+mod stickers;
 mod windows_icon;
 
 use std::env;
@@ -39,6 +40,13 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("failed to generate Lucide icons: {err}");
+                ExitCode::FAILURE
+            }
+        },
+        "gen-stickers" => match stickers::generate() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("failed to generate Fluent 2D stickers: {err}");
                 ExitCode::FAILURE
             }
         },

@@ -6,6 +6,7 @@ mod group_and_chat;
 mod image_preview;
 mod pairing_and_backup;
 mod quick_drop_share;
+mod reaction_picker;
 mod totp;
 
 use crate::state::{BlinkApp, UiActions};
@@ -14,11 +15,12 @@ use cpui::Ui;
 
 impl BlinkApp {
     pub(crate) fn has_open_dialog(ui: &Ui<'_>) -> bool {
-        const DIALOG_KEYS: [&str; 13] = [
+        const DIALOG_KEYS: [&str; 14] = [
             "cmd_palette",
             "new_chat_dialog",
             "invite_group_dialog",
             "forward_msg_dialog",
+            reaction_picker::REACT_PICKER_DIALOG_KEY,
             "image_preview_dialog",
             "totp_form_dialog",
             "totp_delete_dialog",
@@ -40,6 +42,7 @@ impl BlinkApp {
     ) {
         self.render_palette(ui, pal, act);
         self.render_group_and_chat_dialogs(ui, pal, act);
+        self.render_reaction_picker_dialog(ui, pal, act);
         self.render_image_preview_dialog(ui, pal, act);
         self.render_totp_dialogs(ui, pal, act);
         self.render_pairing_and_backup_dialogs(ui, pal, act);

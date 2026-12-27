@@ -15,7 +15,8 @@ let package = Package(
         .target(
             name: "BlinkIM",
             dependencies: ["BlinkFFI"],
-            path: "Sources/BlinkIM"
+            path: "Sources/BlinkIM",
+            resources: [.copy("Resources/Stickers")]
         ),
         .testTarget(
             name: "BlinkIMTests",

@@ -11,6 +11,7 @@ struct ChatMessageBubbleView: View {
     @Binding var expandedClipIds: Set<Data>
     let onReply: (FfiMessageView) -> Void
     let onForward: (FfiMessageView) -> Void
+    let onReact: (FfiMessageView) -> Void
     let onPreview: (URL) -> Void
 
     var body: some View {
@@ -88,8 +89,8 @@ struct ChatMessageBubbleView: View {
                         Button { onForward(msg) } label: {
                             Label(strings.actionForward, systemImage: "arrowshape.turn.up.right")
                         }
-                        Button { vm.addReaction(msgId: msg.msgId, emoji: "👍", convId: convId) } label: {
-                            Label("👍", systemImage: "hand.thumbsup")
+                        Button { onReact(msg) } label: {
+                            Label(strings.reactAction, systemImage: "face.smiling")
                         }
                         if isMine {
                             Button(role: .destructive) {
@@ -104,11 +105,26 @@ struct ChatMessageBubbleView: View {
                 if !msg.reactionsSummary.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(msg.reactionsSummary, id: \.self) { r in
-                            Text(r)
-                                .font(.system(size: 11))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
+                            let parts = r.split(separator: " ", maxSplits: 1)
+                            let emoji = parts.first.map(String.init) ?? r
+                            let count = parts.count > 1 ? String(parts[1]) : ""
+                            Button {
+                                vm.addReaction(msgId: msg.msgId, emoji: emoji, convId: convId)
+                            } label: {
+                                HStack(spacing: 3) {
+                                    FluentEmojiIcon(emoji: emoji, size: 14, fallbackFontSize: 11)
+                                    if !count.isEmpty {
+                                        Text(count)
+                                            .font(.system(size: 11, weight: .medium))
+                                            .monospacedDigit()
+                                            .foregroundStyle(pal.onSurfaceVariant)
+                                    }
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
                                 .background(Capsule().fill(pal.controlTrack))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }

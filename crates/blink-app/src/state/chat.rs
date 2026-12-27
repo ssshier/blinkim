@@ -72,6 +72,7 @@ impl BlinkApp {
         self.nav = NavView::Chat;
         self.clear_image_preview();
         self.forward_msg_id = None;
+        self.react_picker_msg = None;
         self.pending_attention = false;
         self.select_conversation(conv_id);
         self.scroll_to_bottom_conv = Some(conv_id);

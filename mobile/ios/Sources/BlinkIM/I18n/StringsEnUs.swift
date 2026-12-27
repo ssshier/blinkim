@@ -14,7 +14,7 @@ extension BlinkStrings {
         emptyChats: "No conversations yet", newGroupTitle: "New Group", groupNamePlaceholder: "Group name",
         manualConnectTitle: "Manual QUIC Connect", manualConnectPlaceholder: "e.g. 192.168.1.10:4433",
         manualConnectAction: "Connect", messagePlaceholder: "Send an encrypted message…", sendAction: "Send",
-        replyAction: "Reply", recallAction: "Recall", recalledText: "Message recalled",
+        replyAction: "Reply", reactAction: "React", recallAction: "Recall", recalledText: "Message recalled",
         typingLabel: "Typing…", pinnedLabel: "Pinned", pinAction: "Pin", unpinAction: "Unpin",
         deleteConversation: "Delete Chat", downloadAction: "Download", cancelDownloadAction: "Cancel",
         sendPhotoAction: "Send Photo", sendFileAction: "Send File", pushClipboardAction: "Push Clipboard",
