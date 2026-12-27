@@ -68,11 +68,17 @@ impl BlinkApp {
                 let convs = self.filtered_conversations();
                 ui.scroll().fill().px(10).pb(10).gap(4).children(|ui| {
                     for c in &convs {
+                        let dark = pal.is_dark();
                         let selected = self.active_conv == Some(c.conv_id);
                         let row_bg = if selected {
-                            pal.tint_soft(pal.is_dark())
+                            pal.tint_soft(dark)
                         } else {
-                            pal.surface.alpha(0.0)
+                            pal.control_track(dark).alpha(0.0)
+                        };
+                        let row_hover_bg = if selected {
+                            pal.tint_soft(dark)
+                        } else {
+                            pal.control_track(dark)
                         };
                         let border_col = if selected {
                             pal.primary.alpha(0.32)
@@ -94,6 +100,7 @@ impl BlinkApp {
                             .rounded(14)
                             .bg(row_bg)
                             .border(1, border_col)
+                            .hover(|s| s.bg(row_hover_bg))
                             .children_with_response(|ui| {
                                 let av_bg = if selected {
                                     pal.primary
@@ -129,16 +136,11 @@ impl BlinkApp {
 
                                 ui.column().w_fill().min_w(0).gap(2).children(|ui| {
                                     ui.row().w_fill().items_center().gap(4).children(|ui| {
-                                        let title_el = ui
-                                            .text(&display_title)
+                                        ui.text(&display_title)
                                             .truncate()
                                             .text_size(crate::theme::typo::BODY)
+                                            .font_medium()
                                             .text_color(title_fg);
-                                        if selected || c.unread_count > 0 {
-                                            title_el.font_semibold();
-                                        } else {
-                                            title_el.font_medium();
-                                        }
                                         if c.conv_type == ConversationType::Chat {
                                             icons::show(ui, BlinkIcon::ShieldCheck, pal.success);
                                         }

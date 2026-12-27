@@ -96,12 +96,18 @@ impl BlinkApp {
                             has_update_badge,
                         ),
                     ];
+                    let dark = pal.is_dark();
                     for (tab, icon, label, show_dot) in cats {
                         let active = self.settings_tab == tab;
                         let row_bg = if active {
                             pal.primary
                         } else {
-                            pal.surface.alpha(0.0)
+                            pal.control_track(dark).alpha(0.0)
+                        };
+                        let row_hover_bg = if active {
+                            pal.primary
+                        } else {
+                            pal.control_track(dark)
                         };
                         let fg = if active {
                             pal.on_primary
@@ -117,6 +123,7 @@ impl BlinkApp {
                             .items_center()
                             .rounded(12)
                             .bg(row_bg)
+                            .hover(|s| s.bg(row_hover_bg))
                             .children_with_response(|ui| {
                                 icons::show(ui, icon, fg);
                                 ui.column().fill().min_w(0).children(|ui| {
