@@ -296,7 +296,14 @@ impl BlinkNetNode {
                                     }
                                 };
                                 if let Some(live) = existing {
-                                    conn.close(0u32.into(), b"duplicate");
+                                    // Keep reading from `conn` instead of closing it immediately:
+                                    // during a simultaneous dial the remote peer may have accepted
+                                    // `conn` into its own table and already sent uni-streams on it.
+                                    spawn_stream_reader(
+                                        conn,
+                                        self.inbound_sink.clone(),
+                                        self.connections.clone(),
+                                    );
                                     Ok(live)
                                 } else {
                                     spawn_stream_reader(

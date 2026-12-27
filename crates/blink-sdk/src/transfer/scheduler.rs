@@ -148,9 +148,31 @@ impl BlinkClient {
                                     file_key,
                                 }
                             };
+                            let req_indices = batch.to_vec();
+                            let weak_s = weak.clone();
                             c.runtime.spawn(async move {
-                                let _ = net.send_blob(addr, &req).await;
+                                if net.send_blob(addr, &req).await.is_err() {
+                                    if let Some(c) = weak_s.upgrade() {
+                                        let mut downloads = c.active_downloads.lock();
+                                        if let Some(dl) = downloads.get_mut(&blake3_hash) {
+                                            for idx in req_indices {
+                                                if dl.in_flight.get(&idx) == Some(&now) {
+                                                    dl.in_flight.remove(&idx);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             });
+                        }
+                    } else {
+                        let mut downloads = c.active_downloads.lock();
+                        if let Some(dl) = downloads.get_mut(&blake3_hash) {
+                            for idx in to_send {
+                                if dl.in_flight.get(&idx) == Some(&now) {
+                                    dl.in_flight.remove(&idx);
+                                }
+                            }
                         }
                     }
                 }
