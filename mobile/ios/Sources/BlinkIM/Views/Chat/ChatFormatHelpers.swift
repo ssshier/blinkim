@@ -29,6 +29,15 @@ public func blinkFileExtBadge(_ fileName: String) -> String {
     return ext.count > 4 ? String(ext.prefix(4)) : ext
 }
 
+public func blinkFormatHlcTime(_ hlcTs: UInt64) -> String {
+    guard hlcTs != 0 else { return "" }
+    let millis = Double(hlcTs >> 16)
+    guard millis > 0 else { return "" }
+    let formatter = DateFormatter()
+    formatter.dateFormat = "HH:mm"
+    return formatter.string(from: Date(timeIntervalSince1970: millis / 1000.0))
+}
+
 public func blinkFileIconName(_ fileName: String) -> String {
     switch (fileName as NSString).pathExtension.lowercased() {
     case "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "dmg", "iso":

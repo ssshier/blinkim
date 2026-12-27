@@ -278,22 +278,40 @@ internal const val CLIP_COLLAPSE_CHARS = 260
 
 
 @Composable
-internal fun CompactCardPill(
+internal fun StructuredCardIconTile(
+    icon: ImageVector,
+    isSelf: Boolean,
+    palette: DshPalette,
+) {
+    val bg = if (isSelf && !palette.isDark) Color.White.copy(alpha = 0.62f) else palette.tintSoft
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = palette.primary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+internal fun StructuredCardActionButton(
     label: String,
     icon: ImageVector,
-    containerColor: Color,
     contentColor: Color,
-    borderColor: Color? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val shape = CircleShape
     Row(
         modifier = Modifier
-            .clip(shape)
-            .background(containerColor)
-            .then(if (borderColor != null) Modifier.border(0.5.dp, borderColor, shape) else Modifier)
+            .clip(RoundedCornerShape(7.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 9.dp, vertical = 4.5.dp),
+            .padding(horizontal = 6.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -301,16 +319,64 @@ internal fun CompactCardPill(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(12.dp),
+            modifier = Modifier.size(13.dp),
         )
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
             color = contentColor,
             maxLines = 1,
             softWrap = false,
         )
+    }
+}
+
+@Composable
+internal fun StructuredCardFooter(
+    reactions: List<String>,
+    timeText: String,
+    isSelf: Boolean,
+    deliveryState: FfiDeliveryState,
+    palette: DshPalette,
+    onReact: ((String) -> Unit)?,
+    actionContent: @Composable () -> Unit,
+) {
+    if (reactions.isNotEmpty()) {
+        ReactionsRow(
+            reactions = reactions,
+            isSelf = isSelf,
+            palette = palette,
+            onReact = onReact,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    val dividerColor = if (isSelf && !palette.isDark) {
+        palette.primary.copy(alpha = 0.12f)
+    } else {
+        palette.outlineVariant
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(dividerColor),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(modifier = Modifier.weight(1f, fill = false)) {
+                actionContent()
+            }
+            MessageMetaRow(timeText, isSelf, deliveryState, palette, onImage = false)
+        }
     }
 }
 

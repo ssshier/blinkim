@@ -270,17 +270,12 @@ internal fun MessageBubbleRow(
                         }
                         val insetBg = when {
                             palette.isDark -> palette.background.copy(alpha = 0.55f)
-                            isSelf -> Color.White.copy(alpha = 0.72f)
+                            isSelf -> Color.White.copy(alpha = 0.65f)
                             else -> palette.surfaceLow
-                        }
-                        val copyPillBg = when {
-                            palette.isDark -> palette.controlTrack
-                            isSelf -> Color.White.copy(alpha = 0.78f)
-                            else -> palette.controlTrack
                         }
                         Column(
                             modifier = Modifier
-                                .widthIn(min = minOf(280.dp, maxBubbleWidth), max = maxBubbleWidth)
+                                .width(maxBubbleWidth)
                                 .clip(bubbleShape)
                                 .background(bubbleBg)
                                 .border(0.5.dp, bubbleBorder, bubbleShape)
@@ -309,32 +304,25 @@ internal fun MessageBubbleRow(
                                     isSelfSender = replyIsSelf,
                                 )
                             }
+                            // Unified card header: 36dp icon tile + 2-line clean typography (matches file card)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(palette.tintSoft),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = BlinkIcons.Clipboard,
-                                        contentDescription = null,
-                                        tint = palette.primary,
-                                        modifier = Modifier.size(13.5.dp),
-                                    )
-                                }
+                                StructuredCardIconTile(
+                                    icon = BlinkIcons.Clipboard,
+                                    isSelf = isSelf,
+                                    palette = palette,
+                                )
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
                                         text = strings.clipSnapshot,
-                                        fontSize = 12.sp,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 18.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = bubbleFg,
                                         maxLines = 1,
@@ -343,32 +331,24 @@ internal fun MessageBubbleRow(
                                     if (trimmed.isNotEmpty()) {
                                         Text(
                                             text = metaLabel,
-                                            fontSize = 10.5.sp,
-                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.sp,
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
                                             color = metaFg,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
-                                if (trimmed.isNotEmpty()) {
-                                    CompactCardPill(
-                                        label = strings.actionWriteClipShort,
-                                        icon = BlinkIcons.Copy,
-                                        containerColor = copyPillBg,
-                                        contentColor = palette.primary,
-                                        borderColor = palette.outlineVariant,
-                                        onClick = { onCopyText(raw) },
-                                    )
-                                }
                             }
+                            // Preview body: balanced padding & comfortable 20sp line height
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(9.dp))
                                     .background(insetBg)
-                                    .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                    .border(0.5.dp, palette.outlineVariant, RoundedCornerShape(9.dp))
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
@@ -395,14 +375,32 @@ internal fun MessageBubbleRow(
                                         )
                                         Text(
                                             text = if (expanded) strings.clipCollapse else strings.clipExpand,
-                                            fontSize = 11.sp,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = palette.primary,
                                         )
                                     }
                                 }
                             }
-                            BubbleFooterRow(reactions, timeText, isSelf, deliveryState, palette, onReact)
+                            // Unified footer: left Copy action + right timestamp & delivery ticks
+                            StructuredCardFooter(
+                                reactions = reactions,
+                                timeText = timeText,
+                                isSelf = isSelf,
+                                deliveryState = deliveryState,
+                                palette = palette,
+                                onReact = onReact,
+                            ) {
+                                if (trimmed.isNotEmpty()) {
+                                    StructuredCardActionButton(
+                                        label = strings.actionWriteClipShort,
+                                        icon = BlinkIcons.Copy,
+                                        contentColor = palette.primary,
+                                        onClick = { onCopyText(raw) },
+                                    )
+                                }
+                            }
                         }
                     }
                     else -> {

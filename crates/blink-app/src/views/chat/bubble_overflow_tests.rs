@@ -263,3 +263,89 @@ fn text_bubble_stays_compact_for_short_multiline_message() {
     );
     app.client.shutdown();
 }
+
+struct ClipboardBubbleHarness {
+    app: BlinkApp,
+    text: String,
+    card_rect: Rect,
+    text_rect: Rect,
+}
+
+impl cpui::App for ClipboardBubbleHarness {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        let pal = DshPalette::for_mode(false, DshAccent::Mist);
+        let self_id = self.app.client.self_device_id();
+        let ctx = make_ctx(pal, self_id, &self.text);
+        let mut menu_targets: Vec<Response> = Vec::new();
+        let mut act = UiActions::default();
+
+        ui.column()
+            .fill()
+            .p(20)
+            .bg(Color::hex(0xEBF1F8))
+            .items_start()
+            .children(|ui| {
+                self.app.render_clipboard_text_bubble(
+                    ui,
+                    &ctx,
+                    &self.text,
+                    &self.text,
+                    false,
+                    &None,
+                    &mut menu_targets,
+                    &mut act,
+                );
+            });
+
+        self.card_rect = menu_targets[0].rect();
+        self.text_rect = menu_targets[1].rect();
+    }
+}
+
+#[test]
+fn clipboard_card_bubble_matches_file_card_bounds_and_never_overflows() {
+    let mut harness = ClipboardBubbleHarness {
+        app: test_app(),
+        text: "RZGPWUQCRE7E_VERY_LONG_UNBROKEN_TOKEN_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".into(),
+        card_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+        text_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+    };
+    let mut target = Offscreen::new(900.0, 300.0, 1.0).unwrap();
+    let mut ctx = Context::new(dsh_theme_scaled(false, DshAccent::Mist, FontScale::Standard));
+    for _ in 0..3 {
+        ctx.frame(&mut target, &mut harness);
+    }
+    let snap = target.snapshot();
+
+    assert!(
+        harness.card_rect.w >= 279.5 && harness.card_rect.w <= 420.5,
+        "clipboard card outside unified [280, 420] bounds: {:?}",
+        harness.card_rect
+    );
+    assert!(
+        harness.text_rect.right() <= harness.card_rect.right() - 10.0,
+        "clipboard text overflowed card: text={:?}, card={:?}",
+        harness.text_rect,
+        harness.card_rect
+    );
+
+    let w = snap.width as usize;
+    let h = snap.height as usize;
+    let bg = snap.pixels[0];
+    let check_x_start = (harness.card_rect.right().ceil() as usize + 2).min(w);
+    let check_y_start = (harness.card_rect.bottom().ceil() as usize + 2).min(h);
+    let mut leaked_pixels = 0usize;
+    for y in 0..h {
+        for x in 0..w {
+            if (x >= check_x_start || y >= check_y_start) && snap.pixels[y * w + x] != bg {
+                leaked_pixels += 1;
+            }
+        }
+    }
+    assert_eq!(
+        leaked_pixels, 0,
+        "clipboard bubble painted {leaked_pixels} pixels outside card {:?}",
+        harness.card_rect
+    );
+    harness.app.client.shutdown();
+}

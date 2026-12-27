@@ -5,16 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -26,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -40,7 +38,7 @@ import uniffi.blink_ffi.FfiDeliveryState
 import uniffi.blink_ffi.FfiImageAttachment
 import uniffi.blink_ffi.FfiMessageView
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChatFileBubbleCard(
     msg: FfiMessageView,
@@ -99,17 +97,12 @@ internal fun ChatFileBubbleCard(
     val isPreparing = file != null && !isSaved && downloading && !hasPartial
     val isDownloading = file != null && !isSaved && downloading && hasPartial
     val isPaused = file != null && !isSaved && !downloading && hasPartial
-    val pillBg = if (palette.isDark) {
-        palette.controlTrack
-    } else if (isSelf) {
-        Color.White.copy(alpha = 0.78f)
-    } else {
-        palette.controlTrack
-    }
+    val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
+
     // Keep literal "下载" and "打开文件位置" inside the message bottom sheet to preserve UI & test contracts.
     Column(
         modifier = Modifier
-            .widthIn(min = minOf(280.dp, maxBubbleWidth), max = maxBubbleWidth)
+            .width(maxBubbleWidth)
             .clip(bubbleShape)
             .background(bubbleBg)
             .border(0.5.dp, bubbleBorder, bubbleShape)
@@ -138,217 +131,148 @@ internal fun ChatFileBubbleCard(
                 isSelfSender = replyIsSelf,
             )
         }
+        // Unified card header: 36dp icon tile + 2-line clean typography (no pill clutter)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.tintSoft),
-                contentAlignment = Alignment.Center,
+            StructuredCardIconTile(icon = iconVec, isSelf = isSelf, palette = palette)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Icon(
-                    imageVector = iconVec,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(19.dp),
+                Text(
+                    text = displayName,
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = bubbleFg,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Text(
-                text = displayName,
-                modifier = Modifier.weight(1f),
-                fontSize = 13.5.sp,
-                lineHeight = 18.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = bubbleFg,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FlowRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(palette.controlTrack)
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = extBadge,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = metaFg,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-                when {
-                    isPreparing -> {
-                        Text(
-                            text = strings.filePreparing,
-                            modifier = Modifier.align(Alignment.CenterVertically),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.primary,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                    isDownloading -> {
-                        Text(
-                            text = "${pct ?: 0}%",
-                            modifier = Modifier.align(Alignment.CenterVertically),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                            color = palette.primary,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                        if (speedBps != null && speedBps > 0L) {
+                    when {
+                        isPreparing -> {
                             Text(
-                                text = "↓ ${formatSpeed(speedBps)}",
-                                modifier = Modifier.align(Alignment.CenterVertically),
-                                fontSize = 11.sp,
-                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                color = palette.primary,
+                                text = "$extBadge ·",
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = metaFg,
                                 maxLines = 1,
                                 softWrap = false,
                             )
+                            Text(
+                                text = strings.filePreparing,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                    }
-                    isPaused -> {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterVertically)
-                                .clip(CircleShape)
-                                .background(palette.badgeBg(palette.warning))
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
-                        ) {
+                        isDownloading -> {
+                            val detail = if (speedBps != null && speedBps > 0L) {
+                                "${pct ?: 0}% · ↓ ${formatSpeed(speedBps)}"
+                            } else {
+                                "${pct ?: 0}%"
+                            }
+                            Text(
+                                text = "$extBadge ·",
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = metaFg,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Text(
+                                text = detail,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                style = tnumStyle,
+                                color = palette.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        isPaused -> {
+                            Text(
+                                text = "$extBadge ·",
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = metaFg,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                             Text(
                                 text = strings.filePaused,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = palette.warning,
                                 maxLines = 1,
-                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                    file != null && isSaved -> {
-                        Text(
-                            text = formatBytes(file.sizeBytes),
-                            modifier = Modifier.align(Alignment.CenterVertically),
-                            fontSize = 11.sp,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                            color = metaFg,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.CenterVertically)
-                                .clip(CircleShape)
-                                .background(palette.badgeBg(palette.success))
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
+                        file != null && isSaved -> {
+                            Text(
+                                text = "$extBadge · ${formatBytes(file.sizeBytes)} ·",
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                style = tnumStyle,
+                                color = metaFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
                             Icon(
                                 imageVector = BlinkIcons.Check,
                                 contentDescription = null,
                                 tint = palette.success,
-                                modifier = Modifier.size(10.dp),
+                                modifier = Modifier.size(11.dp),
                             )
                             Text(
                                 text = strings.fileReadyShort,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = palette.success,
                                 maxLines = 1,
                                 softWrap = false,
                             )
                         }
-                    }
-                    file != null -> {
-                        Text(
-                            text = formatBytes(file.sizeBytes),
-                            modifier = Modifier.align(Alignment.CenterVertically),
-                            fontSize = 11.sp,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                            color = metaFg,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                    photo != null -> {
-                        Text(
-                            text = strings.previewImage,
-                            modifier = Modifier.align(Alignment.CenterVertically),
-                            fontSize = 11.sp,
-                            color = metaFg,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            }
-            if (file != null) {
-                when {
-                    isDownloading || isPreparing -> {
-                        CompactCardPill(
-                            label = strings.actionCancel,
-                            icon = BlinkIcons.X,
-                            containerColor = palette.badgeBg(palette.error),
-                            contentColor = palette.error,
-                            onClick = onCancelDownload,
-                        )
-                    }
-                    isSaved -> {
-                        CompactCardPill(
-                            label = strings.openFileShort,
-                            icon = BlinkIcons.FolderOpen,
-                            containerColor = pillBg,
-                            contentColor = palette.primary,
-                            borderColor = palette.outlineVariant,
-                            onClick = onOpenFolder ?: onTapMessage,
-                        )
-                    }
-                    isPaused -> {
-                        CompactCardPill(
-                            label = strings.actionResumeDownload,
-                            icon = BlinkIcons.Download,
-                            containerColor = palette.tintSoft,
-                            contentColor = palette.primary,
-                            borderColor = palette.tintBorder,
-                            onClick = onDownload ?: onTapMessage,
-                        )
-                    }
-                    else -> {
-                        CompactCardPill(
-                            label = strings.downloadFile,
-                            icon = BlinkIcons.Download,
-                            containerColor = pillBg,
-                            contentColor = palette.primary,
-                            borderColor = palette.outlineVariant,
-                            onClick = onDownload ?: onTapMessage,
-                        )
+                        file != null -> {
+                            Text(
+                                text = "$extBadge · ${formatBytes(file.sizeBytes)}",
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                style = tnumStyle,
+                                color = metaFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        photo != null -> {
+                            Text(
+                                text = "$extBadge · ${strings.previewImage}",
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = metaFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
         }
+        // Optional body: full-width transfer progress bar + byte/ETA stats
         if (file != null && (isPreparing || isDownloading || isPaused)) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -358,7 +282,7 @@ internal fun ChatFileBubbleCard(
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(4.dp)
+                            .height(3.5.dp)
                             .clip(CircleShape),
                         color = palette.primary,
                         trackColor = palette.controlTrack,
@@ -369,7 +293,7 @@ internal fun ChatFileBubbleCard(
                         progress = { frac ?: 0f },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(4.dp)
+                            .height(3.5.dp)
                             .clip(CircleShape),
                         color = if (isPaused) palette.warning else palette.primary,
                         trackColor = palette.controlTrack,
@@ -385,7 +309,8 @@ internal fun ChatFileBubbleCard(
                     Text(
                         text = "${formatBytes(recvBytes)} / ${formatBytes(file.sizeBytes)}",
                         fontSize = 11.sp,
-                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                        lineHeight = 15.sp,
+                        style = tnumStyle,
                         color = metaFg,
                         maxLines = 1,
                     )
@@ -393,21 +318,24 @@ internal fun ChatFileBubbleCard(
                         isPreparing -> Text(
                             text = strings.filePreparing,
                             fontSize = 11.sp,
+                            lineHeight = 15.sp,
                             color = metaFg,
                             maxLines = 1,
                         )
                         isDownloading && etaLabel != null -> Text(
                             text = "${strings.fileEtaPrefix} $etaLabel",
                             fontSize = 11.sp,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            lineHeight = 15.sp,
+                            style = tnumStyle,
                             color = metaFg,
                             maxLines = 1,
                         )
                         isPaused && pct != null -> Text(
                             text = "$pct%",
                             fontSize = 11.sp,
+                            lineHeight = 15.sp,
                             fontWeight = FontWeight.Medium,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            style = tnumStyle,
                             color = palette.warning,
                             maxLines = 1,
                         )
@@ -415,6 +343,51 @@ internal fun ChatFileBubbleCard(
                 }
             }
         }
-        BubbleFooterRow(reactions, timeText, isSelf, deliveryState, palette, onReact)
+        // Unified footer: left action button + right timestamp & delivery ticks
+        StructuredCardFooter(
+            reactions = reactions,
+            timeText = timeText,
+            isSelf = isSelf,
+            deliveryState = deliveryState,
+            palette = palette,
+            onReact = onReact,
+        ) {
+            if (file != null) {
+                when {
+                    isDownloading || isPreparing -> {
+                        StructuredCardActionButton(
+                            label = strings.actionCancel,
+                            icon = BlinkIcons.X,
+                            contentColor = palette.error,
+                            onClick = onCancelDownload,
+                        )
+                    }
+                    isSaved -> {
+                        StructuredCardActionButton(
+                            label = strings.openFileShort,
+                            icon = BlinkIcons.FolderOpen,
+                            contentColor = palette.primary,
+                            onClick = onOpenFolder ?: onTapMessage,
+                        )
+                    }
+                    isPaused -> {
+                        StructuredCardActionButton(
+                            label = strings.actionResumeDownload,
+                            icon = BlinkIcons.Download,
+                            contentColor = palette.primary,
+                            onClick = onDownload ?: onTapMessage,
+                        )
+                    }
+                    else -> {
+                        StructuredCardActionButton(
+                            label = strings.downloadFile,
+                            icon = BlinkIcons.Download,
+                            contentColor = palette.primary,
+                            onClick = onDownload ?: onTapMessage,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

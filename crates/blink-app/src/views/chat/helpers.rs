@@ -339,6 +339,59 @@ pub(super) fn render_bubble_footer(
     }
 }
 
+pub(super) fn render_card_icon_tile(
+    ui: &mut Ui<'_>,
+    pal: DshPalette,
+    dark_mode: bool,
+    is_self: bool,
+    icon: BlinkIcon,
+) {
+    let bg = if is_self && !dark_mode { Color::hex(0xFFFFFF).alpha(0.62) } else { pal.tint_soft(dark_mode) };
+    ui.column().w(36).h(36).rounded(10).bg(bg).items_center().justify_center().children(|ui| {
+        icons::draw(ui, icon, 18.0, pal.primary);
+    });
+}
+
+pub(super) fn render_card_action_btn(
+    ui: &mut Ui<'_>,
+    icon: BlinkIcon,
+    label: &str,
+    fg: Color,
+    hover_bg: Color,
+) -> Response {
+    let (_, resp) = ui
+        .row().px(7).py(3.5).gap(4.5).rounded(7).items_center().justify_center()
+        .hover(|s| s.bg(hover_bg))
+        .children_with_response(|ui| {
+            icons::draw(ui, icon, 12.5, fg);
+            ui.text(label).text_size(crate::theme::typo::META).line_height(16.0).font_medium().text_color(fg);
+        });
+    if resp.hovered() { ui.set_cursor(CursorIcon::Pointer); }
+    resp
+}
+
+pub(super) fn render_card_footer_with_action(
+    ui: &mut Ui<'_>,
+    ctx: &BubbleCtx<'_>,
+    act: &mut UiActions,
+    render_action: impl FnOnce(&mut Ui<'_>, &mut UiActions),
+) {
+    if !ctx.reaction_pills.is_empty() {
+        render_reactions_row(
+            ui, ctx.reaction_pills, ctx.msg_id, ctx.is_self, ctx.is_group,
+            ctx.dark_mode, ctx.pal, ctx.self_id, act,
+        );
+    }
+    let sep = if ctx.is_self && !ctx.dark_mode { ctx.pal.primary.alpha(0.11) } else { ctx.pal.outline_variant };
+    ui.column().w_fill().gap(6).children(|ui| {
+        ui.row().w_fill().h(1).bg(sep);
+        ui.row().w_fill().min_w(0).gap(12).items_center().justify_between().children(|ui| {
+            ui.row().min_w(0).items_center().children(|ui| render_action(ui, act));
+            render_msg_meta(ui, ctx.time_str, ctx.is_self, ctx.state, ctx.time_color, ctx.status_color, false);
+        });
+    });
+}
+
 pub(super) fn clipboard_send_button(ui: &mut Ui<'_>, pal: DshPalette, tip: &str, enabled: bool) -> bool {
     ui.button("")
         .icon(&icons::bmp(BlinkIcon::ClipboardPaste, pal.on_surface))
