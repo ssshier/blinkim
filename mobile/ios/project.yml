@@ -10,8 +10,8 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     PRODUCT_BUNDLE_IDENTIFIER: dev.blinkim.ios
-    MARKETING_VERSION: "0.2.2"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "0.2.3"
+    CURRENT_PROJECT_VERSION: "4"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     SUPPORTS_MACCATALYST: false
@@ -30,6 +30,9 @@ targets:
       - path: generated/blink_ffi.swift
     info:
       path: App/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
     dependencies:
       - framework: ../../dist/ios/BlinkFFI.xcframework
         embed: false
