@@ -10,8 +10,5 @@
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 
-# Keep CameraX & MLKit Barcode Scanning classes
+# Keep CameraX classes
 -keep class androidx.camera.** { *; }
--keep class com.google.mlkit.** { *; }
--dontwarn com.google.mlkit.**
--dontwarn com.google.android.gms.**

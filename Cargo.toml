@@ -77,3 +77,9 @@ unic-langid = "0.9"
 
 # Desktop UI
 cpui = { version = "0.4.3", features = ["jpeg"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

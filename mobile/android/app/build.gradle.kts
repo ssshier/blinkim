@@ -16,8 +16,14 @@ android {
         versionName = "0.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val configuredAbis = (findProperty("blinkAbis") as String? ?: System.getenv("BLINK_ANDROID_ABIS"))
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOf("arm64-v8a")
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += configuredAbis
         }
     }
 
@@ -58,6 +64,13 @@ android {
         compose = true
     }
 
+    packaging {
+        jniLibs {
+            // Store .so uncompressed & page-aligned so Android mmap's them directly from the APK.
+            useLegacyPackaging = false
+        }
+    }
+
     sourceSets {
         getByName("main") {
             // Directly include UniFFI-generated Kotlin bindings produced by `cargo run -p xtask -- gen-bindings`
@@ -83,14 +96,12 @@ dependencies {
     // JNA runtime required by UniFFI Kotlin bindings
     implementation("net.java.dev.jna:jna:5.14.0@aar")
 
-    // CameraX + MLKit offline barcode scanning for TOTP QR code onboarding
+    // CameraX + pure-Java ZXing QR scanning & generation (replaces MLKit native libs)
     val cameraXVersion = "1.4.2"
     implementation("androidx.camera:camera-core:$cameraXVersion")
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
     implementation("androidx.camera:camera-view:$cameraXVersion")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    // Pure-Java QR code generator for one-tap pairing QR display
     implementation("com.google.zxing:core:3.5.3")
     constraints {
         // Align with androidx.test.ext:junit 1.2.1 / espresso 3.7.0 (CameraX 1.4.2 pulls 1.1.0).

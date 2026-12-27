@@ -7,10 +7,8 @@ import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.OptIn
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -43,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,19 +58,17 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import dev.blinkim.android.ui.components.GlassCircleIconButton
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
 import dev.blinkim.android.ui.theme.LocalBlinkPalette
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-@OptIn(ExperimentalGetImage::class)
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TotpScannerOverlay(
@@ -87,6 +84,7 @@ fun TotpScannerOverlay(
     val lifecycleOwner = LocalLifecycleOwner.current
     val palette = LocalBlinkPalette.current
     val strings = LocalBlinkStrings.current
+    val scope = rememberCoroutineScope()
 
     DisposableEffect(view) {
         val controller = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
@@ -123,18 +121,6 @@ fun TotpScannerOverlay(
     var scanError by remember { mutableStateOf<String?>(null) }
     val handled = remember { AtomicBoolean(false) }
 
-    val scanner = remember {
-        val options = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build()
-        BarcodeScanning.getClient(options)
-    }
-    DisposableEffect(scanner) {
-        onDispose {
-            runCatching { scanner.close() }
-        }
-    }
-
     fun handleRawValue(raw: String) {
         if (!handled.compareAndSet(false, true)) return
         val err = onScannedUri(raw)
@@ -155,23 +141,16 @@ fun TotpScannerOverlay(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val image = InputImage.fromFilePath(context, uri)
-            scanner.process(image)
-                .addOnSuccessListener { barcodes ->
-                    val raw = barcodes.firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) }
-                    if (raw == null) {
-                        scanError = strings.totpScannerNoQr
-                    } else {
-                        handled.set(false)
-                        handleRawValue(raw)
-                    }
-                }
-                .addOnFailureListener {
-                    scanError = strings.totpScannerNoQr
-                }
-        }.onFailure {
-            scanError = strings.totpScannerNoQr
+        scope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                runCatching { QrCodeDecoder().decodeUri(context, uri) }.getOrNull()
+            }
+            if (raw == null) {
+                scanError = strings.totpScannerNoQr
+            } else {
+                handled.set(false)
+                handleRawValue(raw)
+            }
         }
     }
 
@@ -196,6 +175,7 @@ fun TotpScannerOverlay(
             DisposableEffect(lifecycleOwner, previewView) {
                 val executor = Executors.newSingleThreadExecutor()
                 val mainExecutor = ContextCompat.getMainExecutor(context)
+                val frameDecoder = QrCodeDecoder()
                 val providerFuture = ProcessCameraProvider.getInstance(context)
                 var boundProvider: ProcessCameraProvider? = null
                 var disposed = false
@@ -220,27 +200,15 @@ fun TotpScannerOverlay(
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
                     analysis.setAnalyzer(executor) { imageProxy ->
-                        val mediaImage = imageProxy.image
-                        if (mediaImage == null || handled.get()) {
+                        try {
+                            if (handled.get()) return@setAnalyzer
+                            val raw = frameDecoder.decodeCameraFrame(imageProxy)
+                            if (raw != null) {
+                                mainExecutor.execute { handleRawValue(raw) }
+                            }
+                        } finally {
                             imageProxy.close()
-                            return@setAnalyzer
                         }
-                        val inputImage = InputImage.fromMediaImage(
-                            mediaImage,
-                            imageProxy.imageInfo.rotationDegrees,
-                        )
-                        scanner.process(inputImage)
-                            .addOnSuccessListener(mainExecutor) { barcodes ->
-                                val raw = barcodes.firstNotNullOfOrNull {
-                                    it.rawValue?.takeIf(String::isNotBlank)
-                                }
-                                if (raw != null) {
-                                    handleRawValue(raw)
-                                }
-                            }
-                            .addOnCompleteListener {
-                                imageProxy.close()
-                            }
                     }
                     runCatching {
                         provider.unbindAll()
