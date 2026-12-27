@@ -147,12 +147,13 @@ pub(crate) fn render_global_toast(
                             }
                         });
 
-                    ui.column().fill().min_w(0).children(|ui| {
+                    ui.column().w_fill().min_w(0).justify_center().children(|ui| {
                         ui.text(msg)
                             .w_fill()
                             .truncate()
                             .tooltip(msg)
                             .text_size(12.5)
+                            .line_height(16.0)
                             .font_medium()
                             .text_color(pal.on_surface);
                     });
