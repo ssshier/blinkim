@@ -1,12 +1,12 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "dev.blinkim.android"
-    compileSdk = 35
+    compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "dev.blinkim.android"
@@ -56,10 +56,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
     }
@@ -74,7 +70,7 @@ android {
     sourceSets {
         getByName("main") {
             // Directly include UniFFI-generated Kotlin bindings produced by `cargo run -p xtask -- gen-bindings`
-            java.srcDirs("src/main/java", "../generated")
+            kotlin.directories.add("../generated")
         }
     }
 }
