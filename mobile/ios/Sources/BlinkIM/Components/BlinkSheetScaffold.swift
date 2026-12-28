@@ -47,9 +47,9 @@ public struct BlinkSheetScaffold<Content: View, Footer: View>: View {
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(pal.onSurfaceVariant)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 34, height: 34)
                         .background(Circle().fill(pal.controlTrack))
                 }
                 .buttonStyle(.plain)

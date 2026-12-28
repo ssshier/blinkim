@@ -54,6 +54,8 @@ public final class BlinkViewModel: ObservableObject {
     @Published public var isReady: Bool = false
     @Published public var toastMessage: String?
     @Published public var hideTabBar: Bool = false
+    /// One-shot conversation navigation trigger (consumed by `ChatListView` to avoid mid-pop re-push races).
+    @Published public var pendingOpenConvId: Data?
 
     // Identity & Engine info
     @Published public var selfDeviceId: Data = Data()
@@ -77,6 +79,7 @@ public final class BlinkViewModel: ObservableObject {
     private var isInForeground: Bool = true
     private var isEngineShutDown: Bool = false
     private var storeCancellables: Set<AnyCancellable> = []
+    private var bonjourDiscovery: BlinkBonjourDiscovery?
 
     public var isTotpTickerActive: Bool { totpTicker != nil }
 
@@ -188,6 +191,7 @@ public final class BlinkViewModel: ObservableObject {
             onWillShutdown: { [weak self] in
                 self?.isEngineShutDown = true
                 self?.stopTotpTicker()
+                self?.bonjourDiscovery?.stop()
             },
             onToast: toast
         )
@@ -220,8 +224,17 @@ public final class BlinkViewModel: ObservableObject {
         self.listenPort = engine.localPort()
         self.clipboardStore.loadInitialSettings()
         self.isReady = true
+        startBonjourDiscovery()
         refreshAll()
         updateTotpTickerState()
+    }
+
+    private func startBonjourDiscovery() {
+        guard listenPort > 0, !selfDeviceId.isEmpty else { return }
+        if bonjourDiscovery == nil {
+            bonjourDiscovery = BlinkBonjourDiscovery { [weak self] in self?.connectManualAddress($0) }
+        }
+        bonjourDiscovery?.start(deviceId: selfDeviceId, fingerprint: selfFingerprint, deviceName: deviceName, port: listenPort)
     }
 
     public func startIfNeeded() {
@@ -263,7 +276,12 @@ public final class BlinkViewModel: ObservableObject {
     public func handleLifecycle(_ state: FfiAppLifecycleState) {
         isInForeground = (state == .foreground)
         gateway?.onAppLifecycle(state: state)
-        if state == .foreground && !isEngineShutDown { refreshAll() }
+        if state == .foreground && !isEngineShutDown {
+            bonjourDiscovery?.restartBrowsing()
+            refreshAll()
+        } else if state == .background {
+            bonjourDiscovery?.stop()
+        }
         updateTotpTickerState()
     }
 
@@ -321,6 +339,11 @@ public final class BlinkViewModel: ObservableObject {
         quickDropStore.refresh()
         totpStore.refresh()
         if let cid = chatStore.activeConvId { chatStore.refreshMessages(convId: cid) }
+    }
+
+    public func refreshDiscovery() {
+        bonjourDiscovery?.restartBrowsing()
+        refreshAll()
     }
 
     public func refreshMessages(convId: Data) { chatStore.refreshMessages(convId: convId) }
@@ -387,13 +410,10 @@ public final class BlinkViewModel: ObservableObject {
     // MARK: - Action Forwarding
 
     public func openConversation(_ convId: Data) { chatStore.openConversation(convId) }
-    public func closeActiveConversation() {
-        chatStore.closeConversation()
-        hideTabBar = false
-    }
+    public func closeActiveConversation() { chatStore.closeConversation(); hideTabBar = false }
     public func openDirectChat(peerId: Data) -> FfiConversationSummary? {
         let conv = chatStore.openDirectChat(peerId: peerId)
-        if conv != nil { selectedTab = .messages }
+        if let conv { pendingOpenConvId = conv.convId; selectedTab = .messages }
         return conv
     }
     public func sendText(convId: Data, text: String, replyTo: Data? = nil) { chatStore.sendText(convId: convId, text: text, replyTo: replyTo) }
@@ -406,7 +426,10 @@ public final class BlinkViewModel: ObservableObject {
     public func togglePin(_ conv: FfiConversationSummary) { chatStore.togglePin(conv) }
     public func togglePinConversation(convId: Data, pinned: Bool) { chatStore.togglePinConversation(convId: convId, pinned: pinned) }
     public func deleteConversation(_ convId: Data) { chatStore.deleteConversation(convId) }
-    public func createGroup(title: String, memberIds: [Data]) { chatStore.createGroup(title: title, memberIds: memberIds) }
+    public func createGroup(title: String, memberIds: [Data]) {
+        chatStore.createGroup(title: title, memberIds: memberIds)
+        if let cid = chatStore.activeConvId { pendingOpenConvId = cid }
+    }
     public func requestMessageDownload(_ msgId: Data) { chatStore.requestMessageDownload(msgId) }
     public func cancelDownload(_ hash: Data) { chatStore.cancelDownload(hash) }
     public func pushClipboard(convId: Data) { chatStore.pushClipboard(convId: convId) }
@@ -441,7 +464,10 @@ public final class BlinkViewModel: ObservableObject {
     public func readClipboardFullText(hash: Data?, fallback: String) -> String { clipboardStore.readFullText(hash: hash, fallback: fallback) }
     public func copyClipboardFullText(hash: Data?, fallback: String) { clipboardStore.copyFullText(hash: hash, fallback: fallback) }
     public func setAutoClipboardSync(_ enabled: Bool) { clipboardStore.setAutoSync(enabled) }
-    public func setDeviceName(_ newName: String?) { clipboardStore.setDeviceName(newName) }
+    public func setDeviceName(_ newName: String?) {
+        clipboardStore.setDeviceName(newName)
+        bonjourDiscovery?.updateDeviceName(deviceName)
+    }
     public func cleanCache() { clipboardStore.cleanCache() }
 
     public func syncKeysNow() {

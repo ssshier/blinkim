@@ -110,17 +110,17 @@ public struct RootTabView: View {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: active && icon != "desktopcomputer" ? "\(icon).fill" : icon)
-                        .font(.system(size: 18, weight: active ? .semibold : .regular))
-                        .frame(width: 24, height: 22)
+                        .font(.system(size: BlinkIcon.tabBar, weight: active ? .semibold : .regular))
+                        .frame(width: 28, height: 24)
                     if badge > 0 {
                         BlinkCountBadge(
                             count: badge,
                             containerColor: pal.primary,
                             contentColor: pal.onPrimary,
-                            size: 16,
-                            fontSize: 10
+                            size: 18,
+                            fontSize: 10.5
                         )
-                        .offset(x: 9, y: -4)
+                        .offset(x: 10, y: -4)
                     }
                 }
                 Text(title)

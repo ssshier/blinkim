@@ -22,10 +22,10 @@ public struct ToolboxView: View {
                         HStack(spacing: 10) {
                             BlinkSelfAvatar(size: 34)
                             Text(strings.toolboxTitle)
-                                .font(.system(size: 20, weight: .bold))
+                                .font(.system(size: BlinkType.title, weight: .bold))
                                 .foregroundStyle(pal.onSurface)
                             Text(vm.onlinePeerCount > 0 ? "\(vm.onlinePeerCount) \(strings.onlineSuffix)" : strings.noOnlineLabel)
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(.system(size: BlinkType.caption, weight: .medium))
                                 .foregroundStyle(pal.onSurfaceVariant)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 3)
@@ -35,7 +35,7 @@ public struct ToolboxView: View {
                         .padding(.top, 4)
 
                         Text(strings.toolboxCategorySecuritySync)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: BlinkType.meta, weight: .semibold))
                             .foregroundStyle(pal.onSurfaceVariant)
                             .padding(.horizontal, 2)
 
@@ -109,9 +109,9 @@ public struct ToolboxView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Image(systemName: icon)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: BlinkIcon.card, weight: .semibold))
                         .foregroundStyle(pal.primary)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 44, height: 44)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(pal.tintSoft))
                     Spacer()
                     if badgeCount > 0 {
@@ -124,7 +124,7 @@ public struct ToolboxView: View {
                         )
                     } else if let badge {
                         Text(badge)
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: BlinkType.badge, weight: .bold))
                             .foregroundStyle(badgeFg)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -133,23 +133,23 @@ public struct ToolboxView: View {
                 }
 
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: BlinkType.heading, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
                     .lineLimit(1)
 
                 Text(desc)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: BlinkType.caption))
                     .foregroundStyle(pal.onSurfaceVariant)
                     .lineLimit(2)
-                    .frame(minHeight: 32, alignment: .topLeading)
+                    .frame(minHeight: 34, alignment: .topLeading)
 
                 HStack {
                     Text(footer)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: BlinkType.caption, weight: .medium))
                         .foregroundStyle(pal.onSurfaceVariant)
                     Spacer()
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(pal.onSurfaceVariant)
                 }
             }

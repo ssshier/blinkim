@@ -6,10 +6,14 @@ use blink_core::{ConversationId, HlcTimestamp, MessageId, PlatformOs, TrustLevel
 #[test]
 fn mdns_prefers_lan_over_virtual_interfaces() {
     let lan = IpAddr::from([10, 1, 2, 3]);
+    let home_lan = IpAddr::from([192, 168, 1, 42]);
+    let wsl_virtual = IpAddr::from([172, 24, 160, 1]);
     let vpn = IpAddr::from([198, 18, 0, 1]);
     let v6 = IpAddr::from(std::net::Ipv6Addr::LOCALHOST);
     assert_eq!(lan_ipv4([v6, vpn, lan]), Some(lan));
     assert_eq!(lan_ipv4([lan, vpn, v6]), Some(lan));
+    assert_eq!(lan_ipv4([wsl_virtual, lan, home_lan]), Some(home_lan));
+    assert_eq!(lan_ipv4([wsl_virtual, home_lan]), Some(home_lan));
     assert_eq!(lan_ipv4([vpn, v6]), None);
 }
 

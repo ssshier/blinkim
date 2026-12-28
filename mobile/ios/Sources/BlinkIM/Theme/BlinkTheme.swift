@@ -250,17 +250,28 @@ public extension EnvironmentValues {
     }
 }
 
-// MARK: - Unified Typography Scale (mirrors Desktop `typo` & Android `BlinkTypography`)
+// MARK: - Unified Typography Scale (iOS-tuned, +2pt over desktop for mobile legibility)
 
 public enum BlinkType {
-    public static let title: CGFloat = 18
-    public static let sheetTitle: CGFloat = 17
-    public static let heading: CGFloat = 15
-    public static let body: CGFloat = 14
-    public static let ui: CGFloat = 13
-    public static let meta: CGFloat = 12
-    public static let caption: CGFloat = 11
-    public static let badge: CGFloat = 10.5
+    public static let title: CGFloat = 22
+    public static let sheetTitle: CGFloat = 19
+    public static let heading: CGFloat = 17
+    public static let body: CGFloat = 16
+    public static let ui: CGFloat = 15
+    public static let meta: CGFloat = 13.5
+    public static let caption: CGFloat = 12.5
+    public static let badge: CGFloat = 11.5
+}
+
+// MARK: - Unified SF Symbol Icon Scale (iOS HIG-aligned)
+
+public enum BlinkIcon {
+    public static let tabBar: CGFloat = 21
+    public static let card: CGFloat = 21
+    public static let navBar: CGFloat = 17
+    public static let field: CGFloat = 16
+    public static let inline: CGFloat = 14
+    public static let micro: CGFloat = 12
 }
 
 public func formatBlinkBytes(_ bytes: UInt64) -> String {

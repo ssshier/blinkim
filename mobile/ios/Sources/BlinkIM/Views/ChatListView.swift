@@ -55,10 +55,10 @@ public struct ChatListView: View {
                     HStack(spacing: 10) {
                         BlinkSelfAvatar(size: 34)
                         Text(strings.chatTitle)
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: BlinkType.title, weight: .bold))
                             .foregroundStyle(pal.onSurface)
                         Text(vm.selfFingerprint)
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .font(.system(size: BlinkType.caption, weight: .medium, design: .monospaced))
                             .foregroundStyle(pal.onSurfaceVariant)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -102,12 +102,12 @@ public struct ChatListView: View {
                     if filteredConversations.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "bubble.left.and.bubble.right")
-                                .font(.system(size: 28))
+                                .font(.system(size: 32))
                                 .foregroundStyle(pal.primary.opacity(0.65))
-                                .frame(width: 56, height: 56)
+                                .frame(width: 64, height: 64)
                                 .background(Circle().fill(pal.tintSoft))
                             Text(strings.emptyChats)
-                                .font(.system(size: 13.5))
+                                .font(.system(size: BlinkType.ui))
                                 .foregroundStyle(pal.onSurfaceVariant)
                         }
                         .padding(.vertical, 48)
@@ -149,12 +149,10 @@ public struct ChatListView: View {
             .navigationDestination(for: Data.self) { convId in
                 ChatDetailView(convId: convId)
             }
-            .onChange(of: vm.activeConvId) { _, newId in
-                if let id = newId {
-                    if navPath.last != id { navPath = [id] }
-                } else if !navPath.isEmpty {
-                    navPath = []
-                }
+            .onChange(of: vm.pendingOpenConvId) { _, pending in
+                guard let id = pending else { return }
+                vm.pendingOpenConvId = nil
+                if navPath.last != id { navPath = [id] }
             }
             .onChange(of: navPath) { _, newPath in
                 if newPath.isEmpty && vm.activeConvId != nil {
@@ -170,8 +168,9 @@ public struct ChatListView: View {
                     .presentationDetents([.height(250)])
             }
             .onAppear {
-                if let active = vm.activeConvId, navPath.last != active {
-                    navPath = [active]
+                if let pending = vm.pendingOpenConvId {
+                    vm.pendingOpenConvId = nil
+                    if navPath.last != pending { navPath = [pending] }
                 }
                 #if DEBUG
                 let sheet = ProcessInfo.processInfo.environment["BLINK_SHEET"]
@@ -179,7 +178,7 @@ public struct ChatListView: View {
                 if sheet == "manual" { showManualConnect = true }
                 if ProcessInfo.processInfo.environment["BLINK_OPEN_FIRST_CHAT"] == "1",
                    let first = vm.conversations.first?.convId {
-                    vm.openConversation(first)
+                    vm.pendingOpenConvId = first
                 }
                 #endif
             }
@@ -193,7 +192,7 @@ public struct ChatListView: View {
         } label: {
             HStack(spacing: 5) {
                 Text(label)
-                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                    .font(.system(size: BlinkType.meta, weight: active ? .semibold : .medium))
                 if count > 0 {
                     BlinkCountBadge(
                         count: count,
@@ -219,18 +218,18 @@ public struct ChatListView: View {
             ZStack {
                 Circle()
                     .fill(isGroup ? pal.controlTrack : pal.tintSoft)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 46, height: 46)
                 if isSelf {
                     Image(systemName: "bookmark.fill")
-                        .font(.system(size: 17))
+                        .font(.system(size: BlinkIcon.card))
                         .foregroundStyle(pal.primary)
                 } else if isGroup {
                     Image(systemName: "person.2.fill")
-                        .font(.system(size: 17))
+                        .font(.system(size: BlinkIcon.card))
                         .foregroundStyle(pal.onSurfaceVariant)
                 } else {
                     Text(String(conv.title.prefix(1)).uppercased())
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(pal.primary)
                 }
             }
@@ -242,13 +241,13 @@ public struct ChatListView: View {
                         .lineLimit(1)
                     if isSelf {
                         Image(systemName: "checkmark.shield.fill")
-                            .font(.system(size: 12))
+                            .font(.system(size: BlinkIcon.inline))
                             .foregroundStyle(pal.success)
                     }
                     Spacer()
                     if conv.lastMsgHlc > 0 {
                         Text(formatHlcTime(conv.lastMsgHlc))
-                            .font(.system(size: 11))
+                            .font(.system(size: BlinkType.caption))
                             .foregroundStyle(pal.onSurfaceVariant)
                     }
                 }
@@ -260,7 +259,7 @@ public struct ChatListView: View {
                     Spacer()
                     if conv.pinned {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: BlinkType.badge))
+                            .font(.system(size: BlinkIcon.micro))
                             .foregroundStyle(pal.onSurfaceVariant.opacity(0.7))
                     }
                     if conv.unreadCount > 0 {
@@ -308,9 +307,9 @@ public struct ChatListView: View {
                             } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: (dev.osName.lowercased().contains("android") || dev.osName.lowercased().contains("ios")) ? "iphone" : "laptopcomputer")
-                                        .font(.system(size: 15))
+                                        .font(.system(size: 18))
                                         .foregroundStyle(pal.primary)
-                                        .frame(width: 34, height: 34)
+                                        .frame(width: 38, height: 38)
                                         .background(Circle().fill(pal.tintSoft))
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(dev.nickname)

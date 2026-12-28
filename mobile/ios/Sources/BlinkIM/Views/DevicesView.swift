@@ -34,10 +34,10 @@ public struct DevicesView: View {
                 HStack(spacing: 10) {
                     BlinkSelfAvatar(size: 34)
                     Text(strings.devicesTitle)
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: BlinkType.title, weight: .bold))
                         .foregroundStyle(pal.onSurface)
                     Text("\(vm.onlinePeerCount) \(strings.onlineSuffix)")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: BlinkType.caption, weight: .medium))
                         .foregroundStyle(pal.onSurfaceVariant)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3)
@@ -49,7 +49,7 @@ public struct DevicesView: View {
                     }
                     .accessibilityLabel(strings.manualConnectTitle)
                     BlinkCircleIconButton(systemImage: "arrow.clockwise", tint: pal.primary) {
-                        vm.refreshAll()
+                        vm.refreshDiscovery()
                     }
                     .accessibilityLabel(strings.actionRefresh)
                 }
@@ -171,7 +171,7 @@ public struct DevicesView: View {
                 HStack {
                     Circle().fill(pal.success).frame(width: 7, height: 7)
                     Text("\(strings.discoveredHeader) (\(filteredDevices.count))")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: BlinkType.meta, weight: .semibold))
                         .foregroundStyle(pal.onSurfaceVariant)
                     Spacer()
                 }
@@ -181,10 +181,10 @@ public struct DevicesView: View {
                     BlinkGlassCard {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(strings.noDevicesTitle)
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: BlinkType.heading, weight: .semibold))
                                 .foregroundStyle(pal.onSurface)
                             Text(strings.noDevicesDesc)
-                                .font(.system(size: 12.5))
+                                .font(.system(size: BlinkType.meta))
                                 .foregroundStyle(pal.onSurfaceVariant)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -307,10 +307,10 @@ public struct DevicesView: View {
                     ZStack(alignment: .bottomTrailing) {
                         Circle()
                             .fill(pal.tintSoft)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 46, height: 46)
                             .overlay(
                                 Image(systemName: iconName)
-                                    .font(.system(size: 18))
+                                    .font(.system(size: BlinkIcon.card))
                                     .foregroundStyle(pal.primary)
                             )
                         Circle()
@@ -319,14 +319,14 @@ public struct DevicesView: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(dev.nickname)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: BlinkType.heading, weight: .semibold))
                             .foregroundStyle(pal.onSurface)
                         Text(dev.shortFingerprint)
-                            .font(.system(size: 11.5, design: .monospaced))
+                            .font(.system(size: BlinkType.caption, design: .monospaced))
                             .foregroundStyle(pal.onSurfaceVariant)
                         if let ip = dev.lastIp {
                             Text("\(ip):\(String(dev.port))")
-                                .font(.system(size: 11.5, design: .monospaced))
+                                .font(.system(size: BlinkType.caption, design: .monospaced))
                                 .foregroundStyle(pal.onSurfaceVariant)
                         }
                     }
@@ -365,9 +365,9 @@ public struct DevicesView: View {
                         deviceToRemove = dev
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 14))
+                            .font(.system(size: BlinkIcon.field))
                             .foregroundStyle(pal.onSurfaceVariant)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 38, height: 38)
                             .background(Circle().fill(pal.controlTrack))
                     }
                     .buttonStyle(.plain)

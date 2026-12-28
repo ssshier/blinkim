@@ -21,10 +21,10 @@ public struct SettingsView: View {
                     HStack(spacing: 10) {
                         BlinkSelfAvatar(size: 34)
                         Text(strings.settingsTitle)
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: BlinkType.title, weight: .bold))
                             .foregroundStyle(pal.onSurface)
                         Text(vm.selfFingerprint)
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .font(.system(size: BlinkType.caption, weight: .medium, design: .monospaced))
                             .foregroundStyle(pal.onSurfaceVariant)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -84,7 +84,7 @@ public struct SettingsView: View {
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 12.5, weight: .semibold))
+            .font(.system(size: BlinkType.meta, weight: .semibold))
             .foregroundStyle(pal.onSurfaceVariant)
             .padding(.leading, 6)
             .padding(.top, 4)
@@ -96,10 +96,10 @@ public struct SettingsView: View {
         BlinkGlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(strings.settingsAppearanceTitle)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: BlinkType.heading, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
                 Text(strings.settingsAppearanceDesc)
-                    .font(.system(size: 12))
+                    .font(.system(size: BlinkType.meta))
                     .foregroundStyle(pal.onSurfaceVariant)
 
                 BlinkSegmentedControl(
@@ -121,16 +121,16 @@ public struct SettingsView: View {
                             HStack(spacing: 6) {
                                 Circle()
                                     .fill(dot)
-                                    .frame(width: 15, height: 15)
+                                    .frame(width: 18, height: 18)
                                     .overlay {
                                         if selected {
                                             Image(systemName: "checkmark")
-                                                .font(.system(size: 8.5, weight: .bold))
+                                                .font(.system(size: 10.5, weight: .bold))
                                                 .foregroundStyle(pal.onPrimary)
                                         }
                                     }
                                 Text(strings.accentName(acc))
-                                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                                    .font(.system(size: BlinkType.meta, weight: selected ? .semibold : .medium))
                                     .foregroundStyle(selected ? pal.primary : pal.onSurface)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
@@ -157,10 +157,10 @@ public struct SettingsView: View {
         BlinkGlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(strings.settingsLangTitle)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: BlinkType.heading, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
                 Text(strings.settingsLangDesc)
-                    .font(.system(size: 12))
+                    .font(.system(size: BlinkType.meta))
                     .foregroundStyle(pal.onSurfaceVariant)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
@@ -171,7 +171,7 @@ public struct SettingsView: View {
                         } label: {
                             HStack {
                                 Text(loc.nativeName)
-                                    .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                                    .font(.system(size: BlinkType.ui, weight: selected ? .semibold : .medium))
                                     .foregroundStyle(selected ? pal.primary : pal.onSurface)
                                 Spacer()
                                 Text(loc.shortCode)
@@ -202,7 +202,7 @@ public struct SettingsView: View {
         BlinkGlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(strings.settingsTransportTitle)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: BlinkType.heading, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
 
                 Toggle(isOn: Binding(
@@ -211,10 +211,10 @@ public struct SettingsView: View {
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(strings.clipAutoSyncTitle)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: BlinkType.ui, weight: .semibold))
                             .foregroundStyle(pal.onSurface)
                         Text(strings.clipAutoSyncDesc)
-                            .font(.system(size: 11.5))
+                            .font(.system(size: BlinkType.caption))
                             .foregroundStyle(pal.onSurfaceVariant)
                     }
                 }
@@ -225,15 +225,15 @@ public struct SettingsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(strings.settingsListenPort)
-                            .font(.system(size: 13.5, weight: .medium))
+                            .font(.system(size: BlinkType.ui, weight: .medium))
                             .foregroundStyle(pal.onSurface)
                         Text(strings.settingsMdnsActive)
-                            .font(.system(size: 11.5))
+                            .font(.system(size: BlinkType.caption))
                             .foregroundStyle(pal.onSurfaceVariant)
                     }
                     Spacer()
                     Text(":\(String(vm.listenPort))")
-                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .font(.system(size: BlinkType.meta, weight: .semibold, design: .monospaced))
                         .foregroundStyle(pal.primary)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -249,12 +249,12 @@ public struct SettingsView: View {
         BlinkGlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(strings.settingsStorageTitle)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: BlinkType.heading, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
 
                 HStack {
                     Text(strings.settingsStorage)
-                        .font(.system(size: 13.5))
+                        .font(.system(size: BlinkType.ui))
                         .foregroundStyle(pal.onSurface)
                     Spacer()
                     BlinkStatusPill(
@@ -270,11 +270,11 @@ public struct SettingsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(strings.settingsCacheTitle)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: BlinkType.ui, weight: .semibold))
                             .foregroundStyle(pal.onSurface)
                         if let s = vm.storageStats {
                             Text("\(formatBlinkBytes(s.managedBytes)) · \(formatBlinkBytes(s.externalBytes))")
-                                .font(.system(size: 11.5))
+                                .font(.system(size: BlinkType.caption))
                                 .foregroundStyle(pal.onSurfaceVariant)
                         }
                     }
@@ -286,7 +286,7 @@ public struct SettingsView: View {
                             ProgressView()
                         } else {
                             Text(strings.settingsCleanCache)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.system(size: BlinkType.meta, weight: .medium))
                         }
                     }
                     .buttonStyle(BlinkTonalButtonStyle())
@@ -302,15 +302,15 @@ public struct SettingsView: View {
         BlinkGlassCard {
             VStack(alignment: .leading, spacing: 10) {
                 Text(strings.appBackupTitle)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: BlinkType.heading, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
                 Text(strings.appBackupCardDesc)
-                    .font(.system(size: 12))
+                    .font(.system(size: BlinkType.meta))
                     .foregroundStyle(pal.onSurfaceVariant)
                 if vm.appBackupStore.restartRequired {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "arrow.clockwise.circle.fill")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: BlinkIcon.navBar, weight: .semibold))
                             .foregroundStyle(pal.warning)
                             .padding(.top, 1)
                         Text(strings.appBackupRestartNotice)
@@ -348,34 +348,35 @@ public struct SettingsView: View {
         return BlinkGlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(strings.settingsThisDevice)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: BlinkType.meta, weight: .semibold))
                     .foregroundStyle(pal.primary)
 
                 HStack(spacing: 12) {
                     Image(systemName: "iphone")
-                        .font(.system(size: 18))
+                        .font(.system(size: BlinkIcon.card))
                         .foregroundStyle(pal.primary)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 46, height: 46)
                         .background(Circle().fill(pal.tintSoft))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(vm.deviceName)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: BlinkType.heading, weight: .semibold))
                             .foregroundStyle(pal.onSurface)
                         Text("Ed25519 · \(vm.selfFingerprint)")
-                            .font(.system(size: 11.5, design: .monospaced))
+                            .font(.system(size: BlinkType.caption, design: .monospaced))
                             .foregroundStyle(pal.onSurfaceVariant)
                     }
                     Spacer()
                     Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 18))
                         .foregroundStyle(pal.success)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(strings.settingsDeviceName)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: BlinkType.caption, weight: .medium))
                         .foregroundStyle(pal.onSurfaceVariant)
                     TextField(strings.settingsDeviceName, text: $nameDraft)
-                        .font(.system(size: 14))
+                        .font(.system(size: BlinkType.body))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 12).fill(pal.surfaceLow))
@@ -414,10 +415,10 @@ public struct SettingsView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(strings.settingsAboutTitle)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: BlinkType.heading, weight: .semibold))
                         .foregroundStyle(pal.onSurface)
                     Text("\(strings.settingsVersionLabel) v\(appVersion)")
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.system(size: BlinkType.meta, design: .monospaced))
                         .foregroundStyle(pal.onSurfaceVariant)
                 }
                 Spacer()

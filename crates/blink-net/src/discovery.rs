@@ -24,8 +24,20 @@ struct UdpBeacon {
     v: u16,
 }
 
-// QUIC binds to IPv4. A multihomed peer may also advertise a VPN's
-// benchmarking address or a cellular address on the same mDNS record.
+// QUIC binds to IPv4. A multihomed peer (especially Windows with WSL2/Hyper-V/Docker
+// or VPN adapters) may advertise virtual private interfaces alongside its real LAN IP.
+fn ipv4_priority(ip: std::net::Ipv4Addr) -> (u8, std::net::Ipv4Addr) {
+    let octets = ip.octets();
+    let tier = match octets {
+        [192, 168, _, _] => 0,
+        [10, _, _, _] => 1,
+        [172, 16..=31, _, _] => 2,
+        _ if ip.is_link_local() => 4,
+        _ => 3,
+    };
+    (tier, ip)
+}
+
 pub(crate) fn lan_ipv4(addresses: impl IntoIterator<Item = IpAddr>) -> Option<IpAddr> {
     addresses
         .into_iter()
@@ -41,7 +53,7 @@ pub(crate) fn lan_ipv4(addresses: impl IntoIterator<Item = IpAddr>) -> Option<Ip
             }
             _ => None,
         })
-        .min_by_key(|ip| (!ip.is_private(), ip.is_link_local(), *ip))
+        .min_by_key(|ip| ipv4_priority(*ip))
         .map(IpAddr::V4)
 }
 

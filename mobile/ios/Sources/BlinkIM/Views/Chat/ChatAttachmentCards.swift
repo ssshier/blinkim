@@ -8,7 +8,7 @@ private struct StructuredCardIconTile: View {
     var body: some View {
         let bg = (isMine && !pal.isDark) ? Color.white.opacity(0.62) : pal.tintSoft
         Image(systemName: systemName)
-            .font(.system(size: 17, weight: .medium))
+            .font(.system(size: 20, weight: .medium))
             .foregroundStyle(pal.primary)
             .frame(width: 36, height: 36)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(bg))
@@ -25,7 +25,7 @@ private struct StructuredCardActionButton: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: systemName)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 13.5, weight: .medium))
                 Text(label)
                     .font(.system(size: BlinkType.meta, weight: .medium))
                     .lineLimit(1)
@@ -82,19 +82,19 @@ private struct StructuredCardFooter<ActionContent: View>: View {
         switch msg.state {
         case .sending:
             Image(systemName: "clock")
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: BlinkIcon.micro, weight: .medium))
                 .foregroundStyle(color)
         case .sent:
             Image(systemName: "checkmark")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: BlinkIcon.micro, weight: .semibold))
                 .foregroundStyle(color)
         case .delivered, .read:
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 10.5, weight: .medium))
+                .font(.system(size: BlinkIcon.micro, weight: .medium))
                 .foregroundStyle(color)
         case .failed:
             Image(systemName: "exclamationmark.circle.fill")
-                .font(.system(size: 10.5, weight: .medium))
+                .font(.system(size: BlinkIcon.micro, weight: .medium))
                 .foregroundStyle(pal.error)
         }
     }
@@ -191,7 +191,7 @@ struct ChatFileCardView: View {
                                 .foregroundStyle(pal.onSurfaceVariant)
                                 .lineLimit(1)
                             Image(systemName: "checkmark")
-                                .font(.system(size: 9.5, weight: .bold))
+                                .font(.system(size: 11.5, weight: .bold))
                                 .foregroundStyle(pal.success)
                             Text(strings.fileReadyShort)
                                 .font(.system(size: BlinkType.caption, weight: .medium))
@@ -342,7 +342,7 @@ struct ChatClipboardCardView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: isExpanded ? "arrow.up" : "arrow.down")
-                                .font(.system(size: 10.5, weight: .medium))
+                                .font(.system(size: BlinkIcon.micro, weight: .medium))
                             Text(isExpanded ? strings.clipCollapse : strings.clipExpand)
                                 .font(.system(size: BlinkType.caption, weight: .medium))
                         }

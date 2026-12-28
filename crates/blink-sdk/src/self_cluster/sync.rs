@@ -275,26 +275,26 @@ impl BlinkClient {
                 .store
                 .upsert_self_cluster_roster_entry(&normalized)
                 .unwrap_or(false);
-            if !changed {
-                // If the sender pushed a stale active entry for a device we revoked, reply with
-                // our snapshot so the sender immediately learns the revocation tombstone.
-                if self
-                    .store
-                    .get_self_cluster_roster_entry(entry.device_id)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|cur| cur.revoked)
-                {
-                    need_reply_for_newer_local = true;
-                }
-                continue;
-            }
-            let _ = self.clock.receive(normalized.updated_hlc);
-
             let was_self = existing_dev
                 .as_ref()
                 .is_some_and(|d| d.trust_level == TrustLevel::SelfCluster);
             let was_online = live_dev.as_ref().is_some_and(|d| d.online);
+
+            if !changed {
+                let stored_revoked = self
+                    .store
+                    .get_self_cluster_roster_entry(entry.device_id)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|cur| cur.revoked);
+                if stored_revoked {
+                    need_reply_for_newer_local = true;
+                } else if was_self {
+                    self.probe_self_cluster_hint(entry.device_id, hint_addr, existing_dev.as_ref());
+                }
+                continue;
+            }
+            let _ = self.clock.receive(normalized.updated_hlc);
 
             self.pending_pairings.lock().remove(&entry.device_id);
             self.pending_self_upgrades.lock().remove(&entry.device_id);
@@ -359,16 +359,11 @@ impl BlinkClient {
                 });
                 if was_online {
                     self.request_totp_sync(entry.device_id, None, true);
-                } else if let Some(addr) = hint_addr {
-                    if self.net.peer_addr(entry.device_id).is_none() {
-                        self.net.register_peer_addr(entry.device_id, addr);
-                    }
-                    let hb = self.build_heartbeat();
-                    let net = self.net.clone();
-                    self.runtime.spawn(async move {
-                        let _ = net.send_control(addr, &hb).await;
-                    });
+                } else {
+                    self.probe_self_cluster_hint(entry.device_id, hint_addr, None);
                 }
+            } else if !was_online {
+                self.probe_self_cluster_hint(entry.device_id, hint_addr, existing_dev.as_ref());
             }
         }
 
@@ -378,5 +373,38 @@ impl BlinkClient {
         if need_reply_for_newer_local {
             self.send_self_cluster_roster_to_peer(from_device, Some(peer_addr), false, true);
         }
+    }
+
+    fn probe_self_cluster_hint(
+        &self,
+        device_id: DeviceId,
+        hint_addr: Option<SocketAddr>,
+        existing_dev: Option<&DeviceInfo>,
+    ) {
+        let Some(addr) = hint_addr else {
+            return;
+        };
+        let is_connected = self
+            .net
+            .peer_addr(device_id)
+            .is_some_and(|a| self.net.connected_peer(a) == Some(device_id));
+        if is_connected {
+            return;
+        }
+        self.net.register_peer_addr(device_id, addr);
+        if let Some(dev) = existing_dev {
+            let current = parse_roster_addr(dev.last_ip.as_deref(), dev.port);
+            if current != Some(addr) {
+                let mut updated = dev.clone();
+                updated.last_ip = Some(addr.ip().to_string());
+                updated.port = addr.port();
+                let _ = self.store.upsert_device(&updated);
+            }
+        }
+        let hb = self.build_heartbeat();
+        let net = self.net.clone();
+        self.runtime.spawn(async move {
+            let _ = net.send_control(addr, &hb).await;
+        });
     }
 }

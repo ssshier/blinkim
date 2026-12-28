@@ -63,7 +63,7 @@ public struct BlinkStatusPill: View {
         HStack(spacing: 4) {
             if let img = systemImage {
                 Image(systemName: img)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: BlinkIcon.micro, weight: .semibold))
             }
             Text(text)
                 .font(.system(size: BlinkType.caption, weight: .medium))
@@ -132,15 +132,15 @@ public struct BlinkCheckCircle: View {
         ZStack {
             Circle()
                 .fill(checked ? pal.primary : Color.clear)
-                .frame(width: 22, height: 22)
+                .frame(width: 24, height: 24)
             if checked {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: BlinkIcon.micro, weight: .bold))
                     .foregroundStyle(pal.onPrimary)
             } else {
                 Circle()
                     .strokeBorder(pal.outline, lineWidth: 1.5)
-                    .frame(width: 22, height: 22)
+                    .frame(width: 24, height: 24)
             }
         }
     }
@@ -149,11 +149,11 @@ public struct BlinkCheckCircle: View {
 public struct BlinkCircleIconButton: View {
     @Environment(\.blinkPalette) private var pal
     let systemImage: String
-    var size: CGFloat = 36
+    var size: CGFloat = 40
     var tint: Color? = nil
     let action: () -> Void
 
-    public init(systemImage: String, size: CGFloat = 36, tint: Color? = nil, action: @escaping () -> Void) {
+    public init(systemImage: String, size: CGFloat = 40, tint: Color? = nil, action: @escaping () -> Void) {
         self.systemImage = systemImage
         self.size = size
         self.tint = tint
@@ -163,7 +163,7 @@ public struct BlinkCircleIconButton: View {
     public var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: size * 0.42, weight: .semibold))
+                .font(.system(size: size * 0.44, weight: .semibold))
                 .foregroundStyle(tint ?? pal.onSurface)
                 .frame(width: size, height: size)
                 .background(
@@ -267,24 +267,24 @@ public struct BlinkFloatingToast: View {
             ZStack {
                 Circle()
                     .fill(accentColor.opacity(pal.isDark ? 0.22 : 0.14))
-                    .frame(width: 20, height: 20)
+                    .frame(width: 22, height: 22)
                 switch tone {
                 case .success:
                     Image(systemName: "checkmark")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: BlinkIcon.micro, weight: .bold))
                         .foregroundStyle(accentColor)
                 case .warning, .error:
                     Image(systemName: "exclamationmark")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: BlinkIcon.micro, weight: .bold))
                         .foregroundStyle(accentColor)
                 case .info:
                     Circle()
                         .fill(accentColor)
-                        .frame(width: 7, height: 7)
+                        .frame(width: 8, height: 8)
                 }
             }
             Text(message)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: BlinkType.meta, weight: .medium))
                 .foregroundStyle(pal.onSurface)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)

@@ -65,8 +65,10 @@ private struct BlinkPickedImageFile: Transferable {
     }
 }
 
-/// Loads a `PhotosPickerItem` into a temporary file while preserving its real media extension
-/// (`.mov`, `.mp4`, `.heic`, `.png`, `.jpg`, etc.). Returns `nil` if loading fails.
+/// Loads a `PhotosPickerItem` into a temporary file. Videos and web-compatible images
+/// (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`) keep their original format; Apple-specific
+/// image formats such as `.heic` / `.heif` are transcoded to high-quality `.jpg` so
+/// Windows/Linux desktop clients can decode and display inline image previews.
 public func loadBlinkPickedMediaURL(from item: PhotosPickerItem, prefix: String = "media") async -> URL? {
     let isMovie = item.supportedContentTypes.contains {
         $0.conforms(to: .movie) || $0.conforms(to: .audiovisualContent)
@@ -80,7 +82,8 @@ public func loadBlinkPickedMediaURL(from item: PhotosPickerItem, prefix: String 
             return renameTempPickedFile(movie.url, prefix: prefix, fallbackExt: preferredExt)
         }
     } else if let image = try? await item.loadTransferable(type: BlinkPickedImageFile.self) {
-        return renameTempPickedFile(image.url, prefix: prefix, fallbackExt: preferredExt)
+        let renamed = renameTempPickedFile(image.url, prefix: prefix, fallbackExt: preferredExt)
+        return transcodeImageIfNeeded(renamed, prefix: prefix)
     }
 
     guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
@@ -88,10 +91,31 @@ public func loadBlinkPickedMediaURL(from item: PhotosPickerItem, prefix: String 
         .appendingPathComponent("\(prefix)_\(UUID().uuidString).\(preferredExt)")
     do {
         try data.write(to: tmp)
-        return tmp
+        return isMovie ? tmp : transcodeImageIfNeeded(tmp, prefix: prefix)
     } catch {
         return nil
     }
+}
+
+private func transcodeImageIfNeeded(_ url: URL, prefix: String) -> URL {
+    let ext = url.pathExtension.lowercased()
+    let crossPlatformExts: Set<String> = ["jpg", "jpeg", "png", "gif", "webp"]
+    if crossPlatformExts.contains(ext) {
+        return url
+    }
+    #if canImport(UIKit)
+    if let data = try? Data(contentsOf: url),
+       let image = UIImage(data: data),
+       let jpeg = image.jpegData(compressionQuality: 0.90) {
+        let dst = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(prefix)_\(UUID().uuidString).jpg")
+        if (try? jpeg.write(to: dst)) != nil {
+            try? FileManager.default.removeItem(at: url)
+            return dst
+        }
+    }
+    #endif
+    return url
 }
 
 private func renameTempPickedFile(_ url: URL, prefix: String, fallbackExt: String) -> URL {

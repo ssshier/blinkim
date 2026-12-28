@@ -151,9 +151,9 @@ public struct ChatDetailView: View {
         HStack(spacing: 10) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 38, height: 38)
                     .background(Circle().fill(pal.controlTrack))
             }
             .buttonStyle(.plain)
@@ -166,7 +166,7 @@ public struct ChatDetailView: View {
                         .foregroundStyle(pal.onSurface)
                         .lineLimit(1)
                     Image(systemName: "checkmark.shield.fill")
-                        .font(.system(size: 12))
+                        .font(.system(size: BlinkIcon.inline))
                         .foregroundStyle(pal.success)
                 }
                 Text(strings.chatE2eeSubtitle)
@@ -184,9 +184,9 @@ public struct ChatDetailView: View {
                 }
             } label: {
                 Image(systemName: searchOpen ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(.system(size: BlinkIcon.navBar, weight: .medium))
                     .foregroundStyle(searchOpen ? pal.primary : pal.onSurface)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 38, height: 38)
                     .background(Circle().fill(searchOpen ? pal.tintSoft : pal.controlTrack))
             }
             .buttonStyle(.plain)
@@ -194,9 +194,9 @@ public struct ChatDetailView: View {
 
             Button { showDetailsSheet = true } label: {
                 Image(systemName: "checkmark.shield")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: BlinkIcon.navBar, weight: .medium))
                     .foregroundStyle(pal.onSurface)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 38, height: 38)
                     .background(Circle().fill(pal.controlTrack))
             }
             .buttonStyle(.plain)
@@ -254,7 +254,7 @@ public struct ChatDetailView: View {
                         if vm.activeTypingSender != nil {
                             HStack {
                                 Text(strings.typingLabel)
-                                    .font(.system(size: 12))
+                                    .font(.system(size: BlinkType.meta))
                                     .foregroundStyle(pal.onSurfaceVariant)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
@@ -339,7 +339,7 @@ public struct ChatDetailView: View {
         return Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(hasUnread ? pal.primary : pal.onSurface)
                 if hasUnread {
                     Text(strings.chatNewMessagesBelow(unreadBelowCount))
@@ -373,12 +373,13 @@ public struct ChatDetailView: View {
                 .fill(pal.primary)
                 .frame(width: 3, height: 24)
             Text(reply.plainText)
-                .font(.system(size: 12))
+                .font(.system(size: BlinkType.meta))
                 .foregroundStyle(pal.onSurfaceVariant)
                 .lineLimit(1)
             Spacer()
             Button { replyTo = nil } label: {
                 Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: BlinkIcon.field))
                     .foregroundStyle(pal.onSurfaceVariant)
             }
             .buttonStyle(.plain)
@@ -400,17 +401,17 @@ public struct ChatDetailView: View {
                 }
             } label: {
                 Image(systemName: "plus.circle.fill")
-                    .font(.system(size: 26))
+                    .font(.system(size: 28))
                     .foregroundStyle(pal.primary)
-                    .frame(height: 32)
+                    .frame(height: 34)
             }
             .accessibilityLabel(strings.chatAttachmentsMenu)
 
             PhotosPicker(selection: $selectedPhoto, matching: .any(of: [.images, .videos])) {
                 Image(systemName: "photo")
-                    .font(.system(size: 19))
+                    .font(.system(size: 22))
                     .foregroundStyle(pal.onSurfaceVariant)
-                    .frame(height: 32)
+                    .frame(height: 34)
             }
             .accessibilityLabel(strings.sendPhotoAction)
 
@@ -426,13 +427,13 @@ public struct ChatDetailView: View {
                 replyTo = nil
             } label: {
                 Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 28))
+                    .font(.system(size: 30))
                     .foregroundStyle(
                         draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             ? pal.onSurfaceVariant.opacity(0.35)
                             : pal.primary
                     )
-                    .frame(height: 32)
+                    .frame(height: 34)
             }
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityLabel(strings.sendAction)

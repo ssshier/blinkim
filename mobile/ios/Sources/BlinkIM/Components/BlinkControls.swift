@@ -40,10 +40,10 @@ public struct BlinkSegmentedControl<T: Hashable>: View {
                     HStack(spacing: 4) {
                         if let img = opt.systemImage {
                             Image(systemName: img)
-                                .font(.system(size: 12, weight: active ? .semibold : .medium))
+                                .font(.system(size: BlinkType.meta, weight: active ? .semibold : .medium))
                         }
                         Text(opt.label)
-                            .font(.system(size: 12, weight: active ? .semibold : .medium))
+                            .font(.system(size: BlinkType.meta, weight: active ? .semibold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     }
@@ -170,7 +170,7 @@ public struct BlinkTextField: View {
         HStack(spacing: 8) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: BlinkIcon.field, weight: .medium))
                     .foregroundStyle(isFocused ? pal.primary : pal.onSurfaceVariant)
             }
             TextField(
@@ -213,7 +213,7 @@ public struct BlinkSearchField: View {
     public var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: BlinkIcon.field, weight: .medium))
                 .foregroundStyle(pal.onSurfaceVariant)
             TextField(
                 "",
@@ -229,7 +229,7 @@ public struct BlinkSearchField: View {
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
+                        .font(.system(size: BlinkIcon.field))
                         .foregroundStyle(pal.onSurfaceVariant.opacity(0.6))
                 }
                 .buttonStyle(.plain)

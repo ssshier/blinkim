@@ -21,7 +21,7 @@ struct ChatMessageBubbleView: View {
             VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
                 if msg.isRecalled {
                     Text(strings.recalledText)
-                        .font(.system(size: 13).italic())
+                        .font(.system(size: BlinkType.ui).italic())
                         .foregroundStyle(pal.onSurfaceVariant)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
@@ -29,7 +29,7 @@ struct ChatMessageBubbleView: View {
                 } else if msg.plainText == "[Message could not be decrypted]" {
                     HStack(alignment: .center, spacing: 8) {
                         Image(systemName: "exclamationmark.shield")
-                            .font(.system(size: 14))
+                            .font(.system(size: BlinkIcon.field))
                             .foregroundStyle(pal.warning)
                         Text(strings.msgDecryptFailed)
                             .font(.system(size: BlinkType.caption))
@@ -38,7 +38,7 @@ struct ChatMessageBubbleView: View {
                         Button { vm.syncKeysNow() } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(.system(size: BlinkIcon.micro, weight: .semibold))
                                 Text(strings.actionSyncKeys)
                                     .font(.system(size: BlinkType.caption, weight: .medium))
                                     .lineLimit(1)
@@ -115,7 +115,7 @@ struct ChatMessageBubbleView: View {
                                     FluentEmojiIcon(emoji: emoji, size: 14, fallbackFontSize: 11)
                                     if !count.isEmpty {
                                         Text(count)
-                                            .font(.system(size: 11, weight: .medium))
+                                            .font(.system(size: BlinkType.caption, weight: .medium))
                                             .monospacedDigit()
                                             .foregroundStyle(pal.onSurfaceVariant)
                                     }
