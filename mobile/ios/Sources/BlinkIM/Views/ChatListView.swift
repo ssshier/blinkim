@@ -18,6 +18,7 @@ public struct ChatListView: View {
     @State private var newGroupTitle = ""
     @State private var selectedMembers: Set<Data> = []
     @State private var manualAddress = ""
+    @State private var convToDelete: FfiConversationSummary?
 
     public init() {}
 
@@ -49,55 +50,61 @@ public struct ChatListView: View {
     public var body: some View {
         NavigationStack(path: $navPath) {
             BlinkBackdrop {
-                ScrollView {
-                VStack(spacing: 12) {
-                    // Header
-                    HStack(spacing: 10) {
-                        BlinkSelfAvatar(size: 34)
-                        Text(strings.chatTitle)
-                            .font(.system(size: BlinkType.title, weight: .bold))
-                            .foregroundStyle(pal.onSurface)
-                        Text(vm.selfFingerprint)
-                            .font(.system(size: BlinkType.caption, weight: .medium, design: .monospaced))
-                            .foregroundStyle(pal.onSurfaceVariant)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(pal.controlTrack))
-                        Spacer()
-                        Menu {
-                            Button {
-                                selectedMembers = []
-                                newGroupTitle = ""
-                                showNewGroup = true
+                List {
+                    VStack(spacing: 12) {
+                        // Header
+                        HStack(spacing: 10) {
+                            BlinkSelfAvatar(size: 34)
+                            Text(strings.chatTitle)
+                                .font(.system(size: BlinkType.title, weight: .bold))
+                                .foregroundStyle(pal.onSurface)
+                            Text(vm.selfFingerprint)
+                                .font(.system(size: BlinkType.caption, weight: .medium, design: .monospaced))
+                                .foregroundStyle(pal.onSurfaceVariant)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(pal.controlTrack))
+                            Spacer()
+                            Menu {
+                                Button {
+                                    selectedMembers = []
+                                    newGroupTitle = ""
+                                    showNewGroup = true
+                                } label: {
+                                    Label(strings.newGroupTitle, systemImage: "person.2.badge.plus")
+                                }
+                                Button {
+                                    manualAddress = ""
+                                    showManualConnect = true
+                                } label: {
+                                    Label(strings.manualConnectTitle, systemImage: "link")
+                                }
                             } label: {
-                                Label(strings.newGroupTitle, systemImage: "person.2.badge.plus")
+                                BlinkCircleIconButton(systemImage: "square.and.pencil", tint: pal.primary) {}
+                                    .allowsHitTesting(false)
                             }
-                            Button {
-                                manualAddress = ""
-                                showManualConnect = true
-                            } label: {
-                                Label(strings.manualConnectTitle, systemImage: "link")
-                            }
-                        } label: {
-                            BlinkCircleIconButton(systemImage: "square.and.pencil", tint: pal.primary) {}
-                                .allowsHitTesting(false)
+                            .accessibilityLabel(strings.actionMoreActions)
                         }
-                        .accessibilityLabel(strings.actionMoreActions)
-                    }
-                    .padding(.top, 4)
+                        .padding(.top, 4)
 
-                    BlinkSearchField(strings.chatSearchPlaceholder, text: $searchText)
+                        BlinkSearchField(strings.chatSearchPlaceholder, text: $searchText)
 
-                    // Filter chips
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            filterChip(.all, label: strings.filterAll, count: 0)
-                            filterChip(.unread, label: strings.filterUnread,
-                                       count: vm.conversations.filter { $0.unreadCount > 0 }.count)
-                            filterChip(.groups, label: strings.filterGroups, count: 0)
-                            filterChip(.myDevices, label: strings.filterMyDevices, count: 0)
+                        // Filter chips
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                filterChip(.all, label: strings.filterAll, count: 0)
+                                filterChip(.unread, label: strings.filterUnread,
+                                           count: vm.conversations.filter { $0.unreadCount > 0 }.count)
+                                filterChip(.groups, label: strings.filterGroups, count: 0)
+                                filterChip(.myDevices, label: strings.filterMyDevices, count: 0)
+                            }
                         }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets())
 
                     if filteredConversations.isEmpty {
                         VStack(spacing: 10) {
@@ -110,45 +117,102 @@ public struct ChatListView: View {
                                 .font(.system(size: BlinkType.ui))
                                 .foregroundStyle(pal.onSurfaceVariant)
                         }
+                        .frame(maxWidth: .infinity)
                         .padding(.vertical, 48)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets())
                     } else {
-                        LazyVStack(spacing: 0) {
-                            ForEach(filteredConversations, id: \.convId) { conv in
-                                NavigationLink(value: conv.convId) {
+                        ForEach(filteredConversations, id: \.convId) { conv in
+                            VStack(spacing: 0) {
+                                Button {
+                                    if navPath.last != conv.convId { navPath = [conv.convId] }
+                                } label: {
                                     conversationRow(conv)
                                 }
                                 .buttonStyle(.plain)
-                                .contextMenu {
-                                    Button {
-                                        vm.togglePin(conv)
-                                    } label: {
-                                        Label(conv.pinned ? strings.unpinAction : strings.pinAction,
-                                              systemImage: conv.pinned ? "pin.slash" : "pin")
-                                    }
-                                    if conv.convType != .selfCluster {
-                                        Button(role: .destructive) {
-                                            vm.deleteConversation(conv.convId)
-                                        } label: {
-                                            Label(strings.deleteConversation, systemImage: "trash")
-                                        }
-                                    }
-                                }
                                 Rectangle()
                                     .fill(pal.outlineVariant)
                                     .frame(height: 0.5)
                                     .padding(.leading, 56)
                             }
+                            .padding(.horizontal, 16)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets())
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                if conv.unreadCount > 0 {
+                                    Button {
+                                        vm.markConversationRead(conv)
+                                    } label: {
+                                        Label(strings.markReadAction, systemImage: "checkmark.message.fill")
+                                    }
+                                    .tint(pal.primary)
+                                }
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                if conv.convType != .selfCluster {
+                                    Button {
+                                        convToDelete = conv
+                                    } label: {
+                                        Label(strings.actionDelete, systemImage: "trash.fill")
+                                    }
+                                    .tint(pal.error)
+                                }
+                            }
+                            .contextMenu {
+                                Button {
+                                    vm.togglePin(conv)
+                                } label: {
+                                    Label(conv.pinned ? strings.unpinAction : strings.pinAction,
+                                          systemImage: conv.pinned ? "pin.slash" : "pin")
+                                }
+                                if conv.unreadCount > 0 {
+                                    Button {
+                                        vm.markConversationRead(conv)
+                                    } label: {
+                                        Label(strings.markReadAction, systemImage: "checkmark.message")
+                                    }
+                                }
+                                if conv.convType != .selfCluster {
+                                    Button(role: .destructive) {
+                                        convToDelete = conv
+                                    } label: {
+                                        Label(strings.deleteConversation, systemImage: "trash")
+                                    }
+                                }
+                            }
                         }
                     }
+
+                    Color.clear
+                        .frame(height: 96)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets())
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 96)
-            }
-            .scrollDismissesKeyboard(.interactively)
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .environment(\.defaultMinListRowHeight, 0)
+                .scrollDismissesKeyboard(.interactively)
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Data.self) { convId in
                 ChatDetailView(convId: convId)
+            }
+            .sheet(item: $convToDelete) { conv in
+                BlinkSheetScaffold(title: strings.deleteConversation, subtitle: displayTitle(for: conv)) {
+                    EmptyView()
+                } footer: {
+                    Button(strings.actionCancel) { convToDelete = nil }
+                        .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+                    Button(strings.actionDelete) {
+                        vm.deleteConversation(conv.convId)
+                        convToDelete = nil
+                    }
+                    .buttonStyle(BlinkDestructiveButtonStyle(fullWidth: true))
+                }
+                .presentationDetents([.height(210)])
             }
             .onChange(of: vm.pendingOpenConvId) { _, pending in
                 guard let id = pending else { return }

@@ -85,6 +85,7 @@ import uniffi.blink_ffi.FfiConversationSummary
 fun ChatListScreen(
     state: BlinkUiState,
     onOpenConversation: (ByteArray) -> Unit,
+    onMarkReadConversation: (FfiConversationSummary) -> Unit = {},
     onDeleteConversation: (FfiConversationSummary) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onFilterChange: (ChatFilter) -> Unit,
@@ -267,10 +268,15 @@ fun ChatListScreen(
                     key = { _, conv -> conv.convId.toHexPrefix(conv.convId.size) },
                 ) { _, conv ->
                     val convKey = conv.convId.toHexPrefix(conv.convId.size)
-                    SwipeConversationRow(
+                    SwipeableConversationRow(
+                        canMarkRead = conv.unreadCount > 0u,
                         canDelete = conv.convType != ConversationType.SELF_CLUSTER,
                         revealed = revealedId?.contentEquals(conv.convId) == true,
                         onReveal = { revealedId = if (it) conv.convId else null },
+                        onMarkRead = {
+                            revealedId = null
+                            onMarkReadConversation(conv)
+                        },
                         onDelete = {
                             revealedId = null
                             onDeleteConversation(conv)

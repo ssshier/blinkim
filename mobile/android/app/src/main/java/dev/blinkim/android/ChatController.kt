@@ -234,6 +234,27 @@ internal class ChatController(
         }
     }
 
+    fun markConversationRead(conv: FfiConversationSummary) {
+        if (conv.unreadCount == 0u) return
+        val engine = gatewayProvider() ?: return
+        scope.launch(ioDispatcher) {
+            val upToHlc = if (conv.lastMsgHlc > 0uL) {
+                conv.lastMsgHlc
+            } else {
+                runCatching { engine.listMessages(conv.convId, null, 1u) }
+                    .getOrNull()
+                    ?.lastOrNull()
+                    ?.hlcTs ?: return@launch
+            }
+            runCatching { engine.markRead(conv.convId, upToHlc) }
+                .onSuccess {
+                    cancelNotification(conv.convId)
+                    refreshConversations()
+                }
+                .onFailure { err -> onShowToast(err.message ?: strings().toastActionFailed) }
+        }
+    }
+
     fun deleteConversation(convId: ByteArray) {
         val engine = gatewayProvider() ?: return
         val target = uiState.value.conversations.firstOrNull { it.convId.contentEquals(convId) } ?: return

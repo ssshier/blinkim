@@ -16,6 +16,7 @@ extension BlinkStrings {
         manualConnectAction: "直连", messagePlaceholder: "输入端到端加密消息…", sendAction: "发送",
         replyAction: "回复", reactAction: "回应", recallAction: "撤回", recalledText: "消息已撤回",
         typingLabel: "对方正在输入…", pinnedLabel: "置顶", pinAction: "置顶", unpinAction: "取消置顶",
+        markReadAction: "标为已读",
         deleteConversation: "删除会话", downloadAction: "下载", cancelDownloadAction: "取消下载",
         sendPhotoAction: "发送照片", sendFileAction: "发送文件", pushClipboardAction: "发送剪贴板",
         chatJumpToBottom: "回到底部",

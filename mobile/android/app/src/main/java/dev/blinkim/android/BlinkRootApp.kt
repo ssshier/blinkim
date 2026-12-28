@@ -380,6 +380,7 @@ internal fun BlinkRootApp(
                                     BlinkTab.CHATS -> ChatListScreen(
                                         state = state,
                                         onOpenConversation = { vm.openConversation(it) },
+                                        onMarkReadConversation = { vm.markConversationRead(it) },
                                         onDeleteConversation = { deletionTarget = it },
                                         onSearchQueryChange = { vm.updateSearchQuery(it) },
                                         onFilterChange = { vm.setChatFilter(it) },

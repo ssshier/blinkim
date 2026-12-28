@@ -16,6 +16,7 @@ extension BlinkStrings {
         manualConnectAction: "接続", messagePlaceholder: "暗号化メッセージを入力…", sendAction: "送信",
         replyAction: "返信", reactAction: "リアクション", recallAction: "取消", recalledText: "送信を取り消しました",
         typingLabel: "入力中…", pinnedLabel: "ピン", pinAction: "ピン留め", unpinAction: "ピン解除",
+        markReadAction: "既読にする",
         deleteConversation: "会話を削除", downloadAction: "ダウンロード", cancelDownloadAction: "中止",
         sendPhotoAction: "写真", sendFileAction: "ファイル", pushClipboardAction: "クリップボード送信",
         chatJumpToBottom: "一番下へ",

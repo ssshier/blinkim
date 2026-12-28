@@ -16,6 +16,7 @@ extension BlinkStrings {
         manualConnectAction: "Connect", messagePlaceholder: "Send an encrypted message…", sendAction: "Send",
         replyAction: "Reply", reactAction: "React", recallAction: "Recall", recalledText: "Message recalled",
         typingLabel: "Typing…", pinnedLabel: "Pinned", pinAction: "Pin", unpinAction: "Unpin",
+        markReadAction: "Mark Read",
         deleteConversation: "Delete Chat", downloadAction: "Download", cancelDownloadAction: "Cancel",
         sendPhotoAction: "Send Photo", sendFileAction: "Send File", pushClipboardAction: "Push Clipboard",
         chatJumpToBottom: "Jump to bottom",

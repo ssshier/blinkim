@@ -155,6 +155,24 @@ public final class ChatStore: ObservableObject {
         }
     }
 
+    public func markConversationRead(_ conv: FfiConversationSummary) {
+        guard let engine = gatewayProvider() else { return }
+        let upToHlc: UInt64
+        if conv.lastMsgHlc > 0 {
+            upToHlc = conv.lastMsgHlc
+        } else if let last = (try? engine.listMessages(convId: conv.convId, beforeHlc: nil, limit: 1))?.last {
+            upToHlc = last.hlcTs
+        } else {
+            return
+        }
+        do {
+            try engine.markRead(convId: conv.convId, upToHlc: upToHlc)
+            refreshConversations()
+        } catch {
+            onToast(error.localizedDescription)
+        }
+    }
+
     public func deleteConversation(_ convId: Data) {
         do {
             try gatewayProvider()?.deleteConversation(convId: convId)

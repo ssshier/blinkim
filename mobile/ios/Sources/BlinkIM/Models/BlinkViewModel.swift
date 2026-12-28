@@ -18,6 +18,10 @@ extension FfiDeviceInfo: @retroactive Identifiable {
     public var id: Data { deviceId }
 }
 
+extension FfiConversationSummary: @retroactive Identifiable {
+    public var id: Data { convId }
+}
+
 extension FfiTotpCodeView: @retroactive Identifiable {}
 
 private final class BlinkEventProxy: FfiBlinkEventListener {
@@ -425,6 +429,7 @@ public final class BlinkViewModel: ObservableObject {
     public func forwardText(_ text: String, to targetConvId: Data) { chatStore.forwardText(text, to: targetConvId) }
     public func togglePin(_ conv: FfiConversationSummary) { chatStore.togglePin(conv) }
     public func togglePinConversation(convId: Data, pinned: Bool) { chatStore.togglePinConversation(convId: convId, pinned: pinned) }
+    public func markConversationRead(_ conv: FfiConversationSummary) { chatStore.markConversationRead(conv) }
     public func deleteConversation(_ convId: Data) { chatStore.deleteConversation(convId) }
     public func createGroup(title: String, memberIds: [Data]) {
         chatStore.createGroup(title: title, memberIds: memberIds)

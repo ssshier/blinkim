@@ -74,6 +74,7 @@ public struct BlinkStrings {
     public let pinnedLabel: String
     public let pinAction: String
     public let unpinAction: String
+    public let markReadAction: String
     public let deleteConversation: String
     public let downloadAction: String
     public let cancelDownloadAction: String

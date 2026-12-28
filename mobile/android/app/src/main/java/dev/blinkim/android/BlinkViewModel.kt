@@ -22,6 +22,7 @@ import uniffi.blink_ffi.FfiBlinkClient
 import uniffi.blink_ffi.FfiBlinkConfig
 import uniffi.blink_ffi.FfiBlinkEvent
 import uniffi.blink_ffi.FfiBlinkEventListener
+import uniffi.blink_ffi.FfiConversationSummary
 import uniffi.blink_ffi.FfiDeviceInfo
 import uniffi.blink_ffi.FfiMessageView
 import uniffi.blink_ffi.FfiQuickDropReceivePolicy
@@ -387,6 +388,7 @@ class BlinkViewModel(application: Application) : AndroidViewModel(application) {
     fun openConversation(convId: ByteArray) = chatController.openConversation(convId)
     fun closeConversation() = chatController.closeConversation()
     fun setConversationPinned(convId: ByteArray, pinned: Boolean) = chatController.setConversationPinned(convId, pinned)
+    fun markConversationRead(conv: FfiConversationSummary) = chatController.markConversationRead(conv)
     fun deleteConversation(convId: ByteArray) = chatController.deleteConversation(convId)
     fun openDirectChat(peerDeviceId: ByteArray) = chatController.openDirectChat(peerDeviceId)
     fun createGroup(title: String, memberIds: List<ByteArray>) = chatController.createGroup(title, memberIds)
