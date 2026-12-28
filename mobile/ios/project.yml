@@ -33,6 +33,10 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocalNetworkUsageDescription: BlinkIM uses the local network to discover paired devices and exchange end-to-end encrypted messages and files.
+        NSBonjourServices:
+          - _blinkim._udp
+        NSCameraUsageDescription: BlinkIM uses the camera to scan pairing and 2FA authenticator QR codes.
     dependencies:
       - framework: ../../dist/ios/BlinkFFI.xcframework
         embed: false
@@ -59,7 +63,7 @@ targets:
           - "-lc++"
         CODE_SIGN_STYLE: Automatic
         ENABLE_BITCODE: false
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     scheme:
       testTargets:
         - BlinkIMTests

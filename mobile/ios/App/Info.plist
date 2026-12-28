@@ -18,5 +18,13 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_blinkim._udp</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>BlinkIM uses the camera to scan pairing and 2FA authenticator QR codes.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>BlinkIM uses the local network to discover paired devices and exchange end-to-end encrypted messages and files.</string>
 </dict>
 </plist>

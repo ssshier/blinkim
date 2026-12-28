@@ -93,6 +93,9 @@ enum FluentReactions {
             if let url = bundle.url(forResource: id, withExtension: "png", subdirectory: "fluent2d") {
                 return url
             }
+            if let url = bundle.url(forResource: id, withExtension: "png") {
+                return url
+            }
         }
         return nil
     }
