@@ -283,7 +283,9 @@ internal fun SwipeableConversationRow(
                             .background(cardSurface.copy(alpha = cardProgress * 0.96f))
                             .border(
                                 width = 0.5.dp,
-                                color = palette.outlineVariant.copy(alpha = cardProgress),
+                                color = palette.outlineVariant.copy(
+                                    alpha = palette.outlineVariant.alpha * cardProgress,
+                                ),
                                 shape = cardShape,
                             )
                     } else {
