@@ -1,26 +1,23 @@
 package dev.blinkim.android.ui.screens
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,8 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -43,9 +40,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.blinkim.android.ui.icons.BlinkIcons
 import dev.blinkim.android.ui.i18n.LocalBlinkStrings
@@ -81,20 +78,20 @@ internal fun SwipeableConversationRow(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    val restWidthDp = 88.dp
+    val restWidthDp = 76.dp
     val restPx = with(density) { restWidthDp.toPx() }
     val flingVelocity = with(density) { 420.dp.toPx() }
     val settleSpec = remember {
         spring<Float>(
-            dampingRatio = 0.85f,
+            dampingRatio = 0.84f,
             stiffness = 400f,
         )
     }
 
     var rowWidthPx by remember { mutableFloatStateOf(0f) }
-    val fullEnterPx = max(restPx * 1.9f, rowWidthPx * 0.46f)
-    val fullExitPx = max(restPx * 1.6f, rowWidthPx * 0.40f)
-    val maxExtentPx = max(restPx * 2.5f, rowWidthPx * 0.78f)
+    val fullEnterPx = max(restPx * 2.1f, rowWidthPx * 0.46f)
+    val fullExitPx = max(restPx * 1.75f, rowWidthPx * 0.40f)
+    val maxExtentPx = max(restPx * 2.7f, rowWidthPx * 0.78f)
     val lowerBound = if (canDelete) -maxExtentPx else 0f
     val upperBound = if (canMarkRead) maxExtentPx else 0f
 
@@ -151,6 +148,8 @@ internal fun SwipeableConversationRow(
     }
 
     val currentOffset = offset.value
+    val absOffset = abs(currentOffset)
+    val cardProgress = (absOffset / (restPx * 0.45f)).coerceIn(0f, 1f)
     val fullSwipePop by animateFloatAsState(
         targetValue = if (fullSwipeState != 0) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
@@ -227,7 +226,7 @@ internal fun SwipeableConversationRow(
             ),
     ) {
         if (currentOffset > 0.5f && canMarkRead) {
-            SwipeActionBackdrop(
+            SwipeCircleActionBackdrop(
                 isLeading = true,
                 revealPx = currentOffset,
                 restPx = restPx,
@@ -235,7 +234,7 @@ internal fun SwipeableConversationRow(
                 containerColor = palette.primary,
                 contentColor = palette.onPrimary,
                 icon = BlinkIcons.CheckCheck,
-                label = strings.keepAlive.actionMarkRead,
+                actionDescription = strings.keepAlive.actionMarkRead,
                 clickableEnabled = revealed && !isDragging,
                 onClick = {
                     onReveal(false)
@@ -244,7 +243,7 @@ internal fun SwipeableConversationRow(
                 modifier = Modifier.matchParentSize(),
             )
         } else if (currentOffset < -0.5f && canDelete) {
-            SwipeActionBackdrop(
+            SwipeCircleActionBackdrop(
                 isLeading = false,
                 revealPx = -currentOffset,
                 restPx = restPx,
@@ -252,7 +251,7 @@ internal fun SwipeableConversationRow(
                 containerColor = palette.error,
                 contentColor = palette.onError,
                 icon = BlinkIcons.Trash2,
-                label = strings.actionDelete,
+                actionDescription = strings.actionDelete,
                 clickableEnabled = revealed && !isDragging,
                 onClick = {
                     onReveal(false)
@@ -262,14 +261,44 @@ internal fun SwipeableConversationRow(
             )
         }
 
-        Box(Modifier.graphicsLayer { translationX = currentOffset }) {
+        // Foreground row morphs smoothly into a floating rounded Mist Glass card while swiping.
+        val cornerRadius = (22f * cardProgress).dp
+        val cardShape = RoundedCornerShape(cornerRadius)
+        val cardSurface = if (palette.isDark) palette.surfaceContainer else palette.surfaceHigh
+        val elevation = if (palette.isDark) 0.dp else (4f * cardProgress).dp
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationX = currentOffset }
+                .padding(vertical = (2f * cardProgress).dp)
+                .then(
+                    if (cardProgress > 0.01f) {
+                        Modifier
+                            .shadow(
+                                elevation = elevation,
+                                shape = cardShape,
+                                ambientColor = palette.glassShadow,
+                                spotColor = palette.glassShadow,
+                            )
+                            .clip(cardShape)
+                            .background(cardSurface.copy(alpha = cardProgress * 0.96f))
+                            .border(
+                                width = 0.5.dp,
+                                color = palette.outlineVariant.copy(alpha = cardProgress),
+                                shape = cardShape,
+                            )
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
             content()
         }
     }
 }
 
 @Composable
-private fun SwipeActionBackdrop(
+private fun SwipeCircleActionBackdrop(
     isLeading: Boolean,
     revealPx: Float,
     restPx: Float,
@@ -277,7 +306,7 @@ private fun SwipeActionBackdrop(
     containerColor: Color,
     contentColor: Color,
     icon: ImageVector,
-    label: String,
+    actionDescription: String,
     clickableEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -285,8 +314,12 @@ private fun SwipeActionBackdrop(
     val density = LocalDensity.current
     val progress = (revealPx / restPx).coerceIn(0f, 1f)
     val revealWidthDp = with(density) { revealPx.coerceAtLeast(0f).toDp() }
-    val alpha = ((progress - 0.06f) / 0.94f).coerceIn(0f, 1f)
-    val baseScale = 0.86f + 0.14f * progress
+    val circleDiameter = 48.dp
+    // Smoothly stretch from 48dp circle into a horizontal capsule during full-swipe.
+    val stretchedWidth = (revealWidthDp - 24.dp).coerceAtLeast(circleDiameter)
+    val buttonWidth = circleDiameter + (stretchedWidth - circleDiameter) * fullSwipePop
+    val buttonScale = 0.56f + 0.44f * progress
+    val buttonAlpha = ((progress - 0.12f) / 0.88f).coerceIn(0f, 1f)
     val iconScale = 1f + 0.14f * fullSwipePop
 
     Box(
@@ -298,57 +331,39 @@ private fun SwipeActionBackdrop(
                 .width(revealWidthDp)
                 .fillMaxHeight()
                 .clipToBounds()
-                .padding(
-                    start = if (isLeading) 12.dp else 4.dp,
-                    end = if (isLeading) 4.dp else 12.dp,
-                    top = 6.dp,
-                    bottom = 6.dp,
-                ),
-            contentAlignment = if (isLeading) Alignment.CenterEnd else Alignment.CenterStart,
+                .padding(horizontal = 12.dp),
+            contentAlignment = if (fullSwipePop > 0.25f) {
+                if (isLeading) Alignment.CenterEnd else Alignment.CenterStart
+            } else {
+                Alignment.Center
+            },
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
+                    .width(buttonWidth)
+                    .height(circleDiameter)
                     .graphicsLayer {
-                        this.alpha = alpha
-                        scaleX = baseScale
-                        scaleY = 0.92f + 0.08f * progress
-                        transformOrigin = TransformOrigin(if (isLeading) 0f else 1f, 0.5f)
+                        alpha = buttonAlpha
+                        scaleX = buttonScale
+                        scaleY = buttonScale
                     }
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(containerColor)
+                    .semantics { contentDescription = actionDescription }
                     .clickable(enabled = clickableEnabled, onClick = onClick),
-                contentAlignment = if (fullSwipePop > 0.2f) {
-                    if (isLeading) Alignment.CenterEnd else Alignment.CenterStart
-                } else {
-                    Alignment.Center
-                },
+                contentAlignment = Alignment.Center,
             ) {
-                Column(
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
                     modifier = Modifier
-                        .padding(horizontal = 16.dp)
+                        .size(22.dp)
                         .graphicsLayer {
                             scaleX = iconScale
                             scaleY = iconScale
                         },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = label,
-                        color = contentColor,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                )
             }
         }
     }
