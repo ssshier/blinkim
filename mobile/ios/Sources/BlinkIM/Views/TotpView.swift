@@ -16,6 +16,7 @@ public struct TotpView: View {
     @State private var secret = ""
     @State private var note = ""
     @State private var entryToDelete: FfiTotpCodeView?
+    @FocusState private var batchEditorFocused: Bool
 
     public init() {}
 
@@ -75,6 +76,7 @@ public struct TotpView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .navigationTitle(strings.totpTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -183,6 +185,7 @@ public struct TotpView: View {
                                 .allowsHitTesting(false)
                         }
                         TextEditor(text: $backupBatchUris)
+                            .focused($batchEditorFocused)
                             .font(.system(size: BlinkType.meta, design: .monospaced))
                             .foregroundStyle(pal.onSurface)
                             .scrollContentBackground(.hidden)
@@ -210,6 +213,7 @@ public struct TotpView: View {
                         }
                         .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary, fullWidth: true))
                         Button {
+                            batchEditorFocused = false
                             vm.importTotpBatchText(backupBatchUris)
                             backupBatchUris = ""
                         } label: {
@@ -222,9 +226,23 @@ public struct TotpView: View {
             }
         } footer: {
             Button(strings.actionClose) {
+                batchEditorFocused = false
                 showBackupSheet = false
             }
             .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                if batchEditorFocused {
+                    Button {
+                        batchEditorFocused = false
+                    } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                    }
+                    .accessibilityLabel(strings.actionClose)
+                }
+            }
         }
     }
 

@@ -7,6 +7,7 @@ public struct SettingsView: View {
 
     @State private var nameDraft = ""
     @State private var showAppBackupSheet = false
+    @FocusState private var nameFieldFocused: Bool
 
     public init() {}
 
@@ -60,6 +61,7 @@ public struct SettingsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
+            .scrollDismissesKeyboard(.interactively)
             .onAppear {
                 nameDraft = vm.deviceName
                 #if DEBUG
@@ -376,6 +378,12 @@ public struct SettingsView: View {
                         .font(.system(size: BlinkType.caption, weight: .medium))
                         .foregroundStyle(pal.onSurfaceVariant)
                     TextField(strings.settingsDeviceName, text: $nameDraft)
+                        .focused($nameFieldFocused)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            nameFieldFocused = false
+                            if canSave { vm.setDeviceName(trimmedDraft) }
+                        }
                         .font(.system(size: BlinkType.body))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
@@ -386,12 +394,14 @@ public struct SettingsView: View {
                 HStack(spacing: 8) {
                     Spacer()
                     Button(strings.actionReset) {
+                        nameFieldFocused = false
                         vm.setDeviceName(nil)
                         nameDraft = vm.deviceName
                     }
                     .buttonStyle(BlinkTonalButtonStyle(tint: pal.primary))
 
                     Button(strings.actionSave) {
+                        nameFieldFocused = false
                         vm.setDeviceName(trimmedDraft)
                     }
                     .buttonStyle(BlinkPrimaryButtonStyle())

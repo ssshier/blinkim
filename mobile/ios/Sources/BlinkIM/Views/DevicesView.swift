@@ -14,6 +14,7 @@ public struct DevicesView: View {
     @State private var qrPayload: String?
     @State private var pinInput = ""
     @State private var deviceToRemove: FfiDeviceInfo?
+    @FocusState private var pinFocused: Bool
 
     public init() {}
 
@@ -103,18 +104,21 @@ public struct DevicesView: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(pal.onSurface)
                             TextField("000000", text: $pinInput)
+                                .focused($pinFocused)
                                 .keyboardType(.numberPad)
                                 .font(.system(size: 20, weight: .semibold, design: .monospaced))
                                 .padding(10)
                                 .background(RoundedRectangle(cornerRadius: 12).fill(pal.surfaceLow))
                             HStack(spacing: 8) {
                                 Button(strings.pairingConfirmTrust) {
+                                    pinFocused = false
                                     vm.confirmPairing(deviceId: incoming.deviceId, pin: pinInput, markAsSelf: false)
                                     pinInput = ""
                                 }
                                 .buttonStyle(BlinkPrimaryButtonStyle(fullWidth: true))
                                 .disabled(pinInput.count != 6)
                                 Button(strings.joinSelf) {
+                                    pinFocused = false
                                     vm.confirmPairing(deviceId: incoming.deviceId, pin: pinInput, markAsSelf: true)
                                     pinInput = ""
                                 }
@@ -122,6 +126,7 @@ public struct DevicesView: View {
                                 .disabled(pinInput.count != 6)
                             }
                             Button(strings.actionCancel) {
+                                pinFocused = false
                                 vm.cancelPairing(deviceId: incoming.deviceId)
                                 pinInput = ""
                             }
@@ -197,6 +202,20 @@ public struct DevicesView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 96)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                if pinFocused {
+                    Button {
+                        pinFocused = false
+                    } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                    }
+                    .accessibilityLabel(strings.actionClose)
+                }
+            }
         }
         .sheet(isPresented: $showScanner) {
             #if canImport(UIKit)

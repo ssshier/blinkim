@@ -166,6 +166,7 @@ PC（`typo`）与 Android（`BlinkTypography`，随系统 `sp` 缩放）采用�
 
 - **弹窗文案与按钮对称性**：短操作标签保持单行不换行（如扫码页英文 `"From gallery"` 与 `"Manual entry"`），禁止左右按钮高度不齐。
 - **iOS 导航栈安全**：`ChatListView` 的 `NavigationStack` 仅消费一次性 `pendingOpenConvId` 触发跳转，禁止在 `.onAppear` 或 `.onChange(of: activeConvId)` 中无条件重压栈（防止返回动画期间触发黑屏/卡死）。
+- **iOS 键盘交互与跟手收起**：所有含输入/搜索控件的滚动页及底部抽屉（`BlinkSheetScaffold`、`ChatListView`、`DevicesView`、`TotpView`、`ClipboardView`、`SettingsView`、`AppBackupSheet`）统一启用 `.scrollDismissesKeyboard(.interactively)`；聊天详情页将输入胶囊通过 `.safeAreaInset(edge: .bottom)` 挂载于消息列表底部，实现原生「信息」式跟手下拉收起；无回车键的输入（如配对 6 位数字键盘、TOTP 多行 `TextEditor`）配套键盘工具栏收起按钮，搜索框使用 `.submitLabel(.search)`。
 - **跨端媒体兼容**：iOS 相册发送非跨平台图片（如 `.heic`/`.heif`）时自动转码为 `.jpg`（`0.90` 质量），确保 Windows / Linux / Android 端内联预览一致。
 - **隐私防截屏**：Android 进入 2FA 验证器时启用 `FLAG_SECURE`；三端复制敏感验证码或配对口令时屏蔽剪贴板广播。
 - **多语言与自适应**：文案统一来自 `blink-i18n`（PC）/ `BlinkI18n.kt`（Android）/ `BlinkStrings.swift`（iOS），中/英/日/韩 4 语下胶囊、按钮与分段控件不得溢出、重叠或跳行。

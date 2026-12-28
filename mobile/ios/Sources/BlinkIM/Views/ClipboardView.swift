@@ -159,6 +159,7 @@ public struct ClipboardView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .navigationTitle(strings.clipTitle)
         .navigationBarTitleDisplayMode(.inline)

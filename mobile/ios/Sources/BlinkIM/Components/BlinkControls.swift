@@ -222,6 +222,7 @@ public struct BlinkSearchField: View {
             )
             .font(.system(size: BlinkType.body))
             .foregroundStyle(pal.onSurface)
+            .submitLabel(.search)
             #if os(iOS)
             .textInputAutocapitalization(.never)
             #endif

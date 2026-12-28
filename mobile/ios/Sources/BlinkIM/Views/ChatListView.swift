@@ -144,6 +144,7 @@ public struct ChatListView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 96)
             }
+            .scrollDismissesKeyboard(.interactively)
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Data.self) { convId in

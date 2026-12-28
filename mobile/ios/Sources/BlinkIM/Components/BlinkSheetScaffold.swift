@@ -65,6 +65,7 @@ public struct BlinkSheetScaffold<Content: View, Footer: View>: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 14)
             }
+            .scrollDismissesKeyboard(.interactively)
 
             if !(Footer.self == EmptyView.self) {
                 HStack(spacing: 10) {

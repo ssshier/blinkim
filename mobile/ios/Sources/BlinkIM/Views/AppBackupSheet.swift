@@ -8,6 +8,7 @@ public struct AppBackupSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private enum Mode: Hashable { case export, restore }
+    private enum PassField: Hashable { case exportPass, exportConfirm, restorePass }
 
     @State private var mode: Mode = .export
     @State private var exportPass = ""
@@ -22,6 +23,7 @@ public struct AppBackupSheet: View {
     @State private var showFilePicker = false
     @State private var showReplaceConfirm = false
     @State private var localError: String?
+    @FocusState private var focusedField: PassField?
 
     public init() {}
 
@@ -42,6 +44,7 @@ public struct AppBackupSheet: View {
                             selection: $mode
                         )
                         .onChange(of: mode) { _, _ in
+                            focusedField = nil
                             localError = nil
                             vm.appBackupStore.errorMessage = nil
                         }
@@ -61,6 +64,7 @@ public struct AppBackupSheet: View {
                     }
                     .padding(16)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle(strings.appBackupTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -127,7 +131,13 @@ public struct AppBackupSheet: View {
                     .foregroundStyle(pal.onSurfaceVariant)
 
                 secureField(strings.appBackupPassphrase, text: $exportPass)
+                    .focused($focusedField, equals: .exportPass)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .exportConfirm }
                 secureField(strings.appBackupPassphraseConfirm, text: $exportConfirm)
+                    .focused($focusedField, equals: .exportConfirm)
+                    .submitLabel(.done)
+                    .onSubmit { focusedField = nil }
 
                 Toggle(strings.appBackupIncludeIdentity, isOn: $includeIdentity)
                     .font(.system(size: 13))
@@ -140,6 +150,7 @@ public struct AppBackupSheet: View {
                     .tint(pal.primary)
 
                 Button {
+                    focusedField = nil
                     if let err = validateAppBackupPassphrase(exportPass, confirm: exportConfirm) {
                         localError = err == .tooShort ? strings.appBackupPassphraseShort : strings.appBackupPassphraseMismatch
                         return
@@ -187,8 +198,12 @@ public struct AppBackupSheet: View {
                     .foregroundStyle(pal.onSurfaceVariant)
 
                 secureField(strings.appBackupPassphrase, text: $restorePass)
+                    .focused($focusedField, equals: .restorePass)
+                    .submitLabel(.done)
+                    .onSubmit { focusedField = nil }
 
                 Button {
+                    focusedField = nil
                     if validateAppBackupPassphrase(restorePass) != nil {
                         localError = strings.appBackupPassphraseShort
                         return

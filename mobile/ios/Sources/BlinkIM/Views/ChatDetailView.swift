@@ -27,6 +27,7 @@ public struct ChatDetailView: View {
     @State private var isAwayFromBottom = false
     @State private var unreadBelowCount = 0
     @State private var prevTailMsgId: Data?
+    @FocusState private var isComposerFocused: Bool
 
     private struct MessageTailKey: Equatable {
         let count: Int
@@ -69,8 +70,12 @@ public struct ChatDetailView: View {
                 headerBar
                 if searchOpen { searchBar }
                 messageList
-                if let reply = replyTo { replyBar(reply) }
-                composerCapsule
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        VStack(spacing: 0) {
+                            if let reply = replyTo { replyBar(reply) }
+                            composerCapsule
+                        }
+                    }
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -149,7 +154,10 @@ public struct ChatDetailView: View {
 
     private var headerBar: some View {
         HStack(spacing: 10) {
-            Button { dismiss() } label: {
+            Button {
+                isComposerFocused = false
+                dismiss()
+            } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(pal.onSurface)
@@ -178,6 +186,7 @@ public struct ChatDetailView: View {
             Spacer(minLength: 4)
 
             Button {
+                isComposerFocused = false
                 withAnimation(.easeInOut(duration: 0.18)) {
                     searchOpen.toggle()
                     if !searchOpen { searchQuery = "" }
@@ -192,7 +201,10 @@ public struct ChatDetailView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(searchOpen ? strings.actionClose : strings.chatSearchInChat)
 
-            Button { showDetailsSheet = true } label: {
+            Button {
+                isComposerFocused = false
+                showDetailsSheet = true
+            } label: {
                 Image(systemName: "checkmark.shield")
                     .font(.system(size: BlinkIcon.navBar, weight: .medium))
                     .foregroundStyle(pal.onSurface)
@@ -277,6 +289,13 @@ public struct ChatDetailView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: isComposerFocused) { _, focused in
+                    guard focused, !isAwayFromBottom, !visibleMessages.isEmpty else { return }
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+                    }
                 }
                 .onAppear {
                     prevTailMsgId = vm.activeMessages.last?.msgId
@@ -416,6 +435,7 @@ public struct ChatDetailView: View {
             .accessibilityLabel(strings.sendPhotoAction)
 
             TextField(strings.messagePlaceholder, text: $draft, axis: .vertical)
+                .focused($isComposerFocused)
                 .lineLimit(1...4)
                 .font(.system(size: BlinkType.body))
                 .padding(.horizontal, 6)
