@@ -260,8 +260,8 @@ fun GlassHeader(
                 onClick = onActionClick,
                 icon = actionIcon,
                 contentDescription = actionContentDescription,
-                size = 36.dp,
-                iconSize = 18.dp,
+                size = 40.dp,
+                iconSize = 20.dp,
                 containerColor = palette.surfaceHigh.copy(alpha = if (palette.isDark) 0.92f else 0.98f),
                 contentColor = palette.primary,
                 borderColor = palette.outlineVariant,
@@ -286,7 +286,7 @@ fun GlassSearchBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(44.dp)
             .clip(searchShape)
             .background(palette.controlTrack)
             .border(0.5.dp, palette.outlineVariant, searchShape)
@@ -297,7 +297,7 @@ fun GlassSearchBar(
             imageVector = BlinkIcons.Search,
             contentDescription = null,
             tint = palette.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(8.dp))
         Box(modifier = Modifier.weight(1f)) {
@@ -324,8 +324,8 @@ fun GlassSearchBar(
                 onClick = { onQueryChange("") },
                 icon = BlinkIcons.X,
                 contentDescription = strings.actionClear,
-                size = 24.dp,
-                iconSize = 14.dp,
+                size = 30.dp,
+                iconSize = 16.dp,
                 containerColor = Color.Transparent,
                 contentColor = palette.onSurfaceVariant,
                 borderColor = Color.Transparent,

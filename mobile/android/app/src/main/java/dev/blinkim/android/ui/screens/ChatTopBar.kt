@@ -92,15 +92,15 @@ internal fun ChatDetailTopBar(
                 onClick = onBack,
                 icon = BlinkIcons.ArrowLeft,
                 contentDescription = strings.actionBack,
-                size = 36.dp,
-                iconSize = 18.dp,
+                size = 40.dp,
+                iconSize = 20.dp,
                 containerColor = palette.controlTrack,
                 contentColor = palette.onSurface,
                 borderColor = Color.Transparent,
             )
 
-            // 36dp peer avatar with online indicator
-            Box(modifier = Modifier.size(36.dp)) {
+            // 38dp peer avatar with online indicator
+            Box(modifier = Modifier.size(38.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -116,19 +116,19 @@ internal fun ChatDetailTopBar(
                             imageVector = BlinkIcons.Bookmark,
                             contentDescription = null,
                             tint = palette.primary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                         isGroup -> Icon(
                             imageVector = BlinkIcons.Users,
                             contentDescription = null,
                             tint = palette.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                         else -> Text(
                             text = (conv?.title ?: "B").take(1).uppercase(),
                             color = palette.primary,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                         )
                     }
                 }
@@ -177,8 +177,8 @@ internal fun ChatDetailTopBar(
                 },
                 icon = BlinkIcons.Search,
                 contentDescription = strings.searchInChatPlaceholder,
-                size = 36.dp,
-                iconSize = 18.dp,
+                size = 40.dp,
+                iconSize = 20.dp,
                 containerColor = if (searchOpen) palette.tintSoft else palette.controlTrack,
                 contentColor = if (searchOpen) palette.primary else palette.onSurface,
                 borderColor = Color.Transparent,
@@ -189,8 +189,8 @@ internal fun ChatDetailTopBar(
                     onClick = { onShowActionsChange(true) },
                     icon = BlinkIcons.Ellipsis,
                     contentDescription = strings.conversationActions,
-                    size = 36.dp,
-                    iconSize = 18.dp,
+                    size = 40.dp,
+                    iconSize = 20.dp,
                     containerColor = if (showActions) palette.tintSoft else palette.controlTrack,
                     contentColor = if (showActions) palette.primary else palette.onSurface,
                     borderColor = Color.Transparent,
@@ -271,7 +271,7 @@ internal fun ChatDetailTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
-                    .height(40.dp)
+                    .height(44.dp)
                     .clip(CircleShape)
                     .background(palette.surfaceContainer.copy(alpha = 0.9f))
                     .border(0.5.dp, palette.subtleBorder(), CircleShape)
@@ -283,7 +283,7 @@ internal fun ChatDetailTopBar(
                     BlinkIcons.Search,
                     contentDescription = null,
                     tint = palette.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (searchQuery.isEmpty()) {
@@ -327,8 +327,8 @@ internal fun ChatDetailTopBar(
                         icon = BlinkIcons.ArrowUp,
                         contentDescription = strings.actionPrevMatch,
                         enabled = hasMatches,
-                        size = 28.dp,
-                        iconSize = 15.dp,
+                        size = 32.dp,
+                        iconSize = 18.dp,
                         containerColor = Color.Transparent,
                         contentColor = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
                         borderColor = Color.Transparent,
@@ -338,8 +338,8 @@ internal fun ChatDetailTopBar(
                         icon = BlinkIcons.ArrowDown,
                         contentDescription = strings.actionNextMatch,
                         enabled = hasMatches,
-                        size = 28.dp,
-                        iconSize = 15.dp,
+                        size = 32.dp,
+                        iconSize = 18.dp,
                         containerColor = Color.Transparent,
                         contentColor = if (hasMatches) palette.onSurface else palette.onSurfaceVariant.copy(alpha = 0.4f),
                         borderColor = Color.Transparent,
@@ -351,8 +351,8 @@ internal fun ChatDetailTopBar(
                         },
                         icon = BlinkIcons.X,
                         contentDescription = strings.actionClose,
-                        size = 28.dp,
-                        iconSize = 15.dp,
+                        size = 32.dp,
+                        iconSize = 18.dp,
                         containerColor = Color.Transparent,
                         contentColor = palette.onSurfaceVariant,
                         borderColor = Color.Transparent,

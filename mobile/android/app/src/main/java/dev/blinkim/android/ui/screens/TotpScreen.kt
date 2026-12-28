@@ -209,8 +209,8 @@ fun TotpScreen(
                     onClick = { showBackupDialog = true },
                     icon = BlinkIcons.Download,
                     contentDescription = strings.totpBackupBtn,
-                    size = 32.dp,
-                    iconSize = 15.dp,
+                    size = 36.dp,
+                    iconSize = 18.dp,
                     containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
                     borderColor = Color.Transparent,
@@ -219,8 +219,8 @@ fun TotpScreen(
                     onClick = onToggleMask,
                     icon = if (state.totpMasked) BlinkIcons.Eye else BlinkIcons.EyeOff,
                     contentDescription = if (state.totpMasked) strings.totpMaskShow else strings.totpMaskHide,
-                    size = 32.dp,
-                    iconSize = 15.dp,
+                    size = 36.dp,
+                    iconSize = 18.dp,
                     containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
                     borderColor = Color.Transparent,
@@ -229,8 +229,8 @@ fun TotpScreen(
                     onClick = onRequestManualAdd,
                     icon = BlinkIcons.Plus,
                     contentDescription = strings.totpAddManual,
-                    size = 32.dp,
-                    iconSize = 15.dp,
+                    size = 36.dp,
+                    iconSize = 18.dp,
                     containerColor = palette.controlTrack,
                     contentColor = palette.onSurfaceVariant,
                     borderColor = Color.Transparent,
@@ -239,8 +239,8 @@ fun TotpScreen(
                     onClick = onOpenScanner,
                     icon = BlinkIcons.ScanQrCode,
                     contentDescription = strings.totpScanAdd,
-                    size = 34.dp,
-                    iconSize = 17.dp,
+                    size = 36.dp,
+                    iconSize = 18.dp,
                     containerColor = palette.tintSoft,
                     contentColor = palette.primary,
                     borderColor = Color.Transparent,
@@ -358,7 +358,7 @@ fun TotpScreen(
                                 Icon(
                                     imageVector = BlinkIcons.ScanQrCode,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
@@ -381,7 +381,7 @@ fun TotpScreen(
                                 Icon(
                                     imageVector = BlinkIcons.Plus,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(

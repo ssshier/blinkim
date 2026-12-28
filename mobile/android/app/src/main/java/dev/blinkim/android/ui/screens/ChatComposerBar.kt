@@ -95,13 +95,13 @@ internal fun ChatComposerBar(
             }
             IconButton(
                 onClick = { onReply(null) },
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(32.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.X,
                     contentDescription = strings.actionClose,
                     tint = palette.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -132,25 +132,25 @@ internal fun ChatComposerBar(
         ) {
             IconButton(
                 onClick = { onPickFile() },
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.Paperclip,
                     contentDescription = strings.actionAttachFile,
                     tint = palette.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
             IconButton(
                 onClick = onPushClipboard,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.ClipboardPaste,
                     contentDescription = strings.actionPushClip,
                     tint = palette.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
@@ -185,7 +185,7 @@ internal fun ChatComposerBar(
             val canSend = inputText.isNotBlank()
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(
                         if (canSend) palette.primary else palette.controlTrack
@@ -202,7 +202,7 @@ internal fun ChatComposerBar(
                     imageVector = BlinkIcons.ArrowUp,
                     contentDescription = strings.actionSend,
                     tint = if (canSend) palette.onPrimary else palette.onSurfaceVariant,
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(21.dp),
                 )
             }
         }

@@ -1,12 +1,10 @@
 # BlinkIM 设计规范（Floating Mist Glass · 60-30-10）
 
-本文档定义 BlinkIM **PC（`crates/blink-app`，`cpui 0.4.3`）、Android（`mobile/android`，Jetpack Compose + Material 3）、iOS（`mobile/ios`，SwiftUI）** 三端统一的视觉与交互规范，所有色值、字阶、圆角、描边与组件规则均以当前源码为准：
+本文档定义 BlinkIM **PC（`crates/blink-app`，`cpui 0.4.3`）、Android（`mobile/android`，Jetpack Compose + Material 3）、iOS（`mobile/ios`，SwiftUI）** 三端统一的视觉与交互规范。所有色值、字阶、图标尺寸、圆角、描边与组件规则均以当前源码为准：
 
-- PC：[crates/blink-app/src/theme.rs](../crates/blink-app/src/theme.rs) / [crates/blink-app/src/components/](../crates/blink-app/src/components/)
-- Android：[BlinkTheme.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/theme/BlinkTheme.kt) / [ui/components/](../mobile/android/app/src/main/java/dev/blinkim/android/ui/components/)
-- iOS：[BlinkPalette.swift](../mobile/ios/Sources/BlinkIM/Theme/BlinkPalette.swift) / [Components/](../mobile/ios/Sources/BlinkIM/Components/)
-
----
+- **PC**：[crates/blink-app/src/theme.rs](../crates/blink-app/src/theme.rs) / [crates/blink-app/src/components/](../crates/blink-app/src/components/)
+- **Android**：[BlinkTheme.kt](../mobile/android/app/src/main/java/dev/blinkim/android/ui/theme/BlinkTheme.kt) / [ui/components/](../mobile/android/app/src/main/java/dev/blinkim/android/ui/components/)
+- **iOS**：[BlinkTheme.swift](../mobile/ios/Sources/BlinkIM/Theme/BlinkTheme.swift) / [Components/](../mobile/ios/Sources/BlinkIM/Components/)
 
 ## 1. 设计原则
 
@@ -14,10 +12,8 @@
 2. **60-30-10 配色纪律**：
    - **60% 中性画布**：渐变背景与主玻璃卡片（`bgTop/bgBottom`、`background`、`glassTop/glassBottom`）。
    - **30% 次级层次与控件**：中性轨道（`controlTrack`）、分组内卡（`surfaceLow`）、文字与细描边（`onSurface`、`onSurfaceVariant`、`outlineVariant`）。
-   - **≤10% 强调色**：仅用于主按钮、激活态图标/胶囊、未读/在线角标、选中边框与语义状态（禁止任意硬编码紫色/高饱和色）。
-3. **跨端同构、保留平台优势**：三端共享完全相同的色值、语义令牌、圆角、字阶与胶囊控件语法；PC 保留多栏工作台、`Cmd/Ctrl+K` 与拖拽投递，移动端采用底部悬浮四标签导航与无边框顶栏。
-
----
+   - **≤10% 强调色**：仅用于主按钮、激活态图标/胶囊、未读/在线角标、选中边框与语义状态（禁止硬编码紫色或高饱和色）。
+3. **跨端同构、尊重平台人机规范**：三端共享同一套色值、语义令牌、圆角与胶囊语法；字阶与图标尺寸分别按 **桌面精密视距（PC）、Material 3（Android）、Apple HIG（iOS）** 做平台微调，兼顾清晰度与触控容错。
 
 ## 2. 色彩系统（Tokens）
 
@@ -65,36 +61,75 @@
 
 **约束**：禁止在业务视图中新增硬编码 `purple`、`accent_blue` 或纯黑描边；所有图标圆底、选中态、状态徽章优先使用上述派生令牌。
 
----
-
 ## 3. 字体与排版规范（Typography）
 
-三端统一收敛至 **8 档语义字阶**（PC：`typo`、Android：`BlinkTypography`、iOS：`BlinkType`）：
+### 3.1 三端语义字阶对照
 
-| 层级 | 字号 | 行高（推荐） | 字重 | 典型用途 |
-| --- | --- | --- | --- | --- |
-| `pageTitle` | `20` | `24–26` | `Bold` | 移动端主页面大标题（消息/设备/工具箱/设置） |
-| `title` | `18` | `22–24` | `Bold` / `SemiBold` | PC 视图主标题、移动端二级页标题 |
-| `sheetTitle` | `17` | `22` | `Bold` | 弹窗与底部抽屉标题 |
-| `heading` | `15` | `20` | `SemiBold` | 卡片主标题、设置分组标题 |
-| `body` | `14` | `21`（iOS `.lineSpacing(3)`） | `Regular`（未读/选中会话标题 `SemiBold`，普通会话标题 `Medium`） | 聊天气泡正文、输入框、会话标题 |
-| `ui` | `13` | `19` | `Medium` | 胶囊按钮、分段控件选项、表单行标签 |
-| `meta` | `12` | `17–17.5` | `Regular` / `Medium` | 副标题、消息预览、多行说明 |
-| `caption` | `11` | `15` | `Medium` | 顶部徽章、时间戳、次级统计 |
-| `badge` | `10.5` | `14` | `Bold` / `Medium` | 未读/在线角标、语言短码、导航标签 |
+PC（`typo`）与 Android（`BlinkTypography`，随系统 `sp` 缩放）采用基准阶梯；iOS（`BlinkType`）按 Apple HIG 移动端可读性整体上调 `+1.5pt ~ +2pt`，避免在视网膜屏上显得偏小：
 
-**排版纪律**：
-1. **克制使用 `SemiBold`**：中文（苹方 / 思源）在 `SemiBold` 下易显厚重；按钮、筛选胶囊、未激活会话标题统一使用 `Medium`，仅在主标题、选中/未读行与核心数字使用 `SemiBold` / `Bold`。
-2. **显式行高**：多行聊天气泡、说明文案与代码预览必须显式设置 `1.45×–1.5×` 行高（PC `line_height(21.0)`、Android `lineHeight = 21.sp`、iOS `.lineSpacing(3)`）。
-3. **等宽字体（`Monospace`）边界**：仅用于 **设备指纹、IP:Port、配对 URI、TOTP 验证码、Base32 密钥、代码/剪贴板预览**；时间戳、未读数、在线人数、搜索计数一律使用正文无衬线字体 + 等宽数字（PC `.tabular_nums(true)`、Android `fontFeatureSettings = "tnum"`）。
-4. **最小字号底线**：可读文本不低于 `10.5`（仅自绘微型图标装饰文字除外）。
-5. **占位符对比度**：浅底 `controlTrack` 输入框中的占位符必须保持 `onSurfaceVariant` @ `65%`，确保清晰可辨。
+| 语义层级 | PC (`px`) | Android (`sp`) | iOS (`pt`, `BlinkType`) | 字重 | 典型用途 |
+| --- | --- | --- | --- | --- | --- |
+| `pageTitle` / `title` | `18` | `20`（主标题）/ `18`（二级页） | `22`（`title`） | `Bold` | 主页面大标题、二级页标题 |
+| `sheetTitle` | `17` | `17` | `19`（`sheetTitle`） | `Bold` | 弹窗与底部抽屉标题 |
+| `heading` | `15` | `15`–`16` | `17`（`heading`） | `SemiBold` | 卡片主标题、设置分组标题 |
+| `body` | `14`（行高 `21`） | `14`–`15`（行高 `21`） | `16`（`body`，`.lineSpacing(3)`） | `Regular` / `Medium` | 聊天气泡正文、输入框、会话标题 |
+| `ui` | `13` | `13`–`14` | `15`（`ui`） | `Medium` | 胶囊按钮、列表主标签、开关项标题 |
+| `meta` | `12` | `12`–`12.5` | `13.5`（`meta`） | `Regular` / `Medium` | 副标题、消息预览、分段控件文字、多行说明 |
+| `caption` | `11` | `11` | `12.5`（`caption`） | `Medium` | 顶部徽章、时间戳、次级统计 |
+| `badge` | `10.5` | `10.5`–`11`（底栏 `11sp`） | `11.5`（`badge`） | `Bold` / `Medium` | 未读/在线角标、语言短码、底部导航标签 |
 
----
+### 3.2 平台字号缩放与排版纪律
 
-## 4. 圆角、描边与阴影
+1. **三端缩放机制**：
+   - **PC**：在设置页「外观 → Text Size」通过 `cpui::TextScale::Fixed(...)` 提供 `紧凑 0.92× / 标准 1.0× / 舒适 1.12×` 三档（同时作用于启动 `window_options.text_scale(...)` 与运行期 `ui.set_text_scale(...)`，持久化至 `desktop_prefs.json`）。
+   - **Android**：正文与控件统一使用 `sp` 响应系统字体缩放；导航标签与徽章配合 `softWrap = false`、`maxLines = 1` 防止溢出行。
+   - **iOS**：`RootTabView` 声明 `.dynamicTypeSize(.xSmall ... .accessibility1)` 上限，聊天气泡正文通过 `@ScaledMetric(relativeTo: .body)` 绑定 `BlinkType.body`。
+2. **克制使用 `SemiBold`**：中文（苹方 / 思源）在 `SemiBold` 下易显厚重；按钮、筛选胶囊、未激活会话标题统一使用 `Medium`，仅在主标题、选中/未读行与核心数字使用 `SemiBold` / `Bold`。
+3. **显式行高**：多行聊天气泡、说明文案与代码预览必须显式设置 `1.45×–1.5×` 行高。
+4. **等宽字体（`Monospace`）边界**：仅用于 **设备指纹、IP:Port、配对 URI、TOTP 验证码、Base32 密钥、代码/剪贴板预览**；时间戳、未读数、在线人数、搜索计数一律使用无衬线字体 + 等宽数字（PC `.tabular_nums(true)`、Android `fontFeatureSettings = "tnum"`、iOS `.monospacedDigit()`）。
+5. **占位符对比度**：浅底 `controlTrack` 输入框中的占位符保持 `onSurfaceVariant` @ `65%`。
 
-### 4.1 统一圆角档位
+## 4. 图标与触控尺寸规范（Iconography & Touch Targets）
+
+移动端（iOS / Android）图标不再沿用桌面端紧凑尺寸，分别对齐 **Apple HIG** 与 **Material 3** 推荐比例，并在窄屏（360dp / 375pt）下严格控制横向预算。
+
+### 4.1 iOS 图标梯度（`BlinkIcon`，SF Symbols）
+
+定义于 `mobile/ios/Sources/BlinkIM/Theme/BlinkTheme.swift`：
+
+| 令牌 / 场景 | 图标尺寸 (`pt`) | 容器 / 热区 (`pt`) | 适用位置 |
+| --- | --- | --- | --- |
+| `BlinkIcon.tabBar` | `21` | `28×24`（角标 `18`） | `RootTabView.floatingTabBar` 底部四标签 |
+| `BlinkIcon.card` | `21` | `44–46` 圆/圆角底 | 会话行、设备卡、工具箱卡、设置本机卡主图标 |
+| `BlinkIcon.navBar` | `17`（返回 `18`） | `38–40` 圆形按钮 | `BlinkCircleIconButton`（默认 `40`，内图标 `0.44×`）、聊天详情顶栏（`38`） |
+| `BlinkIcon.field` | `16` | 输入框内 / `38` 删除钮 | `BlinkSearchField`、`BlinkTextField`、回复条关闭、设备卡删除按钮 |
+| `BlinkIcon.inline` | `14`（关闭 `15`） | 抽屉关闭 `34×34` | 验证盾牌、回到底部箭头、`BlinkSheetScaffold` 关闭 `xmark` |
+| `BlinkIcon.micro` | `12`（色板勾 `10.5`） | 胶囊 / `22–24` 勾选圈 | `BlinkStatusPill`、`BlinkCheckCircle`、`BlinkFloatingToast`、消息回执状态 |
+| 聊天输入栏操作 | 加号 `28` / 相册 `22` / 发送 `30` | 行高 `34` | `ChatDetailView.composerCapsule` |
+
+### 4.2 Android 图标与圆形按钮梯度（Material 3 + Lucide `BlinkIcons`）
+
+| 场景 | 图标尺寸 (`dp`) | 容器 / 外径 (`dp`) | 适用位置 |
+| --- | --- | --- | --- |
+| 底部悬浮导航栏 | `24` | 栏内高 `56`（标签 `11sp`，角标 `17`） | `FloatingGlassNavBar` |
+| 标准圆形图标按钮 | `20` | `40`（`GlassCircleIconButton` 默认值） | `GlassHeader`、`ToolboxDetailHeader` 返回、`ChatTopBar` 返回/搜索/更多、剪贴板顶栏推送 |
+| 紧凑 / 高密度圆形按钮 | `18–19` | `36` | TOTP 顶栏 4 按钮组、卡片操作（复制/转发/更多/删除）、`GlassDialog` 与配对卡片关闭钮 |
+| 内联搜索条按钮 | `18` | `32`（搜索条总高 `44`） | `ChatTopBar` 页内搜索条上下切换与关闭 |
+| 聊天输入栏操作 | 附件/剪贴板 `22` / 发送 `21` | `40`（回复关闭 `32 / 18`） | `ChatComposerBar` |
+| 卡片与列表图标徽章 | `19–22` | `38–46` | `DeviceIconBadge`（`38 / 19`）、`ChatTopBar` 头像（`38 / 20`）、`ToolboxFeatureCard`（`44 / 22`）、`DeviceGlassCard`（`44 / 22`） |
+| 输入框 / 按钮 / 分段图标 | `16–20` | 输入框高 `44` | `GlassSearchBar`（`20` / 清除 `30 / 16`）、`GlassTextField`（`18`）、主/次按钮（`16–18`）、`BlinkSegmentedControl`（`16`） |
+| 勾选框与状态胶囊 | `13–14` | `24` 勾选圈 / 胶囊 | `SelectionCheckIndicator`（`24 / 14`）、`StatusBadgePill`（`13`） |
+
+### 4.3 窄屏防挤压与防跳行纪律（360dp / 375pt 基准）
+
+1. **多按钮顶栏上限**：同一顶栏右侧存在 **≥3 个连续圆形按钮** 时（如 Android `TotpScreen` 的 4 按钮组），外径收敛至 `36dp`（间距 `6dp`），确保标题区在 360dp 屏宽下至少保留 `≥120dp` 可读宽度。
+2. **标题与胶囊防跳行**：顶栏标题必须使用 `weight(1f)` + `maxLines = 1` + `Ellipsis`（iOS `lineLimit(1)`）；底部导航栏与分段控件标签强制单行不换行（`softWrap = false`）。
+3. **卡片操作区弹性折行**：设备卡片等含多个可本地化文本按钮的行，统一使用 `FlowRow`（左侧 `weight(1f)`）搭配右侧固定尺寸圆形删除按钮，避免中/英/日/韩长文案挤压按钮或造成高度错位。
+4. **底栏垂直留白**：放大底栏图标或标签时必须同步放宽底栏容器高度（Android `56dp`），保证角标与文字均不裁切。
+
+## 5. 圆角、描边与阴影（Shape, Stroke & Elevation）
+
+### 5.1 统一圆角档位
 
 | 场景 | 圆角 |
 | --- | --- |
@@ -105,50 +140,52 @@
 | 分段滑块内项 | `9`（轨道圆角减 `3`） |
 | 胶囊按钮 / 筛选胶囊 / 开关 / 角标 / 圆形图标钮 | `rounded_full` / `CircleShape` / `Capsule` |
 
-### 4.2 描边与阴影
-- **常规描边**：统一 **`0.5`**（Android `0.5.dp`、iOS `0.5pt`、PC `0.5`–`0.75`），颜色使用 `outlineVariant` / `subtleBorder`；深色扫码叠层等纯摄影背景例外。
+### 5.2 描边与阴影
+
+- **常规描边**：统一 **`0.5`**（Android `0.5.dp`、iOS `0.5pt`、PC `0.5–0.75`），颜色使用 `outlineVariant` / `subtleBorder`；深色扫码叠层等纯摄影背景例外。
 - **选中/聚焦描边**：`1.0` + `tintBorder`。
 - **禁用生硬边框**：禁止对普通按钮使用高对比黑色/深色描边。
-- **阴影层次**：浅色模式卡片轻量扩散阴影（`glassShadow`），悬浮导航栏与弹窗适度加重，避免脏灰大投影；深色模式主要依赖亮度阶梯与 `glassBorder`。
+- **阴影层次**：浅色模式卡片使用轻量扩散阴影（`glassShadow`），悬浮导航栏与弹窗适度加重；深色模式主要依赖亮度阶梯与 `glassBorder`。
 
----
-
-## 5. 核心组件规范
+## 6. 核心组件规范（Core Components）
 
 | 组件 | PC（`theme.rs` / `components/`） | Android（`ui/components/`） | iOS（`Theme/` / `Components/`） | 关键规则 |
 | --- | --- | --- | --- | --- |
-| 主/次/危险按钮 | `primary_pill_button` / `tonal_pill_button` / `destructive_pill_button` | `Button` / `OutlinedButton`（`CircleShape`，`42.dp`） | `BlinkPrimaryButtonStyle` / `BlinkTonalButtonStyle` / `BlinkDestructiveButtonStyle`（支持 `fullWidth`） | 统一全圆角胶囊；次要按钮用 `controlTrack` + `0.5` `outlineVariant`；禁止 `.outline()` 矩形描边；iOS 全宽胶囊必须在背景之前施加 `.frame(maxWidth: .infinity)` |
-| 弹窗 / 抽屉 | `ui.dialog(...)` + `surface_high` 内卡 | `GlassDialog`（`GlassDialog.kt`，`22.dp`） / `ModalBottomSheet`（`24.dp`） | `BlinkSheetScaffold`（`BlinkSheetScaffold.swift`，`24pt`） | 晨雾底色（`background` / `backdropGradient`）+ 抬升 `surfaceHigh` 内卡片；顶部 `36×4` `outline` 胶囊拖手（抽屉）；右上角 `30` `controlTrack` 无边框圆形关闭钮；底部对称 **50/50 等宽胶囊按钮对**（左 tonal 右 primary/destructive） |
-| 分段控件 | `control_track` + `segmented_option` | `BlinkSegmentedControl`（`GlassInputs.kt`） | `BlinkSegmentedControl`（`BlinkControls.swift`） | `controlTrack` 轨道 + `3` 内边距；选中项为纯白（深色 `surfaceHigh`）抬升滑块 + `primary` 文字 + `0.5` `outlineVariant` |
+| 主/次/危险按钮 | `primary_pill_button` / `tonal_pill_button` / `destructive_pill_button` | `Button` / `OutlinedButton`（`CircleShape`，`42.dp`） | `BlinkPrimaryButtonStyle` / `BlinkTonalButtonStyle` / `BlinkDestructiveButtonStyle` | 统一全圆角胶囊；次要按钮用 `controlTrack` + `0.5` `outlineVariant`；iOS 全宽胶囊需在背景前施加 `.frame(maxWidth: .infinity)` |
+| 弹窗 / 抽屉 | `ui.dialog(...)` + `surface_high` 内卡 | `GlassDialog`（`GlassControlsAndDialogs.kt`，`22.dp`） / `ModalBottomSheet`（`24.dp`） | `BlinkSheetScaffold`（`BlinkSheetScaffold.swift`，`24pt`） | 晨雾底色 + 抬升 `surfaceHigh` 内卡；抽屉顶部 `36×4` `outline` 胶囊拖手；右上角无边框 `controlTrack` 圆形关闭钮（Android `36dp` / iOS `34pt`）；底部对称 **50/50 等宽胶囊按钮对** |
+| 分段控件 | `control_track` + `segmented_option` | `BlinkSegmentedControl`（`GlassControlsAndDialogs.kt`） | `BlinkSegmentedControl`（`BlinkControls.swift`） | `controlTrack` 轨道 + `3` 内边距；选中项为纯白（深色 `surfaceHigh`）抬升滑块 + `primary` 文字 + `0.5` `outlineVariant`；PC 设置页 Text Size 分段条宽度 `300` |
 | 开关 | `toggle_switch`（`42×24`） | Material 3 `Switch`（`primary`） | SwiftUI `Toggle`（`.tint(pal.primary)`） | 统一胶囊轨道 + 白色圆形滑块，禁止用 `On/Off` 按钮代替 |
-| 输入框 / 搜索栏 | `ui.text_input` | `GlassTextField` / `GlassSearchBar`（`GlassInputs.kt`） | `BlinkTextField` / `BlinkSearchField`（`BlinkControls.swift`） | 默认 `controlTrack` 填充 + `0.5` `outlineVariant`；聚焦切 `1.0` `tintBorder`；占位符 `onSurfaceVariant @ 65%` |
-| 圆形勾选 | `check_circle`（`20`） | `SelectionCheckIndicator` | `BlinkCheckCircle` | 统一圆形，选中 `primary` 实心白勾，未选 `1.5` `outline` 空心圆 |
-| 状态徽章 | `status_badge` + `badge_bg` | `StatusBadgePill`（`StatusBadge.kt`）+ `badgeBg` | `BlinkStatusPill`（`BlinkStatusBadge.swift`）+ `badgeBg` | 无边框圆胶囊，`badgeBg(color)` 底 + 同色文字 |
-| 顶栏 Header | 无边框标题 + 胶囊徽章 | `GlassHeader`（`GlassHeader.kt`）/ `ToolboxDetailHeader` / `ChatDetailScreen` | 无边框标题 + `.toolbarBackground(.hidden, for: .navigationBar)` | **严禁不透明白底顶栏或底部分割线**；返回/操作按钮统一为 `34–36` 无边框 `controlTrack` 或 `tintSoft` 圆形按钮 |
-| 导航栏 | 左侧悬浮竖栏（`lib.rs`） | `FloatingGlassNavBar` | `RootTabView.floatingTabBar` | 选中态统一为 `tintSoft` 胶囊 + `primary` 图标；「消息」「设备」显示 `primary` 数字胶囊角标；子页面/会话详情自动隐藏移动端悬浮底栏 |
-| 聊天气泡与输入栏 | `views/chat/` 悬浮胶囊输入栏 | `ui/screens/chat/` 悬浮胶囊输入栏 | `Views/Chat/` 悬浮胶囊输入栏 | 对方气泡 `glassGradient` + `0.5` 描边，己方气泡 `userBubbleGradient`；底部统一悬浮胶囊输入区，无硬分割线 |
+| 输入框 / 搜索栏 | `ui.text_input` | `GlassTextField`（`GlassControlsAndDialogs.kt`） / `GlassSearchBar`（`GlassComponents.kt`） | `BlinkTextField` / `BlinkSearchField`（`BlinkControls.swift`） | 默认 `controlTrack` 填充 + `0.5` `outlineVariant`；聚焦切 `1.0` `tintBorder`；占位符 `onSurfaceVariant @ 65%` |
+| 圆形勾选 | `check_circle`（`20`） | `SelectionCheckIndicator`（`24dp`） | `BlinkCheckCircle`（`24pt`） | 统一圆形，选中 `primary` 实心白勾，未选 `1.5` `outline` 空心圆 |
+| 状态徽章 | `status_badge` + `badge_bg` | `StatusBadgePill`（`GlassNavigationAndBadges.kt`） | `BlinkStatusPill`（`BlinkGlassPrimitives.swift`） | 无边框圆胶囊，`badgeBg(color)` 底 + 同色文字 |
+| 顶栏 Header | 无边框标题 + 胶囊徽章 | `GlassHeader`（`GlassComponents.kt`） / `ToolboxDetailHeader` / `ChatTopBar` | 无边框标题 + `.toolbar(.hidden, for: .navigationBar)` | **严禁不透明白底顶栏或底部分割线**；返回/操作按钮统一为无边框 `controlTrack` 或 `tintSoft` 圆形按钮（Android `40dp` / iOS `38–40pt`） |
+| 导航栏 | 左侧悬浮竖栏（`lib.rs`） | `FloatingGlassNavBar`（`GlassNavigationAndBadges.kt`） | `RootTabView.floatingTabBar` | 选中态统一为 `tintSoft` 胶囊 + `primary` 图标；「消息」「设备」显示 `primary` 数字胶囊角标；子页面/会话详情自动隐藏移动端悬浮底栏 |
+| 聊天气泡与输入栏 | `views/chat/` 悬浮胶囊输入栏 | `ChatComposerBar` / `ChatMessageCard` | `ChatDetailView` / `ChatMessageBubbleView` | 对方气泡 `glassGradient` + `0.5` 描边，己方气泡 `userBubbleGradient`；底部统一悬浮胶囊输入区，无硬分割线 |
 
----
-
-## 6. 交互与隐私约束
+## 7. 跨端交互、隐私与验收约束
 
 - **弹窗文案与按钮对称性**：短操作标签保持单行不换行（如扫码页英文 `"From gallery"` 与 `"Manual entry"`），禁止左右按钮高度不齐。
-- **隐私防截屏**：Android 进入 2FA 验证器时启用 `FLAG_SECURE`；复制验证码时屏蔽剪贴板广播。
-- **多语言与自适应**：文案统一来自 `blink-i18n`（PC）/ `BlinkI18n.kt`（Android）/ `BlinkStrings.swift`（iOS），中/英/日/韩 4 语下胶囊与分段按钮不得溢出行或重叠。
-- **验收基准**：每次视觉改造需在 **浅色 + 深色** 下通过实机/模拟器截图核对，覆盖主页面、子页面、空态、弹窗/抽屉与占位符可读性。
+- **iOS 导航栈安全**：`ChatListView` 的 `NavigationStack` 仅消费一次性 `pendingOpenConvId` 触发跳转，禁止在 `.onAppear` 或 `.onChange(of: activeConvId)` 中无条件重压栈（防止返回动画期间触发黑屏/卡死）。
+- **跨端媒体兼容**：iOS 相册发送非跨平台图片（如 `.heic`/`.heif`）时自动转码为 `.jpg`（`0.90` 质量），确保 Windows / Linux / Android 端内联预览一致。
+- **隐私防截屏**：Android 进入 2FA 验证器时启用 `FLAG_SECURE`；三端复制敏感验证码或配对口令时屏蔽剪贴板广播。
+- **多语言与自适应**：文案统一来自 `blink-i18n`（PC）/ `BlinkI18n.kt`（Android）/ `BlinkStrings.swift`（iOS），中/英/日/韩 4 语下胶囊、按钮与分段控件不得溢出、重叠或跳行。
+- **验收基准**：每次视觉改造需在 **浅色 + 深色** 下核对主页面、子页面、空态、弹窗/抽屉与占位符可读性，并按 360dp / 375pt 窄屏检查按钮与标题预算。
 
----
-
-## 7. 相关文档与演进建议
+## 8. 相关文档与演进记录
 
 - 系统架构与协议：[docs/ARCHITECTURE.md](./ARCHITECTURE.md)
 - 工程化与研发规范：[docs/ENGINEERING_SPEC.md](./ENGINEERING_SPEC.md)
 - Agent 与贡献者指南：[AGENTS.md](../AGENTS.md)
 - 项目概览与构建：[README.md](../README.md)（[中文版](../README.zh-CN.md)）
-- 已完成迭代项：
-  - **应用级加密备份与恢复（三端统一）**：桌面端（`dialogs/app_backup.rs`）、Android（`AppBackupDialog.kt`）与 iOS（`AppBackupSheet.swift`）在「设置 → 数据与备份」中统一落地 `BLINKBK2` 加密备份弹窗/抽屉，遵循 Mist Glass 卡片层次、掩码口令输入、摘要预览卡片与破坏性「整机替换身份」二次确认；2FA 验证器页内的导入/导出统一收口为 `otpauth://` 与 Google Authenticator URI 迁移。
-  - **Android**：存量业务视图中的 `primaryContainer` / `onPrimaryContainer` / `surfaceContainer` 已收敛至 `tintSoft` / `primary` / `controlTrack`（保留 `userBubbleBg`/`userBubbleBot` 渐变与 `BlinkTheme.kt` M3 基础映射）；三端统一剪贴板卡片与 5 态文件卡片（含持久化断点续传状态、连续无圆点进度条、`完整文本` 徽章及解密失败诊断胶囊）；新增系统分享直达快传弹窗（`QuickDropShareDialog.kt`）与聊天回到底部浮动胶囊（`ChatJumpToBottomPill.kt`），并对齐 Lucide `Zap` / `Share2` 工具箱图标。
-  - **iOS**：`ChatDetailView` 已补齐自定义无边框悬浮顶栏（解决 iOS 27.3 Liquid Glass 顶栏吞没安全按钮问题）、会话内搜索栏与安全/共享文件详情抽屉、原生 QuickLook 文件预览、消息转发抽屉、解密失败诊断胶囊与**聊天回到底部浮动胶囊（含新消息未读计数与 4 语适配）**；`ClipboardView` 已补齐转发到会话与 `完整文本` 徽章；`TotpView` 已补齐 URI 迁移抽屉；已在 `RootTabView` 与正文接入 **Dynamic Type**（`.dynamicTypeSize(.xSmall ... .accessibility1)` 上限 + `@ScaledMetric` 正文字阶）。
-  - **PC**：升级至 `cpui 0.4.3` / `cpui-render 0.4.3` / `cpui-icons 0.4.3`（包含 Windows D3D11 内存偏高、Win11 悬停文字抖动及 sRGB 字形混合修复）；设置页「外观」接入 `Theme::with_text_scale(...)`（`紧凑 0.92× / 标准 1.0× / 舒适 1.12×`，持久化至 `desktop_prefs.json`），「身份」页接入 `Ui::description_list()`，`dsh_theme_scaled` 接入 `switch_thumb_off`；新增 WebDAV 共享视图（右侧卡片与左侧对齐）、Lucide `Zap` / `Share2` 工具箱图标、聊天回到底部浮动胶囊及 Windows/Linux 系统托盘常驻。
-- 后续可选迭代项：
-  - iOS：继续将 `BlinkType` 其余辅助字阶渐进迁至 `@ScaledMetric` 并回归中/英/日/韩 4 语布局；持续完善 `v0.3.0` 跨端发布流水线。
+
+### 近期已完成设计演进
+
+- **移动端字阶与图标体系升级（iOS HIG + Android Material 3）**：iOS 在 `BlinkTheme.swift` 整体上调 `BlinkType`（`+1.5pt ~ +2pt`）并新增 `BlinkIcon` 梯度，同步修复 `ChatListView` 返回黑屏竞态与 HEIC 转 JPEG 预览；Android 将 `GlassCircleIconButton` 默认提升至 `40dp / 20dp`（高密度页 `36dp / 18dp`）、`FloatingGlassNavBar` 提升至 `24dp` 图标 / `56dp` 内高、输入栏提升至 `40dp`，并落实窄屏防挤压预算。
+- **应用级加密备份与恢复（三端统一）**：PC（`dialogs/app_backup.rs`）、Android（`AppBackupDialog.kt`）与 iOS（`AppBackupSheet.swift`）统一落地 `BLINKBK2` 加密备份抽屉/弹窗；2FA 导入/导出收口为 `otpauth://` 与 Google Authenticator URI 迁移。
+- **桌面端（PC）**：升级至 `cpui 0.4.3` / `cpui-render 0.4.3` / `cpui-icons 0.4.3`；设置页「外观」改用 `cpui::TextScale::Fixed` 驱动字体缩放（`0.92× / 1.0× / 1.12×`），Text Size 分段条宽 `300`；新增 WebDAV 共享视图、聊天回到底部浮动胶囊及系统托盘常驻。
+- **移动端专项打磨**：Android 补齐系统分享直达快传弹窗（`QuickDropShareDialog.kt`）与回到底部浮动胶囊；iOS 补齐自定义无边框聊天顶栏、会话内搜索、原生 QuickLook 预览、回到底部浮动胶囊及 Dynamic Type 支持。
+
+### 后续可选演进
+
+- **iOS**：将 `BlinkType` 其余辅助字阶渐进迁至 `@ScaledMetric`，并持续回归中/英/日/韩 4 语布局。
+- **Android**：在真机 360dp 与高字体缩放倍率下持续回归高密度卡片（TOTP / 剪贴板 / 设备列表）的触控与折行表现。

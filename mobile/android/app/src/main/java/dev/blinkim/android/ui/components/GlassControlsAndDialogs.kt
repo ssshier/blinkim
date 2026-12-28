@@ -118,7 +118,7 @@ fun <T> BlinkSegmentedControl(
                         imageVector = opt.icon,
                         contentDescription = null,
                         tint = if (active) palette.primary else palette.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                 }
@@ -158,8 +158,8 @@ fun GlassCircleIconButton(
     icon: ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
-    iconSize: Dp = 18.dp,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp,
     enabled: Boolean = true,
     containerColor: Color = LocalBlinkPalette.current.surfaceContainer.copy(alpha = 0.85f),
     contentColor: Color = LocalBlinkPalette.current.onSurface,
@@ -195,8 +195,8 @@ fun GlassCircleIconButton(
 fun DeviceIconBadge(
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    size: Dp = 34.dp,
-    iconSize: Dp = 17.dp,
+    size: Dp = 38.dp,
+    iconSize: Dp = 19.dp,
     containerColor: Color = LocalBlinkPalette.current.surfaceContainer,
     contentColor: Color = LocalBlinkPalette.current.onSurfaceVariant,
 ) {
@@ -235,7 +235,7 @@ fun SelectionCheckIndicator(
     )
     Box(
         modifier = modifier
-            .size(22.dp)
+            .size(24.dp)
             .clip(CircleShape)
             .background(bg)
             .border(if (checked) 0.dp else 1.5.dp, border, CircleShape),
@@ -246,7 +246,7 @@ fun SelectionCheckIndicator(
                 imageVector = BlinkIcons.Check,
                 contentDescription = null,
                 tint = palette.onPrimary,
-                modifier = Modifier.size(13.dp),
+                modifier = Modifier.size(14.dp),
             )
         }
     }
@@ -300,7 +300,7 @@ fun GlassTextField(
                 imageVector = leadingIcon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
         Box(
@@ -451,8 +451,8 @@ fun GlassDialog(
                         onClick = onDismissRequest,
                         icon = BlinkIcons.X,
                         contentDescription = strings.actionClose,
-                        size = 30.dp,
-                        iconSize = 15.dp,
+                        size = 36.dp,
+                        iconSize = 18.dp,
                         containerColor = palette.controlTrack,
                         contentColor = palette.onSurfaceVariant,
                         borderColor = Color.Transparent,

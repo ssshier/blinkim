@@ -103,8 +103,8 @@ fun ClipboardScreen(
                     onClick = onPushClipboard,
                     icon = BlinkIcons.ClipboardPaste,
                     contentDescription = strings.actionPushClip,
-                    size = 36.dp,
-                    iconSize = 18.dp,
+                    size = 40.dp,
+                    iconSize = 20.dp,
                     containerColor = palette.tintSoft,
                     contentColor = palette.primary,
                     borderColor = Color.Transparent,
@@ -273,8 +273,8 @@ private fun ClipboardSnapshotCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(palette.tintSoft),
                 contentAlignment = Alignment.Center,
             ) {
@@ -282,7 +282,7 @@ private fun ClipboardSnapshotCard(
                     imageVector = if (isFileRef) BlinkIcons.FileText else BlinkIcons.Code,
                     contentDescription = null,
                     tint = palette.primary,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -342,15 +342,15 @@ private fun ClipboardSnapshotCard(
                 onClick = onCopy,
                 icon = BlinkIcons.Copy,
                 contentDescription = strings.actionWriteClip,
-                size = 32.dp,
-                iconSize = 15.dp,
+                size = 36.dp,
+                iconSize = 18.dp,
             )
             GlassCircleIconButton(
                 onClick = onForward,
                 icon = BlinkIcons.Forward,
                 contentDescription = strings.actionForwardChat,
-                size = 32.dp,
-                iconSize = 15.dp,
+                size = 36.dp,
+                iconSize = 18.dp,
             )
         }
 
@@ -394,7 +394,7 @@ private fun ClipboardSnapshotCard(
                         imageVector = if (expanded) BlinkIcons.ArrowUp else BlinkIcons.ArrowDown,
                         contentDescription = null,
                         tint = palette.primary,
-                        modifier = Modifier.size(12.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                     Text(
                         text = if (expanded) strings.clipCollapse else strings.clipExpand,

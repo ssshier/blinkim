@@ -195,7 +195,7 @@ internal fun DeviceGlassCard(
                         imageVector = BlinkIcons.MessageSquare,
                         contentDescription = null,
                         tint = palette.primary,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.size(5.dp))
                     Text(
@@ -221,7 +221,7 @@ internal fun DeviceGlassCard(
                             imageVector = BlinkIcons.KeyRound,
                             contentDescription = null,
                             tint = palette.primary,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.size(5.dp))
                         Text(
@@ -252,7 +252,7 @@ internal fun DeviceGlassCard(
                                 imageVector = BlinkIcons.ShieldCheck,
                                 contentDescription = null,
                                 tint = accent,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.size(5.dp))
                             Text(
@@ -274,8 +274,8 @@ internal fun DeviceGlassCard(
                 contentColor = palette.onSurfaceVariant,
                 containerColor = palette.surfaceContainer.copy(alpha = 0.5f),
                 borderColor = androidx.compose.ui.graphics.Color.Transparent,
-                size = 32.dp,
-                iconSize = 16.dp,
+                size = 36.dp,
+                iconSize = 18.dp,
             )
         }
     }

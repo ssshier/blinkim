@@ -368,8 +368,8 @@ internal fun ChatDetailSheets(
                         onClick = { onSetSelectCopyMessage(null) },
                         icon = BlinkIcons.X,
                         contentDescription = strings.actionClose,
-                        size = 30.dp,
-                        iconSize = 15.dp,
+                        size = 36.dp,
+                        iconSize = 18.dp,
                         containerColor = palette.controlTrack,
                         contentColor = palette.onSurfaceVariant,
                         borderColor = Color.Transparent,
@@ -416,7 +416,7 @@ internal fun ChatDetailSheets(
                     Icon(
                         imageVector = BlinkIcons.Copy,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(strings.actionCopyAll)

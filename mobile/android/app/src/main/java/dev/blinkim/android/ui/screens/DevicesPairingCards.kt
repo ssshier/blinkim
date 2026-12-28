@@ -79,13 +79,13 @@ internal fun OutgoingPairingGlassCard(
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(36.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.X,
                     contentDescription = strings.actionCancel,
                     tint = palette.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -158,13 +158,13 @@ internal fun IncomingPairingGlassCard(
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(36.dp),
             ) {
                 Icon(
                     imageVector = BlinkIcons.X,
                     contentDescription = strings.actionCancel,
                     tint = palette.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -247,8 +247,8 @@ internal fun OutgoingSelfUpgradeGlassCard(
                 onClick = onCancel,
                 icon = BlinkIcons.X,
                 contentDescription = strings.actionCancel,
-                size = 30.dp,
-                iconSize = 15.dp,
+                size = 36.dp,
+                iconSize = 18.dp,
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -302,8 +302,8 @@ internal fun IncomingSelfUpgradeGlassCard(
                 onClick = onDecline,
                 icon = BlinkIcons.X,
                 contentDescription = strings.actionDeclineUpgrade,
-                size = 30.dp,
-                iconSize = 15.dp,
+                size = 36.dp,
+                iconSize = 18.dp,
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -354,7 +354,7 @@ internal fun IncomingSelfUpgradeGlassCard(
                 Icon(
                     imageVector = BlinkIcons.ShieldCheck,
                     contentDescription = null,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(17.dp),
                 )
                 Spacer(Modifier.size(6.dp))
                 Text(strings.actionAcceptUpgrade, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)

@@ -222,7 +222,7 @@ private fun ToolboxFeatureCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(accent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
@@ -231,7 +231,7 @@ private fun ToolboxFeatureCard(
                     imageVector = descriptor.icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
@@ -293,7 +293,7 @@ private fun ToolboxFeatureCard(
                 contentDescription = null,
                 tint = palette.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier
-                    .size(14.dp)
+                    .size(15.dp)
                     .graphicsLayer { rotationZ = 180f },
             )
         }
@@ -331,8 +331,8 @@ fun ToolboxDetailHeader(
                 onClick = onBack,
                 icon = BlinkIcons.ArrowLeft,
                 contentDescription = strings.actionBack,
-                size = 36.dp,
-                iconSize = 18.dp,
+                size = 40.dp,
+                iconSize = 20.dp,
                 containerColor = palette.controlTrack,
                 borderColor = Color.Transparent,
             )

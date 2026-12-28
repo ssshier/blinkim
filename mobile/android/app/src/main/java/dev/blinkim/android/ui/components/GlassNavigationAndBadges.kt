@@ -247,7 +247,7 @@ fun FloatingGlassNavBar(
                 .background(palette.floatingNavBarBrush())
                 .border(0.75.dp, palette.glassBorder, CircleShape)
                 .padding(horizontal = 6.dp, vertical = 5.dp)
-                .height(50.dp),
+                .height(56.dp),
         ) {
             val slotWidth = maxWidth / items.size
             Box(
@@ -304,25 +304,25 @@ private fun FloatingNavBarItem(
                 onClick = { if (!isSelected) onSelect(item.id) },
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         Box {
             Icon(
                 imageVector = item.icon,
                 contentDescription = item.label,
                 tint = tint,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(24.dp),
             )
             if (item.badgeCount > 0) {
                 CountBadge(
                     count = item.badgeCount,
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary,
-                    size = 16.dp,
+                    size = 17.dp,
                     fontSize = 10.5.sp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 8.dp, y = (-5).dp),
+                        .offset(x = 9.dp, y = (-4).dp),
                 )
             } else if (item.showDot) {
                 Box(
@@ -348,8 +348,8 @@ private fun FloatingNavBarItem(
             maxLines = 1,
             softWrap = false,
             style = TextStyle(
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
                 fontWeight = FontWeight.Medium,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                 lineHeightStyle = LineHeightStyle(
@@ -385,7 +385,7 @@ fun StatusBadgePill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(12.dp),
+                modifier = Modifier.size(13.dp),
             )
         }
         Text(
