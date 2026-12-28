@@ -83,7 +83,7 @@ public func loadBlinkPickedMediaURL(from item: PhotosPickerItem, prefix: String 
         }
     } else if let image = try? await item.loadTransferable(type: BlinkPickedImageFile.self) {
         let renamed = renameTempPickedFile(image.url, prefix: prefix, fallbackExt: preferredExt)
-        return transcodeImageIfNeeded(renamed, prefix: prefix)
+        return await transcodeImageOffMainIfNeeded(renamed, prefix: prefix)
     }
 
     guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
@@ -91,10 +91,21 @@ public func loadBlinkPickedMediaURL(from item: PhotosPickerItem, prefix: String 
         .appendingPathComponent("\(prefix)_\(UUID().uuidString).\(preferredExt)")
     do {
         try data.write(to: tmp)
-        return isMovie ? tmp : transcodeImageIfNeeded(tmp, prefix: prefix)
+        return isMovie ? tmp : await transcodeImageOffMainIfNeeded(tmp, prefix: prefix)
     } catch {
         return nil
     }
+}
+
+private func transcodeImageOffMainIfNeeded(_ url: URL, prefix: String) async -> URL {
+    let ext = url.pathExtension.lowercased()
+    let crossPlatformExts: Set<String> = ["jpg", "jpeg", "png", "gif", "webp"]
+    if crossPlatformExts.contains(ext) {
+        return url
+    }
+    return await Task.detached(priority: .userInitiated) {
+        transcodeImageIfNeeded(url, prefix: prefix)
+    }.value
 }
 
 private func transcodeImageIfNeeded(_ url: URL, prefix: String) -> URL {

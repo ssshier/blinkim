@@ -54,7 +54,11 @@ final class BlinkBonjourDiscovery: NSObject, @preconcurrency NetServiceBrowserDe
             publishService()
         }
         browser?.stop()
-        resolvingServices.forEach { $0.stop() }
+        browser?.delegate = nil
+        resolvingServices.forEach {
+            $0.stop()
+            $0.delegate = nil
+        }
         resolvingServices.removeAll()
         lastProbedAddr.removeAll()
         startBrowsing()
@@ -85,6 +89,7 @@ final class BlinkBonjourDiscovery: NSObject, @preconcurrency NetServiceBrowserDe
             port: Int32(quicPort)
         )
         service.delegate = self
+        service.includesPeerToPeer = true
         applyTxtRecord(to: service)
         service.publish()
         self.publisher = service
@@ -129,6 +134,7 @@ final class BlinkBonjourDiscovery: NSObject, @preconcurrency NetServiceBrowserDe
     func netServiceDidResolveAddress(_ sender: NetService) {
         defer {
             sender.stop()
+            sender.delegate = nil
             resolvingServices.remove(sender)
         }
 
@@ -155,6 +161,8 @@ final class BlinkBonjourDiscovery: NSObject, @preconcurrency NetServiceBrowserDe
     }
 
     func netService(_ sender: NetService, didNotResolve errorDict: [String: NSNumber]) {
+        sender.stop()
+        sender.delegate = nil
         resolvingServices.remove(sender)
     }
 
@@ -165,9 +173,9 @@ final class BlinkBonjourDiscovery: NSObject, @preconcurrency NetServiceBrowserDe
         for data in addresses {
             data.withUnsafeBytes { raw in
                 guard raw.count >= MemoryLayout<sockaddr_in>.size else { return }
-                let family = raw.load(as: sockaddr.self).sa_family
+                let family = raw.loadUnaligned(as: sockaddr.self).sa_family
                 guard family == sa_family_t(AF_INET) else { return }
-                let sin = raw.load(as: sockaddr_in.self)
+                let sin = raw.loadUnaligned(as: sockaddr_in.self)
                 let hostOrder = UInt32(bigEndian: sin.sin_addr.s_addr)
                 let a = UInt8((hostOrder >> 24) & 0xFF)
                 let b = UInt8((hostOrder >> 16) & 0xFF)

@@ -270,7 +270,6 @@ internal fun SwipeableConversationRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { translationX = currentOffset }
-                .padding(vertical = (2f * cardProgress).dp)
                 .then(
                     if (cardProgress > 0.01f) {
                         Modifier

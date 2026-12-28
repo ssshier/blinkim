@@ -315,6 +315,15 @@ public struct BlinkStrings {
         }
     }
 
+    public var deleteConversationInfo: String {
+        switch locale {
+        case .zhCN: return "将从本机删除此会话及全部聊天记录，无法恢复。其他设备上的记录不受影响。"
+        case .enUS: return "This permanently deletes the conversation and all its messages from this device. Other devices are unaffected."
+        case .jaJP: return "この端末から会話とすべてのメッセージを削除します。元に戻せません。他の端末の履歴には影響しません。"
+        case .koKR: return "이 기기에서 대화와 모든 메시지를 영구 삭제합니다. 다른 기기의 기록에는 영향을 주지 않습니다."
+        }
+    }
+
     public func chatNewMessagesBelow(_ count: Int) -> String {
         switch locale {
         case .zhCN: return "\(count) 条新消息"

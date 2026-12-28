@@ -202,7 +202,10 @@ public struct ChatListView: View {
             }
             .sheet(item: $convToDelete) { conv in
                 BlinkSheetScaffold(title: strings.deleteConversation, subtitle: displayTitle(for: conv)) {
-                    EmptyView()
+                    Text(strings.deleteConversationInfo)
+                        .font(.system(size: BlinkType.meta))
+                        .foregroundStyle(pal.onSurfaceVariant)
+                        .fixedSize(horizontal: false, vertical: true)
                 } footer: {
                     Button(strings.actionCancel) { convToDelete = nil }
                         .buttonStyle(BlinkTonalButtonStyle(fullWidth: true))
@@ -212,7 +215,7 @@ public struct ChatListView: View {
                     }
                     .buttonStyle(BlinkDestructiveButtonStyle(fullWidth: true))
                 }
-                .presentationDetents([.height(210)])
+                .presentationDetents([.height(250)])
             }
             .onChange(of: vm.pendingOpenConvId) { _, pending in
                 guard let id = pending else { return }

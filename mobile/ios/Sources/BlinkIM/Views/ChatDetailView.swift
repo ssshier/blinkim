@@ -293,8 +293,12 @@ public struct ChatDetailView: View {
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: isComposerFocused) { _, focused in
                     guard focused, !isAwayFromBottom, !visibleMessages.isEmpty else { return }
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 180_000_000)
+                        guard isComposerFocused, !isAwayFromBottom, !visibleMessages.isEmpty else { return }
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+                        }
                     }
                 }
                 .onAppear {

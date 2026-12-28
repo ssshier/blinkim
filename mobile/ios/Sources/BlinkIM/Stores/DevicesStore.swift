@@ -85,13 +85,17 @@ public final class DevicesStore: ObservableObject {
             }
     }
 
-    public func connectManualAddress(_ addr: String) {
+    public func connectManualAddress(_ addr: String, silent: Bool = false) {
         let trimmed = addr.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             try gatewayProvider()?.connectManualAddress(ipPort: trimmed)
-            onToast(stringsProvider().connectingAddressToast(trimmed))
+            if !silent {
+                onToast(stringsProvider().connectingAddressToast(trimmed))
+            }
         } catch {
-            onToast(error.localizedDescription)
+            if !silent {
+                onToast(error.localizedDescription)
+            }
         }
     }
 

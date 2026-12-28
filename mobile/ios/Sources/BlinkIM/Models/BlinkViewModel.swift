@@ -236,7 +236,7 @@ public final class BlinkViewModel: ObservableObject {
     private func startBonjourDiscovery() {
         guard listenPort > 0, !selfDeviceId.isEmpty else { return }
         if bonjourDiscovery == nil {
-            bonjourDiscovery = BlinkBonjourDiscovery { [weak self] in self?.connectManualAddress($0) }
+            bonjourDiscovery = BlinkBonjourDiscovery { [weak self] in self?.connectManualAddress($0, silent: true) }
         }
         bonjourDiscovery?.start(deviceId: selfDeviceId, fingerprint: selfFingerprint, deviceName: deviceName, port: listenPort)
     }
@@ -439,7 +439,7 @@ public final class BlinkViewModel: ObservableObject {
     public func cancelDownload(_ hash: Data) { chatStore.cancelDownload(hash) }
     public func pushClipboard(convId: Data) { chatStore.pushClipboard(convId: convId) }
 
-    public func connectManualAddress(_ addr: String) { devicesStore.connectManualAddress(addr) }
+    public func connectManualAddress(_ addr: String, silent: Bool = false) { devicesStore.connectManualAddress(addr, silent: silent) }
     public func startPairing(deviceId: Data) { devicesStore.startPairing(deviceId: deviceId) }
     public func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool) { devicesStore.confirmPairing(deviceId: deviceId, pin: pin, markAsSelf: markAsSelf) }
     public func cancelPairing(deviceId: Data) { devicesStore.cancelPairing(deviceId: deviceId) }
