@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>404 — Page Not Found | BlinkIM</title>
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse 70% 50% at 50% 0%, rgba(75, 103, 180, 0.24), #0a0a0a 70%);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "PingFang SC", sans-serif;
+      padding: 24px;
+      text-align: center;
+    }
+    .card {
+      max-width: 460px;
+      padding: 40px 32px;
+      border-radius: 24px;
+      background: #111113;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      color: #97b1f0;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 12px; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
+    p { margin: 0 0 28px; font-size: 15px; line-height: 1.6; color: rgba(255, 255, 255, 0.62); }
+    .actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 42px;
+      padding: 0 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 500;
+      text-decoration: none;
+    }
+    .primary { background: #fff; color: #0a0a0a; }
+    .secondary { background: rgba(255, 255, 255, 0.06); color: #fff; border: 1px solid rgba(255, 255, 255, 0.14); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="code">ERROR 404</div>
+    <h1>Page not found</h1>
+    <p>The page you requested does not exist on BlinkIM. Return to the English or Chinese landing page.</p>
+    <div class="actions">
+      <a class="primary" id="home-en" href="/">English Home</a>
+      <a class="secondary" id="home-zh" href="/zh/">简体中文首页</a>
+    </div>
+  </main>
+  <script>
+    (function () {
+      if (location.hostname.endsWith(".github.io")) {
+        var seg = location.pathname.split("/").filter(Boolean)[0];
+        if (seg && seg !== "zh") {
+          document.getElementById("home-en").href = "/" + seg + "/";
+          document.getElementById("home-zh").href = "/" + seg + "/zh/";
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "BlinkIM — Zero-Server Encrypted LAN Messenger",
+  "short_name": "BlinkIM",
+  "description": "A LAN-first, local-first, end-to-end encrypted cross-platform messenger & multi-device utility suite.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0A0A0A",
+  "theme_color": "#0A0A0A",
+  "icons": [
+    {
+      "src": "./assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

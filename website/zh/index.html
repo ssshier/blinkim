@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BlinkIM — 零服务器端到端加密局域网即时通讯与多设备效率套件</title>
+  <meta name="description" content="BlinkIM 是开源零服务器端到端加密局域网通讯与效率套件，集成 QUIC 局域网快传、2FA 动态口令同步、跨端剪贴板与桌面 WebDAV，原生支持五端。" />
+  <meta name="keywords" content="BlinkIM, 局域网聊天软件, 端到端加密即时通讯, 零服务器IM, 局域网快传, 跨端文件传输, 2FA 验证器, TOTP 同步, 跨设备剪贴板, 局域网 WebDAV, Rust 开源即时通讯, Local-first" />
+  <meta name="author" content="BlinkIM Contributors" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <meta name="color-scheme" content="dark" />
+
+  <link rel="canonical" href="https://ssshier.github.io/blinkim/zh/" />
+  <link rel="alternate" hreflang="en" href="https://ssshier.github.io/blinkim/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://ssshier.github.io/blinkim/zh/" />
+  <link rel="alternate" hreflang="x-default" href="https://ssshier.github.io/blinkim/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BlinkIM" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="BlinkIM — 局域网直连，隐私即默认。" />
+  <meta property="og:description" content="无需注册账号，不经云端中转，明文绝不落盘。基于共享 Rust 核心与 QUIC 拆分通道，集加密消息、局域网快传、2FA 验证器、跨端剪贴板与桌面 WebDAV 于一体。" />
+  <meta property="og:url" content="https://ssshier.github.io/blinkim/zh/" />
+  <meta property="og:image" content="https://ssshier.github.io/blinkim/assets/images/blinkim-og-social.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="BlinkIM 零服务器端到端加密局域网通讯与多设备效率工作台预览" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="BlinkIM — 局域网直连，隐私即默认。" />
+  <meta name="twitter:description" content="零服务器、端到端加密的局域网即时通讯、快传、2FA 验证器、跨端剪贴板与内置 WebDAV，五端原生覆盖 macOS、Windows、Linux、Android 与 iOS。" />
+  <meta name="twitter:image" content="https://ssshier.github.io/blinkim/assets/images/blinkim-og-social.jpg" />
+  <meta name="twitter:image:alt" content="BlinkIM 跨平台端到端加密局域网即时通讯预览" />
+
+  <!-- Icons & Manifest -->
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+  <link rel="icon" href="../favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+  <link rel="manifest" href="../site.webmanifest" />
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Fragment+Mono&family=Montserrat:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="../assets/styles.css" />
+
+  <!-- Structured Data (JSON-LD: WebSite + SoftwareApplication + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://ssshier.github.io/blinkim/zh/#website",
+        "url": "https://ssshier.github.io/blinkim/zh/",
+        "name": "BlinkIM",
+        "description": "局域网优先、本地优先、端到端加密的跨平台即时通讯与多设备效率套件。",
+        "inLanguage": "zh-CN"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://ssshier.github.io/blinkim/zh/#software",
+        "name": "BlinkIM",
+        "alternateName": "BlinkIM 局域网加密通讯",
+        "description": "基于共享 Rust 核心（UniFFI）驱动的零中心服务器端到端加密局域网通讯与多设备效率套件，原生支持 macOS、Windows、Linux、Android 与 iOS。",
+        "url": "https://ssshier.github.io/blinkim/zh/",
+        "downloadUrl": "https://github.com/ssshier/blinkim/releases",
+        "softwareVersion": "0.2.4",
+        "applicationCategory": "CommunicationApplication",
+        "operatingSystem": "macOS, Windows, Linux, Android, iOS",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "CNY"
+        },
+        "screenshot": [
+          "https://ssshier.github.io/blinkim/assets/images/desktop-chat-dark.png",
+          "https://ssshier.github.io/blinkim/assets/images/desktop-totp-dark.png",
+          "https://ssshier.github.io/blinkim/assets/images/desktop-webdav.png"
+        ],
+        "featureList": [
+          "零服务器 Ed25519 本地设备身份与 6 位口令 SPAKE2 双向配对",
+          "SelfCluster 自有设备自动互认与签名撤销同步",
+          "控制面与大文件分离的 QUIC 拆分通道传输，支持 mDNS/UDP 自动发现与手动 IP:Port 直连",
+          "1 MiB XChaCha20-Poly1305 分片加密、断点续传与 BLAKE3 完整性校验",
+          "免进会话局域网快传（Quick Drop），文件与文件夹直落下载目录零聊天库污染",
+          "局域网端到端加密群聊与 Epoch 群密钥自动轮换",
+          "RFC 6238 2FA 动态口令验证器，仅在 SelfCluster 自有设备内加密同步",
+          "跨设备文本与 PNG 图片剪贴板历史，内置 BLAKE3 防回环保护",
+          "桌面端内置局域网 WebDAV 文件共享服务（Basic 鉴权、目录沙盒、流式播放）",
+          "SQLite WAL v2 二进制密封存储与纯内存 FTS5 全文搜索，明文绝不落盘",
+          "跨端通用 .blinkbackup（BLINKBK2）PBKDF2 60 万次派生加密备份与恢复"
+        ],
+        "softwareHelp": "https://github.com/ssshier/blinkim/blob/main/docs/ARCHITECTURE.md",
+        "codeRepository": "https://github.com/ssshier/blinkim"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://ssshier.github.io/blinkim/zh/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "BlinkIM 需要注册账号、绑定手机号或依赖云端服务器吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "完全不需要。BlinkIM 严格遵循零服务器与本地优先架构：每台设备首次启动时在本地生成 Ed25519 与 X25519 密钥对作为唯一设备身份，通过局域网 mDNS/UDP 自动发现或手动 IP:Port 直连建立加密 QUIC 通道，全程不经过任何云端中转。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "消息、文件与本地数据是如何保证端到端加密和明文不落盘的？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "1v1 与 SelfCluster 通信基于 X25519 密钥协商、AEAD 加密与 Ed25519 签名；群聊在成员变更时自动轮换 Epoch 密钥；文件采用 1 MiB XChaCha20-Poly1305 原地分片加密并由 BLAKE3 校验完整性。本地落盘采用 SQLite WAL v2 二进制密文封装，全文检索 FTS5 完全运行在内存中，确保磁盘零明文残留。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "在禁用 mDNS 广播的跨网段、VLAN 或组网环境下可以使用吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "可以。除局域网自动发现外，BlinkIM 支持手动输入 IP:Port 跨网段直连（适用于企业多网段、WireGuard / Tailscale 隧道或模拟器联调），双方通过签名心跳自动建立双向加密 QUIC 路由。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "局域网快传（Quick Drop）与普通聊天发文件有什么区别？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "局域网快传复用同一套 1 MiB XChaCha20-Poly1305 分片与 QUIC BlobChunkRaw 通道，但直接将文件、相册照片与嵌套文件夹落盘至 Downloads/BlinkIM 目录，不写入聊天消息表与搜索索引，避免大批量传文件污染会话记录。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "2FA 动态口令验证器在多设备间同步安全吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "安全。2FA 保险库实行 Fail-Closed 策略（未启用本地密封加密则拒绝读写），并且仅在你明确认证的 SelfCluster 自有设备之间进行端到端加密 LWW 同步；复制验证码时自动屏蔽跨端剪贴板广播，Android 端同步开启 FLAG_SECURE 防截屏保护。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "BlinkIM 支持哪些操作系统？开源协议是什么？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "BlinkIM 原生支持 macOS、Windows、Linux（Rust + CPUI 0.4.3）、Android（Kotlin + Jetpack Compose + UniFFI）与 iOS（SwiftUI + BlinkFFI.xcframework）五大平台，全仓采用 Apache License 2.0 协议开源。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳转到主要内容</a>
+
+  <!-- 顶部透明栏 -->
+  <header class="site-header">
+    <div class="container site-header-inner">
+      <a class="brand-lockup" href="./" aria-label="BlinkIM 首页">
+        <img class="brand-icon" src="../assets/blinkim-icon-dark.svg" alt="BlinkIM 图标" width="26" height="26" />
+        <span class="brand-name">BlinkIM</span>
+        <span class="brand-tag">LAN</span>
+      </a>
+
+      <nav class="lang-switch" aria-label="语言切换">
+        <a href="./" aria-current="page" lang="zh-CN" hreflang="zh-CN">中文</a>
+        <a href="../" lang="en" hreflang="en">EN</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 滚动悬浮玻璃胶囊导航栏（DSH 标志性设计） -->
+  <div class="floating-nav-wrap" data-floating-nav aria-hidden="true">
+    <nav class="floating-nav" aria-label="主导航">
+      <div class="floating-nav-left">
+        <a class="brand-lockup" href="./" aria-label="BlinkIM">
+          <img class="brand-icon" src="../assets/blinkim-icon-dark.svg" alt="" width="24" height="24" />
+          <span class="brand-name">BlinkIM</span>
+          <span class="brand-tag">LAN</span>
+        </a>
+        <span class="brand-version">v0.2.4</span>
+      </div>
+
+      <div class="floating-nav-links">
+        <a class="floating-nav-link" href="#features">核心能力</a>
+        <a class="floating-nav-link" href="#screenshots">五端界面</a>
+        <a class="floating-nav-link" href="#developers">开发者</a>
+        <a class="floating-nav-link" href="#faq">常见问题</a>
+      </div>
+
+      <div class="floating-nav-actions">
+        <a class="btn-pill btn-pill-sm btn-glass" href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+
+        <div class="download-split-wrap" data-dropdown>
+          <div class="download-split download-split-sm">
+            <a class="download-split-main" data-os-download-link href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+              <span>立即下载</span>
+            </a>
+            <button class="download-split-toggle" type="button" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false" aria-label="选择下载平台">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="download-menu download-menu-right" role="menu">
+            <div class="download-menu-group">桌面端 · Rust 原生</div>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>macOS</span><small>Apple Silicon / Intel</small></a>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Windows</span><small>x64 安装包</small></a>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Linux</span><small>x64 / 源码编译</small></a>
+            <div class="download-menu-divider"></div>
+            <div class="download-menu-group">移动端 · UniFFI 原生</div>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Android</span><small>Compose APK</small></a>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim#ios" target="_blank" rel="noopener noreferrer"><span>iOS</span><small>SwiftUI / XcodeGen</small></a>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <main id="main-content">
+    <!-- ====================================================================
+         Section 1: Hero 与交互式桌面预览窗口
+         ==================================================================== -->
+    <section class="hero">
+      <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
+      <div class="hero-vignette" aria-hidden="true"></div>
+
+      <div class="container hero-content">
+        <div class="hero-eyebrow">
+          <span class="hero-eyebrow-spark" aria-hidden="true">✦</span>
+          <span>开源免费 · v0.2.4 · APACHE-2.0</span>
+        </div>
+
+        <h1 class="hero-title">
+          BlinkIM
+          <span class="hero-title-sub">局域网直连，隐私即默认。</span>
+        </h1>
+
+        <p class="hero-desc">
+          无需注册账号，不经云端中转，明文绝不落盘。基于共享 Rust 核心与 QUIC 拆分通道协议，为 macOS、Windows、Linux、Android 与 iOS 打造端到端加密的局域网通讯、极速快传、2FA 验证器、跨端剪贴板与内置 WebDAV 效率套件。
+        </p>
+
+        <div class="hero-cta-row">
+          <div class="download-split-wrap" data-dropdown>
+            <div class="download-split">
+              <a class="download-split-main" data-os-download-link href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+                <span data-os-download-label>下载 macOS 版</span>
+              </a>
+              <button class="download-split-toggle" type="button" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false" aria-label="选择下载平台">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+            <div class="download-menu" role="menu">
+              <div class="download-menu-group">桌面端 · Rust + CPUI</div>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>macOS</span><small>BlinkIM.app</small></a>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Windows (x64)</span><small>Inno Setup 安装包</small></a>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Linux (x64)</span><small>原生可执行文件</small></a>
+              <div class="download-menu-divider"></div>
+              <div class="download-menu-group">移动端 · UniFFI 0.28</div>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Android</span><small>Jetpack Compose APK</small></a>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim#ios" target="_blank" rel="noopener noreferrer"><span>iOS</span><small>SwiftUI XCFramework</small></a>
+              <div class="download-menu-divider"></div>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>查看全部 GitHub Releases</span><small>v0.2.4 ↗</small></a>
+            </div>
+          </div>
+
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            <span>GitHub 源码</span>
+          </a>
+
+          <div class="hero-platform-hint">macOS · Windows · Linux · Android · iOS — 共享 Rust 核心 + 五端原生 UI</div>
+        </div>
+
+        <!-- 真实 BlinkIM 桌面端实机截图展示 -->
+        <div class="hero-showcase" role="region" aria-label="BlinkIM 原生桌面端实机截图">
+          <div class="hero-shot-stage">
+            <figure class="hero-shot-figure is-active" data-hero-shot="chat-dark">
+              <img src="../assets/images/desktop-chat-dark.png" alt="BlinkIM 桌面端深色模式端到端加密聊天实机截图，展示已验证设备指纹与 BLAKE3 文件校验" width="1400" height="910" fetchpriority="high" decoding="sync" />
+            </figure>
+            <figure class="hero-shot-figure" data-hero-shot="totp">
+              <img src="../assets/images/desktop-totp-dark.png" alt="BlinkIM 桌面端深色模式 2FA TOTP 动态口令验证器实机截图" width="1400" height="910" loading="lazy" decoding="async" />
+            </figure>
+            <figure class="hero-shot-figure" data-hero-shot="webdav">
+              <img src="../assets/images/desktop-webdav.png" alt="BlinkIM 桌面端内置局域网 WebDAV 文件共享服务器实机截图" width="1400" height="910" loading="lazy" decoding="async" />
+            </figure>
+            <figure class="hero-shot-figure" data-hero-shot="chat-light">
+              <img src="../assets/images/desktop-chat-light.png" alt="BlinkIM 桌面端浅色 Floating Mist Glass 模式实机截图" width="1400" height="910" loading="lazy" decoding="async" />
+            </figure>
+          </div>
+
+          <div class="hero-shot-switcher" role="tablist" aria-label="切换桌面端实机界面">
+            <button class="hero-shot-tab is-active" type="button" role="tab" aria-selected="true" data-hero-shot-tab="chat-dark">加密会话</button>
+            <button class="hero-shot-tab" type="button" role="tab" aria-selected="false" data-hero-shot-tab="totp">2FA 验证器</button>
+            <button class="hero-shot-tab" type="button" role="tab" aria-selected="false" data-hero-shot-tab="webdav">局域网 WebDAV</button>
+            <button class="hero-shot-tab" type="button" role="tab" aria-selected="false" data-hero-shot-tab="chat-light">浅色模式</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 2: 核心能力 — 2x2 Bento 网格（对标 DSH 布局）
+         ==================================================================== -->
+    <section class="section" id="features">
+      <div class="container">
+        <h2 class="section-heading is-center reveal">
+          零中心服务器。<br />
+          数据始终留在你的局域网。
+        </h2>
+
+        <div class="bento-grid">
+          <!-- Card 1 -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">零服务器身份与 SelfCluster 互认</h3>
+            <p class="bento-desc">
+              每台设备本地生成 Ed25519 设备身份，支持 6 位口令双向 SPAKE2 与扫码一键配对；自有设备加入 SelfCluster 后自动签发名册凭证，无需重复配对。
+            </p>
+            <div class="bento-stage">
+              <div class="spake-flow">
+                <div class="spake-pin-box">
+                  <div>
+                    <div style="font-size:12px;color:var(--text-secondary);">双向 SPAKE2 安全配对</div>
+                    <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">120 秒过期 · Ed25519 角色签名</div>
+                  </div>
+                  <div class="spake-digits" aria-label="6 位 SPAKE2 配对口令示例">
+                    <span>4</span><span>8</span><span>2</span><span>9</span><span>1</span><span>7</span>
+                  </div>
+                </div>
+
+                <div class="cluster-nodes">
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">MacBook Pro</div>
+                      <div class="cluster-node-fp">D2FF-FDAA</div>
+                    </div>
+                    <span class="trust-chip">SelfCluster</span>
+                  </div>
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">iPhone 16 Pro</div>
+                      <div class="cluster-node-fp">9A1E-44B2</div>
+                    </div>
+                    <span class="trust-chip">自动互认</span>
+                  </div>
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">Pixel 9 · Android</div>
+                      <div class="cluster-node-fp">7C04-E819</div>
+                    </div>
+                    <span class="trust-chip">SelfCluster</span>
+                  </div>
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">Workstation-Win11</div>
+                      <div class="cluster-node-fp">C32E-1940</div>
+                    </div>
+                    <span class="trust-chip">已验证</span>
+                  </div>
+                </div>
+
+                <div class="spake-log">
+                  <span>✓ SelfClusterRoster 签名同步（HLC LWW 墓碑防复活）</span>
+                  <span>零云端</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 2 -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">QUIC 拆分通道与局域网快传</h3>
+            <p class="bento-desc">
+              控制信令与大文件传输通道物理隔离，1 MiB XChaCha20-Poly1305 流水线分片配合断点续传与 BLAKE3 全量校验；支持拖拽、系统右键与 Android 分享直传。
+            </p>
+            <div class="bento-stage">
+              <div class="transfer-stage">
+                <div class="marquee-col" aria-hidden="true">
+                  <div class="marquee-track">
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PDF</span><div><div class="file-pill-name">Architecture.pdf</div><div class="file-pill-meta">280 KB · 已校验</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge purple">MOV</span><div><div class="file-pill-name">Demo_4K.mov</div><div class="file-pill-meta">828 MiB · QUIC</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge green">DIR</span><div><div class="file-pill-name">Design_Kit/</div><div class="file-pill-meta">48 个文件 · 文件夹</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge amber">BK2</span><div><div class="file-pill-name">Vault.blinkbackup</div><div class="file-pill-meta">加密备份包</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PNG</span><div><div class="file-pill-name">Release_Banner.png</div><div class="file-pill-meta">4.2 MiB · 自动接收</div></div></div>
+                    <!-- 无缝循环副本 -->
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PDF</span><div><div class="file-pill-name">Architecture.pdf</div><div class="file-pill-meta">280 KB · 已校验</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge purple">MOV</span><div><div class="file-pill-name">Demo_4K.mov</div><div class="file-pill-meta">828 MiB · QUIC</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge green">DIR</span><div><div class="file-pill-name">Design_Kit/</div><div class="file-pill-meta">48 个文件 · 文件夹</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge amber">BK2</span><div><div class="file-pill-name">Vault.blinkbackup</div><div class="file-pill-meta">加密备份包</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PNG</span><div><div class="file-pill-name">Release_Banner.png</div><div class="file-pill-meta">4.2 MiB · 自动接收</div></div></div>
+                  </div>
+                </div>
+
+                <div class="quic-panel">
+                  <div class="quic-panel-head">
+                    <span>StreamKind::BlobChunkRaw</span>
+                    <span style="color:var(--success);">118.4 MB/s</span>
+                  </div>
+                  <div class="quic-line is-stream"><span>分片尺寸</span><span>1,048,576 B</span></div>
+                  <div class="quic-line is-stream"><span>加密算法</span><span>XChaCha20-Poly1305</span></div>
+                  <div class="quic-line"><span>并发窗口</span><span>16 路分片调度</span></div>
+                  <div class="quic-line"><span>断点续传</span><span>.blinkpart 位图</span></div>
+                  <div class="quic-line is-ok"><span>BLAKE3 校验</span><span>一致通过 ✓</span></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 3 -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">2FA 验证器与跨端剪贴板</h3>
+            <p class="bento-desc">
+              内置 RFC 6238 动态口令验证器，支持扫码与 Google Authenticator 迁移，仅在 SelfCluster 内加密同步；配套文本与 PNG 跨端剪贴板及 BLAKE3 防回环保护。
+            </p>
+            <div class="bento-stage">
+              <div class="toolbox-preview">
+                <div class="totp-live-row">
+                  <div>
+                    <div style="font-size:13.5px;font-weight:500;color:#fff;">GitHub · 2FA 保险库</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">SelfCluster 加密 · LWW CRDT 合并</div>
+                  </div>
+                  <div class="totp-right">
+                    <span class="hw-totp-code" data-totp-seed="55123">482 917</span>
+                    <span class="totp-timer-ring" aria-label="验证码剩余秒数">
+                      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.2" />
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="#97B1F0" stroke-width="2.2" stroke-linecap="round" data-totp-circle />
+                      </svg>
+                      <span data-totp-sec>24s</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="totp-live-row">
+                  <div>
+                    <div style="font-size:13.5px;font-weight:500;color:#fff;">Cloudflare · Edge DNS</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">复制时自动屏蔽剪贴板广播</div>
+                  </div>
+                  <div class="totp-right">
+                    <span class="hw-totp-code" data-totp-seed="77412">878 923</span>
+                    <span class="totp-timer-ring" aria-hidden="true">
+                      <svg width="28" height="28" viewBox="0 0 28 28">
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.2" />
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="#6BCB95" stroke-width="2.2" stroke-linecap="round" data-totp-circle />
+                      </svg>
+                      <span data-totp-sec>24s</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="clip-sync-card">
+                  <div class="clip-sync-head">
+                    <span>跨端剪贴板 · 支持文本与 PNG 截图</span>
+                    <span style="font-family:var(--font-mono);">BLAKE3 防回环 ✓</span>
+                  </div>
+                  <div class="clip-sync-code">$ cargo run -p xtask -- ci  # 已从 MacBook Pro 推送至 Pixel 9</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 4 -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">全密文存储、桌面 WebDAV 与加密备份</h3>
+            <p class="bento-desc">
+              消息、元数据与密钥全部以二进制密文落盘 SQLite WAL v2，配合纯内存 FTS5 全文搜索；内置桌面局域网 WebDAV 共享与跨端 .blinkbackup 流式加密备份。
+            </p>
+            <div class="bento-stage">
+              <div class="inspector-tabs" role="tablist" aria-label="筛选底层架构遥测信息">
+                <button class="inspector-tab is-active" type="button" data-inspector-tab="all">全部</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="wal">SQLite v2</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="fts">内存 FTS5</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="dav">WebDAV</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="bk2">BLINKBK2</button>
+              </div>
+
+              <div class="trace-list">
+                <div class="trace-row" data-inspector-row="wal">
+                  <span class="trace-tag wal">WAL v2</span>
+                  <div class="trace-body">
+                    [0x01 | nonce(12B) | ChaCha20-Poly1305 | tag(16B)]
+                    <small>由设备 Ed25519 私钥经 BLAKE3 派生 · 自动 1 GiB 缓存配额 GC</small>
+                  </div>
+                </div>
+                <div class="trace-row" data-inspector-row="fts">
+                  <span class="trace-tag fts">FTS5</span>
+                  <div class="trace-body">
+                    纯内存 unicode61 全文索引 · 磁盘 0 字节明文
+                    <small>超过 5,000 条消息自动后台异步水合，增量写入原子回放</small>
+                  </div>
+                </div>
+                <div class="trace-row" data-inspector-row="dav">
+                  <span class="trace-tag dav">WEBDAV</span>
+                  <div class="trace-body">
+                    blink-webdav 运行中：http://192.168.1.42:8765
+                    <small>Basic 鉴权 · 只读/读写热切 · 符号链接沙盒 · Range 流式播放</small>
+                  </div>
+                </div>
+                <div class="trace-row" data-inspector-row="bk2">
+                  <span class="trace-tag bk2">BACKUP</span>
+                  <div class="trace-body">
+                    BLINKBK2 流式分块容器 · O(1) 加密摘要预览
+                    <small>PBKDF2-HMAC-SHA256（600,000 次迭代）· 支持合并导入或整机替换</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 3: 五端原生实机界面展示
+         ==================================================================== -->
+    <section class="section section-compact" id="screenshots">
+      <div class="container">
+        <h2 class="section-heading is-center reveal">
+          一套 Rust 核心。<br />
+          五端原生体验。
+        </h2>
+        <p class="section-sub reveal">
+          三端统一 Floating Mist Glass 悬浮晨雾玻璃设计语言，支持日夜模式、6 套低饱和主题色与中/英/日/韩 4 种语言。
+        </p>
+
+        <div class="gallery-tabs-wrap reveal">
+          <div class="gallery-tabs" role="tablist" aria-label="切换平台实机截图">
+            <button class="gallery-tab is-active" type="button" role="tab" aria-selected="true" data-gallery-tab="mobile">移动端 · Android &amp; iOS</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-gallery-tab="walkthrough">全功能实机演示</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-gallery-tab="desktop-tools">桌面端 · 2FA 与 WebDAV</button>
+          </div>
+        </div>
+
+        <div class="gallery-panel is-active reveal" data-gallery-panel="mobile">
+          <div class="gallery-mobile-grid">
+            <figure class="mobile-shot">
+              <img src="../assets/images/android-chat.png" alt="BlinkIM Android Jetpack Compose 端到端加密聊天界面截图" width="480" height="1067" loading="lazy" decoding="async" />
+              <figcaption>Android · 端到端加密会话</figcaption>
+            </figure>
+            <figure class="mobile-shot">
+              <img src="../assets/images/android-quickdrop.png" alt="BlinkIM Android 局域网快传界面截图" width="480" height="1067" loading="lazy" decoding="async" />
+              <figcaption>Android · 局域网快传</figcaption>
+            </figure>
+            <figure class="mobile-shot">
+              <img src="../assets/images/ios-messages.png" alt="BlinkIM iOS SwiftUI 加密消息列表界面截图" width="480" height="1044" loading="lazy" decoding="async" />
+              <figcaption>iOS · 消息列表</figcaption>
+            </figure>
+            <figure class="mobile-shot">
+              <img src="../assets/images/ios-toolbox.png" alt="BlinkIM iOS SwiftUI 工具箱与 2FA 验证器界面截图" width="480" height="1044" loading="lazy" decoding="async" />
+              <figcaption>iOS · 工具箱与 2FA</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="gallery-panel" data-gallery-panel="walkthrough">
+          <div class="gallery-desktop-single">
+            <figure class="shot-card">
+              <img src="../assets/images/demo-overview.gif" alt="BlinkIM 跨端七合一实机全功能演示：配对、消息、群组、快传、2FA 同步、剪贴板与桌面 WebDAV" width="900" height="506" loading="lazy" decoding="async" />
+              <figcaption><span>跨端全功能实机演示</span><span>配对 · 消息 · 群组 · 快传 · 2FA · 剪贴板 · WebDAV</span></figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="gallery-panel" data-gallery-panel="desktop-tools">
+          <div class="gallery-desktop-grid">
+            <figure class="shot-card">
+              <img src="../assets/images/desktop-totp-dark.png" alt="BlinkIM 桌面端深色模式 2FA TOTP 动态口令验证器界面，仅在自有设备间同步" width="1400" height="910" loading="lazy" decoding="async" />
+              <figcaption><span>2FA 动态口令验证器（RFC 6238）</span><span>SelfCluster 加密同步</span></figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="../assets/images/desktop-webdav.png" alt="BlinkIM 桌面端内置局域网 WebDAV 文件共享服务器界面" width="1400" height="910" loading="lazy" decoding="async" />
+              <figcaption><span>桌面局域网 WebDAV 共享</span><span>blink-webdav · 流式播放</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 4: 开发者体验（对标 DSH 双卡命令行布局）
+         ==================================================================== -->
+    <section class="section" id="developers">
+      <div class="container">
+        <h2 class="section-heading reveal">开发者体验</h2>
+
+        <div class="dev-grid">
+          <article class="dev-card reveal">
+            <div>
+              <h3>一条命令从源码启动桌面端</h3>
+              <p>克隆 Rust 工作区即可本地启动 CPUI 原生桌面客户端，零外部服务依赖。</p>
+            </div>
+            <div class="cmd-box">
+              <code class="cmd-code"><span class="cmd-prompt">$</span>git clone https://github.com/ssshier/blinkim.git &amp;&amp; cd blinkim &amp;&amp; cargo run -p blink</code>
+              <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/ssshier/blinkim.git && cd blinkim && cargo run -p blink">复制</button>
+            </div>
+          </article>
+
+          <article class="dev-card reveal">
+            <div>
+              <h3>运行全仓本地 CI 门禁</h3>
+              <p>一键校验单文件 ≤500 行规范、Kotlin/Swift UniFFI 绑定一致性、严格 clippy 与全量集成测试。</p>
+            </div>
+            <div class="cmd-box">
+              <code class="cmd-code"><span class="cmd-prompt">$</span>cargo run -p xtask -- ci</code>
+              <button class="copy-btn" type="button" data-copy-text="cargo run -p xtask -- ci">复制</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="platform-strip reveal" aria-label="支持平台与技术栈">
+          <div class="platform-chip">
+            <strong>macOS</strong>
+            <span>Rust + CPUI 0.4.3</span>
+          </div>
+          <div class="platform-chip">
+            <strong>Windows</strong>
+            <span>CPUI + Inno Setup</span>
+          </div>
+          <div class="platform-chip">
+            <strong>Linux</strong>
+            <span>CPUI + ksni 托盘</span>
+          </div>
+          <div class="platform-chip">
+            <strong>Android</strong>
+            <span>Compose + UniFFI</span>
+          </div>
+          <div class="platform-chip">
+            <strong>iOS</strong>
+            <span>SwiftUI + XCFramework</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 5: 常见问题（SEO FAQPage 结构化数据对齐）
+         ==================================================================== -->
+    <section class="section section-compact" id="faq">
+      <div class="container">
+        <h2 class="section-heading is-center reveal">常见问题</h2>
+
+        <div class="faq-list reveal">
+          <details class="faq-item" open>
+            <summary>
+              <span>BlinkIM 需要注册账号、绑定手机号或依赖云端服务器吗？</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              完全不需要。BlinkIM 严格遵循零服务器与本地优先架构：每台设备首次启动时在本地生成 <code>Ed25519</code> 与 <code>X25519</code> 密钥对，通过局域网 mDNS/UDP 自动发现或手动 <code>IP:Port</code> 直连建立加密 QUIC 通道，全程不经过任何云端中转。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>消息、文件与本地数据如何保证端到端加密和明文不落盘？</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              1v1 与 <code>SelfCluster</code> 通信采用 X25519 密钥协商、AEAD 加密与 Ed25519 签名；群聊在成员变更时自动轮换 Epoch 密钥；文件采用 1 MiB <code>XChaCha20-Poly1305</code> 原地分片加密并由 <code>BLAKE3</code> 校验完整性。本地落盘使用 SQLite WAL v2 二进制密文封装，FTS5 全文搜索完全运行在内存中。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>在禁用 mDNS 广播的跨网段、VLAN 或组网环境下可以使用吗？</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              可以。除局域网自动发现外，BlinkIM 支持手动输入 <code>IP:Port</code> 跨网段直连（适用于企业多网段、WireGuard / Tailscale 隧道或模拟器联调），双方通过签名心跳自动建立双向加密 QUIC 路由。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>局域网快传（Quick Drop）与普通聊天发文件有什么区别？</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              局域网快传复用同一套 1 MiB <code>XChaCha20-Poly1305</code> 分片与 QUIC <code>BlobChunkRaw</code> 通道，但直接将文件、照片与嵌套文件夹落盘至 <code>Downloads/BlinkIM</code>，不写入聊天库与 FTS5 索引，避免大批量传输污染会话记录。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>2FA 动态口令验证器在多设备间同步安全吗？</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              安全。2FA 保险库实行 Fail-Closed 策略（未启用本地密封加密则拒绝读写），且仅在你明确认证的 <code>SelfCluster</code> 自有设备间进行端到端加密同步；复制验证码时自动屏蔽剪贴板广播，Android 端同时启用 <code>FLAG_SECURE</code> 防截屏保护。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>BlinkIM 支持哪些操作系统？采用什么开源协议？</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              BlinkIM 原生支持 macOS、Windows、Linux（Rust + CPUI）、Android（Jetpack Compose + UniFFI）与 iOS（SwiftUI + <code>BlinkFFI.xcframework</code>）五大平台，全仓采用 Apache License 2.0 协议开源。
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 6: 开源生态 CTA（对标 DSH 网格粒子背景 + 2x2 胶囊按钮）
+         ==================================================================== -->
+    <section class="ecosystem" id="ecosystem">
+      <div class="ecosystem-grid-bg" aria-hidden="true"></div>
+      <canvas class="ecosystem-canvas" id="ecosystem-canvas" aria-hidden="true"></canvas>
+
+      <div class="container ecosystem-content reveal">
+        <h2 class="section-heading is-center">掌控你的局域网通讯。开源共建。</h2>
+        <p class="ecosystem-desc">
+          BlinkIM 基于 Apache-2.0 协议完全开源，以单一可审计 Rust 核心驱动五端原生客户端。欢迎查阅架构与协议文档、运行 5 层性能基准，或直接从源码构建与贡献代码。
+        </p>
+
+        <div class="ecosystem-actions">
+          <a class="btn-pill btn-primary" href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            <span>访问 GitHub</span>
+          </a>
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+            <span>架构与协议文档</span>
+          </a>
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim/blob/main/docs/DESIGN_SYSTEM.md" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span>设计规范</span>
+          </a>
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>下载最新版本</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 极简页脚 -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <img src="../assets/blinkim-icon-dark.svg" alt="" width="18" height="18" />
+        <span>BlinkIM · Rust + UniFFI</span>
+      </div>
+
+      <div class="footer-center">
+        开源项目 · Apache-2.0 · © 2026 BlinkIM. 保留所有权利。
+      </div>
+
+      <nav class="footer-nav" aria-label="页脚链接">
+        <a href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href="https://github.com/ssshier/blinkim/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">架构文档</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href="https://github.com/ssshier/blinkim/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href="../" lang="en" hreflang="en">English</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

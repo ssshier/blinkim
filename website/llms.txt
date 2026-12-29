@@ -1,0 +1,31 @@
+# BlinkIM
+
+> A LAN-first, local-first, end-to-end encrypted cross-platform messenger & multi-device utility suite powered by a shared Rust core (UniFFI).
+
+## Overview
+BlinkIM is a zero-server, open-source (Apache-2.0) LAN messenger and personal device workspace. It requires no accounts, no phone number, and no cloud relay, and writes zero plaintext to disk.
+
+## Key Capabilities
+- **Zero-Server Identity**: Local Ed25519/X25519 device identity, 6-digit SPAKE2 mutual pairing, QR pairing, and `SelfCluster` automatic linking across personal devices with signed roster revocation.
+- **Split-Channel QUIC Transport**: Isolates Control/Message traffic from bulk `BlobChunkRaw` transfers. Supports mDNS/UDP auto-discovery and manual `IP:Port` direct connections across subnets.
+- **1 MiB Chunked File Transfer & Quick Drop**: In-place `XChaCha20-Poly1305` chunk encryption, resumable `.blinkpart` bitmaps, full-file `BLAKE3` verification, and direct `Quick Drop` to `Downloads/BlinkIM` with zero chat/search clutter.
+- **Encrypted Groups**: LAN group messaging with automatic Epoch key rotation on membership changes and offline pending key delivery.
+- **2FA TOTP Authenticator**: RFC 6238 authenticator with QR scan and Google Authenticator URI import/export, synced E2EE exclusively inside `SelfCluster` with `FLAG_SECURE` and clipboard-guard protection.
+- **Cross-Device Clipboard**: Text and PNG clipboard history with `BLAKE3` anti-loop guard and opt-in `SelfCluster` auto-sync.
+- **Built-in Desktop LAN WebDAV**: `blink-webdav` server with Basic auth, sandboxed folder shares, live read-only/read-write toggle, and HTTP Range streaming.
+- **Sealed Local Storage & Backups**: Binary-sealed SQLite WAL v2, pure in-memory FTS5 search with async hydration, automatic 1 GiB managed blob GC, and streaming `BLINKBK2` (`.blinkbackup`) archives encrypted with `PBKDF2-HMAC-SHA256` (600,000 iterations).
+
+## Native Platforms
+- macOS: Rust + CPUI 0.4.3
+- Windows: Rust + CPUI 0.4.3 + Inno Setup
+- Linux: Rust + CPUI 0.4.3 + ksni tray
+- Android: Kotlin + Jetpack Compose + Material 3 + UniFFI
+- iOS: SwiftUI + BlinkFFI.xcframework
+
+## Links
+- Website (English): https://ssshier.github.io/blinkim/
+- Website (Simplified Chinese): https://ssshier.github.io/blinkim/zh/
+- GitHub Repository: https://github.com/ssshier/blinkim
+- Releases: https://github.com/ssshier/blinkim/releases
+- Architecture Documentation: https://github.com/ssshier/blinkim/blob/main/docs/ARCHITECTURE.md
+- Design System: https://github.com/ssshier/blinkim/blob/main/docs/DESIGN_SYSTEM.md

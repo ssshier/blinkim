@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BlinkIM — Zero-Server Encrypted LAN Messenger &amp; Multi-Device Suite</title>
+  <meta name="description" content="Open-source, zero-server E2EE LAN messenger with QUIC Quick Drop, 2FA TOTP vault, clipboard sync &amp; WebDAV. Native Rust app for macOS, Windows, Linux, Android &amp; iOS." />
+  <meta name="keywords" content="BlinkIM, LAN messenger, local-first messenger, end-to-end encrypted chat, zero-server chat, QUIC file transfer, Quick Drop, 2FA TOTP authenticator, cross-device clipboard, LAN WebDAV, Rust UniFFI, open source messenger" />
+  <meta name="author" content="BlinkIM Contributors" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <meta name="color-scheme" content="dark" />
+
+  <link rel="canonical" href="https://ssshier.github.io/blinkim/" />
+  <link rel="alternate" hreflang="en" href="https://ssshier.github.io/blinkim/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://ssshier.github.io/blinkim/zh/" />
+  <link rel="alternate" hreflang="x-default" href="https://ssshier.github.io/blinkim/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BlinkIM" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:title" content="BlinkIM — Private by Nature. Instant on LAN." />
+  <meta property="og:description" content="Zero-server, end-to-end encrypted LAN messenger, Quick Drop, 2FA TOTP vault, clipboard sync, and built-in WebDAV server. Powered by a shared Rust core across 5 native platforms." />
+  <meta property="og:url" content="https://ssshier.github.io/blinkim/" />
+  <meta property="og:image" content="https://ssshier.github.io/blinkim/assets/images/blinkim-og-social.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="BlinkIM zero-server encrypted LAN messenger and multi-device workspace" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="BlinkIM — Private by Nature. Instant on LAN." />
+  <meta name="twitter:description" content="Zero-server E2EE LAN messenger, Quick Drop file transfer, 2FA authenticator, clipboard sync &amp; desktop WebDAV. Built in Rust for macOS, Windows, Linux, Android &amp; iOS." />
+  <meta name="twitter:image" content="https://ssshier.github.io/blinkim/assets/images/blinkim-og-social.jpg" />
+  <meta name="twitter:image:alt" content="BlinkIM cross-platform encrypted LAN messenger preview" />
+
+  <!-- Icons & Manifest -->
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <link rel="manifest" href="./site.webmanifest" />
+
+  <!-- Typography (DSH Display & Body Pairing) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Fragment+Mono&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./assets/styles.css" />
+
+  <!-- Structured Data (JSON-LD: WebSite + SoftwareApplication + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://ssshier.github.io/blinkim/#website",
+        "url": "https://ssshier.github.io/blinkim/",
+        "name": "BlinkIM",
+        "description": "Zero-server, local-first, end-to-end encrypted LAN messenger and multi-device utility suite.",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://ssshier.github.io/blinkim/#software",
+        "name": "BlinkIM",
+        "alternateName": "BlinkIM LAN Messenger",
+        "description": "A LAN-first, local-first, end-to-end encrypted cross-platform messenger and device utility suite powered by a shared Rust core (UniFFI) with native UIs on macOS, Windows, Linux, Android, and iOS.",
+        "url": "https://ssshier.github.io/blinkim/",
+        "downloadUrl": "https://github.com/ssshier/blinkim/releases",
+        "softwareVersion": "0.2.4",
+        "applicationCategory": "CommunicationApplication",
+        "operatingSystem": "macOS, Windows, Linux, Android, iOS",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "screenshot": [
+          "https://ssshier.github.io/blinkim/assets/images/desktop-chat-dark.png",
+          "https://ssshier.github.io/blinkim/assets/images/desktop-totp-dark.png",
+          "https://ssshier.github.io/blinkim/assets/images/desktop-webdav.png"
+        ],
+        "featureList": [
+          "Zero-server Ed25519 device identity and 6-digit SPAKE2 pairing",
+          "SelfCluster automatic device linking across personal devices",
+          "Split-channel QUIC LAN transport with mDNS/UDP discovery and IP:Port direct connect",
+          "Resumable 1 MiB XChaCha20-Poly1305 chunked file transfer with BLAKE3 verification",
+          "Quick Drop direct file and folder transfer without chat clutter",
+          "Encrypted LAN groups with automatic Epoch key rotation",
+          "RFC 6238 2FA TOTP authenticator synced exclusively inside SelfCluster",
+          "Cross-device text and PNG clipboard history with BLAKE3 anti-loop guard",
+          "Built-in desktop LAN WebDAV server with Basic auth and sandboxed shares",
+          "Sealed SQLite WAL v2 local storage with pure in-memory FTS5 search",
+          "Portable PBKDF2-HMAC-SHA256 encrypted .blinkbackup archives (BLINKBK2)"
+        ],
+        "softwareHelp": "https://github.com/ssshier/blinkim/blob/main/docs/ARCHITECTURE.md",
+        "codeRepository": "https://github.com/ssshier/blinkim"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://ssshier.github.io/blinkim/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does BlinkIM require an account, phone number, or cloud server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. BlinkIM is strictly zero-server and local-first. Each device generates its own local Ed25519 and X25519 keypairs on first launch, discovers peers over LAN via mDNS/UDP or manual IP:Port, and communicates directly over encrypted QUIC without any cloud relay or account registration."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How are messages, files, and local data encrypted?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "All 1:1 and SelfCluster traffic uses X25519 key agreement with AEAD encryption and Ed25519 signatures. Encrypted groups rotate Epoch keys on membership changes. File chunks are encrypted in-place with 1 MiB XChaCha20-Poly1305 and verified with BLAKE3. On disk, messages, metadata, and 2FA secrets are binary-sealed in SQLite WAL v2, while FTS5 full-text search runs purely in memory so zero plaintext touches disk."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can BlinkIM connect across different subnets or VLANs where mDNS is blocked?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Beyond automatic mDNS and UDP discovery on local networks, BlinkIM supports manual IP:Port direct connections across subnets, VPN tunnels, or corporate VLANs, exchanging signed heartbeats to establish bidirectional encrypted QUIC routes."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Quick Drop differ from regular chat file attachments?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Quick Drop reuses the same 1 MiB XChaCha20-Poly1305 QUIC BlobChunkRaw pipeline to send files, photos, and nested folders straight into your Downloads/BlinkIM directory with zero chat history or FTS5 search clutter. It supports desktop drag-and-drop, OS context menus, and the Android share sheet."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is the 2FA TOTP Authenticator safe to sync across devices?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. TOTP secrets are fail-closed (never readable unless local storage encryption is active) and sync end-to-end encrypted exclusively among devices you explicitly verified into your SelfCluster. Mobile and desktop clients also apply FLAG_SECURE screen protection and clipboard broadcast guards when copying one-time codes."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which platforms are supported and what license is BlinkIM under?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "BlinkIM runs natively on macOS, Windows, Linux (Rust + CPUI 0.4.3), Android (Kotlin + Jetpack Compose + UniFFI), and iOS (SwiftUI + BlinkFFI.xcframework). The entire codebase is open source under the Apache License 2.0."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Initial Transparent Top Bar -->
+  <header class="site-header">
+    <div class="container site-header-inner">
+      <a class="brand-lockup" href="./" aria-label="BlinkIM Home">
+        <img class="brand-icon" src="./assets/blinkim-icon-dark.svg" alt="BlinkIM logo" width="26" height="26" />
+        <span class="brand-name">BlinkIM</span>
+        <span class="brand-tag">LAN</span>
+      </a>
+
+      <nav class="lang-switch" aria-label="Language switcher">
+        <a href="./zh/" lang="zh-CN" hreflang="zh-CN">中文</a>
+        <a href="./" aria-current="page" lang="en" hreflang="en">EN</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Scrolled Floating Glass Capsule Header (DSH Signature) -->
+  <div class="floating-nav-wrap" data-floating-nav aria-hidden="true">
+    <nav class="floating-nav" aria-label="Primary navigation">
+      <div class="floating-nav-left">
+        <a class="brand-lockup" href="./" aria-label="BlinkIM">
+          <img class="brand-icon" src="./assets/blinkim-icon-dark.svg" alt="" width="24" height="24" />
+          <span class="brand-name">BlinkIM</span>
+          <span class="brand-tag">LAN</span>
+        </a>
+        <span class="brand-version">v0.2.4</span>
+      </div>
+
+      <div class="floating-nav-links">
+        <a class="floating-nav-link" href="#features">Capabilities</a>
+        <a class="floating-nav-link" href="#screenshots">Platforms</a>
+        <a class="floating-nav-link" href="#developers">Developers</a>
+        <a class="floating-nav-link" href="#faq">FAQ</a>
+      </div>
+
+      <div class="floating-nav-actions">
+        <a class="btn-pill btn-pill-sm btn-glass" href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+
+        <div class="download-split-wrap" data-dropdown>
+          <div class="download-split download-split-sm">
+            <a class="download-split-main" data-os-download-link href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+              <span>Download</span>
+            </a>
+            <button class="download-split-toggle" type="button" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false" aria-label="Choose download platform">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="download-menu download-menu-right" role="menu">
+            <div class="download-menu-group">Desktop · Native Rust</div>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>macOS</span><small>Apple Silicon / Intel</small></a>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Windows</span><small>x64 Setup</small></a>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Linux</span><small>x64 / Source</small></a>
+            <div class="download-menu-divider"></div>
+            <div class="download-menu-group">Mobile · UniFFI Native</div>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Android</span><small>Compose APK</small></a>
+            <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim#ios" target="_blank" rel="noopener noreferrer"><span>iOS</span><small>SwiftUI / XcodeGen</small></a>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <main id="main-content">
+    <!-- ====================================================================
+         Section 1: Hero & Interactive Desktop Showcase Window
+         ==================================================================== -->
+    <section class="hero">
+      <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
+      <div class="hero-vignette" aria-hidden="true"></div>
+
+      <div class="container hero-content">
+        <div class="hero-eyebrow">
+          <span class="hero-eyebrow-spark" aria-hidden="true">✦</span>
+          <span>OPEN SOURCE · v0.2.4 · APACHE-2.0</span>
+        </div>
+
+        <h1 class="hero-title">
+          BlinkIM
+          <span class="hero-title-sub">Private by nature. Instant on LAN.</span>
+        </h1>
+
+        <p class="hero-desc">
+          Zero-server, end-to-end encrypted LAN messaging, Quick Drop, 2FA TOTP vault, clipboard sync, and built-in desktop WebDAV. Powered by a shared Rust core across macOS, Windows, Linux, Android, and iOS—no accounts, no cloud relay, and no plaintext on disk.
+        </p>
+
+        <div class="hero-cta-row">
+          <div class="download-split-wrap" data-dropdown>
+            <div class="download-split">
+              <a class="download-split-main" data-os-download-link href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+                <span data-os-download-label>Download for macOS</span>
+              </a>
+              <button class="download-split-toggle" type="button" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false" aria-label="Select platform to download BlinkIM">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+            <div class="download-menu" role="menu">
+              <div class="download-menu-group">Desktop · Rust + CPUI</div>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>macOS</span><small>BlinkIM.app</small></a>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Windows (x64)</span><small>Inno Setup .exe</small></a>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Linux (x64)</span><small>Native Binary</small></a>
+              <div class="download-menu-divider"></div>
+              <div class="download-menu-group">Mobile · UniFFI 0.28</div>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>Android</span><small>Jetpack Compose APK</small></a>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim#ios" target="_blank" rel="noopener noreferrer"><span>iOS</span><small>SwiftUI XCFramework</small></a>
+              <div class="download-menu-divider"></div>
+              <a class="download-menu-item" role="menuitem" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer"><span>View all GitHub Releases</span><small>v0.2.4 ↗</small></a>
+            </div>
+          </div>
+
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            <span>Source on GitHub</span>
+          </a>
+
+          <div class="hero-platform-hint">macOS · Windows · Linux · Android · iOS — Rust Core + Native UI</div>
+        </div>
+
+        <!-- Real BlinkIM Native Desktop Screenshots Showcase -->
+        <div class="hero-showcase" role="region" aria-label="BlinkIM native desktop screenshots">
+          <div class="hero-shot-stage">
+            <figure class="hero-shot-figure is-active" data-hero-shot="chat-dark">
+              <img src="./assets/images/desktop-chat-dark.png" alt="BlinkIM native desktop client in dark mode showing end-to-end encrypted LAN chat, verified device fingerprint, and BLAKE3 verified file attachment" width="1400" height="910" fetchpriority="high" decoding="sync" />
+            </figure>
+            <figure class="hero-shot-figure" data-hero-shot="totp">
+              <img src="./assets/images/desktop-totp-dark.png" alt="BlinkIM desktop 2FA TOTP authenticator synced exclusively across SelfCluster devices" width="1400" height="910" loading="lazy" decoding="async" />
+            </figure>
+            <figure class="hero-shot-figure" data-hero-shot="webdav">
+              <img src="./assets/images/desktop-webdav.png" alt="BlinkIM built-in desktop LAN WebDAV file sharing server with Basic auth and sandboxed folders" width="1400" height="910" loading="lazy" decoding="async" />
+            </figure>
+            <figure class="hero-shot-figure" data-hero-shot="chat-light">
+              <img src="./assets/images/desktop-chat-light.png" alt="BlinkIM native desktop client in Floating Mist Glass light mode" width="1400" height="910" loading="lazy" decoding="async" />
+            </figure>
+          </div>
+
+          <div class="hero-shot-switcher" role="tablist" aria-label="Switch desktop screenshot view">
+            <button class="hero-shot-tab is-active" type="button" role="tab" aria-selected="true" data-hero-shot-tab="chat-dark">E2EE Chat</button>
+            <button class="hero-shot-tab" type="button" role="tab" aria-selected="false" data-hero-shot-tab="totp">2FA Authenticator</button>
+            <button class="hero-shot-tab" type="button" role="tab" aria-selected="false" data-hero-shot-tab="webdav">LAN WebDAV</button>
+            <button class="hero-shot-tab" type="button" role="tab" aria-selected="false" data-hero-shot-tab="chat-light">Light Mode</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 2: Core Capabilities — 2x2 Bento Grid (DSH Signature)
+         ==================================================================== -->
+    <section class="section" id="features">
+      <div class="container">
+        <h2 class="section-heading is-center reveal">
+          Zero servers. Full control.<br />
+          Everything stays on your LAN.
+        </h2>
+
+        <div class="bento-grid">
+          <!-- Card 1: Zero-Server Identity & SelfCluster -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">Zero-server identity &amp; SelfCluster</h3>
+            <p class="bento-desc">
+              Every device generates a local Ed25519 identity. Pair once with a 6-digit SPAKE2 PIN or QR code, and let your own devices auto-link into a verified SelfCluster with signed roster sync.
+            </p>
+            <div class="bento-stage">
+              <div class="spake-flow">
+                <div class="spake-pin-box">
+                  <div>
+                    <div style="font-size:12px;color:var(--text-secondary);">Mutual SPAKE2 Pairing</div>
+                    <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">120s TTL · Ed25519 role MAC</div>
+                  </div>
+                  <div class="spake-digits" aria-label="Example 6-digit SPAKE2 pairing PIN">
+                    <span>4</span><span>8</span><span>2</span><span>9</span><span>1</span><span>7</span>
+                  </div>
+                </div>
+
+                <div class="cluster-nodes">
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">MacBook Pro</div>
+                      <div class="cluster-node-fp">D2FF-FDAA</div>
+                    </div>
+                    <span class="trust-chip">SelfCluster</span>
+                  </div>
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">iPhone 16 Pro</div>
+                      <div class="cluster-node-fp">9A1E-44B2</div>
+                    </div>
+                    <span class="trust-chip">Auto-Linked</span>
+                  </div>
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">Pixel 9 · Android</div>
+                      <div class="cluster-node-fp">7C04-E819</div>
+                    </div>
+                    <span class="trust-chip">SelfCluster</span>
+                  </div>
+                  <div class="cluster-node">
+                    <div>
+                      <div class="cluster-node-name">Workstation-Win11</div>
+                      <div class="cluster-node-fp">C32E-1940</div>
+                    </div>
+                    <span class="trust-chip">Verified</span>
+                  </div>
+                </div>
+
+                <div class="spake-log">
+                  <span>✓ SelfClusterRoster synced (HLC LWW tombstones)</span>
+                  <span>0 servers</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 2: Split-Channel QUIC & Quick Drop -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">Split-channel QUIC &amp; Quick Drop</h3>
+            <p class="bento-desc">
+              Control frames and chats stay isolated from bulk file streams. Drop files or folders directly to Downloads/BlinkIM with resumable 1 MiB XChaCha20-Poly1305 chunks and BLAKE3 verification.
+            </p>
+            <div class="bento-stage">
+              <div class="transfer-stage">
+                <div class="marquee-col" aria-hidden="true">
+                  <div class="marquee-track">
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PDF</span><div><div class="file-pill-name">Architecture.pdf</div><div class="file-pill-meta">280 KB · Verified</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge purple">MOV</span><div><div class="file-pill-name">Demo_4K.mov</div><div class="file-pill-meta">828 MiB · QUIC</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge green">DIR</span><div><div class="file-pill-name">Design_Kit/</div><div class="file-pill-meta">48 files · Folder</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge amber">BK2</span><div><div class="file-pill-name">Vault.blinkbackup</div><div class="file-pill-meta">Encrypted archive</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PNG</span><div><div class="file-pill-name">Release_Banner.png</div><div class="file-pill-meta">4.2 MiB · Auto</div></div></div>
+                    <!-- Duplicate set for seamless vertical loop -->
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PDF</span><div><div class="file-pill-name">Architecture.pdf</div><div class="file-pill-meta">280 KB · Verified</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge purple">MOV</span><div><div class="file-pill-name">Demo_4K.mov</div><div class="file-pill-meta">828 MiB · QUIC</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge green">DIR</span><div><div class="file-pill-name">Design_Kit/</div><div class="file-pill-meta">48 files · Folder</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge amber">BK2</span><div><div class="file-pill-name">Vault.blinkbackup</div><div class="file-pill-meta">Encrypted archive</div></div></div>
+                    <div class="file-pill-item"><span class="file-pill-badge blue">PNG</span><div><div class="file-pill-name">Release_Banner.png</div><div class="file-pill-meta">4.2 MiB · Auto</div></div></div>
+                  </div>
+                </div>
+
+                <div class="quic-panel">
+                  <div class="quic-panel-head">
+                    <span>StreamKind::BlobChunkRaw</span>
+                    <span style="color:var(--success);">118.4 MB/s</span>
+                  </div>
+                  <div class="quic-line is-stream"><span>chunk_size</span><span>1,048,576 B</span></div>
+                  <div class="quic-line is-stream"><span>cipher</span><span>XChaCha20-Poly1305</span></div>
+                  <div class="quic-line"><span>window</span><span>16 concurrent chunks</span></div>
+                  <div class="quic-line"><span>resume</span><span>.blinkpart bitmap</span></div>
+                  <div class="quic-line is-ok"><span>blake3_verify</span><span>MATCH ✓</span></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 3: 2FA Authenticator & Cross-Device Clipboard -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">2FA Authenticator &amp; clipboard sync</h3>
+            <p class="bento-desc">
+              Generate RFC 6238 TOTP codes synced E2EE exclusively inside your SelfCluster, with FLAG_SECURE protection and Google Authenticator migration—paired with BLAKE3 anti-loop text &amp; PNG clipboard history.
+            </p>
+            <div class="bento-stage">
+              <div class="toolbox-preview">
+                <div class="totp-live-row">
+                  <div>
+                    <div style="font-size:13.5px;font-weight:500;color:#fff;">GitHub · 2FA Vault</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">SelfCluster E2EE · LWW CRDT</div>
+                  </div>
+                  <div class="totp-right">
+                    <span class="hw-totp-code" data-totp-seed="55123">482 917</span>
+                    <span class="totp-timer-ring" aria-label="TOTP seconds remaining">
+                      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.2" />
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="#97B1F0" stroke-width="2.2" stroke-linecap="round" data-totp-circle />
+                      </svg>
+                      <span data-totp-sec>24s</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="totp-live-row">
+                  <div>
+                    <div style="font-size:13.5px;font-weight:500;color:#fff;">Cloudflare · Edge DNS</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">Clipboard broadcast suppressed</div>
+                  </div>
+                  <div class="totp-right">
+                    <span class="hw-totp-code" data-totp-seed="77412">878 923</span>
+                    <span class="totp-timer-ring" aria-hidden="true">
+                      <svg width="28" height="28" viewBox="0 0 28 28">
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.2" />
+                        <circle cx="14" cy="14" r="11" fill="none" stroke="#6BCB95" stroke-width="2.2" stroke-linecap="round" data-totp-circle />
+                      </svg>
+                      <span data-totp-sec>24s</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="clip-sync-card">
+                  <div class="clip-sync-head">
+                    <span>Cross-Device Clipboard · Text &amp; PNG</span>
+                    <span style="font-family:var(--font-mono);">BLAKE3 Anti-Loop ✓</span>
+                  </div>
+                  <div class="clip-sync-code">$ cargo run -p xtask -- ci  # synced from MacBook Pro → Pixel 9</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 4: Sealed Storage, WebDAV & Encrypted Backup (DSH Inspector Style) -->
+          <article class="bento-card reveal">
+            <h3 class="bento-title">Sealed storage, LAN WebDAV &amp; backups</h3>
+            <p class="bento-desc">
+              Every message and secret is binary-sealed in SQLite WAL v2 with pure in-memory FTS5 search. Share sandboxed desktop folders over built-in WebDAV and export portable .blinkbackup archives.
+            </p>
+            <div class="bento-stage">
+              <div class="inspector-tabs" role="tablist" aria-label="Filter architecture telemetry">
+                <button class="inspector-tab is-active" type="button" data-inspector-tab="all">All</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="wal">SQLite v2</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="fts">FTS5 RAM</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="dav">WebDAV</button>
+                <button class="inspector-tab" type="button" data-inspector-tab="bk2">BLINKBK2</button>
+              </div>
+
+              <div class="trace-list">
+                <div class="trace-row" data-inspector-row="wal">
+                  <span class="trace-tag wal">WAL v2</span>
+                  <div class="trace-body">
+                    [0x01 | nonce(12B) | ChaCha20-Poly1305 | tag(16B)]
+                    <small>Derived from Ed25519 key via BLAKE3 · incremental_vacuum + 1 GiB auto GC</small>
+                  </div>
+                </div>
+                <div class="trace-row" data-inspector-row="fts">
+                  <span class="trace-tag fts">FTS5</span>
+                  <div class="trace-body">
+                    In-memory unicode61 index · 0 bytes plaintext on disk
+                    <small>Async hydration above 5,000 messages with atomic pending replay</small>
+                  </div>
+                </div>
+                <div class="trace-row" data-inspector-row="dav">
+                  <span class="trace-tag dav">WEBDAV</span>
+                  <div class="trace-body">
+                    blink-webdav listening on http://192.168.1.42:8765
+                    <small>Basic auth · live RO/RW toggle · symlink sandbox · HTTP Range streaming</small>
+                  </div>
+                </div>
+                <div class="trace-row" data-inspector-row="bk2">
+                  <span class="trace-tag bk2">BACKUP</span>
+                  <div class="trace-body">
+                    BLINKBK2 streaming archive · O(1) encrypted manifest preview
+                    <small>PBKDF2-HMAC-SHA256 (600,000 iter) · Merge or Replace Identity restore</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 3: Native Cross-Platform Screenshots Gallery
+         ==================================================================== -->
+    <section class="section section-compact" id="screenshots">
+      <div class="container">
+        <h2 class="section-heading is-center reveal">
+          One Rust core.<br />
+          Five native experiences.
+        </h2>
+        <p class="section-sub reveal">
+          Unified Floating Mist Glass design language across macOS, Windows, Linux, Android, and iOS—with light &amp; dark modes, 6 low-saturation accents, and 4 locales.
+        </p>
+
+        <div class="gallery-tabs-wrap reveal">
+          <div class="gallery-tabs" role="tablist" aria-label="BlinkIM platform screenshots">
+            <button class="gallery-tab is-active" type="button" role="tab" aria-selected="true" data-gallery-tab="mobile">Mobile · Android &amp; iOS</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-gallery-tab="walkthrough">7-in-1 Walkthrough</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-gallery-tab="desktop-tools">Desktop · 2FA &amp; WebDAV</button>
+          </div>
+        </div>
+
+        <div class="gallery-panel is-active reveal" data-gallery-panel="mobile">
+          <div class="gallery-mobile-grid">
+            <figure class="mobile-shot">
+              <img src="./assets/images/android-chat.png" alt="BlinkIM Android Jetpack Compose end-to-end encrypted chat screen" width="480" height="1067" loading="lazy" decoding="async" />
+              <figcaption>Android · E2EE Chat</figcaption>
+            </figure>
+            <figure class="mobile-shot">
+              <img src="./assets/images/android-quickdrop.png" alt="BlinkIM Android Quick Drop direct LAN file sharing screen" width="480" height="1067" loading="lazy" decoding="async" />
+              <figcaption>Android · Quick Drop</figcaption>
+            </figure>
+            <figure class="mobile-shot">
+              <img src="./assets/images/ios-messages.png" alt="BlinkIM iOS SwiftUI encrypted messages list" width="480" height="1044" loading="lazy" decoding="async" />
+              <figcaption>iOS · Messages</figcaption>
+            </figure>
+            <figure class="mobile-shot">
+              <img src="./assets/images/ios-toolbox.png" alt="BlinkIM iOS SwiftUI toolbox with Quick Drop, 2FA authenticator, and clipboard hub" width="480" height="1044" loading="lazy" decoding="async" />
+              <figcaption>iOS · Toolbox &amp; 2FA</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="gallery-panel" data-gallery-panel="walkthrough">
+          <div class="gallery-desktop-single">
+            <figure class="shot-card">
+              <img src="./assets/images/demo-overview.gif" alt="BlinkIM 7-in-1 cross-platform live demo: pairing, chat, groups, Quick Drop, 2FA, clipboard sync, and LAN WebDAV" width="900" height="506" loading="lazy" decoding="async" />
+              <figcaption><span>7-in-1 Cross-Platform Walkthrough</span><span>Pairing · Chat · Quick Drop · 2FA · WebDAV</span></figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="gallery-panel" data-gallery-panel="desktop-tools">
+          <div class="gallery-desktop-grid">
+            <figure class="shot-card">
+              <img src="./assets/images/desktop-totp-dark.png" alt="BlinkIM desktop 2FA TOTP authenticator synced exclusively across SelfCluster devices in dark mode" width="1400" height="910" loading="lazy" decoding="async" />
+              <figcaption><span>2FA TOTP Authenticator (RFC 6238)</span><span>SelfCluster E2EE Sync</span></figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="./assets/images/desktop-webdav.png" alt="BlinkIM built-in desktop LAN WebDAV file sharing server with sandboxed directories and Basic auth" width="1400" height="910" loading="lazy" decoding="async" />
+              <figcaption><span>Built-in LAN WebDAV Server</span><span>blink-webdav · Range Stream</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 4: Developer Experience (Exact DSH 2-Card Command Layout)
+         ==================================================================== -->
+    <section class="section" id="developers">
+      <div class="container">
+        <h2 class="section-heading reveal">Developer experience</h2>
+
+        <div class="dev-grid">
+          <article class="dev-card reveal">
+            <div>
+              <h3>Run from source in one step</h3>
+              <p>Clone the Rust workspace and launch the native CPUI desktop client locally with zero external services.</p>
+            </div>
+            <div class="cmd-box">
+              <code class="cmd-code"><span class="cmd-prompt">$</span>git clone https://github.com/ssshier/blinkim.git &amp;&amp; cd blinkim &amp;&amp; cargo run -p blink</code>
+              <button class="copy-btn" type="button" data-copy-text="git clone https://github.com/ssshier/blinkim.git && cd blinkim && cargo run -p blink">Copy</button>
+            </div>
+          </article>
+
+          <article class="dev-card reveal">
+            <div>
+              <h3>Verify full workspace CI</h3>
+              <p>Run the local xtask gate: ≤500 LOC enforcement, UniFFI Kotlin/Swift binding parity, strict clippy, and E2E tests.</p>
+            </div>
+            <div class="cmd-box">
+              <code class="cmd-code"><span class="cmd-prompt">$</span>cargo run -p xtask -- ci</code>
+              <button class="copy-btn" type="button" data-copy-text="cargo run -p xtask -- ci">Copy</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="platform-strip reveal" aria-label="Supported platforms and runtime stacks">
+          <div class="platform-chip">
+            <strong>macOS</strong>
+            <span>Rust + CPUI 0.4.3</span>
+          </div>
+          <div class="platform-chip">
+            <strong>Windows</strong>
+            <span>CPUI + Inno Setup</span>
+          </div>
+          <div class="platform-chip">
+            <strong>Linux</strong>
+            <span>CPUI + ksni Tray</span>
+          </div>
+          <div class="platform-chip">
+            <strong>Android</strong>
+            <span>Compose + UniFFI</span>
+          </div>
+          <div class="platform-chip">
+            <strong>iOS</strong>
+            <span>SwiftUI + XCFramework</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 5: FAQ (SEO Structured Data & Technical Clarity)
+         ==================================================================== -->
+    <section class="section section-compact" id="faq">
+      <div class="container">
+        <h2 class="section-heading is-center reveal">Frequently asked questions</h2>
+
+        <div class="faq-list reveal">
+          <details class="faq-item" open>
+            <summary>
+              <span>Does BlinkIM require an account, phone number, or cloud server?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              No. BlinkIM is strictly zero-server and local-first. Each device generates its own local <code>Ed25519</code> and <code>X25519</code> keypairs on first launch, discovers peers over LAN via mDNS/UDP or manual <code>IP:Port</code>, and talks directly over encrypted QUIC without any cloud relay or registration.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>How are messages, files, and local data encrypted?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              All 1:1 and <code>SelfCluster</code> messages use X25519 key agreement with AEAD encryption and Ed25519 signatures. Groups rotate Epoch keys automatically on membership changes. Files stream in 1 MiB <code>XChaCha20-Poly1305</code> chunks verified with <code>BLAKE3</code>. At rest, SQLite WAL v2 stores only binary-sealed ciphertexts while FTS5 search stays strictly in memory.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Can BlinkIM connect across subnets or VLANs where mDNS is blocked?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              Yes. Alongside automatic mDNS and UDP discovery on local Wi-Fi/Ethernet, BlinkIM supports manual <code>IP:Port</code> direct connection across routed subnets, WireGuard/Tailscale tunnels, or corporate VLANs via signed heartbeats.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>How does Quick Drop differ from regular chat file attachments?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              Quick Drop shares the same 1 MiB <code>XChaCha20-Poly1305</code> QUIC <code>BlobChunkRaw</code> pipeline, but lands files, photos, and nested folders straight into <code>Downloads/BlinkIM</code> without polluting your chat database or FTS5 index.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Is the 2FA TOTP Authenticator safe to sync across devices?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              Yes. TOTP secrets are fail-closed (unreadable without local storage encryption) and sync end-to-end encrypted exclusively among devices you verified into your <code>SelfCluster</code>, with Android <code>FLAG_SECURE</code> and clipboard-broadcast suppression when copying codes.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Which platforms are supported and what license is BlinkIM under?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              BlinkIM ships native clients for macOS, Windows, Linux (Rust + CPUI), Android (Jetpack Compose + UniFFI), and iOS (SwiftUI + <code>BlinkFFI.xcframework</code>). It is fully open source under the Apache License 2.0.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Section 6: Open-Source Ecosystem CTA (Exact DSH Cosmic Grid + 2x2 Pills)
+         ==================================================================== -->
+    <section class="ecosystem" id="ecosystem">
+      <div class="ecosystem-grid-bg" aria-hidden="true"></div>
+      <canvas class="ecosystem-canvas" id="ecosystem-canvas" aria-hidden="true"></canvas>
+
+      <div class="container ecosystem-content reveal">
+        <h2 class="section-heading is-center">Own your network. Built in the open.</h2>
+        <p class="ecosystem-desc">
+          BlinkIM is open source under Apache-2.0, engineered around a single auditable Rust core and 5 native clients. Inspect the protocol, run the 5-layer benchmarks, or build your own release from source.
+        </p>
+
+        <div class="ecosystem-actions">
+          <a class="btn-pill btn-primary" href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            <span>View on GitHub</span>
+          </a>
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+            <span>Architecture docs</span>
+          </a>
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim/blob/main/docs/DESIGN_SYSTEM.md" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Design system</span>
+          </a>
+          <a class="btn-pill btn-glass" href="https://github.com/ssshier/blinkim/releases" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Latest releases</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimalist Footer (DSH Single-Row Layout) -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <img src="./assets/blinkim-icon-dark.svg" alt="" width="18" height="18" />
+        <span>BlinkIM · Rust + UniFFI</span>
+      </div>
+
+      <div class="footer-center">
+        Open source · Apache-2.0 · © 2026 BlinkIM. All rights reserved.
+      </div>
+
+      <nav class="footer-nav" aria-label="Footer links">
+        <a href="https://github.com/ssshier/blinkim" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href="https://github.com/ssshier/blinkim/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href="https://github.com/ssshier/blinkim/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href="./zh/" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./assets/app.js" defer></script>
+</body>
+</html>
