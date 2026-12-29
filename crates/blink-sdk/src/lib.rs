@@ -426,6 +426,10 @@ impl BlinkClient {
             });
         }
 
+        if client.config.enable_lan_discovery {
+            client.probe_known_devices();
+        }
+
         Ok(client)
     }
 

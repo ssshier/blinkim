@@ -51,28 +51,74 @@ impl BlinkClient {
     }
 
     pub fn on_network_changed(&self) {
-        let mut addrs: HashSet<SocketAddr> = self
-            .discovered
-            .read()
-            .keys()
-            .filter_map(|id| self.net.peer_addr(*id))
-            .collect();
-        if let Ok(stored) = self.store.list_devices() {
+        self.probe_known_devices();
+    }
+
+    pub(crate) fn collect_known_probe_addrs(&self) -> Vec<SocketAddr> {
+        const MAX_PROBE_PEERS: usize = 32;
+        let mut seen = HashSet::new();
+        let mut addrs = Vec::new();
+        let mut push_addr = |addr: SocketAddr| {
+            let valid_v4 = matches!(
+                addr.ip(),
+                std::net::IpAddr::V4(v4)
+                    if !v4.is_unspecified()
+                        && !v4.is_link_local()
+                        && !v4.is_multicast()
+                        && !v4.is_broadcast()
+                        && !matches!(v4.octets(), [198, 18 | 19, _, _])
+            );
+            if valid_v4 && addr.port() > 0 && seen.insert(addr) && addrs.len() < MAX_PROBE_PEERS {
+                addrs.push(addr);
+            }
+        };
+
+        for id in self.discovered.read().keys() {
+            if let Some(addr) = self.net.peer_addr(*id) {
+                push_addr(addr);
+            }
+        }
+        if let Ok(mut stored) = self.store.list_devices() {
+            stored.sort_by(|a, b| {
+                (b.trust_level != TrustLevel::Unverified)
+                    .cmp(&(a.trust_level != TrustLevel::Unverified))
+                    .then_with(|| b.last_seen_at.cmp(&a.last_seen_at))
+            });
             for dev in stored {
-                if !dev.is_self && dev.trust_level != TrustLevel::Unverified && dev.port > 0 {
-                    if let Some(ip) = dev.last_ip.as_deref().and_then(|s| s.parse().ok()) {
-                        addrs.insert(SocketAddr::new(ip, dev.port));
-                    }
+                if dev.is_self || dev.port == 0 {
+                    continue;
+                }
+                if dev.trust_level == TrustLevel::Unverified && dev.last_seen_at == 0 {
+                    continue;
+                }
+                if let Some(ip) = dev.last_ip.as_deref().and_then(|s| s.parse().ok()) {
+                    push_addr(SocketAddr::new(ip, dev.port));
                 }
             }
         }
+        addrs
+    }
+
+    /// Concurrently probe known/paired devices at their last known `IP:Port` via signed QUIC
+    /// heartbeat so startup and network transitions recover even when multicast/broadcast is blocked.
+    pub fn probe_known_devices(&self) {
+        if self.shutdown_flag.load(Ordering::Relaxed)
+            || *self.lifecycle.read() == blink_core::AppLifecycleState::Suspended
+        {
+            return;
+        }
+        let addrs = self.collect_known_probe_addrs();
+        if addrs.is_empty() {
+            return;
+        }
         let hb = self.build_heartbeat();
-        let net = self.net.clone();
-        self.runtime.spawn(async move {
-            for addr in addrs {
+        for addr in addrs {
+            let net = self.net.clone();
+            let hb = hb.clone();
+            self.runtime.spawn(async move {
                 let _ = net.send_control(addr, &hb).await;
-            }
-        });
+            });
+        }
     }
 
     pub(crate) fn build_heartbeat(&self) -> ControlFrame {

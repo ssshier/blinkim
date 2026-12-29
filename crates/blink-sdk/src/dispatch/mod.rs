@@ -59,6 +59,9 @@ impl BlinkClient {
                     }
                 }
             }
+            NetInbound::NetworkChanged => {
+                self.on_network_changed();
+            }
             NetInbound::Control { peer_addr, frame } => match frame {
                 ControlFrame::PairingInit { .. }
                 | ControlFrame::PairingResponse { .. }

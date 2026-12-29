@@ -15,14 +15,19 @@ use std::sync::Arc;
 use tokio::sync::mpsc;
 
 mod discovery;
+mod discovery_net;
+#[cfg(test)]
+mod discovery_tests;
 mod stream;
 #[cfg(test)]
 mod tests;
 mod tls;
 
-use discovery::{advertise_mdns, spawn_udp_fallback, start_mdns_discovery, NetworkSnapshot};
+use discovery::{
+    advertise_mdns, spawn_udp_fallback, start_mdns_discovery, NetworkSnapshot, UdpFallbackContext,
+};
 pub use stream::StreamKind;
-use stream::{spawn_stream_reader, InboundSink};
+use stream::{bind_tuned_udp_socket, spawn_stream_reader, InboundSink};
 use tls::{build_quic_configs, ring_crypto_provider};
 
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
@@ -35,6 +40,7 @@ pub(crate) const MAX_CONCURRENT_BLOB_READS: usize = 32;
 #[derive(Clone, Debug)]
 pub enum NetInbound {
     PeerDiscovered(DeviceInfo),
+    NetworkChanged,
     Control {
         peer_addr: SocketAddr,
         frame: ControlFrame,
@@ -69,7 +75,7 @@ pub struct BlinkNetNode {
     local_addr: SocketAddr,
     peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
     connections: Arc<RwLock<HashMap<SocketAddr, PeerConnection>>>,
-    active_routes: RwLock<HashMap<DeviceId, SocketAddr>>,
+    active_routes: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
     connect_locks: Arc<parking_lot::Mutex<HashMap<SocketAddr, Arc<tokio::sync::Mutex<()>>>>>,
     inbound_sink: InboundSink,
     mdns: Option<ServiceDaemon>,
@@ -135,10 +141,25 @@ impl BlinkNetNode {
 
         let peers = Arc::new(RwLock::new(HashMap::new()));
         let connections = Arc::new(RwLock::new(HashMap::new()));
+        let active_routes = Arc::new(RwLock::new(HashMap::new()));
+        let local_nics = Arc::new(RwLock::new(Vec::new()));
 
         let (mdns, initial_snapshot) = if enable_lan_discovery {
-            start_mdns_discovery(&self_info, local_addr.port(), inbound_sink.clone(), peers.clone())
-                .map_or_else(|_| (None, NetworkSnapshot::capture()), |(d, s)| (Some(d), s))
+            start_mdns_discovery(
+                &self_info,
+                local_addr.port(),
+                inbound_sink.clone(),
+                peers.clone(),
+                local_nics.clone(),
+            )
+            .map_or_else(
+                |_| {
+                    let snap = NetworkSnapshot::capture();
+                    *local_nics.write() = snap.physical.clone();
+                    (None, snap)
+                },
+                |(d, s)| (Some(d), s),
+            )
         } else {
             (None, NetworkSnapshot::default())
         };
@@ -151,7 +172,7 @@ impl BlinkNetNode {
             local_addr,
             peers: peers.clone(),
             connections: connections.clone(),
-            active_routes: RwLock::new(HashMap::new()),
+            active_routes: active_routes.clone(),
             connect_locks: Arc::new(parking_lot::Mutex::new(HashMap::new())),
             inbound_sink: inbound_sink.clone(),
             mdns,
@@ -186,7 +207,17 @@ impl BlinkNetNode {
 
         // Optional UDP broadcast fallback beacon + periodic interface change watcher
         if enable_lan_discovery {
-            spawn_udp_fallback(updates, local_addr.port(), inbound_sink, peers, mdns_for_loop, initial_snapshot);
+            spawn_udp_fallback(UdpFallbackContext {
+                updates,
+                quic_port: local_addr.port(),
+                inbound_tx: inbound_sink,
+                peers,
+                connections,
+                active_routes,
+                local_nics,
+                mdns: mdns_for_loop,
+                initial_snapshot,
+            });
         }
 
         Ok(node)
@@ -451,37 +482,4 @@ impl BlinkNetNode {
             let _ = mdns.shutdown();
         }
     }
-}
-
-/// Bind a non-blocking UDP socket with larger OS receive/send buffers (stepping down to the
-/// highest size accepted by the OS) so bursty LAN QUIC file transfers avoid kernel UDP drops.
-fn bind_tuned_udp_socket(bind_addr: SocketAddr) -> BlinkResult<std::net::UdpSocket> {
-    use socket2::{Domain, Protocol, SockAddr, Socket, Type};
-
-    const BUFFER_CANDIDATES: [usize; 4] = [
-        8 * 1024 * 1024,
-        4 * 1024 * 1024,
-        2 * 1024 * 1024,
-        1024 * 1024,
-    ];
-    let domain = match bind_addr {
-        SocketAddr::V4(_) => Domain::IPV4,
-        SocketAddr::V6(_) => Domain::IPV6,
-    };
-    let sock = Socket::new(domain, Type::DGRAM, Some(Protocol::UDP))
-        .map_err(|e| BlinkError::Network(format!("udp socket create failed: {e}")))?;
-    let _ = sock.set_nonblocking(true);
-    for &size in &BUFFER_CANDIDATES {
-        if sock.set_recv_buffer_size(size).is_ok() {
-            break;
-        }
-    }
-    for &size in &BUFFER_CANDIDATES {
-        if sock.set_send_buffer_size(size).is_ok() {
-            break;
-        }
-    }
-    sock.bind(&SockAddr::from(bind_addr))
-        .map_err(|e| BlinkError::Network(format!("quic bind failed: {e}")))?;
-    Ok(sock.into())
 }

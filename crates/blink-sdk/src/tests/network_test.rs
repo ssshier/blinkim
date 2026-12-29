@@ -101,3 +101,76 @@ use tokio::sync::broadcast;
         ];
         assert_eq!(BlinkClient::select_best_lan_ip(&virtual_only, &[]), None);
     }
+
+    #[test]
+    fn collect_known_probe_addrs_prioritizes_trusted_and_skips_fake_ip() {
+        let (node, _) = start_test_node("ProbeFilter");
+        let mk_peer = |seed: u8, trust: TrustLevel, ip: &str, port: u16, seen: u64| DeviceInfo {
+            device_id: DeviceId::from_ed25519_pub(&[seed; 32]),
+            nickname: format!("Peer-{seed}"),
+            ed25519_pub: [seed; 32],
+            x25519_pub: [seed; 32],
+            trust_level: trust,
+            is_self: false,
+            os: PlatformOs::Linux,
+            last_ip: Some(ip.into()),
+            port,
+            last_seen_at: seen,
+            online: false,
+        };
+        node.store
+            .upsert_device(&mk_peer(1, TrustLevel::Unverified, "192.168.1.20", 51001, 200))
+            .unwrap();
+        node.store
+            .upsert_device(&mk_peer(2, TrustLevel::Verified, "192.168.1.30", 51002, 100))
+            .unwrap();
+        node.store
+            .upsert_device(&mk_peer(3, TrustLevel::SelfCluster, "198.18.0.5", 51003, 999))
+            .unwrap();
+        node.store
+            .upsert_device(&mk_peer(4, TrustLevel::Verified, "192.168.1.40", 0, 999))
+            .unwrap();
+        node.store
+            .upsert_device(&mk_peer(5, TrustLevel::Verified, "169.254.10.20", 51005, 999))
+            .unwrap();
+        node.store
+            .upsert_device(&mk_peer(6, TrustLevel::Verified, "fe80::1", 51006, 999))
+            .unwrap();
+
+        let addrs = node.collect_known_probe_addrs();
+        assert_eq!(
+            addrs,
+            vec![
+                SocketAddr::new(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 30)), 51002),
+                SocketAddr::new(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)), 51001),
+            ]
+        );
+        node.shutdown();
+    }
+
+    #[test]
+    fn network_changed_inbound_triggers_direct_probe_of_persisted_peer() {
+        let (a, _) = start_test_node("NetEventA");
+        let (b, _) = start_test_node("NetEventB");
+        let a_loopback = format!("127.0.0.1:{}", a.local_addr().port());
+        let qr_uri = a.create_pairing_qr(Some(a_loopback), true).unwrap();
+        b.connect_and_pair_via_uri(&qr_uri, true).unwrap();
+
+        let aid = a.self_device_id();
+        let bid = b.self_device_id();
+        wait_for(&a, || {
+            a.store
+                .get_device(bid)
+                .ok()
+                .flatten()
+                .is_some_and(|d| d.trust_level == TrustLevel::SelfCluster)
+        });
+        a.discovered.write().clear();
+        b.discovered.write().clear();
+
+        a.runtime.block_on(a.handle_net_inbound(NetInbound::NetworkChanged));
+        wait_for(&b, || b.discovered.read().contains_key(&aid));
+
+        a.shutdown();
+        b.shutdown();
+    }

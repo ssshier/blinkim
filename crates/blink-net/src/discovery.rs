@@ -4,209 +4,21 @@ use blink_core::{
     current_wall_ms, BlinkError, BlinkResult, DeviceId, DeviceInfo, PlatformOs, MDNS_SERVICE_TYPE,
     PROTOCOL_VERSION,
 };
-use if_addrs::IfAddr;
 use mdns_sd::{IfKind, ServiceDaemon, ServiceEvent, ServiceInfo};
 use parking_lot::RwLock;
-use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use crate::{InboundSink, NetInbound};
+pub(crate) const UDP_REPLY_COOLDOWN: Duration = Duration::from_secs(2);
+const MAX_REPLY_TRACKED_PEERS: usize = 256;
 
-const UDP_DISCOVERY_PORT: u16 = 47899;
-
-/// Substrings (lowercased) that unambiguously identify TUN, VPN, container, or virtual adapters.
-const VIRTUAL_IFACE_SUBSTRINGS: &[&str] = &[
-    "wintun", "clash", "mihomo", "sing-box", "singbox", "sing_box", "utun", "tunnel",
-    "tailscale", "zerotier", "vethernet", "veth", "wsl", "hyper-v", "hyperv", "docker",
-    "vbox", "virtualbox", "vmware", "vmnet", "wireguard", "openvpn", "nordlynx", "mullvad",
-    "hamachi", "radmin", "flclash", "v2ray", "xray", "nekobox", "nekoray", "hiddify",
-    "npcap", "loopback", "teredo", "isatap", "awdl", "llw", "feth", "anpi", "virbr",
-    "podman", "flannel",
-];
-
-/// Whole-token or `<prefix><digits>` names (lowercased) for TUN/virtual adapters.
-/// Matched on token boundaries so real names like "Ethernet" are never false-positived.
-const VIRTUAL_IFACE_TOKENS: &[&str] = &[
-    "tun", "tap", "wg", "meta", "sing", "vpn", "bridge", "ppp", "gif", "stf", "lo",
-];
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct UdpBeacon {
-    did: DeviceId,
-    name: String,
-    ed25519_pub: [u8; 32],
-    x25519_pub: [u8; 32],
-    os: PlatformOs,
-    quic_port: u16,
-    v: u16,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct PhysicalNic {
-    pub(crate) name: String,
-    pub(crate) ip: Ipv4Addr,
-    pub(crate) broadcast: Option<Ipv4Addr>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct ExcludedIface {
-    pub(crate) name: String,
-    pub(crate) ip: IpAddr,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct NetworkSnapshot {
-    pub(crate) physical: Vec<PhysicalNic>,
-    pub(crate) excluded: Vec<ExcludedIface>,
-}
-
-impl NetworkSnapshot {
-    pub(crate) fn capture() -> Self {
-        let raw = if_addrs::get_if_addrs().unwrap_or_default();
-        let entries = raw.into_iter().filter_map(|iface| {
-            if iface.is_loopback() {
-                return None;
-            }
-            match iface.addr {
-                IfAddr::V4(v4) => Some((iface.name, IpAddr::V4(v4.ip), Some(v4.netmask))),
-                IfAddr::V6(v6) => Some((iface.name, IpAddr::V6(v6.ip), None)),
-            }
-        });
-        Self::from_entries(entries)
-    }
-
-    pub(crate) fn from_entries(
-        entries: impl IntoIterator<Item = (String, IpAddr, Option<Ipv4Addr>)>,
-    ) -> Self {
-        let mut physical_by_ip: BTreeMap<Ipv4Addr, PhysicalNic> = BTreeMap::new();
-        let mut excluded: Vec<ExcludedIface> = Vec::new();
-
-        for (name, ip, netmask) in entries {
-            match ip {
-                IpAddr::V4(v4) => {
-                    if is_virtual_or_tun_interface(&name, v4) {
-                        excluded.push(ExcludedIface { name, ip });
-                    } else {
-                        let broadcast = netmask.and_then(|mask| directed_broadcast_ipv4(v4, mask));
-                        physical_by_ip.entry(v4).or_insert(PhysicalNic {
-                            name,
-                            ip: v4,
-                            broadcast,
-                        });
-                    }
-                }
-                IpAddr::V6(_) => {
-                    excluded.push(ExcludedIface { name, ip });
-                }
-            }
-        }
-
-        let mut physical: Vec<PhysicalNic> = physical_by_ip.into_values().collect();
-        physical.sort_by_key(|nic| (ipv4_priority(nic.ip), nic.name.clone()));
-        excluded.sort();
-        excluded.dedup();
-        Self { physical, excluded }
-    }
-
-    pub(crate) fn physical_ips(&self) -> Vec<IpAddr> {
-        self.physical.iter().map(|n| IpAddr::V4(n.ip)).collect()
-    }
-}
-
-/// Returns true if the IPv4 address belongs to a non-LAN or proxy TUN range (`198.18.0.0/15`).
-pub(crate) fn is_excluded_ipv4(ip: Ipv4Addr) -> bool {
-    ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || ip.is_multicast()
-        || ip.is_broadcast()
-        || matches!(ip.octets(), [198, 18 | 19, _, _])
-}
-
-/// Returns true if an adapter name looks like a TUN, VPN, or virtual switch interface.
-pub(crate) fn is_virtual_or_tun_name(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    if VIRTUAL_IFACE_SUBSTRINGS
-        .iter()
-        .any(|needle| lower.contains(needle))
-    {
-        return true;
-    }
-    if lower.starts_with("br-") || (lower.starts_with("zt") && lower.len() >= 3) {
-        return true;
-    }
-    for token in lower.split(|c: char| !c.is_ascii_alphanumeric()) {
-        if token.is_empty() {
-            continue;
-        }
-        if VIRTUAL_IFACE_TOKENS.contains(&token) {
-            return true;
-        }
-        for prefix in ["tun", "tap", "wg", "ppp", "gif", "stf"] {
-            if let Some(rest) = token.strip_prefix(prefix) {
-                if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
-pub(crate) fn is_virtual_or_tun_interface(name: &str, ip: Ipv4Addr) -> bool {
-    is_excluded_ipv4(ip) || is_virtual_or_tun_name(name)
-}
-
-/// Compute directed subnet broadcast `(ip & netmask) | !netmask`.
-/// Returns `None` for degenerate masks (`0.0.0.0`, `/32`, or non-contiguous masks).
-pub(crate) fn directed_broadcast_ipv4(ip: Ipv4Addr, netmask: Ipv4Addr) -> Option<Ipv4Addr> {
-    let mask = u32::from(netmask);
-    // Reject 0.0.0.0 and 255.255.255.255 (/32 point-to-point/TUN) and non-contiguous masks.
-    if mask == 0 || mask == u32::MAX || (!mask).wrapping_add(1).count_ones() != 1 {
-        return None;
-    }
-    let bcast = (u32::from(ip) & mask) | !mask;
-    let addr = Ipv4Addr::from(bcast);
-    if addr == ip || addr.is_unspecified() {
-        return None;
-    }
-    Some(addr)
-}
-
-// QUIC binds to IPv4. A multihomed peer (especially Windows with WSL2/Hyper-V/Docker
-// or VPN adapters) may advertise virtual private interfaces alongside its real LAN IP.
-fn ipv4_priority(ip: Ipv4Addr) -> (u8, Ipv4Addr) {
-    let octets = ip.octets();
-    let tier = match octets {
-        [192, 168, _, _] => 0,
-        [10, _, _, _] => 1,
-        [172, 16..=31, _, _] => 2,
-        _ if ip.is_link_local() => 4,
-        _ => 3,
-    };
-    (tier, ip)
-}
-
-pub(crate) fn lan_ipv4(addresses: impl IntoIterator<Item = IpAddr>) -> Option<IpAddr> {
-    addresses
-        .into_iter()
-        .filter_map(|ip| match ip {
-            IpAddr::V4(v4)
-                if !v4.is_unspecified()
-                    && !v4.is_loopback()
-                    && !v4.is_multicast()
-                    && !v4.is_broadcast()
-                    && !matches!(v4.octets(), [198, 18 | 19, _, _]) =>
-            {
-                Some(v4)
-            }
-            _ => None,
-        })
-        .min_by_key(|ip| ipv4_priority(*ip))
-        .map(IpAddr::V4)
-}
+pub(crate) use crate::discovery_net::{
+    decode_udp_beacon, is_excluded_ipv4, lan_ipv4_for_nics, NetworkSnapshot, PhysicalNic,
+    UdpBeacon, UDP_DISCOVERY_PORT,
+};
+use crate::{InboundSink, NetInbound, PeerConnection};
 
 pub(crate) fn apply_mdns_interface_filter(mdns: &ServiceDaemon, snapshot: &NetworkSnapshot) {
     let physical_ips = snapshot.physical_ips();
@@ -261,6 +73,7 @@ fn spawn_mdns_browser(
     self_id: DeviceId,
     inbound_tx: InboundSink,
     peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
+    local_nics: Arc<RwLock<Vec<PhysicalNic>>>,
 ) -> BlinkResult<()> {
     let receiver = mdns
         .browse(MDNS_SERVICE_TYPE)
@@ -284,7 +97,9 @@ fn spawn_mdns_browser(
                     if did == self_id {
                         continue;
                     }
-                    let Some(ip) = lan_ipv4(resolved.get_addresses().iter().copied()) else {
+                    let Some(ip) =
+                        lan_ipv4_for_nics(resolved.get_addresses().iter().copied(), &local_nics.read())
+                    else {
                         continue;
                     };
                     let port = resolved.get_port();
@@ -322,14 +137,27 @@ pub(crate) fn start_mdns_discovery(
     quic_port: u16,
     inbound_tx: InboundSink,
     peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
+    local_nics: Arc<RwLock<Vec<PhysicalNic>>>,
 ) -> BlinkResult<(ServiceDaemon, NetworkSnapshot)> {
     let mdns = ServiceDaemon::new()
         .map_err(|e| BlinkError::Network(format!("mdns daemon init failed: {e}")))?;
     let snapshot = NetworkSnapshot::capture();
+    *local_nics.write() = snapshot.physical.clone();
     apply_mdns_interface_filter(&mdns, &snapshot);
     advertise_mdns(&mdns, self_info, quic_port, &snapshot.physical);
-    spawn_mdns_browser(&mdns, self_info.device_id, inbound_tx, peers)?;
+    spawn_mdns_browser(&mdns, self_info.device_id, inbound_tx, peers, local_nics)?;
     Ok((mdns, snapshot))
+}
+
+fn evict_cached_connections(
+    connections: &RwLock<HashMap<SocketAddr, PeerConnection>>,
+    active_routes: &RwLock<HashMap<DeviceId, SocketAddr>>,
+) {
+    let stale: Vec<PeerConnection> = connections.write().drain().map(|(_, v)| v).collect();
+    active_routes.write().clear();
+    for entry in stale {
+        entry.conn.close(0u32.into(), b"network changed");
+    }
 }
 
 async fn send_udp_beacons(
@@ -353,14 +181,89 @@ async fn send_udp_beacons(
     let _ = fallback_sock.send_to(bytes, limited).await;
 }
 
-pub(crate) fn spawn_udp_fallback(
-    mut updates: tokio::sync::watch::Receiver<DeviceInfo>,
-    quic_port: u16,
-    inbound_tx: InboundSink,
-    peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
-    mdns: Option<ServiceDaemon>,
-    initial_snapshot: NetworkSnapshot,
-) {
+/// Process one inbound UDP discovery datagram.
+/// Returns `Some((reply_target, reply_bytes))` when an immediate unicast reply (`announce: false`)
+/// should be sent back to the announcing peer (rate-limited per peer via `last_reply_at`).
+pub(crate) fn process_udp_datagram(
+    datagram: &[u8],
+    from: SocketAddr,
+    local_beacon: &UdpBeacon,
+    inbound_tx: &InboundSink,
+    peers: &RwLock<HashMap<DeviceId, SocketAddr>>,
+    last_reply_at: &mut HashMap<DeviceId, Instant>,
+    now: Instant,
+) -> Option<(SocketAddr, Vec<u8>)> {
+    if matches!(from.ip(), IpAddr::V4(v4) if is_excluded_ipv4(v4)) {
+        return None;
+    }
+    let peer_beacon = decode_udp_beacon(datagram)?;
+    if peer_beacon.did == local_beacon.did
+        || DeviceId::from_ed25519_pub(&peer_beacon.ed25519_pub) != peer_beacon.did
+    {
+        return None;
+    }
+
+    let addr = SocketAddr::new(from.ip(), peer_beacon.quic_port);
+    peers.write().insert(peer_beacon.did, addr);
+    inbound_tx.try_send_discovery(NetInbound::PeerDiscovered(DeviceInfo {
+        device_id: peer_beacon.did,
+        nickname: peer_beacon.name.clone(),
+        ed25519_pub: peer_beacon.ed25519_pub,
+        x25519_pub: peer_beacon.x25519_pub,
+        trust_level: blink_core::TrustLevel::Unverified,
+        is_self: false,
+        os: peer_beacon.os,
+        last_ip: Some(from.ip().to_string()),
+        port: peer_beacon.quic_port,
+        last_seen_at: current_wall_ms(),
+        online: true,
+    }));
+
+    if !peer_beacon.announce {
+        return None;
+    }
+    if last_reply_at
+        .get(&peer_beacon.did)
+        .is_some_and(|prev| now.saturating_duration_since(*prev) < UDP_REPLY_COOLDOWN)
+    {
+        return None;
+    }
+    if last_reply_at.len() >= MAX_REPLY_TRACKED_PEERS {
+        last_reply_at.retain(|_, prev| now.saturating_duration_since(*prev) < UDP_REPLY_COOLDOWN);
+        if last_reply_at.len() >= MAX_REPLY_TRACKED_PEERS {
+            last_reply_at.clear();
+        }
+    }
+    last_reply_at.insert(peer_beacon.did, now);
+    let reply_target = SocketAddr::new(from.ip(), peer_beacon.reply_port());
+    let reply_bytes = bincode::serialize(&local_beacon.as_reply()).ok()?;
+    Some((reply_target, reply_bytes))
+}
+
+pub(crate) struct UdpFallbackContext {
+    pub(crate) updates: tokio::sync::watch::Receiver<DeviceInfo>,
+    pub(crate) quic_port: u16,
+    pub(crate) inbound_tx: InboundSink,
+    pub(crate) peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
+    pub(crate) connections: Arc<RwLock<HashMap<SocketAddr, PeerConnection>>>,
+    pub(crate) active_routes: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
+    pub(crate) local_nics: Arc<RwLock<Vec<PhysicalNic>>>,
+    pub(crate) mdns: Option<ServiceDaemon>,
+    pub(crate) initial_snapshot: NetworkSnapshot,
+}
+
+pub(crate) fn spawn_udp_fallback(ctx: UdpFallbackContext) {
+    let UdpFallbackContext {
+        mut updates,
+        quic_port,
+        inbound_tx,
+        peers,
+        connections,
+        active_routes,
+        local_nics,
+        mdns,
+        initial_snapshot,
+    } = ctx;
     tokio::spawn(async move {
         let sock = match tokio::net::UdpSocket::bind(("0.0.0.0", UDP_DISCOVERY_PORT)).await {
             Ok(s) => s,
@@ -370,6 +273,10 @@ pub(crate) fn spawn_udp_fallback(
             },
         };
         let _ = sock.set_broadcast(true);
+        let local_udp_port = sock
+            .local_addr()
+            .map(|addr| addr.port())
+            .unwrap_or(UDP_DISCOVERY_PORT);
         let self_info = updates.borrow().clone();
         let mut beacon = UdpBeacon {
             did: self_info.device_id,
@@ -379,9 +286,12 @@ pub(crate) fn spawn_udp_fallback(
             os: self_info.os,
             quic_port,
             v: PROTOCOL_VERSION,
+            announce: true,
+            udp_port: local_udp_port,
         };
         let mut last_snapshot = initial_snapshot;
-        let mut interval = tokio::time::interval(std::time::Duration::from_secs(8));
+        let mut last_reply_at: HashMap<DeviceId, Instant> = HashMap::new();
+        let mut interval = tokio::time::interval(Duration::from_secs(8));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut buf = [0u8; 2048];
         loop {
@@ -396,11 +306,17 @@ pub(crate) fn spawn_udp_fallback(
                 _ = interval.tick() => {
                     let current = NetworkSnapshot::capture();
                     if current != last_snapshot {
+                        let physical_changed = current.physical != last_snapshot.physical;
                         tracing::info!(
                             physical_count = current.physical.len(),
                             excluded_count = current.excluded.len(),
+                            physical_changed,
                             "network interfaces changed; refreshing mDNS filter and discovery"
                         );
+                        *local_nics.write() = current.physical.clone();
+                        if physical_changed {
+                            evict_cached_connections(&connections, &active_routes);
+                        }
                         if let Some(ref daemon) = mdns {
                             apply_mdns_interface_filter(daemon, &current);
                             advertise_mdns(daemon, &updates.borrow(), quic_port, &current.physical);
@@ -410,9 +326,11 @@ pub(crate) fn spawn_udp_fallback(
                                 self_info.device_id,
                                 inbound_tx.clone(),
                                 peers.clone(),
+                                local_nics.clone(),
                             );
                         }
                         last_snapshot = current;
+                        inbound_tx.try_send_discovery(NetInbound::NetworkChanged);
                     }
                     if let Ok(bytes) = bincode::serialize(&beacon) {
                         send_udp_beacons(&sock, &bytes, &last_snapshot.physical).await;
@@ -422,29 +340,16 @@ pub(crate) fn spawn_udp_fallback(
                     let Ok((n, from)) = res else {
                         break;
                     };
-                    if matches!(from.ip(), IpAddr::V4(v4) if is_excluded_ipv4(v4)) {
-                        continue;
-                    }
-                    if let Ok(peer_beacon) = bincode::deserialize::<UdpBeacon>(&buf[..n]) {
-                        if peer_beacon.did != self_info.device_id
-                            && DeviceId::from_ed25519_pub(&peer_beacon.ed25519_pub) == peer_beacon.did
-                        {
-                            let addr = SocketAddr::new(from.ip(), peer_beacon.quic_port);
-                            peers.write().insert(peer_beacon.did, addr);
-                            inbound_tx.try_send_discovery(NetInbound::PeerDiscovered(DeviceInfo {
-                                device_id: peer_beacon.did,
-                                nickname: peer_beacon.name,
-                                ed25519_pub: peer_beacon.ed25519_pub,
-                                x25519_pub: peer_beacon.x25519_pub,
-                                trust_level: blink_core::TrustLevel::Unverified,
-                                is_self: false,
-                                os: peer_beacon.os,
-                                last_ip: Some(from.ip().to_string()),
-                                port: peer_beacon.quic_port,
-                                last_seen_at: current_wall_ms(),
-                                online: true,
-                            }));
-                        }
+                    if let Some((reply_target, reply_bytes)) = process_udp_datagram(
+                        &buf[..n],
+                        from,
+                        &beacon,
+                        &inbound_tx,
+                        &peers,
+                        &mut last_reply_at,
+                        Instant::now(),
+                    ) {
+                        let _ = sock.send_to(&reply_bytes, reply_target).await;
                     }
                 }
             }

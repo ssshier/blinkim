@@ -216,3 +216,36 @@ pub(crate) fn spawn_stream_reader(
         }
     });
 }
+
+/// Bind a non-blocking UDP socket with larger OS receive/send buffers (stepping down to the
+/// highest size accepted by the OS) so bursty LAN QUIC file transfers avoid kernel UDP drops.
+pub(crate) fn bind_tuned_udp_socket(bind_addr: SocketAddr) -> BlinkResult<std::net::UdpSocket> {
+    use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+
+    const BUFFER_CANDIDATES: [usize; 4] = [
+        8 * 1024 * 1024,
+        4 * 1024 * 1024,
+        2 * 1024 * 1024,
+        1024 * 1024,
+    ];
+    let domain = match bind_addr {
+        SocketAddr::V4(_) => Domain::IPV4,
+        SocketAddr::V6(_) => Domain::IPV6,
+    };
+    let sock = Socket::new(domain, Type::DGRAM, Some(Protocol::UDP))
+        .map_err(|e| BlinkError::Network(format!("udp socket create failed: {e}")))?;
+    let _ = sock.set_nonblocking(true);
+    for &size in &BUFFER_CANDIDATES {
+        if sock.set_recv_buffer_size(size).is_ok() {
+            break;
+        }
+    }
+    for &size in &BUFFER_CANDIDATES {
+        if sock.set_send_buffer_size(size).is_ok() {
+            break;
+        }
+    }
+    sock.bind(&SockAddr::from(bind_addr))
+        .map_err(|e| BlinkError::Network(format!("quic bind failed: {e}")))?;
+    Ok(sock.into())
+}
