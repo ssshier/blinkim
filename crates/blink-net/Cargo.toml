@@ -8,6 +8,7 @@ license.workspace = true
 bincode.workspace = true
 blink-core.workspace = true
 hex.workspace = true
+if-addrs = "0.13"
 mdns-sd.workspace = true
 parking_lot.workspace = true
 quinn.workspace = true

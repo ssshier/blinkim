@@ -727,6 +727,7 @@ dependencies = [
  "bincode",
  "blink-core",
  "hex",
+ "if-addrs",
  "mdns-sd",
  "parking_lot",
  "quinn",

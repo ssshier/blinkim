@@ -20,7 +20,7 @@ mod stream;
 mod tests;
 mod tls;
 
-use discovery::{advertise_mdns, spawn_udp_fallback, start_mdns_discovery};
+use discovery::{advertise_mdns, spawn_udp_fallback, start_mdns_discovery, NetworkSnapshot};
 pub use stream::StreamKind;
 use stream::{spawn_stream_reader, InboundSink};
 use tls::{build_quic_configs, ring_crypto_provider};
@@ -136,12 +136,13 @@ impl BlinkNetNode {
         let peers = Arc::new(RwLock::new(HashMap::new()));
         let connections = Arc::new(RwLock::new(HashMap::new()));
 
-        let mdns = if enable_lan_discovery {
+        let (mdns, initial_snapshot) = if enable_lan_discovery {
             start_mdns_discovery(&self_info, local_addr.port(), inbound_sink.clone(), peers.clone())
-                .ok()
+                .map_or_else(|_| (None, NetworkSnapshot::capture()), |(d, s)| (Some(d), s))
         } else {
-            None
+            (None, NetworkSnapshot::default())
         };
+        let mdns_for_loop = mdns.clone();
 
         let (local_info, updates) = tokio::sync::watch::channel(self_info);
         let node = Arc::new(Self {
@@ -183,9 +184,9 @@ impl BlinkNetNode {
             }
         });
 
-        // Optional UDP broadcast fallback beacon
+        // Optional UDP broadcast fallback beacon + periodic interface change watcher
         if enable_lan_discovery {
-            spawn_udp_fallback(updates, local_addr.port(), inbound_sink, peers);
+            spawn_udp_fallback(updates, local_addr.port(), inbound_sink, peers, mdns_for_loop, initial_snapshot);
         }
 
         Ok(node)
@@ -202,7 +203,8 @@ impl BlinkNetNode {
     pub fn set_device_name(&self, name: String) {
         self.local_info.send_modify(|info| info.nickname = name);
         if let Some(mdns) = &self.mdns {
-            advertise_mdns(mdns, &self.local_info.borrow(), self.local_addr.port());
+            let snapshot = NetworkSnapshot::capture();
+            advertise_mdns(mdns, &self.local_info.borrow(), self.local_addr.port(), &snapshot.physical);
         }
     }
 
