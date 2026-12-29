@@ -94,6 +94,9 @@
       const show = window.scrollY > 360;
       floatingNav.classList.toggle("is-visible", show);
       floatingNav.setAttribute("aria-hidden", show ? "false" : "true");
+      if ("inert" in floatingNav) {
+        floatingNav.inert = !show;
+      }
     };
     updateNav();
     window.addEventListener("scroll", updateNav, { passive: true });
