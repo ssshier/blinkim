@@ -45,14 +45,9 @@ public struct BlinkSheetScaffold<Content: View, Footer: View>: View {
                     }
                 }
                 Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(pal.onSurfaceVariant)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(pal.controlTrack))
+                BlinkCircleIconButton(systemImage: "xmark", size: 34, tint: pal.onSurfaceVariant) {
+                    dismiss()
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(strings.actionClose)
             }
             .padding(.horizontal, 20)

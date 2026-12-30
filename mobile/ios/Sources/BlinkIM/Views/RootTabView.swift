@@ -85,19 +85,33 @@ public struct RootTabView: View {
     }
 
     private var floatingTabBar: some View {
-        HStack(spacing: 4) {
+        let content = HStack(spacing: 4) {
             tabItem(.messages, title: strings.tabMessages, icon: "message", badge: totalUnread)
             tabItem(.devices, title: strings.tabDevices, icon: "desktopcomputer", badge: vm.onlinePeerCount)
             tabItem(.toolbox, title: strings.tabToolbox, icon: "square.grid.2x2", badge: 0)
             tabItem(.settings, title: strings.tabSettings, icon: "gearshape", badge: 0)
         }
         .padding(6)
-        .background(
+        .blinkLiquidGlass(in: Capsule(), interactive: true) {
             Capsule()
                 .fill(pal.floatingNavGradient)
                 .shadow(color: pal.glassShadow, radius: 14, y: 6)
-        )
-        .overlay(Capsule().strokeBorder(pal.glassBorder, lineWidth: 0.75))
+                .overlay(Capsule().strokeBorder(pal.glassBorder, lineWidth: 0.75))
+        }
+
+        return Group {
+            #if os(iOS)
+            if #available(iOS 26.0, *) {
+                GlassEffectContainer {
+                    content
+                }
+            } else {
+                content
+            }
+            #else
+            content
+            #endif
+        }
     }
 
     private func tabItem(_ tab: BlinkTab, title: String, icon: String, badge: Int) -> some View {

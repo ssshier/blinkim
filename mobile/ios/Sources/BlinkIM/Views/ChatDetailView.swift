@@ -154,17 +154,10 @@ public struct ChatDetailView: View {
 
     private var headerBar: some View {
         HStack(spacing: 10) {
-            Button {
+            BlinkCircleIconButton(systemImage: "chevron.left", size: 38, tint: pal.onSurface) {
                 isComposerFocused = false
                 dismiss()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(pal.onSurface)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(pal.controlTrack))
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(strings.actionBack)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -185,33 +178,24 @@ public struct ChatDetailView: View {
 
             Spacer(minLength: 4)
 
-            Button {
+            BlinkCircleIconButton(
+                systemImage: searchOpen ? "xmark" : "magnifyingglass",
+                size: 38,
+                tint: searchOpen ? pal.primary : pal.onSurface,
+                surfaceTint: searchOpen ? pal.primary.opacity(0.22) : nil
+            ) {
                 isComposerFocused = false
                 withAnimation(.easeInOut(duration: 0.18)) {
                     searchOpen.toggle()
                     if !searchOpen { searchQuery = "" }
                 }
-            } label: {
-                Image(systemName: searchOpen ? "xmark" : "magnifyingglass")
-                    .font(.system(size: BlinkIcon.navBar, weight: .medium))
-                    .foregroundStyle(searchOpen ? pal.primary : pal.onSurface)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(searchOpen ? pal.tintSoft : pal.controlTrack))
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(searchOpen ? strings.actionClose : strings.chatSearchInChat)
 
-            Button {
+            BlinkCircleIconButton(systemImage: "checkmark.shield", size: 38, tint: pal.onSurface) {
                 isComposerFocused = false
                 showDetailsSheet = true
-            } label: {
-                Image(systemName: "checkmark.shield")
-                    .font(.system(size: BlinkIcon.navBar, weight: .medium))
-                    .foregroundStyle(pal.onSurface)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(pal.controlTrack))
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(strings.chatSecurityDetailsTitle)
         }
         .padding(.horizontal, 14)
@@ -373,18 +357,22 @@ public struct ChatDetailView: View {
             }
             .padding(.horizontal, hasUnread ? 13 : 11)
             .frame(height: 36)
-            .background(
+            .blinkLiquidGlass(
+                in: Capsule(style: .continuous),
+                tint: hasUnread ? pal.primary.opacity(0.18) : nil,
+                interactive: true
+            ) {
                 Capsule(style: .continuous)
                     .fill(pal.surfaceHigh.opacity(0.95))
                     .shadow(color: pal.glassShadow, radius: 10, y: 4)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(
-                        hasUnread ? pal.primary.opacity(0.36) : pal.glassBorder,
-                        lineWidth: 0.85
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(
+                                hasUnread ? pal.primary.opacity(0.36) : pal.glassBorder,
+                                lineWidth: 0.85
+                            )
                     )
-            )
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(hasUnread ? strings.chatNewMessagesBelow(unreadBelowCount) : strings.chatJumpToBottom)
@@ -464,15 +452,18 @@ public struct ChatDetailView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(
+        .blinkLiquidGlass(
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous),
+            interactive: true
+        ) {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(pal.glassGradient)
                 .shadow(color: pal.glassShadow, radius: 10, y: 3)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(pal.glassBorder, lineWidth: 0.75)
-        )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(pal.glassBorder, lineWidth: 0.75)
+                )
+        }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }

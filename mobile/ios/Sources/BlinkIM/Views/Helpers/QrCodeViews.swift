@@ -75,10 +75,8 @@ public struct BlinkQrScannerSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                            .frame(width: 30, height: 30)
-                            .background(Circle().fill(Color.black.opacity(0.45)))
                     }
                     .accessibilityLabel(strings.actionClose)
                 }

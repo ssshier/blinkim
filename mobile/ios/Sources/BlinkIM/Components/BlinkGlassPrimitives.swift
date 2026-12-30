@@ -146,17 +146,49 @@ public struct BlinkCheckCircle: View {
     }
 }
 
+// MARK: - Progressive iOS 26 Liquid Glass Helpers
+
+public extension View {
+    /// Applies native Liquid Glass on iOS 26+ and falls back to the supplied Mist Glass surface on earlier OS versions.
+    @ViewBuilder
+    func blinkLiquidGlass<S: Shape, Fallback: View>(
+        in shape: S,
+        tint: Color? = nil,
+        interactive: Bool = false,
+        @ViewBuilder fallback: () -> Fallback
+    ) -> some View {
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            let base: Glass = tint.map { Glass.regular.tint($0) } ?? .regular
+            self.glassEffect(interactive ? base.interactive() : base, in: shape)
+        } else {
+            self.background(fallback())
+        }
+        #else
+        self.background(fallback())
+        #endif
+    }
+}
+
 public struct BlinkCircleIconButton: View {
     @Environment(\.blinkPalette) private var pal
     let systemImage: String
     var size: CGFloat = 40
     var tint: Color? = nil
+    var surfaceTint: Color? = nil
     let action: () -> Void
 
-    public init(systemImage: String, size: CGFloat = 40, tint: Color? = nil, action: @escaping () -> Void) {
+    public init(
+        systemImage: String,
+        size: CGFloat = 40,
+        tint: Color? = nil,
+        surfaceTint: Color? = nil,
+        action: @escaping () -> Void
+    ) {
         self.systemImage = systemImage
         self.size = size
         self.tint = tint
+        self.surfaceTint = surfaceTint
         self.action = action
     }
 
@@ -166,12 +198,16 @@ public struct BlinkCircleIconButton: View {
                 .font(.system(size: size * 0.44, weight: .semibold))
                 .foregroundStyle(tint ?? pal.onSurface)
                 .frame(width: size, height: size)
-                .background(
+                .blinkLiquidGlass(in: Circle(), tint: surfaceTint, interactive: true) {
                     Circle()
-                        .fill(pal.glassGradient)
-                        .shadow(color: pal.glassShadow, radius: 4, y: 1)
-                )
-                .overlay(Circle().strokeBorder(pal.outlineVariant, lineWidth: 0.5))
+                        .fill(surfaceTint != nil ? pal.tintSoft : Color.clear)
+                        .background(
+                            Circle()
+                                .fill(pal.glassGradient)
+                                .shadow(color: pal.glassShadow, radius: 4, y: 1)
+                        )
+                        .overlay(Circle().strokeBorder(surfaceTint != nil ? pal.tintBorder : pal.outlineVariant, lineWidth: 0.5))
+                }
         }
         .buttonStyle(.plain)
     }
@@ -292,14 +328,14 @@ public struct BlinkFloatingToast: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: 360)
-        .background(
+        .blinkLiquidGlass(in: shape) {
             shape
                 .fill(pal.floatingNavGradient)
                 .shadow(color: pal.glassShadow, radius: pal.isDark ? 12 : 10, x: 0, y: 4)
-        )
-        .overlay(
-            shape.strokeBorder(pal.isDark ? pal.glassBorder : pal.outlineVariant, lineWidth: 0.75)
-        )
+                .overlay(
+                    shape.strokeBorder(pal.isDark ? pal.glassBorder : pal.outlineVariant, lineWidth: 0.75)
+                )
+        }
         .contentShape(shape)
         .onTapGesture(perform: onDismiss)
         .accessibilityElement(children: .combine)

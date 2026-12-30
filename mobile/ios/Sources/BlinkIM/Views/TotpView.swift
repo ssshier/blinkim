@@ -90,11 +90,16 @@ public struct TotpView: View {
             vm.hideTabBar = false
         }
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { showBackupSheet = true } label: {
                     Image(systemName: "arrow.down.doc")
                 }
                 .accessibilityLabel(strings.totpMigrationTitle)
+            }
+            if #available(iOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { vm.syncTotpNow() } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
                 }
