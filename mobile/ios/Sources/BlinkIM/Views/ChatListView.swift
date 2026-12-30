@@ -274,7 +274,13 @@ public struct ChatListView: View {
             .foregroundStyle(active ? pal.onPrimary : pal.onSurfaceVariant)
             .padding(.horizontal, 13)
             .padding(.vertical, 7)
-            .background(Capsule().fill(active ? pal.primary : pal.controlTrack))
+            .blinkLiquidGlass(
+                in: Capsule(),
+                tint: active ? pal.primary : nil,
+                interactive: true
+            ) {
+                Capsule().fill(active ? pal.primary : pal.controlTrack)
+            }
         }
         .buttonStyle(.plain)
     }

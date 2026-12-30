@@ -28,50 +28,36 @@ public struct AppBackupSheet: View {
     public init() {}
 
     public var body: some View {
-        NavigationStack {
-            BlinkBackdrop {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        if vm.appBackupStore.restartRequired {
-                            restartBanner
-                        }
-
-                        BlinkSegmentedControl(
-                            options: [
-                                BlinkSegmentedOption(.export, label: strings.appBackupTabExport, systemImage: "arrow.up.doc"),
-                                BlinkSegmentedOption(.restore, label: strings.appBackupTabRestore, systemImage: "arrow.down.doc")
-                            ],
-                            selection: $mode
-                        )
-                        .onChange(of: mode) { _, _ in
-                            focusedField = nil
-                            localError = nil
-                            vm.appBackupStore.errorMessage = nil
-                        }
-
-                        if mode == .export {
-                            exportSection
-                        } else {
-                            restoreSection
-                        }
-
-                        if let err = localError ?? vm.appBackupStore.errorMessage {
-                            Text(err)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(pal.error)
-                                .padding(.horizontal, 4)
-                        }
-                    }
-                    .padding(16)
+        BlinkSheetScaffold(title: strings.appBackupTitle) {
+            VStack(alignment: .leading, spacing: 14) {
+                if vm.appBackupStore.restartRequired {
+                    restartBanner
                 }
-                .scrollDismissesKeyboard(.interactively)
-            }
-            .navigationTitle(strings.appBackupTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(strings.actionClose) { closeAndCleanup() }
+
+                BlinkSegmentedControl(
+                    options: [
+                        BlinkSegmentedOption(.export, label: strings.appBackupTabExport, systemImage: "arrow.up.doc"),
+                        BlinkSegmentedOption(.restore, label: strings.appBackupTabRestore, systemImage: "arrow.down.doc")
+                    ],
+                    selection: $mode
+                )
+                .onChange(of: mode) { _, _ in
+                    focusedField = nil
+                    localError = nil
+                    vm.appBackupStore.errorMessage = nil
+                }
+
+                if mode == .export {
+                    exportSection
+                } else {
+                    restoreSection
+                }
+
+                if let err = localError ?? vm.appBackupStore.errorMessage {
+                    Text(err)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(pal.error)
+                        .padding(.horizontal, 4)
                 }
             }
         }
@@ -317,11 +303,5 @@ public struct AppBackupSheet: View {
         exportConfirm = ""
         restorePass = ""
         localError = nil
-    }
-
-    private func closeAndCleanup() {
-        clearSensitiveFields()
-        vm.appBackupStore.clearInspection()
-        dismiss()
     }
 }

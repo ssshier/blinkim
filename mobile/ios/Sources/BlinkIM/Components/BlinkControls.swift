@@ -64,14 +64,14 @@ public struct BlinkSegmentedControl<T: Hashable>: View {
             }
         }
         .padding(3)
-        .background(
+        .blinkLiquidGlass(in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)) {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(pal.controlTrack)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(pal.outlineVariant, lineWidth: 0.5)
-        )
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(pal.outlineVariant, lineWidth: 0.5)
+                )
+        }
     }
 }
 

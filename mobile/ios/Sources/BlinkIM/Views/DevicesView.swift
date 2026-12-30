@@ -380,16 +380,9 @@ public struct DevicesView: View {
 
                     Spacer()
 
-                    Button {
+                    BlinkCircleIconButton(systemImage: "trash", size: 38, tint: pal.onSurfaceVariant) {
                         deviceToRemove = dev
-                    } label: {
-                        Image(systemName: "trash")
-                            .font(.system(size: BlinkIcon.field))
-                            .foregroundStyle(pal.onSurfaceVariant)
-                            .frame(width: 38, height: 38)
-                            .background(Circle().fill(pal.controlTrack))
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(strings.removeDevice)
                 }
             }
