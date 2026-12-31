@@ -27,6 +27,10 @@ public struct ChatDetailView: View {
     @State private var isAwayFromBottom = false
     @State private var unreadBelowCount = 0
     @State private var prevTailMsgId: Data?
+    @State private var scrolledMessageId: Data?
+    @State private var isTrackingScroll = false
+    @State private var hasRestoredScroll = false
+    @State private var restoreTask: Task<Void, Never>?
     @FocusState private var isComposerFocused: Bool
 
     private struct MessageTailKey: Equatable {
@@ -86,7 +90,10 @@ public struct ChatDetailView: View {
             }
         }
         .onDisappear {
-            vm.hideTabBar = false
+            restoreTask?.cancel()
+            restoreTask = nil
+            isTrackingScroll = false
+            hasRestoredScroll = false
             if vm.activeConvId == convId {
                 vm.closeActiveConversation()
             }
@@ -155,6 +162,9 @@ public struct ChatDetailView: View {
     private var headerBar: some View {
         HStack(spacing: 10) {
             BlinkCircleIconButton(systemImage: "chevron.left", size: 38, tint: pal.onSurface) {
+                restoreTask?.cancel()
+                restoreTask = nil
+                isTrackingScroll = false
                 isComposerFocused = false
                 dismiss()
             }
@@ -223,6 +233,34 @@ public struct ChatDetailView: View {
         .padding(.vertical, 8)
     }
 
+    private func restoreInitialScroll(proxy: ScrollViewProxy) {
+        guard !hasRestoredScroll, !vm.activeMessages.isEmpty else { return }
+        hasRestoredScroll = true
+        prevTailMsgId = vm.activeMessages.last?.msgId
+        let saved = vm.chatStore.savedScrollAnchor(for: convId)
+        let target = ChatStore.resolvedRestoreAnchor(saved: saved, messages: vm.activeMessages) ?? .bottom
+        switch target {
+        case .message(let msgId):
+            isAwayFromBottom = true
+            scrolledMessageId = msgId
+            proxy.scrollTo(msgId, anchor: .bottom)
+        case .bottom:
+            isAwayFromBottom = false
+            unreadBelowCount = 0
+            scrolledMessageId = nil
+            proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+        }
+        restoreTask?.cancel()
+        restoreTask = Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled, vm.activeConvId == convId else { return }
+            if target == .bottom && !isAwayFromBottom && !searchOpen {
+                proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
+            }
+            isTrackingScroll = true
+        }
+    }
+
     private var messageList: some View {
         ScrollViewReader { proxy in
             ZStack(alignment: .bottomTrailing) {
@@ -264,17 +302,43 @@ public struct ChatDetailView: View {
                             .onAppear {
                                 isAwayFromBottom = false
                                 unreadBelowCount = 0
+                                if isTrackingScroll && !searchOpen && vm.activeConvId == convId {
+                                    vm.chatStore.saveScrollAnchor(.bottom, for: convId)
+                                }
                             }
                             .onDisappear {
-                                if !visibleMessages.isEmpty && !searchOpen {
-                                    isAwayFromBottom = true
+                                guard isTrackingScroll && !visibleMessages.isEmpty && !searchOpen else { return }
+                                isAwayFromBottom = true
+                                if vm.activeConvId == convId {
+                                    let normalized = ChatStore.normalizedScrollAnchor(
+                                        scrolledMessageId: scrolledMessageId,
+                                        isAtBottom: false,
+                                        messages: vm.activeMessages
+                                    )
+                                    vm.chatStore.saveScrollAnchor(normalized, for: convId)
                                 }
                             }
                     }
+                    .scrollTargetLayout()
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                 }
+                .defaultScrollAnchor(.bottom)
+                .scrollPosition(id: $scrolledMessageId, anchor: .bottom)
                 .scrollDismissesKeyboard(.interactively)
+                .onChange(of: scrolledMessageId) { _, newId in
+                    guard isTrackingScroll, !searchOpen, !visibleMessages.isEmpty, vm.activeConvId == convId else { return }
+                    let normalized = ChatStore.normalizedScrollAnchor(
+                        scrolledMessageId: newId,
+                        isAtBottom: !isAwayFromBottom,
+                        messages: vm.activeMessages
+                    )
+                    if normalized == .bottom {
+                        isAwayFromBottom = false
+                        unreadBelowCount = 0
+                    }
+                    vm.chatStore.saveScrollAnchor(normalized, for: convId)
+                }
                 .onChange(of: isComposerFocused) { _, focused in
                     guard focused, !isAwayFromBottom, !visibleMessages.isEmpty else { return }
                     Task { @MainActor in
@@ -285,17 +349,13 @@ public struct ChatDetailView: View {
                         }
                     }
                 }
-                .onAppear {
-                    prevTailMsgId = vm.activeMessages.last?.msgId
-                    isAwayFromBottom = false
-                    unreadBelowCount = 0
-                    if !visibleMessages.isEmpty {
-                        proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
-                    }
-                }
+                .onAppear { restoreInitialScroll(proxy: proxy) }
                 .onChange(of: messageTailKey) { _, newKey in
+                    if !hasRestoredScroll {
+                        restoreInitialScroll(proxy: proxy)
+                        return
+                    }
                     let msgs = vm.activeMessages
-                    let hadPrev = prevTailMsgId != nil
                     let addedSlice: [FfiMessageView]
                     if let prevId = prevTailMsgId, let idx = msgs.lastIndex(where: { $0.msgId == prevId }) {
                         let nextIdx = msgs.index(after: idx)
@@ -307,9 +367,10 @@ public struct ChatDetailView: View {
 
                     guard !addedSlice.isEmpty else { return }
                     let lastIsSelf = msgs.last?.senderId == vm.selfDeviceId
-                    if !hadPrev || !isAwayFromBottom || lastIsSelf {
+                    if !isAwayFromBottom || lastIsSelf {
                         isAwayFromBottom = false
                         unreadBelowCount = 0
+                        vm.chatStore.saveScrollAnchor(.bottom, for: convId)
                         withAnimation(.easeOut(duration: 0.22)) {
                             proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
                         }
@@ -324,9 +385,10 @@ public struct ChatDetailView: View {
                 }
 
                 if isAwayFromBottom && !searchOpen && !visibleMessages.isEmpty {
-                    jumpToBottomPill {
+                    ChatJumpToBottomPill(unreadCount: unreadBelowCount) {
                         isAwayFromBottom = false
                         unreadBelowCount = 0
+                        vm.chatStore.saveScrollAnchor(.bottom, for: convId)
                         withAnimation(.easeOut(duration: 0.24)) {
                             proxy.scrollTo(Self.bottomSentinelId, anchor: .bottom)
                         }
@@ -339,43 +401,6 @@ public struct ChatDetailView: View {
             .animation(.easeOut(duration: 0.2), value: isAwayFromBottom)
             .animation(.easeOut(duration: 0.2), value: unreadBelowCount)
         }
-    }
-
-    private func jumpToBottomPill(action: @escaping () -> Void) -> some View {
-        let hasUnread = unreadBelowCount > 0
-        return Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(hasUnread ? pal.primary : pal.onSurface)
-                if hasUnread {
-                    Text(strings.chatNewMessagesBelow(unreadBelowCount))
-                        .font(.system(size: BlinkType.caption, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(pal.primary)
-                }
-            }
-            .padding(.horizontal, hasUnread ? 13 : 11)
-            .frame(height: 36)
-            .blinkLiquidGlass(
-                in: Capsule(style: .continuous),
-                tint: hasUnread ? pal.primary.opacity(0.18) : nil,
-                interactive: true
-            ) {
-                Capsule(style: .continuous)
-                    .fill(pal.surfaceHigh.opacity(0.95))
-                    .shadow(color: pal.glassShadow, radius: 10, y: 4)
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(
-                                hasUnread ? pal.primary.opacity(0.36) : pal.glassBorder,
-                                lineWidth: 0.85
-                            )
-                    )
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(hasUnread ? strings.chatNewMessagesBelow(unreadBelowCount) : strings.chatJumpToBottom)
     }
 
     private func replyBar(_ reply: FfiMessageView) -> some View {

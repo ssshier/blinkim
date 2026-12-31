@@ -318,5 +318,72 @@ final class BlinkStoresTests: XCTestCase {
         XCTAssertEqual(blinkFormatBadgeCount(99), "99")
         XCTAssertEqual(blinkFormatBadgeCount(100), "99+")
     }
+
+    func testChatStoreScrollAnchorPersistenceAndNormalization() {
+        let gw = MockBlinkEngineGateway()
+        let vm = BlinkViewModel(gateway: gw)
+
+        vm.createGroup(title: "Scroll Team", memberIds: [Data([1])])
+        guard let convId = vm.conversations.first?.convId else {
+            return XCTFail("Expected conversation")
+        }
+        vm.sendText(convId: convId, text: "First")
+        vm.sendText(convId: convId, text: "Second")
+        vm.sendText(convId: convId, text: "Third")
+        let msgs = vm.activeMessages
+        XCTAssertEqual(msgs.count, 3)
+
+        // Default is .bottom
+        XCTAssertEqual(vm.chatStore.savedScrollAnchor(for: convId), .bottom)
+
+        // Scrolling up to an earlier message persists that anchor
+        let midAnchor = ChatStore.normalizedScrollAnchor(scrolledMessageId: msgs[0].msgId, isAtBottom: false, messages: msgs)
+        XCTAssertEqual(midAnchor, .message(msgs[0].msgId))
+        vm.chatStore.saveScrollAnchor(midAnchor, for: convId)
+        XCTAssertEqual(
+            ChatStore.resolvedRestoreAnchor(saved: vm.chatStore.savedScrollAnchor(for: convId), messages: msgs),
+            .message(msgs[0].msgId)
+        )
+
+        // Reaching the last message or bottom sentinel normalizes back to .bottom
+        XCTAssertEqual(
+            ChatStore.normalizedScrollAnchor(scrolledMessageId: msgs[2].msgId, isAtBottom: false, messages: msgs),
+            .bottom
+        )
+        XCTAssertEqual(
+            ChatStore.normalizedScrollAnchor(scrolledMessageId: msgs[0].msgId, isAtBottom: true, messages: msgs),
+            .bottom
+        )
+        XCTAssertEqual(
+            ChatStore.normalizedScrollAnchor(scrolledMessageId: nil, isAtBottom: false, messages: msgs),
+            .bottom
+        )
+        vm.chatStore.saveScrollAnchor(.bottom, for: convId)
+        XCTAssertEqual(
+            ChatStore.resolvedRestoreAnchor(saved: vm.chatStore.savedScrollAnchor(for: convId), messages: msgs),
+            .bottom
+        )
+
+        // Sending text or pushing clipboard resets a mid-list anchor to .bottom
+        vm.chatStore.saveScrollAnchor(.message(msgs[0].msgId), for: convId)
+        vm.sendText(convId: convId, text: "Fourth")
+        XCTAssertEqual(vm.chatStore.savedScrollAnchor(for: convId), .bottom)
+
+        vm.chatStore.saveScrollAnchor(.message(msgs[0].msgId), for: convId)
+        vm.pushClipboard(convId: convId)
+        XCTAssertEqual(vm.chatStore.savedScrollAnchor(for: convId), .bottom)
+
+        // Stale message ID falls back to .bottom
+        XCTAssertEqual(
+            ChatStore.resolvedRestoreAnchor(saved: .message(Data([0xFF, 0xEE])), messages: vm.activeMessages),
+            .bottom
+        )
+
+        // Deleting conversation clears saved scroll anchor
+        vm.chatStore.saveScrollAnchor(.message(msgs[0].msgId), for: convId)
+        vm.deleteConversation(convId)
+        XCTAssertEqual(vm.chatStore.savedScrollAnchor(for: convId), .bottom)
+    }
 }
 #endif
+

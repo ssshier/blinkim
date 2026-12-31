@@ -138,3 +138,48 @@ struct ChatDetailsSheet: View {
         }
     }
 }
+
+struct ChatJumpToBottomPill: View {
+    @Environment(\.blinkPalette) private var pal
+    @Environment(\.blinkStrings) private var strings
+
+    let unreadCount: Int
+    let action: () -> Void
+
+    var body: some View {
+        let hasUnread = unreadCount > 0
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(hasUnread ? pal.primary : pal.onSurface)
+                if hasUnread {
+                    Text(strings.chatNewMessagesBelow(unreadCount))
+                        .font(.system(size: BlinkType.caption, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(pal.primary)
+                }
+            }
+            .padding(.horizontal, hasUnread ? 13 : 11)
+            .frame(height: 36)
+            .blinkLiquidGlass(
+                in: Capsule(style: .continuous),
+                tint: hasUnread ? pal.primary.opacity(0.18) : nil,
+                interactive: true
+            ) {
+                Capsule(style: .continuous)
+                    .fill(pal.surfaceHigh.opacity(0.95))
+                    .shadow(color: pal.glassShadow, radius: 10, y: 4)
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(
+                                hasUnread ? pal.primary.opacity(0.36) : pal.glassBorder,
+                                lineWidth: 0.85
+                            )
+                    )
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(hasUnread ? strings.chatNewMessagesBelow(unreadCount) : strings.chatJumpToBottom)
+    }
+}

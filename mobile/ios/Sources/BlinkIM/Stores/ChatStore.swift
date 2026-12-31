@@ -1,6 +1,11 @@
 import Combine
 import Foundation
 
+public enum ChatScrollAnchor: Hashable, Equatable {
+    case message(Data)
+    case bottom
+}
+
 @MainActor
 public final class ChatStore: ObservableObject {
     @Published public var conversations: [FfiConversationSummary] = []
@@ -11,6 +16,7 @@ public final class ChatStore: ObservableObject {
     @Published public var transferSpeed: [Data: Double] = [:]
     @Published public var activeDownloads: Set<Data> = []
 
+    private var savedScrollAnchors: [Data: ChatScrollAnchor] = [:]
     private var lastTransferSample: [Data: (UInt32, Date)] = [:]
     private let gatewayProvider: () -> BlinkEngineGateway?
     private let stringsProvider: () -> BlinkStrings
@@ -52,6 +58,35 @@ public final class ChatStore: ObservableObject {
         activeTypingSender = nil
     }
 
+    public func savedScrollAnchor(for convId: Data) -> ChatScrollAnchor {
+        savedScrollAnchors[convId] ?? .bottom
+    }
+
+    public func saveScrollAnchor(_ anchor: ChatScrollAnchor, for convId: Data) {
+        savedScrollAnchors[convId] = anchor
+    }
+
+    public static func normalizedScrollAnchor(
+        scrolledMessageId: Data?,
+        isAtBottom: Bool,
+        messages: [FfiMessageView]
+    ) -> ChatScrollAnchor {
+        if isAtBottom { return .bottom }
+        guard let id = scrolledMessageId else { return .bottom }
+        if messages.last?.msgId == id { return .bottom }
+        return messages.contains(where: { $0.msgId == id }) ? .message(id) : .bottom
+    }
+
+    public static func resolvedRestoreAnchor(
+        saved: ChatScrollAnchor,
+        messages: [FfiMessageView]
+    ) -> ChatScrollAnchor? {
+        guard !messages.isEmpty else { return nil }
+        guard case .message(let id) = saved else { return .bottom }
+        if messages.last?.msgId == id { return .bottom }
+        return messages.contains(where: { $0.msgId == id }) ? .message(id) : .bottom
+    }
+
     public func openDirectChat(peerId: Data) -> FfiConversationSummary? {
         guard let engine = gatewayProvider() else { return nil }
         do {
@@ -70,6 +105,7 @@ public final class ChatStore: ObservableObject {
         guard !trimmed.isEmpty, let engine = gatewayProvider() else { return }
         do {
             _ = try engine.sendText(convId: convId, text: trimmed, replyTo: replyTo, mentions: [])
+            savedScrollAnchors[convId] = .bottom
             refreshMessages(convId: convId)
             refreshConversations()
         } catch {
@@ -85,6 +121,7 @@ public final class ChatStore: ObservableObject {
             do {
                 _ = try engine.sendFile(convId: convId, filePath: url.path)
                 await MainActor.run {
+                    self.savedScrollAnchors[convId] = .bottom
                     self.refreshMessages(convId: convId)
                     self.refreshConversations()
                 }
@@ -176,6 +213,7 @@ public final class ChatStore: ObservableObject {
     public func deleteConversation(_ convId: Data) {
         do {
             try gatewayProvider()?.deleteConversation(convId: convId)
+            savedScrollAnchors.removeValue(forKey: convId)
             if activeConvId == convId {
                 activeConvId = nil
                 activeMessages = []
@@ -227,6 +265,7 @@ public final class ChatStore: ObservableObject {
     public func pushClipboard(convId: Data) {
         do {
             _ = try gatewayProvider()?.pushClipboard(convId: convId)
+            savedScrollAnchors[convId] = .bottom
             refreshMessages(convId: convId)
         } catch {
             onToast(error.localizedDescription)

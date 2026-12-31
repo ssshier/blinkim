@@ -126,7 +126,10 @@ public struct ChatListView: View {
                         ForEach(filteredConversations, id: \.convId) { conv in
                             VStack(spacing: 0) {
                                 Button {
-                                    if navPath.last != conv.convId { navPath = [conv.convId] }
+                                    if navPath.last != conv.convId {
+                                        vm.openConversation(conv.convId)
+                                        navPath = [conv.convId]
+                                    }
                                 } label: {
                                     conversationRow(conv)
                                 }
@@ -220,7 +223,10 @@ public struct ChatListView: View {
             .onChange(of: vm.pendingOpenConvId) { _, pending in
                 guard let id = pending else { return }
                 vm.pendingOpenConvId = nil
-                if navPath.last != id { navPath = [id] }
+                if navPath.last != id {
+                    vm.openConversation(id)
+                    navPath = [id]
+                }
             }
             .onChange(of: navPath) { _, newPath in
                 if newPath.isEmpty && vm.activeConvId != nil {
@@ -238,7 +244,10 @@ public struct ChatListView: View {
             .onAppear {
                 if let pending = vm.pendingOpenConvId {
                     vm.pendingOpenConvId = nil
-                    if navPath.last != pending { navPath = [pending] }
+                    if navPath.last != pending {
+                        vm.openConversation(pending)
+                        navPath = [pending]
+                    }
                 }
                 #if DEBUG
                 let sheet = ProcessInfo.processInfo.environment["BLINK_SHEET"]
