@@ -57,6 +57,9 @@ pub(crate) fn can_self_install() -> bool {
     }
     #[cfg(target_os = "linux")]
     {
+        if is_running_in_appimage() {
+            return false;
+        }
         std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(is_dir_writable))
@@ -159,9 +162,20 @@ fn launch_macos_update(artifact: &Path, restart_after: bool) -> Result<InstallLa
 }
 
 #[cfg(target_os = "linux")]
+fn is_running_in_appimage() -> bool {
+    super::is_appimage_env(std::env::var_os("APPIMAGE").as_deref())
+}
+
+#[cfg(target_os = "linux")]
 fn launch_linux_update(artifact: &Path, restart_after: bool) -> Result<InstallLaunchOutcome, String> {
     use std::os::unix::fs::PermissionsExt;
     use std::process::Stdio;
+
+    if is_running_in_appimage() {
+        let parent = artifact.parent().unwrap_or(artifact).to_path_buf();
+        let _ = std::process::Command::new("xdg-open").arg(&parent).spawn();
+        return Ok(InstallLaunchOutcome::FallbackOpenFolder(parent));
+    }
 
     let exe = std::env::current_exe().map_err(|e| format!("resolve current_exe failed: {e}"))?;
     let Some(exe_dir) = exe.parent().filter(|p| is_dir_writable(p)) else {

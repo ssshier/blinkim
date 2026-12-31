@@ -3,7 +3,7 @@
 use crate::desktop_os;
 use crate::state::{BlinkApp, NavView, UiActions};
 use crate::theme::{dsh_theme, render_global_toast, DshPalette};
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 use crate::application_icon;
 use crate::to_cpui_locale;
 use cpui::{App, AppControl, Attention, Options, Shortcut, TextScale, Ui, Window};
@@ -269,7 +269,7 @@ impl BlinkApp {
             .locale(to_cpui_locale(self.i18n.locale()))
             .theme(dsh_theme(self.dark_mode, self.accent))
             .text_scale(TextScale::Fixed(self.font_scale.factor()));
-        #[cfg(target_os = "windows")]
+        #[cfg(not(target_os = "macos"))]
         let opts = opts.icon(application_icon().clone());
         #[cfg(target_os = "macos")]
         let opts = opts.integrated_title_bar(true);

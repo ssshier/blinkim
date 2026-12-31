@@ -24,6 +24,12 @@ use blink_core::{BlinkError, BlinkResult};
 use blink_i18n::Locale;
 use blink_sdk::BlinkConfig;
 
+pub(crate) const CMD_PALETTE_SHORTCUT: &str = if cfg!(target_os = "macos") {
+    "Cmd+K"
+} else {
+    "Ctrl+K"
+};
+
 pub(crate) fn to_cpui_locale(loc: Locale) -> cpui::Locale {
     match loc {
         Locale::ZhCn => cpui::Locale::zh_cn(),

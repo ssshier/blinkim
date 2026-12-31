@@ -325,7 +325,7 @@ pub(crate) fn set_launch_at_login(enabled: bool) -> Result<(), String> {
             }
             return Ok(());
         }
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe = resolve_linux_launch_exe()?;
         let content = format!(
             "[Desktop Entry]\nType=Application\nName=BlinkIM\nExec=\"{}\"\nX-GNOME-Autostart-enabled=true\n",
             exe.to_string_lossy().replace('"', "\\\"")
@@ -334,6 +334,31 @@ pub(crate) fn set_launch_at_login(enabled: bool) -> Result<(), String> {
         std::fs::write(&desktop_path, content).map_err(|e| e.to_string())?;
         Ok(())
     }
+}
+
+#[cfg(any(all(unix, not(target_os = "macos")), test))]
+pub(super) fn resolve_linux_launch_exe_from(
+    appimage_env: Option<std::ffi::OsString>,
+    current_exe: std::path::PathBuf,
+) -> std::path::PathBuf {
+    match appimage_env {
+        Some(raw) if !raw.is_empty() => std::path::PathBuf::from(raw),
+        _ => current_exe,
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(super) fn resolve_linux_launch_exe() -> Result<std::path::PathBuf, String> {
+    let current = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(resolve_linux_launch_exe_from(
+        std::env::var_os("APPIMAGE"),
+        current,
+    ))
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub(super) fn is_appimage_env(appimage_env: Option<&std::ffi::OsStr>) -> bool {
+    appimage_env.is_some_and(|v| !v.is_empty())
 }
 
 pub(crate) fn sanitize_line(input: &str, max_chars: usize) -> String {

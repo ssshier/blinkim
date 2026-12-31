@@ -166,6 +166,14 @@ mod tests {
             ] {
                 assert_ne!(bundle.t(key), key, "missing key {key} in {:?}", bundle.locale());
             }
+            for key in ["search-placeholder", "search-chat-tip", "clip-stream-subtitle"] {
+                let rendered = bundle.t_vars(key, &[("shortcut", "Ctrl+K")]);
+                assert!(
+                    rendered.contains("Ctrl+K"),
+                    "expected shortcut interpolation for {key} in {:?}, got {rendered}",
+                    bundle.locale()
+                );
+            }
         }
     }
 }

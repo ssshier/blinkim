@@ -131,7 +131,7 @@ pub(crate) fn set_os_share_menu_installed(enabled: bool, menu_label: &str) -> Re
             }
             return Ok(());
         }
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe = super::resolve_linux_launch_exe()?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
@@ -149,7 +149,7 @@ pub(crate) fn set_os_share_menu_installed(enabled: bool, menu_label: &str) -> Re
 #[cfg(any(all(unix, not(target_os = "macos")), test))]
 fn build_linux_desktop_entry(label: &str, exe_path: &str) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\" --quick-drop %F\nMimeType=application/octet-stream;inode/directory;\nNoDisplay=false\nCategories=Network;Utility;\n",
+        "[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\" --quick-drop %F\nMimeType=application/octet-stream;inode/directory;\nNoDisplay=false\nCategories=Network;\n",
         label.replace('\n', " "),
         exe_path.replace('"', "\\\"")
     )

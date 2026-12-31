@@ -170,3 +170,26 @@ fn dir_writability_probe_works_for_temp_and_missing_dirs() {
     assert!(updater::is_dir_writable(&dir));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn linux_launch_exe_prefers_appimage_env_when_non_empty() {
+    use std::ffi::{OsStr, OsString};
+    use std::path::PathBuf;
+
+    let mounted = PathBuf::from("/tmp/.mount_BlinkI1234/usr/bin/blink");
+    let appimage = PathBuf::from("/home/alice/Apps/BlinkIM-0.2.4-linux-x86_64.AppImage");
+
+    assert_eq!(
+        resolve_linux_launch_exe_from(Some(OsString::from(&appimage)), mounted.clone()),
+        appimage
+    );
+    assert_eq!(
+        resolve_linux_launch_exe_from(Some(OsString::new()), mounted.clone()),
+        mounted
+    );
+    assert_eq!(resolve_linux_launch_exe_from(None, mounted.clone()), mounted);
+
+    assert!(is_appimage_env(Some(OsStr::new("/opt/BlinkIM.AppImage"))));
+    assert!(!is_appimage_env(Some(OsStr::new(""))));
+    assert!(!is_appimage_env(None));
+}

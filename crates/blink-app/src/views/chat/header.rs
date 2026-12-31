@@ -31,7 +31,9 @@ impl BlinkApp {
         let trust_unverified_txt = self.i18n.t("trust-unverified");
         let lan_online_suffix = self.i18n.t("lan-online-suffix");
         let action_invite_members = self.i18n.t("action-invite-members");
-        let search_chat_tip = self.i18n.t("search-chat-tip");
+        let search_chat_tip = self
+            .i18n
+            .t_vars("search-chat-tip", &[("shortcut", crate::CMD_PALETTE_SHORTCUT)]);
         let drawer_hide_tip = self.i18n.t("drawer-hide-tip");
         let drawer_show_tip = self.i18n.t("drawer-show-tip");
         let drop_banner = self.i18n.t("drop-banner");

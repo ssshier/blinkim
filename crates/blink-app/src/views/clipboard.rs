@@ -26,7 +26,9 @@ impl BlinkApp {
         let clip_filter_files = self.i18n.t("clip-filter-files");
         let clip_ring_label = self.i18n.t("clip-ring-label");
         let clip_stream_title = self.i18n.t("clip-stream-title");
-        let clip_stream_subtitle = self.i18n.t("clip-stream-subtitle");
+        let clip_stream_subtitle = self
+            .i18n
+            .t_vars("clip-stream-subtitle", &[("shortcut", crate::CMD_PALETTE_SHORTCUT)]);
         let action_push_clip = self.i18n.t("action-push-clip");
         let clip_search_placeholder = self.i18n.t("clip-search-placeholder");
         let clip_empty_title = self.i18n.t("clip-empty-title");

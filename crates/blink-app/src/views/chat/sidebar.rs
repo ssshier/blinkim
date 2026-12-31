@@ -14,7 +14,9 @@ impl BlinkApp {
         _self_id: DeviceId,
         act: &mut UiActions,
     ) {
-        let search_placeholder = self.i18n.t("search-placeholder");
+        let search_placeholder = self
+            .i18n
+            .t_vars("search-placeholder", &[("shortcut", crate::CMD_PALETTE_SHORTCUT)]);
         let new_chat_tip = self.i18n.t("new-chat-tip");
         let e2ee_session = self.i18n.t("e2ee-session");
         let lan_discovered = self.i18n.t("lan-discovered");
