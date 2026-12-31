@@ -70,14 +70,14 @@ BlinkIM is a zero-server, end-to-end encrypted LAN messenger and personal device
 | --- | --- |
 | **Messaging** | 1:1 E2EE chats and a personal `My Devices` channel with replies, reactions, recall, forwarding, search, drafts, and inline image preview |
 | **Encrypted Groups** | LAN group chats with automatic Epoch key rotation and member invite/removal |
-| **Discovery & Pairing** | Automatic mDNS/UDP discovery, cross-subnet `IP:Port` connect, 6-digit SPAKE2 / one-tap QR pairing, and `SelfCluster` trust |
+| **Discovery & Pairing** | Automatic mDNS/UDP discovery (with TUN proxy bypass, UDP unicast replies, and iOS Bonjour), cross-subnet `IP:Port` connect, 6-digit SPAKE2 / one-tap QR pairing, and `SelfCluster` trust |
 | **File Transfer** | Resumable, BLAKE3-verified chunked QUIC transfers with instant cancel and auto-download for small files |
-| **Quick Drop** | Direct LAN drop of files, photos, and folders straight to `Downloads/BlinkIM` with zero chat/search clutter; supports desktop drag-and-drop, OS right-click menu, and Android share sheet |
+| **Quick Drop** | Direct LAN drop of files, photos, and folders straight to `Downloads/BlinkIM` with zero chat/search clutter; supports desktop drag-and-drop, OS right-click menu, Android share sheet, and iOS Share Extension |
 | **2FA Authenticator** | RFC 6238 TOTP with QR scan and Google Authenticator import/export, synced E2EE only within `SelfCluster` (`FLAG_SECURE` & clipboard-guard protected) |
 | **Clipboard** | Cross-device text and PNG clipboard history with BLAKE3 anti-loop guard and opt-in `SelfCluster` auto-sync |
 | **Desktop LAN WebDAV** | Built-in desktop WebDAV file server (`blink-webdav`) with Basic auth, sandboxed folder shares, live read-only/read-write toggle, and streaming |
 | **Encrypted Backup & Storage** | Password-protected `.blinkbackup` export/restore (Merge or Replace Identity) plus automatic cache quota cleanup |
-| **Native Experience** | Floating Mist Glass UI (light/dark, 6 accents, 4 locales), desktop `Cmd/Ctrl+K` command palette, system tray, signed auto-updates, and Android keep-alive & quick-reply notifications |
+| **Native Experience** | Floating Mist Glass UI (light/dark, 6 accents, 4 locales; progressive iOS Liquid Glass & Android floating swipe cards), desktop `Cmd/Ctrl+K` command palette, system tray, signed auto-updates, and Android keep-alive & quick-reply notifications |
 
 ## Platforms
 
@@ -85,9 +85,9 @@ BlinkIM is a zero-server, end-to-end encrypted LAN messenger and personal device
 | --- | --- | --- |
 | **macOS** | Rust + `cpui 0.4.3` + Lucide icons | `./scripts/build-macos.sh` → `dist/BlinkIM.app` (ad-hoc signed) |
 | **Windows** | Rust + `cpui 0.4.3` + `Shell_NotifyIconW` tray | `.\scripts\build-windows.ps1` → Inno Setup `dist/BlinkIM-<ver>-windows-x86_64-setup.exe` |
-| **Linux** | Rust + `cpui 0.4.3` + `ksni` tray | `cargo build --release -p blink` |
+| **Linux** | Rust + `cpui 0.4.3` + `ksni` tray | `./scripts/build-linux-appimage.sh` → `dist/BlinkIM-<ver>-linux-<arch>.AppImage` (and `.tar.gz`) |
 | **Android** | Kotlin + Jetpack Compose + Material 3 + UniFFI | `./scripts/build-android-jni.sh` + `gradle -p mobile/android :app:assembleDebug` |
-| **iOS** | SwiftUI + `BlinkFFI.xcframework` + XcodeGen | `./mobile/ios/scripts/build-xcframework.sh` + `xcodegen generate` |
+| **iOS** | SwiftUI (progressive Liquid Glass) + Share Extension + `BlinkFFI.xcframework` | `./mobile/ios/scripts/build-xcframework.sh` + `xcodegen generate` |
 
 ## Building from Source
 
@@ -99,6 +99,9 @@ cargo run -p blink
 
 # Build macOS release bundle (dist/BlinkIM.app)
 ./scripts/build-macos.sh
+
+# Build Linux AppImage (on Linux; produces dist/BlinkIM-<ver>-linux-<arch>.AppImage)
+./scripts/build-linux-appimage.sh
 ```
 
 On Windows x64, install the Rust MSVC toolchain, Windows SDK, and Inno Setup 6, then run:
@@ -178,7 +181,9 @@ xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM \
 | `crates/blink` | Desktop executable entry point |
 | `crates/blink-bench` | 5-layer performance benchmark suite (`crypto` / `store` / `net` / `sdk+ffi` / `app`) |
 | `mobile/android` | Jetpack Compose + Material 3 Android client and JVM controller unit tests |
-| `mobile/ios` | SwiftUI iOS client (`BlinkFFI.xcframework`, XcodeGen) and `XCTest` store unit tests |
+| `mobile/ios` | SwiftUI iOS client (`BlinkFFI.xcframework`, XcodeGen), `ShareExtension` (App Group handoff), and `XCTest` store unit tests |
+| `packaging/linux` | FreeDesktop `.desktop` entry (`blinkim.desktop`) for Linux AppImage and `.tar.gz` releases |
+| `website` | Bilingual static landing page (`en` / `zh-CN`) assembled via `./scripts/build-website.sh` |
 | `xtask` | CI gates (`check-loc` / `check-bindings` / `clippy` / `test`), binding & Lucide icon generators |
 
 ## Documentation
@@ -186,7 +191,7 @@ xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM \
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Layered architecture, protocol v2, E2EE, QUIC split channels, SQLite v2 + in-memory FTS5, and `BLINKBK2` backup design
 - [docs/ENGINEERING_SPEC.md](docs/ENGINEERING_SPEC.md) — Engineering standards, `≤ 500` LOC file gate, module boundaries, and SDD+TDD workflow
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Cross-platform Floating Mist Glass 60-30-10 design tokens and component rules
-- [docs/specs/](docs/specs/) — Feature specifications (including [PC WebDAV Server](docs/specs/2026-12-21-pc-webdav-server.md) and [App-Level Encrypted Backup](docs/specs/2026-12-23-app-encrypted-backup.md))
+- [docs/specs/](docs/specs/) — Feature specifications ([PC WebDAV Server](docs/specs/2026-12-21-pc-webdav-server.md), [App-Level Encrypted Backup](docs/specs/2026-12-23-app-encrypted-backup.md), [Signed Auto-Update](docs/specs/2026-12-25-auto-update.md), [Desktop Share & Android Keep-Alive](docs/specs/2026-12-25-desktop-share-and-android-keepalive.md))
 - [AGENTS.md](AGENTS.md) — Contributor & AI coding agent playbook
 
 ## Acknowledgments

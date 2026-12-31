@@ -128,7 +128,8 @@
 #### E. `crates/blink-app/src/`（桌面端）
 - `lib.rs` & `app_shell.rs`：窗口宿主、快捷键、全局路由、托盘集成与拖拽入口
 - `toolbox.rs` & `desktop_prefs.rs`：桌面端工具箱声明式注册表与本地偏好（含 `close_to_background`、`last_backup_dir`）
-- `desktop_os/`：`mod.rs`、`macos.rs`、`windows.rs`、`windows_tray.rs`、`linux_tray.rs`、`tests.rs`
+- `desktop_os/`：`mod.rs`、`macos.rs`、`windows.rs`、`windows_tray.rs`、`linux_tray.rs`、`share_ipc.rs`、`share_menu.rs`、`updater.rs`、`tests.rs`（Linux 端支持 `$APPIMAGE` 路径解析与安全更新回退）
+- Linux 打包资产：`packaging/linux/blinkim.desktop` 与 `scripts/build-linux-appimage.sh`（支持 AppImage 与 `.tar.gz` 发布）
 - `state/`：`mod.rs`、`chat.rs`、`events.rs`、`media.rs`、`quick_drop_and_qr.rs`、`webdav.rs`、`app_backup.rs`、`formatters.rs`、`os_helpers.rs`、`tests.rs`
 - `components/`：桌面端可复用 UI 组件库（见第 5 节）
 - `views/chat/`：`mod.rs`、`sidebar.rs`、`message_list.rs`、`bubble.rs`、`composer.rs`、`drawer.rs`、`context_menu.rs`、`system_row.rs`（含回到底部未读角标胶囊）
@@ -153,7 +154,11 @@
 - `Views/Chat/`：将 850 行 `ChatDetailView.swift` 拆分为 `ChatDetailView.swift`、`MessageBubbleView.swift`、`ChatComposerView.swift`、`ChatAttachmentCard.swift`
 - `Views/Toolbox/`：`ToolboxRegistry.swift`（与 Desktop / Android 对齐的声明式注册表）+ `ToolboxView.swift`
 - `Views/`：`ChatListView.swift`、`DevicesView.swift`、`QuickDropView.swift`、`TotpView.swift`、`ClipboardView.swift`、`SettingsView.swift`、`RootTabView.swift`、`Helpers/`
+- `Share/` & `ShareExtension/`：App Group（`group.dev.blinkim.ios`）共享队列与偏好同步（`BlinkShareHandoff.swift`）、主 App `ShareHandoffSheet.swift` 及独立 `BlinkIMShareExtension` 扩展目标
 - `Tests/BlinkIMTests/`：新增 SwiftPM / XcodeGen `BlinkIMTests` 单元测试目标，通过 `MockBlinkEngineGateway` 覆盖各 Store 状态流转与纯函数逻辑
+
+#### H. `website/`（静态官网与文档发布）
+- 中英双语静态站点（`website/index.html`、`website/zh/index.html`、`website/llms.txt`），通过 `scripts/build-website.sh` 复用 `assets/screenshots/` 与 `assets/` 图标单一数据源生成 `_site/` 并经 GitHub Pages 部署
 
 ---
 

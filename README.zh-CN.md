@@ -70,14 +70,14 @@ BlinkIM 是一款零中心服务器、端到端加密的局域网即时通讯与
 | --- | --- |
 | **即时通讯** | 1v1 端到端加密会话与「我的设备」自有通道，支持引用回复、表情回应、撤回、转发、搜索、草稿与图片预览 |
 | **加密群组** | 局域网端到端加密群聊，支持成员邀请/移除与 Epoch 群密钥自动轮换 |
-| **设备发现与配对** | mDNS / UDP 自动发现、跨网段手动 `IP:Port` 直连、6 位 SPAKE2 与扫码一键配对、`SelfCluster` 信任簇 |
+| **设备发现与配对** | mDNS / UDP 自动发现（支持绕过 TUN 代理、UDP 单播应答与 iOS Bonjour）、跨网段手动 `IP:Port` 直连、6 位 SPAKE2 与扫码一键配对、`SelfCluster` 信任簇 |
 | **分片文件传输** | 断点续传与 BLAKE3 完整性校验，支持随时取消与小文件静默自动下载 |
-| **局域网快传** | 免进会话直传文件、照片与文件夹至 `Downloads/BlinkIM`，零聊天库污染；支持桌面拖拽、系统右键直传与 Android 系统分享 |
+| **局域网快传** | 免进会话直传文件、照片与文件夹至 `Downloads/BlinkIM`，零聊天库污染；支持桌面拖拽、系统右键直传、Android 系统分享与 iOS Share Extension |
 | **2FA 验证器** | RFC 6238 动态口令，支持扫码与 Google Authenticator 迁移，仅在 `SelfCluster` 内加密同步（含防截屏与剪贴板保护） |
 | **跨端剪贴板** | 文本与 PNG 图片跨设备历史与一键推送，内置 BLAKE3 防回环保护，支持按需开启自有设备自动同步 |
 | **桌面局域网 WebDAV** | 内置轻量 WebDAV 文件服务（`blink-webdav`），支持 Basic 鉴权、目录沙盒共享、只读/读写切换与流式播放 |
 | **加密备份与存储** | 跨端通用 `.blinkbackup` 口令加密导出/恢复（支持合并导入与整机替换）及缓存配额自动清理 |
-| **原生体验** | Floating Mist Glass 界面、桌面 `Cmd/Ctrl+K` 命令面板、系统托盘、签名自动更新，以及 Android 保活与通知栏快速回复 |
+| **原生体验** | Floating Mist Glass 界面（支持 iOS 渐进式 Liquid Glass 与 Android 悬浮侧滑卡片）、桌面 `Cmd/Ctrl+K` 命令面板、系统托盘、签名自动更新，以及 Android 保活与通知栏快速回复 |
 
 ## 平台支持
 
@@ -85,9 +85,9 @@ BlinkIM 是一款零中心服务器、端到端加密的局域网即时通讯与
 | --- | --- | --- |
 | **macOS** | Rust + `cpui 0.4.3` + Lucide 图标 | `./scripts/build-macos.sh` → `dist/BlinkIM.app`（本地临时签名） |
 | **Windows** | Rust + `cpui 0.4.3` + `Shell_NotifyIconW` 托盘 | `.\scripts\build-windows.ps1` → Inno Setup `dist/BlinkIM-<版本>-windows-x86_64-setup.exe` |
-| **Linux** | Rust + `cpui 0.4.3` + `ksni` 托盘 | `cargo build --release -p blink` |
+| **Linux** | Rust + `cpui 0.4.3` + `ksni` 托盘 | `./scripts/build-linux-appimage.sh` → `dist/BlinkIM-<版本>-linux-<架构>.AppImage`（及 `.tar.gz`） |
 | **Android** | Kotlin + Jetpack Compose + Material 3 + UniFFI | `./scripts/build-android-jni.sh` + `gradle -p mobile/android :app:assembleDebug` |
-| **iOS** | SwiftUI + `BlinkFFI.xcframework` + XcodeGen | `./mobile/ios/scripts/build-xcframework.sh` + `xcodegen generate` |
+| **iOS** | SwiftUI（渐进式 Liquid Glass）+ Share Extension + `BlinkFFI.xcframework` | `./mobile/ios/scripts/build-xcframework.sh` + `xcodegen generate` |
 
 ## 从源代码构建
 
@@ -99,6 +99,9 @@ cargo run -p blink
 
 # 在 macOS 上构建 Release 应用包（dist/BlinkIM.app）
 ./scripts/build-macos.sh
+
+# 在 Linux 上构建 AppImage（产出 dist/BlinkIM-<版本>-linux-<架构>.AppImage）
+./scripts/build-linux-appimage.sh
 ```
 
 在 Windows x64 上安装 Rust MSVC 工具链、Windows SDK 和 Inno Setup 6，然后运行：
@@ -178,7 +181,9 @@ xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM \
 | `crates/blink` | 桌面端可执行入口 |
 | `crates/blink-bench` | 5 层性能基准测试套件（`crypto` / `store` / `net` / `sdk+ffi` / `app`） |
 | `mobile/android` | Jetpack Compose + Material 3 Android 客户端与 JVM Controller 单元测试 |
-| `mobile/ios` | SwiftUI iOS 客户端（`BlinkFFI.xcframework`、XcodeGen）与 `XCTest` Store 单元测试 |
+| `mobile/ios` | SwiftUI iOS 客户端（`BlinkFFI.xcframework`、XcodeGen）、`ShareExtension`（App Group 交接）与 `XCTest` Store 单元测试 |
+| `packaging/linux` | FreeDesktop `.desktop` 应用入口（`blinkim.desktop`），供 Linux AppImage 与 `.tar.gz` 打包复用 |
+| `website` | 中英双语静态官网（通过 `./scripts/build-website.sh` 结合 `assets/` 组装发布） |
 | `xtask` | CI 门禁（`check-loc` / `check-bindings` / `clippy` / `test`）、绑定与图标生成脚本 |
 
 ## 相关文档
@@ -186,7 +191,7 @@ xcodebuild test -project mobile/ios/BlinkIM.xcodeproj -scheme BlinkIM \
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 分层架构、协议 v2、端到端加密、QUIC 拆分通道、SQLite v2 + 内存 FTS5 与 `BLINKBK2` 备份设计
 - [docs/ENGINEERING_SPEC.md](docs/ENGINEERING_SPEC.md) — 工程化规范、`≤ 500` 行单文件门禁、模块边界与 SDD+TDD 流程
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — 三端统一 Floating Mist Glass 60-30-10 设计令牌与组件规范
-- [docs/specs/](docs/specs/) — 功能设计规范（含 [PC 局域网 WebDAV](docs/specs/2026-12-21-pc-webdav-server.md)、[应用级加密备份](docs/specs/2026-12-23-app-encrypted-backup.md)）
+- [docs/specs/](docs/specs/) — 功能设计规范（[PC 局域网 WebDAV](docs/specs/2026-12-21-pc-webdav-server.md)、[应用级加密备份](docs/specs/2026-12-23-app-encrypted-backup.md)、[签名自动更新](docs/specs/2026-12-25-auto-update.md)、[桌面系统分享与 Android 保活](docs/specs/2026-12-25-desktop-share-and-android-keepalive.md)）
 - [AGENTS.md](AGENTS.md) — AI 编程助手与贡献者开发约定
 
 ## 致谢

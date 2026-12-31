@@ -181,9 +181,11 @@ PC（`typo`）与 Android（`BlinkTypography`，随系统 `sp` 缩放）采用�
 
 ### 近期已完成设计演进
 
-- **移动端字阶与图标体系升级（iOS HIG + Android Material 3）**：iOS 在 `BlinkTheme.swift` 整体上调 `BlinkType`（`+1.5pt ~ +2pt`）并新增 `BlinkIcon` 梯度，同步修复 `ChatListView` 返回黑屏竞态与 HEIC 转 JPEG 预览；Android 将 `GlassCircleIconButton` 默认提升至 `40dp / 20dp`（高密度页 `36dp / 18dp`）、`FloatingGlassNavBar` 提升至 `24dp` 图标 / `56dp` 内高、输入栏提升至 `40dp`，并落实窄屏防挤压预算。
+- **iOS 渐进式 Liquid Glass 与 Share Extension 视觉统一**：在 iOS 26+ 为悬浮底部导航栏、圆形操作钮、会话筛选胶囊、分段控件、设备删除确认与备份抽屉渐进启用原生 Liquid Glass 材质，同时在旧版本平滑回退至 Floating Mist Glass；新增的 `ShareExtension` 复用同源 Mist Glass 令牌、4 语本地化与主应用外观偏好。
+- **移动端会话列表双向侧滑交互**：iOS 与 Android 聊天列表均落地平滑双向侧滑（右滑标为已读/未读、左滑删除），Android 端采用悬浮圆角卡片（保留 `outlineVariant` 半透明描边）与圆形图标动作按钮，并修复了手势抖动问题。
+- **移动端字阶与图标体系升级（iOS HIG + Android Material 3）**：iOS 在 `BlinkTheme.swift` 整体上调 `BlinkType`（`+1.5pt ~ +2pt`）并新增 `BlinkIcon` 梯度，同步修复 `ChatListView` 返回黑屏竞态与离线后台 HEIC 转 JPEG 预览；Android 将 `GlassCircleIconButton` 默认提升至 `40dp / 20dp`（高密度页 `36dp / 18dp`）、`FloatingGlassNavBar` 提升至 `24dp` 图标 / `56dp` 内高、输入栏提升至 `40dp`，并落实窄屏防挤压预算。
 - **应用级加密备份与恢复（三端统一）**：PC（`dialogs/app_backup.rs`）、Android（`AppBackupDialog.kt`）与 iOS（`AppBackupSheet.swift`）统一落地 `BLINKBK2` 加密备份抽屉/弹窗；2FA 导入/导出收口为 `otpauth://` 与 Google Authenticator URI 迁移。
-- **桌面端（PC）**：升级至 `cpui 0.4.3` / `cpui-render 0.4.3` / `cpui-icons 0.4.3`；设置页「外观」改用 `cpui::TextScale::Fixed` 驱动字体缩放（`0.92× / 1.0× / 1.12×`），Text Size 分段条宽 `300`；新增 WebDAV 共享视图、聊天回到底部浮动胶囊及系统托盘常驻。
+- **桌面端（PC）与 Linux 桌面体验**：升级至 `cpui 0.4.3` / `cpui-render 0.4.3` / `cpui-icons 0.4.3`；统一聊天侧栏标题字重与悬停高亮；设置页「外观」采用 `cpui::TextScale::Fixed` 驱动字体缩放（`0.92× / 1.0× / 1.12×`）；补齐 Linux X11 `_NET_WM_ICON` 窗口图标及按平台区分的 `Cmd+K` / `Ctrl+K` 快捷键提示；新增 WebDAV 共享视图、聊天回到底部浮动胶囊及系统托盘常驻。
 - **移动端专项打磨**：Android 补齐系统分享直达快传弹窗（`QuickDropShareDialog.kt`）与回到底部浮动胶囊；iOS 补齐自定义无边框聊天顶栏、会话内搜索、原生 QuickLook 预览、回到底部浮动胶囊及 Dynamic Type 支持。
 
 ### 后续可选演进
