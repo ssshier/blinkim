@@ -12,8 +12,8 @@ android {
         applicationId = "dev.blinkim.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.2.4"
+        versionCode = 7
+        versionName = "0.2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val configuredAbis = (findProperty("blinkAbis") as String? ?: System.getenv("BLINK_ANDROID_ABIS"))
