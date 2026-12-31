@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=BlinkIM
+GenericName=Encrypted LAN Messenger
+GenericName[zh_CN]=局域网加密通讯
+Comment=Zero-server, end-to-end encrypted LAN messenger and multi-device suite
+Comment[zh_CN]=零服务器端到端加密局域网通讯与多设备效率套件
+Exec=blink %U
+Icon=blinkim
+Terminal=false
+Categories=Network;InstantMessaging;FileTransfer;
+Keywords=LAN;messenger;chat;encrypted;QUIC;TOTP;WebDAV;
+StartupNotify=true
+StartupWMClass=blink

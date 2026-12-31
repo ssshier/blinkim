@@ -132,9 +132,9 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    name: Build Linux (x86_64 tar.gz)
+    name: Build Linux (x86_64 AppImage + tar.gz)
     needs: [verify-release]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -157,12 +157,19 @@ jobs:
           PKG="BlinkIM-${VER}-linux-x86_64"
           mkdir -p "dist/${PKG}"
           install -m 755 target/release/blink "dist/${PKG}/blink"
-          cp assets/blinkim-icon.svg LICENSE "dist/${PKG}/"
+          cp assets/blinkim-icon.svg packaging/linux/blinkim.desktop LICENSE "dist/${PKG}/"
           tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
+      - name: Package AppImage
+        run: |
+          VER="${{ inputs.tag || github.ref_name }}"
+          VER="${VER#v}"
+          BLINK_VERSION="${VER}" ./scripts/build-linux-appimage.sh --skip-build
       - uses: actions/upload-artifact@v7
         with:
           name: release-linux-x86_64
-          path: dist/BlinkIM-*-linux-x86_64.tar.gz
+          path: |
+            dist/BlinkIM-*-linux-x86_64.AppImage
+            dist/BlinkIM-*-linux-x86_64.tar.gz
           if-no-files-found: error
 
   build-android:
@@ -313,6 +320,6 @@ jobs:
             ### Platform Notes (No Paid Code Signing)
             - **macOS (`arm64` DMG)**: Ad-hoc signed. If Gatekeeper blocks first launch, right-click → Open or run `xattr -cr /Applications/BlinkIM.app`.
             - **Windows (`x86_64` Setup)**: Unsigned installer. SmartScreen may show an unknown-publisher warning — click *More info* → *Run anyway*.
-            - **Linux (`x86_64` tar.gz)**: Extract and run `./blink`.
+            - **Linux (`x86_64` AppImage / tar.gz)**: Run `chmod +x BlinkIM-*.AppImage && ./BlinkIM-*.AppImage` (recommended; built on Ubuntu 22.04 / glibc 2.35), or extract the `.tar.gz` archive and run `./blink`.
             - **Android (Universal APK)**: Signed with the repository's self-signed release keystore when `ANDROID_KEYSTORE_BASE64` is configured; otherwise uploaded as `-unsigned.apk`.
             - **iOS**: Real-device distribution requires an Apple Developer certificate and is not included in automated GitHub Releases.
