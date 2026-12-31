@@ -26,6 +26,7 @@ targets:
       - path: App
         excludes:
           - Info.plist
+          - BlinkIM.entitlements
       - path: Sources/BlinkIM
       - path: generated/blink_ffi.swift
     info:
@@ -33,6 +34,11 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: dev.blinkim.ios
+            CFBundleURLSchemes:
+              - blinkim
         NSLocalNetworkUsageDescription: BlinkIM uses the local network to discover paired devices and exchange end-to-end encrypted messages and files.
         NSBonjourServices:
           - _blinkim._udp
@@ -40,10 +46,13 @@ targets:
     dependencies:
       - framework: ../../dist/ios/BlinkFFI.xcframework
         embed: false
+      - target: BlinkIMShareExtension
+        embed: true
     settings:
       base:
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: false
+        CODE_SIGN_ENTITLEMENTS: App/BlinkIM.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: generated/blink_ffiFFI.h
         HEADER_SEARCH_PATHS:
           - "$(SRCROOT)/generated"
@@ -67,6 +76,29 @@ targets:
     scheme:
       testTargets:
         - BlinkIMTests
+
+  BlinkIMShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+        excludes:
+          - Info.plist
+          - BlinkIMShareExtension.entitlements
+      - path: Sources/BlinkIM/Theme/BlinkTheme.swift
+      - path: Sources/BlinkIM/I18n
+      - path: Sources/BlinkIM/Components/BlinkGlassPrimitives.swift
+      - path: Sources/BlinkIM/Components/BlinkControls.swift
+      - path: Sources/BlinkIM/Share/BlinkShareHandoff.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.blinkim.ios.ShareExtension
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/BlinkIMShareExtension.entitlements
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_BITCODE: false
+        SKIP_INSTALL: true
 
   BlinkIMTests:
     type: bundle.unit-test

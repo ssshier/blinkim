@@ -81,6 +81,10 @@ public struct RootTabView: View {
         .onChange(of: colorScheme) { _, newScheme in
             vm.systemIsDark = (newScheme == .dark)
         }
+        .sheet(item: $vm.pendingShareBatch) { batch in
+            ShareHandoffSheet(batch: batch)
+                .presentationDetents([.medium, .large])
+        }
         .dynamicTypeSize(.xSmall ... .accessibility1)
     }
 

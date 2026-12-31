@@ -14,6 +14,17 @@ public final class BlinkIosAdapters: FfiPlatformAdapters, @unchecked Sendable {
     public init() {}
 
     public func loadIdentitySecret() -> Data? {
+        #if targetEnvironment(simulator)
+        // Prefer the container-local simulator key file when present so adding/changing
+        // entitlements (e.g. App Groups for Share Extension) never strands an existing
+        // simulator `blinkim.db` behind a newly created Keychain identity.
+        if let url = simulatorFallbackKeyURL(),
+           let data = try? Data(contentsOf: url),
+           !data.isEmpty {
+            return data
+        }
+        #endif
+
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -26,15 +37,18 @@ public final class BlinkIosAdapters: FfiPlatformAdapters, @unchecked Sendable {
         if status == errSecSuccess, let data = result as? Data {
             return data
         }
-        #if targetEnvironment(simulator)
-        if status == errSecMissingEntitlement, let url = simulatorFallbackKeyURL() {
-            return try? Data(contentsOf: url)
-        }
-        #endif
         return nil
     }
 
     public func saveIdentitySecret(bytes: Data) throws {
+        #if targetEnvironment(simulator)
+        if let url = simulatorFallbackKeyURL() {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: url, options: [.atomic])
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+        #endif
+
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -50,10 +64,7 @@ public final class BlinkIosAdapters: FfiPlatformAdapters, @unchecked Sendable {
         }
         #if targetEnvironment(simulator)
         // Unsigned simulator builds return -34018 (errSecMissingEntitlement) without Keychain entitlements.
-        if status == errSecMissingEntitlement, let url = simulatorFallbackKeyURL() {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try bytes.write(to: url, options: [.atomic])
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        if status == errSecMissingEntitlement {
             return
         }
         #endif

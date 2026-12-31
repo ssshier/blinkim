@@ -32,12 +32,18 @@ struct BlinkIMApp: App {
                     }
                     #endif
                     viewModel.startIfNeeded()
+                    viewModel.checkPendingShareQueue()
+                }
+                .onOpenURL { url in
+                    viewModel.startIfNeeded()
+                    viewModel.handleIncomingURL(url)
                 }
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
                 viewModel.handleLifecycle(.foreground)
+                viewModel.checkPendingShareQueue()
             case .inactive:
                 viewModel.handleLifecycle(.background)
             case .background:

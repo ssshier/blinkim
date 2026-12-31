@@ -43,13 +43,13 @@ private final class BlinkEventProxy: FfiBlinkEventListener {
 public final class BlinkViewModel: ObservableObject {
     // Preferences
     @Published public var themeMode: BlinkThemeMode {
-        didSet { UserDefaults.standard.set(themeMode.rawValue, forKey: "blink.themeMode") }
+        didSet { UserDefaults.standard.set(themeMode.rawValue, forKey: "blink.themeMode"); syncSharedPreferencesToAppGroup() }
     }
     @Published public var accent: BlinkAccent {
-        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "blink.accent") }
+        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "blink.accent"); syncSharedPreferencesToAppGroup() }
     }
     @Published public var locale: BlinkLocale {
-        didSet { UserDefaults.standard.set(locale.rawValue, forKey: "blink.locale") }
+        didSet { UserDefaults.standard.set(locale.rawValue, forKey: "blink.locale"); syncSharedPreferencesToAppGroup() }
     }
     @Published public var systemIsDark: Bool = false
 
@@ -58,8 +58,8 @@ public final class BlinkViewModel: ObservableObject {
     @Published public var isReady: Bool = false
     @Published public var toastMessage: String?
     @Published public var hideTabBar: Bool = false
-    /// One-shot conversation navigation trigger (consumed by `ChatListView` to avoid mid-pop re-push races).
     @Published public var pendingOpenConvId: Data?
+    @Published public var pendingShareBatch: BlinkShareBatch?
 
     // Identity & Engine info
     @Published public var selfDeviceId: Data = Data()
@@ -201,10 +201,8 @@ public final class BlinkViewModel: ObservableObject {
         )
 
         bindStoreChanges()
-
-        if let injected = gateway {
-            attachGateway(injected)
-        }
+        syncSharedPreferencesToAppGroup()
+        if let injected = gateway { attachGateway(injected) }
     }
 
     private func bindStoreChanges() {
@@ -338,6 +336,7 @@ public final class BlinkViewModel: ObservableObject {
     public func refreshAll() {
         guard gateway != nil else { return }
         devicesStore.refresh()
+        syncSharedPeersToAppGroup()
         chatStore.refreshConversations()
         clipboardStore.refresh()
         quickDropStore.refresh()
@@ -360,9 +359,9 @@ public final class BlinkViewModel: ObservableObject {
         guard gateway != nil else { return }
         switch event {
         case .deviceDiscovered, .deviceOffline:
-            devicesStore.refresh()
+            devicesStore.refresh(); syncSharedPeersToAppGroup()
         case .deviceVerified(let id, _):
-            devicesStore.onDeviceVerified(deviceId: id)
+            devicesStore.onDeviceVerified(deviceId: id); syncSharedPeersToAppGroup()
         case .pairingRequested(let deviceId, let shortFp):
             devicesStore.onPairingRequested(deviceId: deviceId, shortFp: shortFp)
             selectedTab = .devices
@@ -393,10 +392,10 @@ public final class BlinkViewModel: ObservableObject {
         case .quickDropUpdated:
             quickDropStore.refresh()
         case .selfClusterAutoLinked(_, let devName, _, _):
-            devicesStore.refresh()
+            devicesStore.refresh(); syncSharedPeersToAppGroup()
             showToast(strings.autoLinkedToast(devName))
         case .selfClusterMemberRevoked(_, let devName, _, _):
-            devicesStore.refresh()
+            devicesStore.refresh(); syncSharedPeersToAppGroup()
             showToast(strings.removedDeviceToast(devName))
         case .appBackupRestored(let report):
             if report.restartRequired {
@@ -449,7 +448,7 @@ public final class BlinkViewModel: ObservableObject {
     public func requestSelfUpgrade(deviceId: Data, shortFp: String) { devicesStore.requestSelfUpgrade(deviceId: deviceId, shortFp: shortFp) }
     public func respondSelfUpgrade(deviceId: Data, accept: Bool) { devicesStore.respondSelfUpgrade(deviceId: deviceId, accept: accept) }
     public func cancelSelfUpgrade(deviceId: Data) { devicesStore.cancelSelfUpgrade(deviceId: deviceId) }
-    public func removeDevice(deviceId: Data) { devicesStore.removeDevice(deviceId: deviceId) }
+    public func removeDevice(deviceId: Data) { devicesStore.removeDevice(deviceId: deviceId); syncSharedPeersToAppGroup() }
 
     public func setQuickDropPolicy(_ policy: FfiQuickDropReceivePolicy) { quickDropStore.setPolicy(policy) }
     public func sendQuickDrop(targetDeviceId: Data, urls: [URL]) { quickDropStore.send(targetDeviceId: targetDeviceId, urls: urls) }
