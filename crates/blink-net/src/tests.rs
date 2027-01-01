@@ -277,3 +277,88 @@ async fn simultaneous_dial_preserves_verified_heartbeat_peer() {
     node_a.shutdown();
     node_b.shutdown();
 }
+
+#[tokio::test]
+async fn recover_transport_rebinds_socket_and_restores_connectivity() {
+    let mk_dev = |b: u8, name: &str| DeviceInfo {
+        device_id: DeviceId::from_ed25519_pub(&[b; 32]),
+        nickname: name.into(),
+        ed25519_pub: [b; 32],
+        x25519_pub: [b; 32],
+        trust_level: TrustLevel::SelfCluster,
+        is_self: true,
+        os: PlatformOs::Ios,
+        last_ip: None,
+        port: 0,
+        last_seen_at: 0,
+        online: true,
+    };
+    let dev_a = mk_dev(31, "Rebind-A");
+    let dev_b = mk_dev(32, "Rebind-B");
+    let (tx_a, mut rx_a) = mpsc::unbounded_channel();
+    let (tx_b, mut rx_b) = mpsc::unbounded_channel();
+    let node_a = BlinkNetNode::start(0, dev_a.clone(), tx_a, false).unwrap();
+    let node_b = BlinkNetNode::start(0, dev_b.clone(), tx_b, false).unwrap();
+    let addr_b = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), node_b.local_addr().port());
+
+    let mk_hb = |dev: &DeviceInfo, port: u16| ControlFrame::Heartbeat {
+        device_id: dev.device_id,
+        nickname: dev.nickname.clone(),
+        ed25519_pub: dev.ed25519_pub,
+        x25519_pub: dev.x25519_pub,
+        os: dev.os,
+        listen_port: port,
+        signature: vec![7u8; 64],
+    };
+
+    // Establish initial connection and verified route.
+    let old_port_a = node_a.local_addr().port();
+    node_a
+        .send_control(addr_b, &mk_hb(&dev_a, old_port_a))
+        .await
+        .unwrap();
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(3), rx_b.recv())
+        .await
+        .expect("initial b timeout")
+        .expect("b closed");
+    assert!(node_a.register_heartbeat(dev_b.device_id, addr_b));
+    assert_eq!(node_a.connected_peer(addr_b), Some(dev_b.device_id));
+
+    // Recover transport: evicts old connection and rebinds to a fresh UDP socket.
+    let new_addr_a = node_a.recover_transport().unwrap();
+    assert_eq!(node_a.local_addr(), new_addr_a);
+    assert_ne!(new_addr_a.port(), 0);
+    assert_eq!(node_a.connected_peer(addr_b), None);
+
+    // Outbound traffic from node_a to node_b succeeds on the new socket.
+    node_a
+        .send_control(addr_b, &mk_hb(&dev_a, new_addr_a.port()))
+        .await
+        .unwrap();
+    let got_b = tokio::time::timeout(std::time::Duration::from_secs(3), rx_b.recv())
+        .await
+        .expect("post-rebind b timeout")
+        .expect("b closed");
+    match got_b {
+        NetInbound::Control {
+            frame: ControlFrame::Heartbeat { listen_port, .. },
+            ..
+        } => assert_eq!(listen_port, new_addr_a.port()),
+        other => panic!("unexpected inbound on b: {other:?}"),
+    }
+
+    // Inbound traffic from node_b to node_a's newly rebound port also succeeds.
+    let target_a = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), new_addr_a.port());
+    node_b
+        .send_control(target_a, &mk_hb(&dev_b, addr_b.port()))
+        .await
+        .unwrap();
+    let got_a = tokio::time::timeout(std::time::Duration::from_secs(3), rx_a.recv())
+        .await
+        .expect("post-rebind a timeout")
+        .expect("a closed");
+    assert!(matches!(got_a, NetInbound::Control { .. }));
+
+    node_a.shutdown();
+    node_b.shutdown();
+}

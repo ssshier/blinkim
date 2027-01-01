@@ -249,3 +249,25 @@ pub(crate) fn bind_tuned_udp_socket(bind_addr: SocketAddr) -> BlinkResult<std::n
         .map_err(|e| BlinkError::Network(format!("quic bind failed: {e}")))?;
     Ok(sock.into())
 }
+
+pub(crate) async fn write_frame_parts(
+    conn: &Connection,
+    priority: i32,
+    parts: &[&[u8]],
+) -> BlinkResult<()> {
+    let mut send = conn
+        .open_uni()
+        .await
+        .map_err(|e| BlinkError::Network(format!("open_uni failed: {e}")))?;
+    let _ = send.set_priority(priority);
+    for part in parts {
+        if !part.is_empty() {
+            send.write_all(part)
+                .await
+                .map_err(|e| BlinkError::Network(format!("quic write failed: {e}")))?;
+        }
+    }
+    send.finish()
+        .map_err(|e| BlinkError::Network(format!("quic finish failed: {e}")))?;
+    Ok(())
+}

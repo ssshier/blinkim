@@ -384,6 +384,28 @@ final class BlinkStoresTests: XCTestCase {
         vm.deleteConversation(convId)
         XCTAssertEqual(vm.chatStore.savedScrollAnchor(for: convId), .bottom)
     }
+
+    func testLifecycleForegroundAndRefreshDiscoverySyncReboundPort() {
+        let gw = MockBlinkEngineGateway()
+        gw.stubLocalPort = 4433
+        let vm = BlinkViewModel(gateway: gw)
+        XCTAssertEqual(vm.listenPort, 4433)
+
+        // Simulate iOS lock screen -> suspend -> inactive -> foreground with rebound QUIC port
+        vm.handleLifecycle(.background)
+        vm.handleLifecycle(.suspended)
+        gw.portAfterLifecycleRecovery = 51234
+        vm.handleLifecycle(.background)
+        vm.handleLifecycle(.foreground)
+        XCTAssertEqual(gw.lastLifecycleState, .foreground)
+        XCTAssertEqual(vm.listenPort, 51234)
+
+        // Manual refresh triggers onNetworkChanged and syncs any newly rebound port
+        gw.portAfterLifecycleRecovery = 52345
+        vm.refreshDiscovery()
+        XCTAssertEqual(gw.onNetworkChangedCount, 1)
+        XCTAssertEqual(vm.listenPort, 52345)
+    }
 }
 #endif
 

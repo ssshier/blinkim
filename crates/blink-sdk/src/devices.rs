@@ -50,7 +50,52 @@ impl BlinkClient {
         Ok(effective)
     }
 
+    pub fn on_app_lifecycle(&self, state: blink_core::AppLifecycleState) {
+        *self.lifecycle.write() = state;
+        #[cfg(target_os = "ios")]
+        match state {
+            blink_core::AppLifecycleState::Suspended => {
+                self.ios_needs_transport_recovery
+                    .store(true, Ordering::Release);
+            }
+            blink_core::AppLifecycleState::Foreground => {
+                if self
+                    .ios_needs_transport_recovery
+                    .swap(false, Ordering::AcqRel)
+                {
+                    self.recover_ios_transport_and_probe();
+                }
+            }
+            blink_core::AppLifecycleState::Background => {}
+        }
+    }
+
     pub fn on_network_changed(&self) {
+        #[cfg(target_os = "ios")]
+        self.recover_ios_transport_and_probe();
+        #[cfg(not(target_os = "ios"))]
+        self.probe_known_devices();
+    }
+
+    #[cfg(target_os = "ios")]
+    fn recover_ios_transport_and_probe(&self) {
+        if self.shutdown_flag.load(Ordering::Relaxed)
+            || *self.lifecycle.read() == blink_core::AppLifecycleState::Suspended
+        {
+            return;
+        }
+        let _guard = self.runtime.enter();
+        match self.net.recover_transport() {
+            Ok(new_addr) => {
+                tracing::info!(
+                    port = new_addr.port(),
+                    "ios QUIC transport rebound after resume/refresh"
+                );
+            }
+            Err(err) => {
+                tracing::warn!(error = %err, "ios QUIC transport recovery failed");
+            }
+        }
         self.probe_known_devices();
     }
 

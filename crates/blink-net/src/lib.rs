@@ -24,10 +24,11 @@ mod tests;
 mod tls;
 
 use discovery::{
-    advertise_mdns, spawn_udp_fallback, start_mdns_discovery, NetworkSnapshot, UdpFallbackContext,
+    advertise_mdns, evict_cached_connections, spawn_udp_fallback, start_mdns_discovery,
+    NetworkSnapshot, UdpFallbackContext,
 };
 pub use stream::StreamKind;
-use stream::{bind_tuned_udp_socket, spawn_stream_reader, InboundSink};
+use stream::{bind_tuned_udp_socket, spawn_stream_reader, write_frame_parts, InboundSink};
 use tls::{build_quic_configs, ring_crypto_provider};
 
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
@@ -72,7 +73,7 @@ impl From<Connection> for PeerConnection {
 /// QUIC transport + LAN discovery node.
 pub struct BlinkNetNode {
     endpoint: Endpoint,
-    local_addr: SocketAddr,
+    local_addr: RwLock<SocketAddr>,
     peers: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
     connections: Arc<RwLock<HashMap<SocketAddr, PeerConnection>>>,
     active_routes: Arc<RwLock<HashMap<DeviceId, SocketAddr>>>,
@@ -119,7 +120,7 @@ impl BlinkNetNode {
 
     fn start_internal(
         bind_port: u16,
-        self_info: DeviceInfo,
+        mut self_info: DeviceInfo,
         inbound_sink: InboundSink,
         enable_lan_discovery: bool,
     ) -> BlinkResult<Arc<Self>> {
@@ -138,6 +139,7 @@ impl BlinkNetNode {
         let local_addr = endpoint
             .local_addr()
             .map_err(|e| BlinkError::Network(format!("local_addr failed: {e}")))?;
+        self_info.port = local_addr.port();
 
         let peers = Arc::new(RwLock::new(HashMap::new()));
         let connections = Arc::new(RwLock::new(HashMap::new()));
@@ -169,7 +171,7 @@ impl BlinkNetNode {
         let node = Arc::new(Self {
             local_info,
             endpoint: endpoint.clone(),
-            local_addr,
+            local_addr: RwLock::new(local_addr),
             peers: peers.clone(),
             connections: connections.clone(),
             active_routes: active_routes.clone(),
@@ -224,7 +226,29 @@ impl BlinkNetNode {
     }
 
     pub fn local_addr(&self) -> SocketAddr {
-        self.local_addr
+        *self.local_addr.read()
+    }
+
+    /// Evict cached QUIC connections and rebind the endpoint onto a fresh OS UDP socket.
+    /// Must be called within a Tokio runtime context (required by `quinn::Endpoint::rebind`).
+    pub fn recover_transport(&self) -> BlinkResult<SocketAddr> {
+        evict_cached_connections(&self.connections, &self.active_routes);
+        let bind_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0);
+        let fresh_socket = bind_tuned_udp_socket(bind_addr)?;
+        self.endpoint
+            .rebind(fresh_socket)
+            .map_err(|e| BlinkError::Network(format!("quic rebind failed: {e}")))?;
+        let new_addr = self
+            .endpoint
+            .local_addr()
+            .map_err(|e| BlinkError::Network(format!("local_addr failed: {e}")))?;
+        *self.local_addr.write() = new_addr;
+        self.local_info.send_modify(|info| info.port = new_addr.port());
+        if let Some(mdns) = &self.mdns {
+            let snapshot = NetworkSnapshot::capture();
+            advertise_mdns(mdns, &self.local_info.borrow(), new_addr.port(), &snapshot.physical);
+        }
+        Ok(new_addr)
     }
 
     pub fn device_name(&self) -> String {
@@ -235,7 +259,7 @@ impl BlinkNetNode {
         self.local_info.send_modify(|info| info.nickname = name);
         if let Some(mdns) = &self.mdns {
             let snapshot = NetworkSnapshot::capture();
-            advertise_mdns(mdns, &self.local_info.borrow(), self.local_addr.port(), &snapshot.physical);
+            advertise_mdns(mdns, &self.local_info.borrow(), self.local_addr().port(), &snapshot.physical);
         }
     }
 
@@ -361,24 +385,6 @@ impl BlinkNetNode {
         result
     }
 
-    async fn write_frame_parts(conn: &Connection, priority: i32, parts: &[&[u8]]) -> BlinkResult<()> {
-        let mut send = conn
-            .open_uni()
-            .await
-            .map_err(|e| BlinkError::Network(format!("open_uni failed: {e}")))?;
-        let _ = send.set_priority(priority);
-        for part in parts {
-            if !part.is_empty() {
-                send.write_all(part)
-                    .await
-                    .map_err(|e| BlinkError::Network(format!("quic write failed: {e}")))?;
-            }
-        }
-        send.finish()
-            .map_err(|e| BlinkError::Network(format!("quic finish failed: {e}")))?;
-        Ok(())
-    }
-
     async fn send_parts_with_retry(
         &self,
         addr: SocketAddr,
@@ -386,7 +392,7 @@ impl BlinkNetNode {
         parts: &[&[u8]],
     ) -> BlinkResult<()> {
         let conn = self.get_or_connect(addr).await?;
-        if Self::write_frame_parts(&conn, priority, parts).await.is_ok() {
+        if write_frame_parts(&conn, priority, parts).await.is_ok() {
             return Ok(());
         }
         // Evict stale/half-open connection and reconnect once immediately
@@ -400,7 +406,7 @@ impl BlinkNetNode {
             }
         }
         let fresh = self.get_or_connect(addr).await?;
-        Self::write_frame_parts(&fresh, priority, parts).await
+        write_frame_parts(&fresh, priority, parts).await
     }
 
     async fn send_typed<T: Serialize>(

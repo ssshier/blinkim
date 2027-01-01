@@ -14,6 +14,7 @@ public protocol BlinkEngineGateway: AnyObject {
     func setQuickDropSaveDir(dir: String?)
     func subscribeEvents(listener: FfiBlinkEventListener)
     func onAppLifecycle(state: FfiAppLifecycleState)
+    func onNetworkChanged()
 
     // Storage & Cache
     func blobStorageStats() throws -> FfiBlobStorageStats
@@ -110,6 +111,7 @@ public final class UniFfiBlinkGateway: BlinkEngineGateway {
     public func setQuickDropSaveDir(dir: String?) { client.setQuickDropSaveDir(dir: dir) }
     public func subscribeEvents(listener: FfiBlinkEventListener) { client.subscribeEvents(listener: listener) }
     public func onAppLifecycle(state: FfiAppLifecycleState) { client.onAppLifecycle(state: state) }
+    public func onNetworkChanged() { client.onNetworkChanged() }
 
     public func blobStorageStats() throws -> FfiBlobStorageStats { try client.blobStorageStats() }
     public func runBlobGc(maxManagedBytes: UInt64, minOrphanAgeSecs: UInt64) throws -> FfiBlobGcReport {

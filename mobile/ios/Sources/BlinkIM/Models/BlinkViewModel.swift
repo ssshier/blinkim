@@ -275,13 +275,20 @@ public final class BlinkViewModel: ObservableObject {
         }
     }
 
+    private func syncTransportAndDiscovery() {
+        guard let gw = gateway, !isEngineShutDown else { return }
+        let port = gw.localPort()
+        if port > 0 && port != listenPort { listenPort = port; startBonjourDiscovery() }
+        else { bonjourDiscovery?.restartBrowsing() }
+    }
+
     public func handleLifecycle(_ state: FfiAppLifecycleState) {
         isInForeground = (state == .foreground)
         gateway?.onAppLifecycle(state: state)
         if state == .foreground && !isEngineShutDown {
-            bonjourDiscovery?.restartBrowsing()
+            syncTransportAndDiscovery()
             refreshAll()
-        } else if state == .background {
+        } else if state == .background || state == .suspended {
             bonjourDiscovery?.stop()
         }
         updateTotpTickerState()
@@ -289,9 +296,7 @@ public final class BlinkViewModel: ObservableObject {
 
     public func setTotpViewVisible(_ visible: Bool) {
         isTotpViewVisible = visible
-        if visible && !isEngineShutDown {
-            totpStore.refresh()
-        }
+        if visible && !isEngineShutDown { totpStore.refresh() }
         updateTotpTickerState()
     }
 
@@ -345,7 +350,8 @@ public final class BlinkViewModel: ObservableObject {
     }
 
     public func refreshDiscovery() {
-        bonjourDiscovery?.restartBrowsing()
+        gateway?.onNetworkChanged()
+        syncTransportAndDiscovery()
         refreshAll()
     }
 

@@ -96,6 +96,8 @@ pub struct BlinkClient {
     pub(crate) backup_op_lock: Mutex<()>,
     pub(crate) updater: Arc<updater::UpdaterManager>,
     pub(crate) lifecycle: RwLock<AppLifecycleState>,
+    #[cfg(target_os = "ios")]
+    pub(crate) ios_needs_transport_recovery: AtomicBool,
     pub(crate) auto_clipboard_sync: Arc<AtomicBool>,
     pub(crate) shutdown_flag: Arc<AtomicBool>,
 }
@@ -244,6 +246,8 @@ impl BlinkClient {
             backup_op_lock: Mutex::new(()),
             updater,
             lifecycle: RwLock::new(AppLifecycleState::Foreground),
+            #[cfg(target_os = "ios")]
+            ios_needs_transport_recovery: AtomicBool::new(false),
             auto_clipboard_sync,
             shutdown_flag,
         });
@@ -483,7 +487,4 @@ impl BlinkClient {
         }
     }
 
-    pub fn on_app_lifecycle(&self, state: AppLifecycleState) {
-        *self.lifecycle.write() = state;
-    }
 }

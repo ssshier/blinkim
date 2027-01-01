@@ -149,7 +149,7 @@ pub(crate) fn start_mdns_discovery(
     Ok((mdns, snapshot))
 }
 
-fn evict_cached_connections(
+pub(crate) fn evict_cached_connections(
     connections: &RwLock<HashMap<SocketAddr, PeerConnection>>,
     active_routes: &RwLock<HashMap<DeviceId, SocketAddr>>,
 ) {
@@ -158,6 +158,15 @@ fn evict_cached_connections(
     for entry in stale {
         entry.conn.close(0u32.into(), b"network changed");
     }
+}
+
+async fn bind_udp_discovery_socket() -> Option<tokio::net::UdpSocket> {
+    let sock = match tokio::net::UdpSocket::bind(("0.0.0.0", UDP_DISCOVERY_PORT)).await {
+        Ok(s) => s,
+        Err(_) => tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok()?,
+    };
+    let _ = sock.set_broadcast(true);
+    Some(sock)
 }
 
 async fn send_udp_beacons(
@@ -265,14 +274,9 @@ pub(crate) fn spawn_udp_fallback(ctx: UdpFallbackContext) {
         initial_snapshot,
     } = ctx;
     tokio::spawn(async move {
-        let sock = match tokio::net::UdpSocket::bind(("0.0.0.0", UDP_DISCOVERY_PORT)).await {
-            Ok(s) => s,
-            Err(_) => match tokio::net::UdpSocket::bind("0.0.0.0:0").await {
-                Ok(s) => s,
-                Err(_) => return,
-            },
+        let Some(mut sock) = bind_udp_discovery_socket().await else {
+            return;
         };
-        let _ = sock.set_broadcast(true);
         let local_udp_port = sock
             .local_addr()
             .map(|addr| addr.port())
@@ -300,7 +304,11 @@ pub(crate) fn spawn_udp_fallback(ctx: UdpFallbackContext) {
                     if result.is_err() || !updates.borrow().online {
                         break;
                     }
-                    beacon.name = updates.borrow().nickname.clone();
+                    let info = updates.borrow().clone();
+                    beacon.name = info.nickname;
+                    if info.port > 0 {
+                        beacon.quic_port = info.port;
+                    }
                     interval.reset_immediately();
                 }
                 _ = interval.tick() => {
@@ -319,7 +327,7 @@ pub(crate) fn spawn_udp_fallback(ctx: UdpFallbackContext) {
                         }
                         if let Some(ref daemon) = mdns {
                             apply_mdns_interface_filter(daemon, &current);
-                            advertise_mdns(daemon, &updates.borrow(), quic_port, &current.physical);
+                            advertise_mdns(daemon, &updates.borrow(), beacon.quic_port, &current.physical);
                             let _ = daemon.stop_browse(MDNS_SERVICE_TYPE);
                             let _ = spawn_mdns_browser(
                                 daemon,
@@ -337,19 +345,37 @@ pub(crate) fn spawn_udp_fallback(ctx: UdpFallbackContext) {
                     }
                 }
                 res = sock.recv_from(&mut buf) => {
-                    let Ok((n, from)) = res else {
-                        break;
-                    };
-                    if let Some((reply_target, reply_bytes)) = process_udp_datagram(
-                        &buf[..n],
-                        from,
-                        &beacon,
-                        &inbound_tx,
-                        &peers,
-                        &mut last_reply_at,
-                        Instant::now(),
-                    ) {
-                        let _ = sock.send_to(&reply_bytes, reply_target).await;
+                    match res {
+                        Ok((n, from)) => {
+                            if let Some((reply_target, reply_bytes)) = process_udp_datagram(
+                                &buf[..n],
+                                from,
+                                &beacon,
+                                &inbound_tx,
+                                &peers,
+                                &mut last_reply_at,
+                                Instant::now(),
+                            ) {
+                                let _ = sock.send_to(&reply_bytes, reply_target).await;
+                            }
+                        }
+                        Err(err) => {
+                            if !updates.borrow().online {
+                                break;
+                            }
+                            tracing::debug!(error = %err, "udp discovery recv failed; rebinding socket");
+                            tokio::time::sleep(Duration::from_millis(500)).await;
+                            if !updates.borrow().online {
+                                break;
+                            }
+                            if let Some(fresh) = bind_udp_discovery_socket().await {
+                                beacon.udp_port = fresh
+                                    .local_addr()
+                                    .map(|addr| addr.port())
+                                    .unwrap_or(UDP_DISCOVERY_PORT);
+                                sock = fresh;
+                            }
+                        }
                     }
                 }
             }

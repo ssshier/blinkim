@@ -27,6 +27,8 @@ final class MockBlinkEngineGateway: BlinkEngineGateway {
     // Recorded calls
     var subscribedListener: FfiBlinkEventListener?
     var lastLifecycleState: FfiAppLifecycleState?
+    var onNetworkChangedCount = 0
+    var portAfterLifecycleRecovery: UInt16?
     var connectedManualAddresses: [String] = []
     var confirmedPairings: [(Data, String, Bool)] = []
     var cancelledPairings: [Data] = []
@@ -58,7 +60,18 @@ final class MockBlinkEngineGateway: BlinkEngineGateway {
     }
     func setQuickDropSaveDir(dir: String?) {}
     func subscribeEvents(listener: FfiBlinkEventListener) { subscribedListener = listener }
-    func onAppLifecycle(state: FfiAppLifecycleState) { lastLifecycleState = state }
+    func onAppLifecycle(state: FfiAppLifecycleState) {
+        lastLifecycleState = state
+        if state == .foreground, let newPort = portAfterLifecycleRecovery {
+            stubLocalPort = newPort
+        }
+    }
+    func onNetworkChanged() {
+        onNetworkChangedCount += 1
+        if let newPort = portAfterLifecycleRecovery {
+            stubLocalPort = newPort
+        }
+    }
 
     func blobStorageStats() throws -> FfiBlobStorageStats { storageStatsValue }
     func runBlobGc(maxManagedBytes: UInt64, minOrphanAgeSecs: UInt64) throws -> FfiBlobGcReport {
