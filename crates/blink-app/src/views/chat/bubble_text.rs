@@ -5,6 +5,7 @@ use super::helpers::{
     render_card_footer_with_action, render_card_icon_tile, render_inner_sender_header,
     render_message_text, render_msg_meta, BubbleCtx,
 };
+use super::markdown::{render_clipboard_markdown, render_markdown_blocks};
 use super::message_menu::render_reply_quote;
 use crate::icons::{self, BlinkIcon};
 use crate::state::{
@@ -140,21 +141,24 @@ impl BlinkApp {
                     .bg(inset_bg)
                     .border(0.5, ctx.pal.outline_variant)
                     .children(|ui| {
-                        let t = ui
-                            .text(display)
-                            .w_fill()
-                            .selectable()
-                            .text_size(typo::UI)
-                            .line_height(20.0)
-                            .text_color(if is_empty {
-                                ctx.meta_fg
-                            } else {
-                                ctx.bubble_fg
-                            });
-                        tr = Some(if is_long && !is_expanded {
-                            t.line_clamp(CLIP_COLLAPSE_LINES as u32).response()
+                        tr = Some(if is_empty {
+                            ui.text(display)
+                                .w_fill()
+                                .selectable()
+                                .text_size(typo::UI)
+                                .line_height(20.0)
+                                .text_color(ctx.meta_fg)
+                                .response()
                         } else {
-                            t.response()
+                            render_clipboard_markdown(
+                                ui,
+                                display,
+                                is_long && !is_expanded,
+                                CLIP_COLLAPSE_LINES,
+                                CLIP_COLLAPSE_CHARS,
+                                ctx,
+                                act,
+                            )
                         });
                         if is_long {
                             let toggle_label = if is_expanded {
@@ -230,7 +234,10 @@ impl BlinkApp {
         menu_targets: &mut Vec<Response>,
         act: &mut UiActions,
     ) {
-        let inline_meta = !ctx.has_reactions
+        let md_blocks = blink_core::parse_markdown(ctx.plain_text);
+        let is_plain = blink_core::is_plain_markdown(&md_blocks);
+        let inline_meta = is_plain
+            && !ctx.has_reactions
             && !ctx.plain_text.contains('\n')
             && approx_display_units(ctx.plain_text) <= 22.0;
         let (text_resp, bubble_resp) = ui
@@ -294,14 +301,18 @@ impl BlinkApp {
                         });
                     tr
                 } else {
-                    let tr = render_message_text(
-                        ui,
-                        ctx.plain_text,
-                        ctx.mention_names,
-                        ctx.bubble_fg,
-                        ctx.pal.primary,
-                        true,
-                    );
+                    let tr = if is_plain {
+                        render_message_text(
+                            ui,
+                            ctx.plain_text,
+                            ctx.mention_names,
+                            ctx.bubble_fg,
+                            ctx.pal.primary,
+                            true,
+                        )
+                    } else {
+                        render_markdown_blocks(ui, &md_blocks, ctx, act)
+                    };
                     render_bubble_footer(
                         ui,
                         ctx.reaction_pills,

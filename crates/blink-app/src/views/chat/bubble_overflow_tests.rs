@@ -349,3 +349,75 @@ fn clipboard_card_bubble_matches_file_card_bounds_and_never_overflows() {
     );
     harness.app.client.shutdown();
 }
+
+#[test]
+fn markdown_text_bubble_renders_all_blocks_within_bounds() {
+    let app = test_app();
+    let md = concat!(
+        "# Release v0.2.5\n",
+        "Check **bold**, *italic*, ~~old~~, `cargo test`, and [docs](https://blinkim.local/docs).\n",
+        "> Quoted note with **emphasis**\n",
+        "- First bullet item\n",
+        "2. Ordered item with very_long_unbroken_identifier_0123456789abcdef0123456789abcdef\n",
+        "```rust\n",
+        "fn main() { println!(\"hello\"); }\n",
+        "```"
+    );
+    let mut harness = TextBubbleHarness {
+        self_id: app.client.self_device_id(),
+        text: md.into(),
+        bubble_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+        text_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+    };
+    let mut target = Offscreen::new(900.0, 520.0, 1.0).unwrap();
+    let mut ctx = Context::new(dsh_theme(true, DshAccent::Mist));
+    for _ in 0..3 {
+        ctx.frame(&mut target, &mut harness);
+    }
+
+    assert!(
+        harness.bubble_rect.w <= 460.5,
+        "markdown bubble exceeded max_w(460): {:?}",
+        harness.bubble_rect
+    );
+    assert!(
+        harness.bubble_rect.h >= 120.0,
+        "markdown bubble height collapsed: {:?}",
+        harness.bubble_rect
+    );
+    assert!(
+        harness.text_rect.right() <= harness.bubble_rect.right() - 10.0,
+        "markdown content overflowed bubble: text={:?}, bubble={:?}",
+        harness.text_rect,
+        harness.bubble_rect
+    );
+    app.client.shutdown();
+}
+
+#[test]
+fn clipboard_markdown_bubble_renders_within_bounds() {
+    let mut harness = ClipboardBubbleHarness {
+        app: test_app(),
+        text: "## Clip Note\n- **item** `code`\n```sh\necho hi\n```".into(),
+        card_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+        text_rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+    };
+    let mut target = Offscreen::new(900.0, 420.0, 1.0).unwrap();
+    let mut ctx = Context::new(dsh_theme(false, DshAccent::Mist));
+    for _ in 0..3 {
+        ctx.frame(&mut target, &mut harness);
+    }
+
+    assert!(
+        harness.card_rect.w >= 279.5 && harness.card_rect.w <= 420.5,
+        "clipboard markdown card outside [280, 420] bounds: {:?}",
+        harness.card_rect
+    );
+    assert!(
+        harness.text_rect.right() <= harness.card_rect.right() - 10.0,
+        "clipboard markdown overflowed card: text={:?}, card={:?}",
+        harness.text_rect,
+        harness.card_rect
+    );
+    harness.app.client.shutdown();
+}

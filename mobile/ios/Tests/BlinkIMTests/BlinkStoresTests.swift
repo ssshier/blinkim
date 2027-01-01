@@ -406,6 +406,42 @@ final class BlinkStoresTests: XCTestCase {
         XCTAssertEqual(gw.onNetworkChangedCount, 1)
         XCTAssertEqual(vm.listenPort, 52345)
     }
+
+    func testMarkdownAttributedStringAndPlainDetection() {
+        XCTAssertTrue(blinkIsPlainMarkdown([]))
+        XCTAssertTrue(blinkIsPlainMarkdown([.paragraph(spans: [.text(text: "hello")])]))
+        XCTAssertFalse(blinkIsPlainMarkdown([
+            .paragraph(spans: [.styled(text: "bold", bold: true, italic: false, strike: false)])
+        ]))
+        XCTAssertFalse(blinkIsPlainMarkdown([
+            .codeBlock(lang: "swift", code: "let x = 1")
+        ]))
+
+        let attr = blinkMarkdownAttributedString(
+            spans: [
+                .text(text: "See "),
+                .styled(text: "bold", bold: true, italic: false, strike: false),
+                .text(text: " "),
+                .styled(text: "del", bold: false, italic: false, strike: true),
+                .text(text: " "),
+                .code(code: "cargo test"),
+                .text(text: " "),
+                .link(label: "docs", url: "https://blinkim.local/docs"),
+            ],
+            baseSize: 15,
+            textColor: .primary,
+            accentColor: .blue,
+            codeBg: .gray.opacity(0.2)
+        )
+        XCTAssertEqual(String(attr.characters), "See bold del  cargo test  docs")
+        let hasLink = attr.runs.contains { $0.link == URL(string: "https://blinkim.local/docs") }
+        XCTAssertTrue(hasLink)
+        let hasStrike = attr.runs.contains { $0.strikethroughStyle == .single }
+        XCTAssertTrue(hasStrike)
+
+        XCTAssertEqual(blinkClipMarkdownPreview("a\nb\nc\nd", maxLines: 2, maxChars: 100), "a\nb")
+        XCTAssertEqual(blinkClipMarkdownPreview("你好世界测试", maxLines: 6, maxChars: 4), "你好世界")
+    }
 }
 #endif
 

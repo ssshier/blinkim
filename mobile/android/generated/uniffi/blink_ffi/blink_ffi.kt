@@ -959,6 +959,8 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1168,6 +1170,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(`deviceName`: RustBuffer.ByValue,`exportedAtMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_func_ffi_parse_markdown(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(`dataDir`: RustBuffer.ByValue,`archivePath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`adapters`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_blink_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1283,6 +1287,8 @@ internal interface UniffiLib : Library {
     fun ffi_blink_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename(
+    ): Short
+    fun uniffi_blink_ffi_checksum_func_ffi_parse_markdown(
     ): Short
     fun uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity(
     ): Short
@@ -1492,6 +1498,9 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename() != 45716.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_func_ffi_parse_markdown() != 2795.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity() != 4993.toShort()) {
@@ -5678,6 +5687,278 @@ public object FfiConverterTypeFfiDeliveryState: FfiConverterRustBuffer<FfiDelive
 
 
 
+sealed class FfiMdBlock {
+    
+    data class Paragraph(
+        val `spans`: List<FfiMdSpan>) : FfiMdBlock() {
+        companion object
+    }
+    
+    data class Heading(
+        val `level`: kotlin.UByte, 
+        val `spans`: List<FfiMdSpan>) : FfiMdBlock() {
+        companion object
+    }
+    
+    data class Quote(
+        val `spans`: List<FfiMdSpan>) : FfiMdBlock() {
+        companion object
+    }
+    
+    data class ListItem(
+        val `ordered`: kotlin.Boolean, 
+        val `index`: kotlin.UInt, 
+        val `spans`: List<FfiMdSpan>) : FfiMdBlock() {
+        companion object
+    }
+    
+    data class CodeBlock(
+        val `lang`: kotlin.String?, 
+        val `code`: kotlin.String) : FfiMdBlock() {
+        companion object
+    }
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMdBlock : FfiConverterRustBuffer<FfiMdBlock>{
+    override fun read(buf: ByteBuffer): FfiMdBlock {
+        return when(buf.getInt()) {
+            1 -> FfiMdBlock.Paragraph(
+                FfiConverterSequenceTypeFfiMdSpan.read(buf),
+                )
+            2 -> FfiMdBlock.Heading(
+                FfiConverterUByte.read(buf),
+                FfiConverterSequenceTypeFfiMdSpan.read(buf),
+                )
+            3 -> FfiMdBlock.Quote(
+                FfiConverterSequenceTypeFfiMdSpan.read(buf),
+                )
+            4 -> FfiMdBlock.ListItem(
+                FfiConverterBoolean.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterSequenceTypeFfiMdSpan.read(buf),
+                )
+            5 -> FfiMdBlock.CodeBlock(
+                FfiConverterOptionalString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: FfiMdBlock) = when(value) {
+        is FfiMdBlock.Paragraph -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceTypeFfiMdSpan.allocationSize(value.`spans`)
+            )
+        }
+        is FfiMdBlock.Heading -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUByte.allocationSize(value.`level`)
+                + FfiConverterSequenceTypeFfiMdSpan.allocationSize(value.`spans`)
+            )
+        }
+        is FfiMdBlock.Quote -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceTypeFfiMdSpan.allocationSize(value.`spans`)
+            )
+        }
+        is FfiMdBlock.ListItem -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`ordered`)
+                + FfiConverterUInt.allocationSize(value.`index`)
+                + FfiConverterSequenceTypeFfiMdSpan.allocationSize(value.`spans`)
+            )
+        }
+        is FfiMdBlock.CodeBlock -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterOptionalString.allocationSize(value.`lang`)
+                + FfiConverterString.allocationSize(value.`code`)
+            )
+        }
+    }
+
+    override fun write(value: FfiMdBlock, buf: ByteBuffer) {
+        when(value) {
+            is FfiMdBlock.Paragraph -> {
+                buf.putInt(1)
+                FfiConverterSequenceTypeFfiMdSpan.write(value.`spans`, buf)
+                Unit
+            }
+            is FfiMdBlock.Heading -> {
+                buf.putInt(2)
+                FfiConverterUByte.write(value.`level`, buf)
+                FfiConverterSequenceTypeFfiMdSpan.write(value.`spans`, buf)
+                Unit
+            }
+            is FfiMdBlock.Quote -> {
+                buf.putInt(3)
+                FfiConverterSequenceTypeFfiMdSpan.write(value.`spans`, buf)
+                Unit
+            }
+            is FfiMdBlock.ListItem -> {
+                buf.putInt(4)
+                FfiConverterBoolean.write(value.`ordered`, buf)
+                FfiConverterUInt.write(value.`index`, buf)
+                FfiConverterSequenceTypeFfiMdSpan.write(value.`spans`, buf)
+                Unit
+            }
+            is FfiMdBlock.CodeBlock -> {
+                buf.putInt(5)
+                FfiConverterOptionalString.write(value.`lang`, buf)
+                FfiConverterString.write(value.`code`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+sealed class FfiMdSpan {
+    
+    data class Text(
+        val `text`: kotlin.String) : FfiMdSpan() {
+        companion object
+    }
+    
+    data class Styled(
+        val `text`: kotlin.String, 
+        val `bold`: kotlin.Boolean, 
+        val `italic`: kotlin.Boolean, 
+        val `strike`: kotlin.Boolean) : FfiMdSpan() {
+        companion object
+    }
+    
+    data class Code(
+        val `code`: kotlin.String) : FfiMdSpan() {
+        companion object
+    }
+    
+    data class Link(
+        val `label`: kotlin.String, 
+        val `url`: kotlin.String) : FfiMdSpan() {
+        companion object
+    }
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMdSpan : FfiConverterRustBuffer<FfiMdSpan>{
+    override fun read(buf: ByteBuffer): FfiMdSpan {
+        return when(buf.getInt()) {
+            1 -> FfiMdSpan.Text(
+                FfiConverterString.read(buf),
+                )
+            2 -> FfiMdSpan.Styled(
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            3 -> FfiMdSpan.Code(
+                FfiConverterString.read(buf),
+                )
+            4 -> FfiMdSpan.Link(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: FfiMdSpan) = when(value) {
+        is FfiMdSpan.Text -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is FfiMdSpan.Styled -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+                + FfiConverterBoolean.allocationSize(value.`bold`)
+                + FfiConverterBoolean.allocationSize(value.`italic`)
+                + FfiConverterBoolean.allocationSize(value.`strike`)
+            )
+        }
+        is FfiMdSpan.Code -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`code`)
+            )
+        }
+        is FfiMdSpan.Link -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`label`)
+                + FfiConverterString.allocationSize(value.`url`)
+            )
+        }
+    }
+
+    override fun write(value: FfiMdSpan, buf: ByteBuffer) {
+        when(value) {
+            is FfiMdSpan.Text -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is FfiMdSpan.Styled -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`text`, buf)
+                FfiConverterBoolean.write(value.`bold`, buf)
+                FfiConverterBoolean.write(value.`italic`, buf)
+                FfiConverterBoolean.write(value.`strike`, buf)
+                Unit
+            }
+            is FfiMdSpan.Code -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`code`, buf)
+                Unit
+            }
+            is FfiMdSpan.Link -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`label`, buf)
+                FfiConverterString.write(value.`url`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 enum class FfiMsgType {
     
@@ -6690,6 +6971,62 @@ public object FfiConverterSequenceTypeFfiTotpCodeView: FfiConverterRustBuffer<Li
         }
     }
 }
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiMdBlock: FfiConverterRustBuffer<List<FfiMdBlock>> {
+    override fun read(buf: ByteBuffer): List<FfiMdBlock> {
+        val len = buf.getInt()
+        return List<FfiMdBlock>(len) {
+            FfiConverterTypeFfiMdBlock.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiMdBlock>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiMdBlock.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiMdBlock>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiMdBlock.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiMdSpan: FfiConverterRustBuffer<List<FfiMdSpan>> {
+    override fun read(buf: ByteBuffer): List<FfiMdSpan> {
+        val len = buf.getInt()
+        return List<FfiMdSpan>(len) {
+            FfiConverterTypeFfiMdSpan.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiMdSpan>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiMdSpan.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiMdSpan>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiMdSpan.write(it, buf)
+        }
+    }
+}
         /**
          * Generate a collision-free UTC default `.blinkbackup` filename for file save pickers.
          */ fun `ffiDefaultAppBackupFilename`(`deviceName`: kotlin.String?, `exportedAtMs`: kotlin.ULong): kotlin.String {
@@ -6697,6 +7034,18 @@ public object FfiConverterSequenceTypeFfiTotpCodeView: FfiConverterRustBuffer<Li
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(
         FfiConverterOptionalString.lower(`deviceName`),FfiConverterULong.lower(`exportedAtMs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Parse chat message text into unified cross-platform Markdown blocks.
+         */ fun `ffiParseMarkdown`(`text`: kotlin.String): List<FfiMdBlock> {
+            return FfiConverterSequenceTypeFfiMdBlock.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_func_ffi_parse_markdown(
+        FfiConverterString.lower(`text`),_status)
 }
     )
     }

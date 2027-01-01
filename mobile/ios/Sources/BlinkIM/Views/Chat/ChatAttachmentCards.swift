@@ -324,13 +324,36 @@ struct ChatClipboardCardView: View {
 
             // Preview body: balanced padding & comfortable line spacing
             VStack(alignment: .leading, spacing: 6) {
-                Text(trimmed.isEmpty ? "—" : trimmed)
-                    .font(.system(size: BlinkType.ui))
-                    .lineSpacing(3.5)
-                    .foregroundStyle(trimmed.isEmpty ? pal.onSurfaceVariant : pal.onSurface)
-                    .lineLimit(isLong && !isExpanded ? 8 : nil)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if trimmed.isEmpty {
+                    Text("—")
+                        .font(.system(size: BlinkType.ui))
+                        .lineSpacing(3.5)
+                        .foregroundStyle(pal.onSurfaceVariant)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    let previewText = (isLong && !isExpanded)
+                        ? blinkClipMarkdownPreview(trimmed, maxLines: 8, maxChars: 260)
+                        : trimmed
+                    let previewBlocks = ffiParseMarkdown(text: previewText)
+                    if blinkIsPlainMarkdown(previewBlocks) {
+                        Text(trimmed)
+                            .font(.system(size: BlinkType.ui))
+                            .lineSpacing(3.5)
+                            .foregroundStyle(pal.onSurface)
+                            .lineLimit(isLong && !isExpanded ? 8 : nil)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        ChatMarkdownView(
+                            text: previewText,
+                            fontSize: BlinkType.ui,
+                            isMine: isMine,
+                            onCopyCode: { vm.copyLocal($0) },
+                            preparsedBlocks: previewBlocks
+                        )
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
 
                 if isLong {
                     Button {

@@ -62,11 +62,12 @@ struct ChatMessageBubbleView: View {
                         } else if msg.msgType == .clipboard {
                             ChatClipboardCardView(msg: msg, isMine: isMine, expandedClipIds: $expandedClipIds)
                         } else if !msg.plainText.isEmpty {
-                            Text(msg.plainText)
-                                .font(.system(size: bodyFontSize))
-                                .lineSpacing(3)
-                                .foregroundStyle(pal.onSurface)
-                                .textSelection(.enabled)
+                            ChatMarkdownView(
+                                text: msg.plainText,
+                                fontSize: bodyFontSize,
+                                isMine: isMine,
+                                onCopyCode: { vm.copyLocal($0) }
+                            )
                         }
                     }
                     .padding(.horizontal, 12)

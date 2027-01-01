@@ -2,7 +2,8 @@
 
 use crate::desktop_os;
 use crate::state::{
-    format_bytes, open_in_file_manager, read_system_clipboard_files, BlinkApp, NavView, UiActions,
+    format_bytes, open_external_url, open_in_file_manager, read_system_clipboard_files,
+    BlinkApp, NavView, UiActions,
 };
 use crate::theme::dsh_theme;
 use crate::to_cpui_locale;
@@ -283,6 +284,9 @@ impl BlinkApp {
         }
         if let Some(p) = act.open_path {
             open_in_file_manager(&p);
+        }
+        if let Some(url) = act.open_url {
+            open_external_url(&url);
         }
         if let Some((peer_id, hash, fname, size, chunks, fkey)) = act.download_file {
             match self.client.request_file_download(

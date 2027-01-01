@@ -43,7 +43,7 @@ pub(crate) use formatters::{
 };
 pub use media::decode_thumbnail_for_bench;
 pub(crate) use media::fit_image_size;
-pub(crate) use os_helpers::{open_in_file_manager, read_system_clipboard_files};
+pub(crate) use os_helpers::{open_external_url, open_in_file_manager, read_system_clipboard_files};
 pub(crate) use quick_drop_and_qr::{
     format_totp_code, is_pairing_qr_uri, parse_totp_batch_uris,
 };
@@ -174,6 +174,7 @@ pub(crate) struct UiActions {
     pub connect_manual: bool,
     pub clear_toast: bool,
     pub open_path: Option<std::path::PathBuf>,
+    pub open_url: Option<String>,
     pub download_file: Option<FileDownloadRequest>,
     pub cancel_download: Option<[u8; 32]>,
     pub run_blob_gc: bool,

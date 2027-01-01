@@ -4708,6 +4708,204 @@ extension FfiDeliveryState: Equatable, Hashable {}
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
+public enum FfiMdBlock {
+    
+    case paragraph(spans: [FfiMdSpan]
+    )
+    case heading(level: UInt8, spans: [FfiMdSpan]
+    )
+    case quote(spans: [FfiMdSpan]
+    )
+    case listItem(ordered: Bool, index: UInt32, spans: [FfiMdSpan]
+    )
+    case codeBlock(lang: String?, code: String
+    )
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiMdBlock: FfiConverterRustBuffer {
+    typealias SwiftType = FfiMdBlock
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiMdBlock {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .paragraph(spans: try FfiConverterSequenceTypeFfiMdSpan.read(from: &buf)
+        )
+        
+        case 2: return .heading(level: try FfiConverterUInt8.read(from: &buf), spans: try FfiConverterSequenceTypeFfiMdSpan.read(from: &buf)
+        )
+        
+        case 3: return .quote(spans: try FfiConverterSequenceTypeFfiMdSpan.read(from: &buf)
+        )
+        
+        case 4: return .listItem(ordered: try FfiConverterBool.read(from: &buf), index: try FfiConverterUInt32.read(from: &buf), spans: try FfiConverterSequenceTypeFfiMdSpan.read(from: &buf)
+        )
+        
+        case 5: return .codeBlock(lang: try FfiConverterOptionString.read(from: &buf), code: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiMdBlock, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .paragraph(spans):
+            writeInt(&buf, Int32(1))
+            FfiConverterSequenceTypeFfiMdSpan.write(spans, into: &buf)
+            
+        
+        case let .heading(level,spans):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt8.write(level, into: &buf)
+            FfiConverterSequenceTypeFfiMdSpan.write(spans, into: &buf)
+            
+        
+        case let .quote(spans):
+            writeInt(&buf, Int32(3))
+            FfiConverterSequenceTypeFfiMdSpan.write(spans, into: &buf)
+            
+        
+        case let .listItem(ordered,index,spans):
+            writeInt(&buf, Int32(4))
+            FfiConverterBool.write(ordered, into: &buf)
+            FfiConverterUInt32.write(index, into: &buf)
+            FfiConverterSequenceTypeFfiMdSpan.write(spans, into: &buf)
+            
+        
+        case let .codeBlock(lang,code):
+            writeInt(&buf, Int32(5))
+            FfiConverterOptionString.write(lang, into: &buf)
+            FfiConverterString.write(code, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiMdBlock_lift(_ buf: RustBuffer) throws -> FfiMdBlock {
+    return try FfiConverterTypeFfiMdBlock.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiMdBlock_lower(_ value: FfiMdBlock) -> RustBuffer {
+    return FfiConverterTypeFfiMdBlock.lower(value)
+}
+
+
+
+extension FfiMdBlock: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiMdSpan {
+    
+    case text(text: String
+    )
+    case styled(text: String, bold: Bool, italic: Bool, strike: Bool
+    )
+    case code(code: String
+    )
+    case link(label: String, url: String
+    )
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiMdSpan: FfiConverterRustBuffer {
+    typealias SwiftType = FfiMdSpan
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiMdSpan {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .text(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .styled(text: try FfiConverterString.read(from: &buf), bold: try FfiConverterBool.read(from: &buf), italic: try FfiConverterBool.read(from: &buf), strike: try FfiConverterBool.read(from: &buf)
+        )
+        
+        case 3: return .code(code: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .link(label: try FfiConverterString.read(from: &buf), url: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiMdSpan, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .text(text):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .styled(text,bold,italic,strike):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(text, into: &buf)
+            FfiConverterBool.write(bold, into: &buf)
+            FfiConverterBool.write(italic, into: &buf)
+            FfiConverterBool.write(strike, into: &buf)
+            
+        
+        case let .code(code):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(code, into: &buf)
+            
+        
+        case let .link(label,url):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(label, into: &buf)
+            FfiConverterString.write(url, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiMdSpan_lift(_ buf: RustBuffer) throws -> FfiMdSpan {
+    return try FfiConverterTypeFfiMdSpan.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiMdSpan_lower(_ value: FfiMdSpan) -> RustBuffer {
+    return FfiConverterTypeFfiMdSpan.lower(value)
+}
+
+
+
+extension FfiMdSpan: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 public enum FfiMsgType {
     
     case text
@@ -6076,6 +6274,56 @@ fileprivate struct FfiConverterSequenceTypeFfiTotpCodeView: FfiConverterRustBuff
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFfiMdBlock: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiMdBlock]
+
+    public static func write(_ value: [FfiMdBlock], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiMdBlock.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiMdBlock] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiMdBlock]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiMdBlock.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFfiMdSpan: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiMdSpan]
+
+    public static func write(_ value: [FfiMdSpan], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiMdSpan.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiMdSpan] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiMdSpan]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiMdSpan.read(from: &buf))
+        }
+        return seq
+    }
+}
 /**
  * Generate a collision-free UTC default `.blinkbackup` filename for file save pickers.
  */
@@ -6084,6 +6332,16 @@ public func ffiDefaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt6
     uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(
         FfiConverterOptionString.lower(deviceName),
         FfiConverterUInt64.lower(exportedAtMs),$0
+    )
+})
+}
+/**
+ * Parse chat message text into unified cross-platform Markdown blocks.
+ */
+public func ffiParseMarkdown(text: String) -> [FfiMdBlock] {
+    return try!  FfiConverterSequenceTypeFfiMdBlock.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_func_ffi_parse_markdown(
+        FfiConverterString.lower(text),$0
     )
 })
 }
@@ -6118,6 +6376,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename() != 45716) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_func_ffi_parse_markdown() != 2795) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity() != 4993) {

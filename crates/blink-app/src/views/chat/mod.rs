@@ -9,6 +9,7 @@ mod composer;
 mod drawer;
 mod header;
 mod helpers;
+mod markdown;
 mod message_menu;
 mod message_prepare;
 mod sidebar;

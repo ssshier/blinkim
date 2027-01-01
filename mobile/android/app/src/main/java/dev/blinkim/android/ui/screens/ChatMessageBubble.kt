@@ -50,6 +50,7 @@ import dev.blinkim.android.ui.theme.LocalBlinkPalette
 import java.util.Locale
 import uniffi.blink_ffi.FfiMessageView
 import uniffi.blink_ffi.FfiMsgType
+import uniffi.blink_ffi.ffiParseMarkdown
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -351,13 +352,16 @@ internal fun MessageBubbleRow(
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = trimmed.ifEmpty { "—" },
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
-                                    color = if (trimmed.isEmpty()) metaFg else bubbleFg,
-                                    maxLines = if (isLong && !expanded) CLIP_COLLAPSE_LINES else Int.MAX_VALUE,
-                                    overflow = TextOverflow.Ellipsis,
+                                ChatClipboardMarkdownBody(
+                                    trimmed = trimmed,
+                                    collapsed = isLong && !expanded,
+                                    maxLines = CLIP_COLLAPSE_LINES,
+                                    maxChars = CLIP_COLLAPSE_CHARS,
+                                    bubbleFg = bubbleFg,
+                                    metaFg = metaFg,
+                                    isSelf = isSelf,
+                                    palette = palette,
+                                    onCopyCode = onCopyText,
                                 )
                                 if (isLong) {
                                     Row(
@@ -436,7 +440,13 @@ internal fun MessageBubbleRow(
                                     isSelfSender = replyIsSelf,
                                 )
                             }
-                            if (reactions.isEmpty()) {
+                            val mdBlocks = remember(msg.plainText) {
+                                ffiParseMarkdown(msg.plainText)
+                            }
+                            val isPlainMd = remember(mdBlocks) {
+                                isPlainMarkdownBlocks(mdBlocks)
+                            }
+                            if (isPlainMd && reactions.isEmpty()) {
                                 MessageTextWithMeta(
                                     text = msg.plainText,
                                     mentionNames = mentionNames,
@@ -449,13 +459,26 @@ internal fun MessageBubbleRow(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             } else {
-                                Text(
-                                    text = remember(msg.plainText, mentionNames, palette.primary) {
-                                        messageWithMentions(msg.plainText, mentionNames, palette.primary)
-                                    },
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = bubbleFg,
-                                )
+                                if (isPlainMd) {
+                                    Text(
+                                        text = remember(msg.plainText, mentionNames, palette.primary) {
+                                            messageWithMentions(msg.plainText, mentionNames, palette.primary)
+                                        },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = bubbleFg,
+                                    )
+                                } else {
+                                    ChatMarkdownBlocks(
+                                        blocks = mdBlocks,
+                                        mentionNames = mentionNames,
+                                        bubbleFg = bubbleFg,
+                                        metaFg = metaFg,
+                                        isSelf = isSelf,
+                                        palette = palette,
+                                        onCopyCode = onCopyText,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                                 BubbleFooterRow(reactions, timeText, isSelf, deliveryState, palette, onReact)
                             }
                         }
