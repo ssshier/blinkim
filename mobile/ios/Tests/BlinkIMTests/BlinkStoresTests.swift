@@ -441,6 +441,26 @@ final class BlinkStoresTests: XCTestCase {
 
         XCTAssertEqual(blinkClipMarkdownPreview("a\nb\nc\nd", maxLines: 2, maxChars: 100), "a\nb")
         XCTAssertEqual(blinkClipMarkdownPreview("你好世界测试", maxLines: 6, maxChars: 4), "你好世界")
+
+        let cached1 = blinkCachedParseMarkdown("Hi **bold** `code`")
+        let cached2 = blinkCachedParseMarkdown("Hi **bold** `code`")
+        XCTAssertEqual(cached1, cached2)
+        XCTAssertFalse(blinkIsPlainMarkdown(cached1))
+
+        let segments = blinkMentionSegments("提醒 @Alice 和 hi@blinkim.local @所有人", mentionNames: ["Alice"])
+        XCTAssertEqual(segments.map(\.0), ["提醒 ", "@Alice", " 和 hi@blinkim.local ", "@所有人"])
+        XCTAssertEqual(segments.map(\.1), [false, true, false, true])
+
+        let mentioned = blinkMarkdownAttributedString(
+            spans: [.text(text: "Hi @Alice")],
+            baseSize: 15,
+            textColor: .primary,
+            accentColor: .blue,
+            codeBg: .gray.opacity(0.2),
+            mentionNames: ["Alice"],
+            highlightMentions: true
+        )
+        XCTAssertTrue(mentioned.runs.contains { String(mentioned[$0.range].characters) == "@Alice" && $0.foregroundColor == .blue })
     }
 }
 #endif

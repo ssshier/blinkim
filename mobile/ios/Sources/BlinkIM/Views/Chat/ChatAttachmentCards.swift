@@ -334,7 +334,7 @@ struct ChatClipboardCardView: View {
                     let previewText = (isLong && !isExpanded)
                         ? blinkClipMarkdownPreview(trimmed, maxLines: 8, maxChars: 260)
                         : trimmed
-                    let previewBlocks = ffiParseMarkdown(text: previewText)
+                    let previewBlocks = blinkCachedParseMarkdown(previewText)
                     if blinkIsPlainMarkdown(previewBlocks) {
                         Text(trimmed)
                             .font(.system(size: BlinkType.ui))

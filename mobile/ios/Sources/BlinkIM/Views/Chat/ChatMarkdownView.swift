@@ -1,5 +1,60 @@
 import SwiftUI
 
+private final class BlinkMarkdownBlockBox: NSObject {
+    let blocks: [FfiMdBlock]
+    init(_ blocks: [FfiMdBlock]) { self.blocks = blocks }
+}
+
+private enum BlinkMarkdownParseCache {
+    // NSCache is thread-safe and evicts automatically under memory pressure.
+    nonisolated(unsafe) static let shared: NSCache<NSString, BlinkMarkdownBlockBox> = {
+        let cache = NSCache<NSString, BlinkMarkdownBlockBox>()
+        cache.countLimit = 256
+        return cache
+    }()
+}
+
+func blinkCachedParseMarkdown(_ text: String) -> [FfiMdBlock] {
+    let key = text as NSString
+    if let cached = BlinkMarkdownParseCache.shared.object(forKey: key) {
+        return cached.blocks
+    }
+    let blocks = ffiParseMarkdown(text: text)
+    BlinkMarkdownParseCache.shared.setObject(BlinkMarkdownBlockBox(blocks), forKey: key)
+    return blocks
+}
+
+func blinkMentionSegments(_ text: String, mentionNames: [String]) -> [(String, Bool)] {
+    guard text.contains("@") else { return [(text, false)] }
+    let builtins = ["所有人", "全体成员", "everyone", "all"]
+    var seen = Set<String>()
+    let choices = (mentionNames + builtins)
+        .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0).inserted }
+        .sorted { $0.count > $1.count }
+        .map { NSRegularExpression.escapedPattern(for: $0) }
+        .joined(separator: "|")
+    let pattern = "(?<![\\p{L}\\p{N}_])@(?:(?:\(choices))|[\\p{L}\\p{N}_-]+)(?![\\p{L}\\p{N}_-])"
+    guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        return [(text, false)]
+    }
+    let ns = text as NSString
+    let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+    guard !matches.isEmpty else { return [(text, false)] }
+    var segments: [(String, Bool)] = []
+    var cursor = 0
+    for match in matches {
+        if match.range.location > cursor {
+            segments.append((ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)), false))
+        }
+        segments.append((ns.substring(with: match.range), true))
+        cursor = match.range.location + match.range.length
+    }
+    if cursor < ns.length {
+        segments.append((ns.substring(from: cursor), false))
+    }
+    return segments
+}
+
 func blinkIsPlainMarkdown(_ blocks: [FfiMdBlock]) -> Bool {
     if blocks.isEmpty { return true }
     guard blocks.count == 1, case let .paragraph(spans) = blocks[0] else {
@@ -37,16 +92,28 @@ func blinkMarkdownAttributedString(
     textColor: Color,
     accentColor: Color,
     codeBg: Color,
-    baseBold: Bool = false
+    baseBold: Bool = false,
+    mentionNames: [String] = [],
+    highlightMentions: Bool = false
 ) -> AttributedString {
     var result = AttributedString()
     for span in spans {
         switch span {
         case let .text(text):
-            var part = AttributedString(text)
-            part.font = .system(size: baseSize, weight: baseBold ? .semibold : .regular)
-            part.foregroundColor = textColor
-            result.append(part)
+            let segments = highlightMentions
+                ? blinkMentionSegments(text, mentionNames: mentionNames)
+                : [(text, false)]
+            for (segment, isMention) in segments {
+                var part = AttributedString(segment)
+                if isMention {
+                    part.font = .system(size: baseSize, weight: .semibold)
+                    part.foregroundColor = accentColor
+                } else {
+                    part.font = .system(size: baseSize, weight: baseBold ? .semibold : .regular)
+                    part.foregroundColor = textColor
+                }
+                result.append(part)
+            }
 
         case let .styled(text, bold, italic, strike):
             var part = AttributedString(text)
@@ -86,6 +153,8 @@ struct ChatMarkdownView: View {
     let fontSize: CGFloat
     let isMine: Bool
     let onCopyCode: (String) -> Void
+    var mentionNames: [String] = []
+    var highlightMentions: Bool = false
     var preparsedBlocks: [FfiMdBlock]? = nil
 
     private var inlineCodeBg: Color {
@@ -103,13 +172,29 @@ struct ChatMarkdownView: View {
     }
 
     var body: some View {
-        let blocks = preparsedBlocks ?? ffiParseMarkdown(text: text)
+        let blocks = preparsedBlocks ?? blinkCachedParseMarkdown(text)
         if blinkIsPlainMarkdown(blocks) {
-            Text(text)
-                .font(.system(size: fontSize))
+            if highlightMentions, text.contains("@") {
+                Text(
+                    blinkMarkdownAttributedString(
+                        spans: [.text(text: text)],
+                        baseSize: fontSize,
+                        textColor: pal.onSurface,
+                        accentColor: pal.primary,
+                        codeBg: inlineCodeBg,
+                        mentionNames: mentionNames,
+                        highlightMentions: true
+                    )
+                )
                 .lineSpacing(3)
-                .foregroundStyle(pal.onSurface)
                 .textSelection(.enabled)
+            } else {
+                Text(text)
+                    .font(.system(size: fontSize))
+                    .lineSpacing(3)
+                    .foregroundStyle(pal.onSurface)
+                    .textSelection(.enabled)
+            }
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
@@ -129,7 +214,9 @@ struct ChatMarkdownView: View {
                     baseSize: fontSize,
                     textColor: pal.onSurface,
                     accentColor: pal.primary,
-                    codeBg: inlineCodeBg
+                    codeBg: inlineCodeBg,
+                    mentionNames: mentionNames,
+                    highlightMentions: highlightMentions
                 )
             )
             .lineSpacing(3)
@@ -149,7 +236,9 @@ struct ChatMarkdownView: View {
                     textColor: pal.onSurface,
                     accentColor: pal.primary,
                     codeBg: inlineCodeBg,
-                    baseBold: true
+                    baseBold: true,
+                    mentionNames: mentionNames,
+                    highlightMentions: highlightMentions
                 )
             )
             .lineSpacing(2)
@@ -167,7 +256,9 @@ struct ChatMarkdownView: View {
                         baseSize: fontSize,
                         textColor: pal.onSurfaceVariant,
                         accentColor: pal.primary,
-                        codeBg: inlineCodeBg
+                        codeBg: inlineCodeBg,
+                        mentionNames: mentionNames,
+                        highlightMentions: highlightMentions
                     )
                 )
                 .lineSpacing(3)
@@ -188,7 +279,9 @@ struct ChatMarkdownView: View {
                         baseSize: fontSize,
                         textColor: pal.onSurface,
                         accentColor: pal.primary,
-                        codeBg: inlineCodeBg
+                        codeBg: inlineCodeBg,
+                        mentionNames: mentionNames,
+                        highlightMentions: highlightMentions
                     )
                 )
                 .lineSpacing(3)

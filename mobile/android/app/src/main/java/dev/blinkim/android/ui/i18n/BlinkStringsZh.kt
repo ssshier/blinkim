@@ -78,7 +78,7 @@ internal object ZhCnStrings : BlinkStrings {
     override val actionSend = "发送"
     override val clipFullBlob = "完整文本"
     override val actionWriteClip = "写入本机剪贴板"
-    override val actionWriteClipShort = "写入"
+    override val actionWriteClipShort = "复制"
     override val actionCopyMsg = "直接复制"
     override val actionSelectCopy = "选择复制"
     override val selectCopyTitle = "自由选择文本复制"

@@ -66,7 +66,9 @@ struct ChatMessageBubbleView: View {
                                 text: msg.plainText,
                                 fontSize: bodyFontSize,
                                 isMine: isMine,
-                                onCopyCode: { vm.copyLocal($0) }
+                                onCopyCode: { vm.copyLocal($0) },
+                                mentionNames: vm.devices.map(\.nickname),
+                                highlightMentions: true
                             )
                         }
                     }

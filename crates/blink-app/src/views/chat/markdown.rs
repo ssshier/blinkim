@@ -251,7 +251,7 @@ fn render_md_spans(
                         let _ = r;
                     }
                     MdSpan::Link { label, url } => {
-                        let mut r = runs.link(label, url.clone()).text_color(accent);
+                        let mut r = runs.link(label, url.clone()).text_color(accent).underline();
                         if let Some(w) = base_weight {
                             r = r.font_weight(w);
                         }
