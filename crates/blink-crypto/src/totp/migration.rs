@@ -229,8 +229,8 @@ pub fn parse_otpauth_migration_uri(uri: &str) -> BlinkResult<Vec<ParsedOtpAuth>>
     })?;
     let mut data_b64: Option<String> = None;
     for pair in query_raw.split('&') {
-        if let Some((k, v)) = pair.split_once('=') {
-            if k.eq_ignore_ascii_case("data") {
+        if let Some((k, v)) = pair.split_once('=')
+            && k.eq_ignore_ascii_case("data") {
                 let decoded = percent_decode_str(v).decode_utf8().map_err(|_| {
                     BlinkError::InvalidArgument("invalid UTF-8 in migration data parameter".into())
                 })?;
@@ -238,7 +238,6 @@ pub fn parse_otpauth_migration_uri(uri: &str) -> BlinkResult<Vec<ParsedOtpAuth>>
                 data_b64 = Some(decoded.replace(' ', "+"));
                 break;
             }
-        }
     }
     let data_b64 = data_b64.ok_or_else(|| {
         BlinkError::InvalidArgument("otpauth-migration URI is missing data parameter".into())

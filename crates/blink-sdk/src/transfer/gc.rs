@@ -108,13 +108,12 @@ impl BlinkClient {
         thumb_path: Option<&str>,
         report: &mut BlobGcReport,
     ) {
-        if let Some(tp) = thumb_path {
-            if let Some(sz) = remove_file_and_measure(Path::new(tp)) {
+        if let Some(tp) = thumb_path
+            && let Some(sz) = remove_file_and_measure(Path::new(tp)) {
                 report.removed_thumb_files += 1;
                 report.freed_bytes = report.freed_bytes.saturating_add(sz);
                 return;
             }
-        }
         if self.config.data_dir != ":memory:" {
             let default_thumb = self
                 .data_dir()

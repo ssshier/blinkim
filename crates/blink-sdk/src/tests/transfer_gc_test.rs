@@ -77,11 +77,9 @@ use tokio::sync::broadcast;
                         total_chunks: tc,
                         ..
                     }) = rx_b.recv().await
-                    {
-                        if received_chunks >= tc {
+                        && received_chunks >= tc {
                             return;
                         }
-                    }
                 }
             })
             .await

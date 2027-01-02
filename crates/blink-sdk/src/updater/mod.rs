@@ -324,8 +324,8 @@ impl BlinkClient {
             );
             match res {
                 Ok(Some(info)) => {
-                    if let Some(pending) = storage::read_pending_from_disk(&updater.data_dir) {
-                        if pending.version == info.version
+                    if let Some(pending) = storage::read_pending_from_disk(&updater.data_dir)
+                        && pending.version == info.version
                             && pending.sha256_hex.eq_ignore_ascii_case(&info.sha256_hex)
                             && pending.attempts < MAX_UPDATE_INSTALL_ATTEMPTS
                             && Path::new(&pending.artifact_path).is_file()
@@ -334,7 +334,6 @@ impl BlinkClient {
                             updater.op_active.store(false, Ordering::Release);
                             return;
                         }
-                    }
                     updater.set_status(UpdateStatus::Available { info });
                 }
                 Ok(None) => updater.set_status(UpdateStatus::Idle),

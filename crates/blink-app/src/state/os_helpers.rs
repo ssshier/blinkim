@@ -59,7 +59,7 @@ fn read_windows_clipboard_files() -> Vec<std::path::PathBuf> {
     const CF_HDROP: u32 = 15;
 
     #[link(name = "user32")]
-    extern "system" {
+    unsafe extern "system" {
         fn IsClipboardFormatAvailable(format: u32) -> i32;
         fn OpenClipboard(h_wnd_new_owner: *mut c_void) -> i32;
         fn GetClipboardData(u_format: u32) -> *mut c_void;
@@ -67,7 +67,7 @@ fn read_windows_clipboard_files() -> Vec<std::path::PathBuf> {
     }
 
     #[link(name = "shell32")]
-    extern "system" {
+    unsafe extern "system" {
         fn DragQueryFileW(
             h_drop: *mut c_void,
             i_file: u32,
@@ -132,14 +132,14 @@ fn percent_decode_path(input: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
-                if let Ok(val) = u8::from_str_radix(hex, 16) {
-                    out.push(val);
-                    i += 3;
-                    continue;
-                }
-            }
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
+            && let Ok(val) = u8::from_str_radix(hex, 16)
+        {
+            out.push(val);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;

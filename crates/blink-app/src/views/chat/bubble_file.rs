@@ -53,7 +53,7 @@ impl BlinkApp {
                 if ctx.show_inner_header {
                     render_inner_sender_header(ui, ctx.primary_label, ctx.sender_color);
                 }
-                if let Some(ref info) = ctx.reply_info {
+                if let Some(info) = ctx.reply_info {
                     render_reply_quote(
                         ui,
                         ctx.pal,
@@ -202,7 +202,7 @@ impl BlinkApp {
                                     .line_height(16.0)
                                     .tabular_nums(true)
                                     .text_color(ctx.meta_fg);
-                                if let Some(ref eta) = eta_label {
+                                if let Some(eta) = eta_label {
                                     let eta_prefix = ctx.file_eta_prefix;
                                     ui.text(format!("{eta_prefix} {eta}"))
                                         .text_size(typo::CAPTION)

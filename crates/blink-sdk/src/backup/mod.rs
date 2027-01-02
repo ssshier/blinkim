@@ -70,12 +70,11 @@ impl BlinkClient {
         kdf_iters: u32,
     ) -> BlinkResult<AppBackupSummary> {
         let _guard = self.backup_op_lock.lock();
-        if let Some(parent) = output_path.parent() {
-            if !parent.as_os_str().is_empty() {
+        if let Some(parent) = output_path.parent()
+            && !parent.as_os_str().is_empty() {
                 fs::create_dir_all(parent)
                     .map_err(|e| BlinkError::Storage(format!("create backup dir failed: {e}")))?;
             }
-        }
         let tmp_path = PathBuf::from(format!("{}.blinktmp", output_path.to_string_lossy()));
         let res = self.write_backup_to_tmp(&tmp_path, passphrase, scope, kdf_iters);
         match res {
@@ -147,15 +146,14 @@ impl BlinkClient {
         let mut exported_blobs = self.store.export_backup_blobs()?;
         let mut blobs_to_stream: Vec<(PathBuf, [u8; 32])> = Vec::new();
         for entry in &mut exported_blobs {
-            if scope.include_blobs && entry.meta.is_managed {
-                if let Some(local) = entry.local_path.as_deref() {
+            if scope.include_blobs && entry.meta.is_managed
+                && let Some(local) = entry.local_path.as_deref() {
                     let p = Path::new(local);
                     if p.is_file() {
                         entry.meta.included_in_backup = true;
                         blobs_to_stream.push((p.to_path_buf(), entry.meta.blake3_hash));
                     }
                 }
-            }
         }
         let meta_list: Vec<BackupBlobMeta> = exported_blobs.into_iter().map(|e| e.meta).collect();
         for chunk in meta_list.chunks(BACKUP_BLOB_META_BATCH_SIZE) {

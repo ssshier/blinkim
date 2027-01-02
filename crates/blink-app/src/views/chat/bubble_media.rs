@@ -42,7 +42,7 @@ impl BlinkApp {
             if ctx.show_inner_header {
                 render_inner_sender_header(ui, ctx.primary_label, ctx.sender_color);
             }
-            if let Some(ref info) = ctx.reply_info {
+            if let Some(info) = ctx.reply_info {
                 render_reply_quote(
                     ui,
                     ctx.pal,
@@ -161,7 +161,7 @@ impl BlinkApp {
                         ctx.sender_color,
                     );
                 }
-                if let Some(ref info) = ctx.reply_info {
+                if let Some(info) = ctx.reply_info {
                     render_reply_quote(
                         ui, ctx.pal, ctx.dark_mode, ctx.is_self, ctx.is_group, ctx.self_id,
                         info, 296.0, true,

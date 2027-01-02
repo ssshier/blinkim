@@ -159,8 +159,8 @@ pub(crate) fn migrate_to_v2(conn: &mut Connection, cipher: Option<&ChaCha20Poly1
                     for (mid, cid, sid, hlc, epoch, mtype, reply, raw, state, edited, deleted) in rows {
                         let body_blob = convert_legacy_v1_value(raw);
                         let mut blob_hash: Option<[u8; 32]> = None;
-                        if let Some(plain) = open_bytes_with_cipher(cipher, &body_blob) {
-                            if let Ok(body) = serde_json::from_slice::<MessageBody>(&plain) {
+                        if let Some(plain) = open_bytes_with_cipher(cipher, &body_blob)
+                            && let Ok(body) = serde_json::from_slice::<MessageBody>(&plain) {
                                 if deleted.is_none() {
                                     blob_hash = body.referenced_blob_hash();
                                 }
@@ -170,7 +170,6 @@ pub(crate) fn migrate_to_v2(conn: &mut Connection, cipher: Option<&ChaCha20Poly1
                                     *entry = (hlc, preview);
                                 }
                             }
-                        }
                         ins.execute(params![
                             mid,
                             cid,

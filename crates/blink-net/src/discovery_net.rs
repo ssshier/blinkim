@@ -219,11 +219,10 @@ pub(crate) fn is_virtual_or_tun_name(name: &str) -> bool {
         for prefix in [
             "tun", "tap", "wg", "ppp", "gif", "stf", "bridge", "lo", "cni", "ham", "nan",
         ] {
-            if let Some(rest) = token.strip_prefix(prefix) {
-                if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+            if let Some(rest) = token.strip_prefix(prefix)
+                && !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
                     return true;
                 }
-            }
         }
     }
     false

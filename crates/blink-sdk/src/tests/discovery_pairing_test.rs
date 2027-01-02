@@ -317,11 +317,10 @@ use tokio::sync::broadcast;
         client_b.runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(3), async {
                 loop {
-                    if let Ok(BlinkEvent::PairingRequested { device_id }) = rx_b.recv().await {
-                        if device_id == alice_id {
+                    if let Ok(BlinkEvent::PairingRequested { device_id }) = rx_b.recv().await
+                        && device_id == alice_id {
                             return;
                         }
-                    }
                 }
             })
             .await
@@ -339,11 +338,9 @@ use tokio::sync::broadcast;
                         device_id,
                         trust_level,
                     }) = rx_a.recv().await
-                    {
-                        if device_id == bob_id && trust_level == TrustLevel::Verified {
+                        && device_id == bob_id && trust_level == TrustLevel::Verified {
                             return;
                         }
-                    }
                 }
             })
             .await
@@ -441,11 +438,10 @@ use tokio::sync::broadcast;
         c.runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
-                    if let Ok(BlinkEvent::PairingFailed { device_id }) = c_rx.recv().await {
-                        if device_id == aid {
+                    if let Ok(BlinkEvent::PairingFailed { device_id }) = c_rx.recv().await
+                        && device_id == aid {
                             return;
                         }
-                    }
                 }
             })
             .await

@@ -73,19 +73,16 @@ pub(crate) fn convert_legacy_v1_value(val: Value) -> Vec<u8> {
                 }
             }
             Value::Text(s) => {
-                if let Some(rest) = s.strip_prefix(LEGACY_ENC_PREFIX) {
-                    if let Some((nonce_hex, ct_hex)) = rest.split_once(':') {
-                        if let (Ok(nb), Ok(ct)) = (hex::decode(nonce_hex), hex::decode(ct_hex)) {
-                            if nb.len() == SEAL_NONCE_LEN {
+                if let Some(rest) = s.strip_prefix(LEGACY_ENC_PREFIX)
+                    && let Some((nonce_hex, ct_hex)) = rest.split_once(':')
+                        && let (Ok(nb), Ok(ct)) = (hex::decode(nonce_hex), hex::decode(ct_hex))
+                            && nb.len() == SEAL_NONCE_LEN {
                                 let mut out = Vec::with_capacity(1 + nb.len() + ct.len());
                                 out.push(SEAL_TAG_CHACHA20);
                                 out.extend_from_slice(&nb);
                                 out.extend_from_slice(&ct);
                                 return out;
                             }
-                        }
-                    }
-                }
                 let mut out = Vec::with_capacity(1 + s.len());
                 out.push(SEAL_TAG_PLAIN);
                 out.extend_from_slice(s.as_bytes());

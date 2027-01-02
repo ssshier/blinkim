@@ -236,17 +236,13 @@ impl BlinkClient {
                 return best;
             }
         }
-        if let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0") {
-            if sock.connect("8.8.8.8:80").is_ok() {
-                if let Ok(local) = sock.local_addr() {
-                    if let std::net::IpAddr::V4(v4) = local.ip() {
-                        if Self::is_usable_lan_ipv4(v4) {
+        if let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0")
+            && sock.connect("8.8.8.8:80").is_ok()
+                && let Ok(local) = sock.local_addr()
+                    && let std::net::IpAddr::V4(v4) = local.ip()
+                        && Self::is_usable_lan_ipv4(v4) {
                             return std::net::IpAddr::V4(v4);
                         }
-                    }
-                }
-            }
-        }
         std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
     }
 

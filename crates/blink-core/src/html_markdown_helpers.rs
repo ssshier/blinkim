@@ -29,11 +29,10 @@ pub(super) fn looks_like_markdown_source(plain: &str) -> bool {
     for delim in ["**", "~~"] {
         if let Some(first) = plain.find(delim) {
             let rest = &plain[first + delim.len()..];
-            if let Some(second) = rest.find(delim) {
-                if second > 0 {
+            if let Some(second) = rest.find(delim)
+                && second > 0 {
                     return true;
                 }
-            }
         }
     }
     false
@@ -238,9 +237,9 @@ pub(super) fn decode_entities(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'&' {
-            if let Some(semi_rel) = input[i + 1..].find(';') {
-                if semi_rel <= 10 {
+        if bytes[i] == b'&'
+            && let Some(semi_rel) = input[i + 1..].find(';')
+                && semi_rel <= 10 {
                     let entity = &input[i + 1..i + 1 + semi_rel];
                     if let Some(ch) = decode_one_entity(entity) {
                         out.push(ch);
@@ -248,8 +247,6 @@ pub(super) fn decode_entities(input: &str) -> String {
                         continue;
                     }
                 }
-            }
-        }
         let ch = input[i..].chars().next().unwrap();
         out.push(ch);
         i += ch.len_utf8();

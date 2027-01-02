@@ -16,7 +16,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 |  - mobile/ios (SwiftUI 原生客户端 + BlinkFFI.xcframework)         |
 +-------------------------------------------------------------------+
                                   |
-                     UniFFI 0.28 (`blink-ffi`)
+                     UniFFI 0.29 (`blink-ffi`)
                                   |
 +-------------------------------------------------------------------+
 | 引擎层 (`blink-sdk`: `BlinkClient`)                                |
@@ -153,7 +153,7 @@ BlinkIM 采用纯 Rust 核心引擎 + 跨语言 UniFFI 绑定 + 平台原生 UI 
 
 ## 5. 跨平台 UI 与 FFI 架构
 
-- **UniFFI 边界（`crates/blink-ffi`）**：按 `enums.rs`（强类型 `uniffi::Enum`）、`records.rs`、`mappers.rs`、`events.rs` 与 `client/{mod,chat,devices,totp,quick_drop,backup}.rs` 模块化组织，通过 UniFFI 0.28 将 `BlinkClient` 暴露为线程安全的对象接口与事件回调，支持分页消息读取（批量关联 `blobs` 避免 N+1）、文件下载/取消、缓存统计/GC、TOTP 完整 CRUD、SelfCluster 管理、剪贴板操作以及应用级加密备份导出/预览/合并与离线替换身份；由 `cargo run -p xtask -- check-bindings` 校验 Kotlin 与 Swift 生成绑定一致性。
+- **UniFFI 边界（`crates/blink-ffi`）**：按 `enums.rs`（强类型 `uniffi::Enum`）、`records.rs`、`mappers.rs`、`events.rs` 与 `client/{mod,chat,devices,totp,quick_drop,backup}.rs` 模块化组织，通过 UniFFI 0.29 将 `BlinkClient` 暴露为线程安全的对象接口与事件回调，支持分页消息读取（批量关联 `blobs` 避免 N+1）、文件下载/取消、缓存统计/GC、TOTP 完整 CRUD、SelfCluster 管理、剪贴板操作以及应用级加密备份导出/预览/合并与离线替换身份；由 `cargo run -p xtask -- check-bindings` 校验 Kotlin 与 Swift 生成绑定一致性。
 - **桌面端（`crates/blink-app`）**：基于 `cpui 0.4.3` 构建，采用 `state/`（含 `app_backup.rs`）、`components/`、`views/chat/`、`views/quick_drop/`、`views/webdav/`、`views/{devices,clipboard,totp,settings}`、`dialogs/`（含 `app_backup.rs` 掩码口令、破坏性确认与热重载）、`toolbox.rs`、`palette.rs`（平台自适应 `Cmd+K` / `Ctrl+K`）、`desktop_os/{mod,macos,windows,windows_tray,linux_tray,share_ipc,share_menu,updater}.rs`（macOS/Windows/Linux 通知、Windows `Shell_NotifyIconW` / Linux `ksni` 系统托盘、`close_to_background` 常驻、系统右键快传与签名自更新，且 Linux 端已对 `$APPIMAGE` 运行路径与 `_NET_WM_ICON` 窗口图标做原生适配）、聊天回到底部浮动胶囊（`views/chat/system_row.rs`）及磁盘缓存 JPEG 缩略图；Linux 分发支持 `scripts/build-linux-appimage.sh`（基于 Ubuntu 22.04 / GLIBC 2.35 与 `packaging/linux/blinkim.desktop`）打包 AppImage 与 `.tar.gz`。
 - **Android 端（`mobile/android`）**：基于 Jetpack Compose + Material 3，采用 `BlinkEngineGateway` 抽象 + 6 个分域控制器（`ChatController`、`DevicesController`、`TotpController`、`QuickDropController`、`ClipboardController`、`AppBackupController`）与薄 `BlinkViewModel.kt` 聚合根，并配套纯 JVM 协程单测 `BlinkControllersTest`；`MainActivity.kt` 管理四主标签（`ChatListScreen`、`DevicesScreen`、`ToolboxScreen`、`SettingsScreen` 含应用级加密备份弹窗 `AppBackupDialog` 与 SAF 读写）及全屏叠层（`ChatDetailScreen` 含 `ChatJumpToBottomPill`、`ToolboxDetailScreen`、图片全屏预览），并通过 `.QuickDropShareActivity` + `QuickDropShareDialog.kt` 支持系统分享直达快传。
   - **可扩展工具箱设计**：`ToolboxScreen.kt` 通过 `ToolboxRegistry` 以 2 列功能卡片网格呈现工具入口，点击后以独立全屏叠层打开对应详情页（`ui/screens/quickdrop/`、`ui/screens/totp/`、`ClipboardScreen`），便于后续平滑扩展新工具。

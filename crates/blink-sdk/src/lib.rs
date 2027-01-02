@@ -368,9 +368,9 @@ impl BlinkClient {
                                     if prev_key == Some(key) {
                                         return Some(key);
                                     }
-                                    if !c.clipboard_guard.should_ignore_local_event(&fp) {
-                                        if let Ok(png) = c.adapters.read_clipboard_image_png() {
-                                            if !png.is_empty() {
+                                    if !c.clipboard_guard.should_ignore_local_event(&fp)
+                                        && let Ok(png) = c.adapters.read_clipboard_image_png()
+                                            && !png.is_empty() {
                                                 let png_hash = *blake3::hash(&png).as_bytes();
                                                 if !c
                                                     .clipboard_guard
@@ -380,8 +380,6 @@ impl BlinkClient {
                                                         .push_clipboard(c.self_conversation_id());
                                                 }
                                             }
-                                        }
-                                    }
                                     Some(key)
                                 } else if let Ok(png) = c.adapters.read_clipboard_image_png() {
                                     if png.is_empty() {

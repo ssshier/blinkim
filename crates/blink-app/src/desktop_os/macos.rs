@@ -59,21 +59,23 @@ declare_class!(
             response: &UNNotificationResponse,
             completion_handler: &Block<dyn Fn()>,
         ) {
-            let action = response.actionIdentifier();
-            if !action.isEqualToString(UNNotificationDismissActionIdentifier) {
-                let user_info = response.notification().request().content().userInfo();
-                let key = NSString::from_str(CONV_ID_KEY);
-                if let Some(obj) = user_info.objectForKey(&key) {
-                    let is_str: Bool = msg_send![&obj, isKindOfClass: NSString::class()];
-                    if is_str.as_bool() {
-                        let val: &NSString = &*(Retained::as_ptr(&obj) as *const NSString);
-                        if let Some(conv_id) = decode_conv_id(&val.to_string()) {
-                            enqueue_open_conversation(conv_id);
+            unsafe {
+                let action = response.actionIdentifier();
+                if !action.isEqualToString(UNNotificationDismissActionIdentifier) {
+                    let user_info = response.notification().request().content().userInfo();
+                    let key = NSString::from_str(CONV_ID_KEY);
+                    if let Some(obj) = user_info.objectForKey(&key) {
+                        let is_str: Bool = msg_send![&obj, isKindOfClass: NSString::class()];
+                        if is_str.as_bool() {
+                            let val: &NSString = &*(Retained::as_ptr(&obj) as *const NSString);
+                            if let Some(conv_id) = decode_conv_id(&val.to_string()) {
+                                enqueue_open_conversation(conv_id);
+                            }
                         }
                     }
                 }
+                completion_handler.call(());
             }
-            completion_handler.call(());
         }
     }
 );

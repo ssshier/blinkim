@@ -51,12 +51,11 @@ impl BlinkStore {
 
     fn open_internal<P: AsRef<Path>>(path: P, key: Option<[u8; 32]>) -> BlinkResult<Self> {
         let path_ref = path.as_ref();
-        if let Some(parent) = path_ref.parent() {
-            if !parent.as_os_str().is_empty() {
+        if let Some(parent) = path_ref.parent()
+            && !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent)
                     .map_err(|e| BlinkError::Storage(format!("create data dir failed: {e}")))?;
             }
-        }
         let conn = Connection::open(path_ref)
             .map_err(|e| BlinkError::Storage(format!("sqlite open failed: {e}")))?;
         Self::init_conn(conn, Some(path_ref.to_path_buf()), key)
@@ -111,11 +110,10 @@ impl BlinkStore {
     }
 
     pub(crate) fn decode_body(&self, raw_body: &[u8], deleted_at: Option<u64>) -> MessageBody {
-        if let Some(plain) = open_bytes_with_cipher(self.storage_cipher.as_deref(), raw_body) {
-            if let Ok(body) = serde_json::from_slice::<MessageBody>(&plain) {
+        if let Some(plain) = open_bytes_with_cipher(self.storage_cipher.as_deref(), raw_body)
+            && let Ok(body) = serde_json::from_slice::<MessageBody>(&plain) {
                 return body;
             }
-        }
         if deleted_at.is_some() {
             MessageBody::Recalled
         } else {

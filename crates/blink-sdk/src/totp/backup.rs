@@ -165,13 +165,12 @@ impl BlinkClient {
             }
         }
         for dev in self.discovered.read().values() {
-            if let Some(existing) = map.get_mut(&dev.device_id) {
-                if dev.ed25519_pub != [0u8; 32] && dev.x25519_pub != [0u8; 32] {
+            if let Some(existing) = map.get_mut(&dev.device_id)
+                && dev.ed25519_pub != [0u8; 32] && dev.x25519_pub != [0u8; 32] {
                     existing.last_ip = dev.last_ip.clone().or_else(|| existing.last_ip.clone());
                     existing.port = dev.port;
                     existing.online = dev.online;
                 }
-            }
         }
         map.into_values().collect()
     }

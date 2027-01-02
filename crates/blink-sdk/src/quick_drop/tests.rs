@@ -81,11 +81,9 @@ use std::path::Path;
                 .list_quick_drop_sessions()
                 .into_iter()
                 .find(|s| s.session_id == session_id)
-            {
-                if s.status == want {
+                && s.status == want {
                     return s;
                 }
-            }
             assert!(
                 Instant::now() < deadline,
                 "timed out waiting for QuickDrop status {:?}, current sessions: {:?}",

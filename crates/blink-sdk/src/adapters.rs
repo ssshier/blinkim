@@ -46,45 +46,44 @@ impl BlinkConfig {
     pub fn default_data_dir() -> PathBuf {
         #[cfg(target_os = "windows")]
         {
-            if let Ok(local) = std::env::var("LOCALAPPDATA") {
-                if !local.is_empty() {
-                    return PathBuf::from(local).join("BlinkIM");
-                }
+            if let Ok(local) = std::env::var("LOCALAPPDATA")
+                && !local.is_empty()
+            {
+                return PathBuf::from(local).join("BlinkIM");
             }
-            if let Ok(profile) = std::env::var("USERPROFILE") {
-                if !profile.is_empty() {
-                    return PathBuf::from(profile)
-                        .join("AppData")
-                        .join("Local")
-                        .join("BlinkIM");
-                }
+            if let Ok(profile) = std::env::var("USERPROFILE")
+                && !profile.is_empty()
+            {
+                return PathBuf::from(profile)
+                    .join("AppData")
+                    .join("Local")
+                    .join("BlinkIM");
             }
         }
         #[cfg(target_os = "macos")]
         {
-            if let Ok(home) = std::env::var("HOME") {
-                if !home.is_empty() {
+            if let Ok(home) = std::env::var("HOME")
+                && !home.is_empty() {
                     return PathBuf::from(home)
                         .join("Library")
                         .join("Application Support")
                         .join("BlinkIM");
                 }
-            }
         }
         #[cfg(all(unix, not(target_os = "macos")))]
         {
-            if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
-                if !xdg.is_empty() {
-                    return PathBuf::from(xdg).join("blinkim");
-                }
+            if let Ok(xdg) = std::env::var("XDG_DATA_HOME")
+                && !xdg.is_empty()
+            {
+                return PathBuf::from(xdg).join("blinkim");
             }
-            if let Ok(home) = std::env::var("HOME") {
-                if !home.is_empty() {
-                    return PathBuf::from(home)
-                        .join(".local")
-                        .join("share")
-                        .join("blinkim");
-                }
+            if let Ok(home) = std::env::var("HOME")
+                && !home.is_empty()
+            {
+                return PathBuf::from(home)
+                    .join(".local")
+                    .join("share")
+                    .join("blinkim");
             }
         }
         PathBuf::from("./blinkim-data")

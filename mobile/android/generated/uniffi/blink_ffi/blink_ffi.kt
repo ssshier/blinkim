@@ -963,19 +963,259 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+// For large crates we prevent `MethodTooLargeException` (see #2340)
+// N.B. the name of the extension is very misleading, since it is 
+// rather `InterfaceTooLargeException`, caused by too many methods 
+// in the interface for large crates.
+//
+// By splitting the otherwise huge interface into two parts
+// * UniffiLib 
+// * IntegrityCheckingUniffiLib (this)
+// we allow for ~2x as many methods in the UniffiLib interface.
+// 
+// The `ffi_uniffi_contract_version` method and all checksum methods are put 
+// into `IntegrityCheckingUniffiLib` and these methods are called only once,
+// when the library is loaded.
+internal interface IntegrityCheckingUniffiLib : Library {
+    // Integrity check functions only
+    fun uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename(
+): Short
+fun uniffi_blink_ffi_checksum_func_ffi_html_to_markdown(
+): Short
+fun uniffi_blink_ffi_checksum_func_ffi_parse_markdown(
+): Short
+fun uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_reaction(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_from_uri(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_manual(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_blob_storage_stats(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_download(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_quick_drop(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_update_download(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_check_for_updates(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cleanup_updates_on_startup(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_pending_update(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_and_pair_via_uri(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_manual_address(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_group(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_default_quick_drop_dir(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_totp_entry(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_get_pending_update(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_get_update_status(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_inspect_app_backup_file(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_leave_group(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_blobs(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_clipboard_items(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_conversation_members(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_conversations(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_discovered_devices(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_messages(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_quick_drop_sessions(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_totp_codes(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_local_port(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_mark_read(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_merge_app_backup_file(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_on_app_lifecycle(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_on_network_changed(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_open_direct_chat(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_prepare_verified_update_install(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_preview_totp_uri(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_record_update_install_error(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_group_member(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_file_download(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_message_download(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_self_upgrade(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_quick_drop(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_self_upgrade(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_run_blob_gc(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_search_messages(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_self_device_id(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_self_fingerprint(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_file(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_quick_drop(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_typing(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_auto_clipboard_sync(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_conversation_pinned(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_locale(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_manifest_url(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_start_pairing(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_start_update_download(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_subscribe_events(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_suppress_clipboard_sync_text(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_sync_totp_vault_now(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_update_totp_entry(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkclient_write_clipboard_text(
+): Short
+fun uniffi_blink_ffi_checksum_constructor_ffiblinkclient_start(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiblinkeventlistener_on_event(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_load_identity_secret(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_save_identity_secret(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_read_clipboard_text(
+): Short
+fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_write_clipboard_text(
+): Short
+fun ffi_blink_ffi_uniffi_contract_version(
+): Int
+
+}
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
-
 internal interface UniffiLib : Library {
     companion object {
         internal val INSTANCE: UniffiLib by lazy {
-            loadIndirect<UniffiLib>(componentName = "blink_ffi")
-            .also { lib: UniffiLib ->
-                uniffiCheckContractApiVersion(lib)
-                uniffiCheckApiChecksums(lib)
-                uniffiCallbackInterfaceFfiBlinkEventListener.register(lib)
-                uniffiCallbackInterfaceFfiPlatformAdapters.register(lib)
+            val componentName = "blink_ffi"
+            // For large crates we prevent `MethodTooLargeException` (see #2340)
+            // N.B. the name of the extension is very misleading, since it is 
+            // rather `InterfaceTooLargeException`, caused by too many methods 
+            // in the interface for large crates.
+            //
+            // By splitting the otherwise huge interface into two parts
+            // * UniffiLib (this)
+            // * IntegrityCheckingUniffiLib
+            // And all checksum methods are put into `IntegrityCheckingUniffiLib`
+            // we allow for ~2x as many methods in the UniffiLib interface.
+            // 
+            // Thus we first load the library with `loadIndirect` as `IntegrityCheckingUniffiLib`
+            // so that we can (optionally!) call `uniffiCheckApiChecksums`...
+            loadIndirect<IntegrityCheckingUniffiLib>(componentName)
+                .also { lib: IntegrityCheckingUniffiLib ->
+                    uniffiCheckContractApiVersion(lib)
+                    uniffiCheckApiChecksums(lib)
                 }
+            // ... and then we load the library as `UniffiLib`
+            // N.B. we cannot use `loadIndirect` once and then try to cast it to `UniffiLib`
+            // => results in `java.lang.ClassCastException: com.sun.proxy.$Proxy cannot be cast to ...`
+            // error. So we must call `loadIndirect` twice. For crates large enough
+            // to trigger this issue, the performance impact is negligible, running on
+            // a macOS M1 machine the `loadIndirect` call takes ~50ms.
+            val lib = loadIndirect<UniffiLib>(componentName)
+            // No need to check the contract version and checksums, since 
+            // we already did that with `IntegrityCheckingUniffiLib` above.
+            uniffiCallbackInterfaceFfiBlinkEventListener.register(lib)
+            uniffiCallbackInterfaceFfiPlatformAdapters.register(lib)
+            // Loading of library with integrity check done.
+            lib
         }
         
         // The Cleaner for the whole library
@@ -984,525 +1224,327 @@ internal interface UniffiLib : Library {
         }
     }
 
+    // FFI functions
     fun uniffi_blink_ffi_fn_clone_ffiblinkclient(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun uniffi_blink_ffi_fn_free_ffiblinkclient(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_constructor_ffiblinkclient_start(`config`: RustBuffer.ByValue,`adapters`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_reaction(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,`emoji`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_from_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`issuerOverride`: RustBuffer.ByValue,`accountOverride`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(`ptr`: Pointer,`issuer`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`secretBase32`: RustBuffer.ByValue,`algorithm`: RustBuffer.ByValue,`digits`: Byte,`period`: Int,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Byte
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_blob_storage_stats(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_download(`ptr`: Pointer,`blake3Hash`: RustBuffer.ByValue,`keepPartial`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): Byte
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing_qr(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_quick_drop(`ptr`: Pointer,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_update_download(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_check_for_updates(`ptr`: Pointer,`manual`: Byte,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_cleanup_updates_on_startup(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_clear_pending_update(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_confirm_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`pin`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_connect_and_pair_via_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_connect_manual_address(`ptr`: Pointer,`ipPort`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_group(`ptr`: Pointer,`title`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(`ptr`: Pointer,`addrOverride`: RustBuffer.ByValue,`allowSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_default_quick_drop_dir(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_delete_conversation(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_delete_totp_entry(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_app_backup_to_file(`ptr`: Pointer,`outputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,`targetConvId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_get_pending_update(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_get_update_status(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(`ptr`: Pointer,`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(`ptr`: Pointer,`uris`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_inspect_app_backup_file(`ptr`: Pointer,`inputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_leave_group(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_blobs(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_clipboard_items(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_conversation_members(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_conversations(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_discovered_devices(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_messages(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`beforeHlc`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_quick_drop_sessions(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_totp_codes(`ptr`: Pointer,`nowSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_local_port(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Short
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_mark_read(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`upToHlc`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_merge_app_backup_file(`ptr`: Pointer,`inputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_on_app_lifecycle(`ptr`: Pointer,`state`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_on_network_changed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_open_direct_chat(`ptr`: Pointer,`peerDeviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_prepare_verified_update_install(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_preview_totp_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`nowSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_record_update_install_error(`ptr`: Pointer,`err`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_remove_device(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_remove_group_member(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`targetId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_file_download(`ptr`: Pointer,`peerId`: RustBuffer.ByValue,`blake3Hash`: RustBuffer.ByValue,`fileName`: RustBuffer.ByValue,`sizeBytes`: Long,`totalChunks`: Int,`fileKey`: RustBuffer.ByValue,`destDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_message_download(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(`ptr`: Pointer,`peerId`: RustBuffer.ByValue,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_respond_quick_drop(`ptr`: Pointer,`sessionId`: RustBuffer.ByValue,`accept`: Byte,`saveDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_respond_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`accept`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_rotate_group_key(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Long
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_run_blob_gc(`ptr`: Pointer,`maxManagedBytes`: Long,`minOrphanAgeSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_search_messages(`ptr`: Pointer,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_self_device_id(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_self_fingerprint(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_file(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`filePath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_quick_drop(`ptr`: Pointer,`targetDeviceId`: RustBuffer.ByValue,`paths`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_text(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,`replyTo`: RustBuffer.ByValue,`mentions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_typing(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`isTyping`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_auto_clipboard_sync(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_conversation_pinned(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`pinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(`ptr`: Pointer,`policy`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(`ptr`: Pointer,`dir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_locale(`ptr`: Pointer,`locale`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_manifest_url(`ptr`: Pointer,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_update_download(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_subscribe_events(`ptr`: Pointer,`listener`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_suppress_clipboard_sync_text(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_sync_totp_vault_now(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_update_totp_entry(`ptr`: Pointer,`id`: RustBuffer.ByValue,`issuer`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,`pinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_method_ffiblinkclient_write_clipboard_text(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_fn_init_callback_vtable_ffiblinkeventlistener(`vtable`: UniffiVTableCallbackInterfaceFfiBlinkEventListener,
-    ): Unit
-    fun uniffi_blink_ffi_fn_init_callback_vtable_ffiplatformadapters(`vtable`: UniffiVTableCallbackInterfaceFfiPlatformAdapters,
-    ): Unit
-    fun uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(`deviceName`: RustBuffer.ByValue,`exportedAtMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_func_ffi_html_to_markdown(`html`: RustBuffer.ByValue,`plainFallback`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_func_ffi_parse_markdown(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(`dataDir`: RustBuffer.ByValue,`archivePath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`adapters`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun ffi_blink_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun ffi_blink_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun ffi_blink_ffi_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun ffi_blink_ffi_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun ffi_blink_ffi_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_u8(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_u8(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Byte
-    fun ffi_blink_ffi_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_i8(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_i8(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Byte
-    fun ffi_blink_ffi_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_u16(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_u16(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Short
-    fun ffi_blink_ffi_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_i16(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_i16(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Short
-    fun ffi_blink_ffi_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_u32(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_u32(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    fun ffi_blink_ffi_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_i32(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_i32(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    fun ffi_blink_ffi_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_u64(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_u64(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Long
-    fun ffi_blink_ffi_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_i64(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_i64(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Long
-    fun ffi_blink_ffi_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_f32(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_f32(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Float
-    fun ffi_blink_ffi_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_f64(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_f64(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Double
-    fun ffi_blink_ffi_rust_future_poll_pointer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_pointer(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_pointer(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun ffi_blink_ffi_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_rust_buffer(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_rust_buffer(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun ffi_blink_ffi_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_cancel_void(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_free_void(`handle`: Long,
-    ): Unit
-    fun ffi_blink_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename(
-    ): Short
-    fun uniffi_blink_ffi_checksum_func_ffi_html_to_markdown(
-    ): Short
-    fun uniffi_blink_ffi_checksum_func_ffi_parse_markdown(
-    ): Short
-    fun uniffi_blink_ffi_checksum_func_ffi_restore_app_backup_replace_identity(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_reaction(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_from_uri(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_add_totp_manual(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_auto_clipboard_sync(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_blob_storage_stats(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_download(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_pairing_qr(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_quick_drop(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_self_upgrade(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cancel_update_download(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_check_for_updates(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_cleanup_updates_on_startup(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_pending_update(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_clear_quick_drop_history(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_confirm_pairing(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_and_pair_via_uri(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_connect_manual_address(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_group(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_create_pairing_qr(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_default_quick_drop_dir(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_conversation(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_delete_totp_entry(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_device_name(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_app_backup_to_file(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_export_totp_uris(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_find_blob(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_forward_message(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_get_pending_update(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_get_update_status(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_google_authenticator_migration(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_import_totp_uris(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_inspect_app_backup_file(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_invite_to_group(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_leave_group(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_blobs(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_clipboard_items(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_conversation_members(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_conversations(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_discovered_devices(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_messages(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_quick_drop_sessions(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_list_totp_codes(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_local_port(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_mark_read(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_merge_app_backup_file(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_on_app_lifecycle(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_on_network_changed(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_open_direct_chat(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_prepare_verified_update_install(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_preview_totp_uri(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_push_clipboard(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_quick_drop_receive_policy(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_read_clipboard_full_text(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_recall_message(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_record_update_install_error(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_device(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_remove_group_member(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_file_download(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_message_download(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_self_upgrade(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_request_sync(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_quick_drop(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_respond_self_upgrade(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_rotate_group_key(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_run_blob_gc(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_search_messages(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_self_device_id(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_self_fingerprint(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_file(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_quick_drop(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_text(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_send_typing(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_auto_clipboard_sync(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_conversation_pinned(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_device_name(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_receive_policy(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_quick_drop_save_dir(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_locale(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_set_update_manifest_url(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_shutdown(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_start_pairing(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_start_update_download(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_subscribe_events(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_suppress_clipboard_sync_text(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_sync_totp_vault_now(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_update_totp_entry(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkclient_write_clipboard_text(
-    ): Short
-    fun uniffi_blink_ffi_checksum_constructor_ffiblinkclient_start(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiblinkeventlistener_on_event(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_load_identity_secret(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_save_identity_secret(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_read_clipboard_text(
-    ): Short
-    fun uniffi_blink_ffi_checksum_method_ffiplatformadapters_write_clipboard_text(
-    ): Short
-    fun ffi_blink_ffi_uniffi_contract_version(
-    ): Int
-    
+): Pointer
+fun uniffi_blink_ffi_fn_free_ffiblinkclient(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_constructor_ffiblinkclient_start(`config`: RustBuffer.ByValue,`adapters`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Pointer
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_reaction(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,`emoji`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_from_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`issuerOverride`: RustBuffer.ByValue,`accountOverride`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(`ptr`: Pointer,`issuer`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`secretBase32`: RustBuffer.ByValue,`algorithm`: RustBuffer.ByValue,`digits`: Byte,`period`: Int,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_blob_storage_stats(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_download(`ptr`: Pointer,`blake3Hash`: RustBuffer.ByValue,`keepPartial`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing_qr(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_quick_drop(`ptr`: Pointer,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_update_download(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_check_for_updates(`ptr`: Pointer,`manual`: Byte,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_cleanup_updates_on_startup(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_clear_pending_update(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_confirm_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`pin`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_connect_and_pair_via_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`markAsSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_connect_manual_address(`ptr`: Pointer,`ipPort`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_group(`ptr`: Pointer,`title`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(`ptr`: Pointer,`addrOverride`: RustBuffer.ByValue,`allowSelf`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_default_quick_drop_dir(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_delete_conversation(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_delete_totp_entry(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_app_backup_to_file(`ptr`: Pointer,`outputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,`targetConvId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_get_pending_update(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_get_update_status(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(`ptr`: Pointer,`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(`ptr`: Pointer,`uris`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_inspect_app_backup_file(`ptr`: Pointer,`inputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`memberIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_leave_group(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_blobs(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_clipboard_items(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_conversation_members(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_conversations(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_discovered_devices(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_messages(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`beforeHlc`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_quick_drop_sessions(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_list_totp_codes(`ptr`: Pointer,`nowSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_local_port(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Short
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_mark_read(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`upToHlc`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_merge_app_backup_file(`ptr`: Pointer,`inputPath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_on_app_lifecycle(`ptr`: Pointer,`state`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_on_network_changed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_open_direct_chat(`ptr`: Pointer,`peerDeviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_prepare_verified_update_install(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,`currentVersionCode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_preview_totp_uri(`ptr`: Pointer,`uri`: RustBuffer.ByValue,`nowSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(`ptr`: Pointer,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_record_update_install_error(`ptr`: Pointer,`err`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_remove_device(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_remove_group_member(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`targetId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_file_download(`ptr`: Pointer,`peerId`: RustBuffer.ByValue,`blake3Hash`: RustBuffer.ByValue,`fileName`: RustBuffer.ByValue,`sizeBytes`: Long,`totalChunks`: Int,`fileKey`: RustBuffer.ByValue,`destDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_message_download(`ptr`: Pointer,`msgId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(`ptr`: Pointer,`peerId`: RustBuffer.ByValue,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_respond_quick_drop(`ptr`: Pointer,`sessionId`: RustBuffer.ByValue,`accept`: Byte,`saveDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_respond_self_upgrade(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,`accept`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_rotate_group_key(`ptr`: Pointer,`convId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_run_blob_gc(`ptr`: Pointer,`maxManagedBytes`: Long,`minOrphanAgeSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_search_messages(`ptr`: Pointer,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_self_device_id(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_self_fingerprint(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_file(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`filePath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_quick_drop(`ptr`: Pointer,`targetDeviceId`: RustBuffer.ByValue,`paths`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_text(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,`replyTo`: RustBuffer.ByValue,`mentions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_send_typing(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`isTyping`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_auto_clipboard_sync(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_conversation_pinned(`ptr`: Pointer,`convId`: RustBuffer.ByValue,`pinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(`ptr`: Pointer,`policy`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(`ptr`: Pointer,`dir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_locale(`ptr`: Pointer,`locale`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_manifest_url(`ptr`: Pointer,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_pairing(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_start_update_download(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_subscribe_events(`ptr`: Pointer,`listener`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_suppress_clipboard_sync_text(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_sync_totp_vault_now(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_update_totp_entry(`ptr`: Pointer,`id`: RustBuffer.ByValue,`issuer`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,`pinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_method_ffiblinkclient_write_clipboard_text(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_blink_ffi_fn_init_callback_vtable_ffiblinkeventlistener(`vtable`: UniffiVTableCallbackInterfaceFfiBlinkEventListener,
+): Unit
+fun uniffi_blink_ffi_fn_init_callback_vtable_ffiplatformadapters(`vtable`: UniffiVTableCallbackInterfaceFfiPlatformAdapters,
+): Unit
+fun uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(`deviceName`: RustBuffer.ByValue,`exportedAtMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_func_ffi_html_to_markdown(`html`: RustBuffer.ByValue,`plainFallback`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_func_ffi_parse_markdown(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(`dataDir`: RustBuffer.ByValue,`archivePath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`adapters`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun ffi_blink_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun ffi_blink_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun ffi_blink_ffi_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun ffi_blink_ffi_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun ffi_blink_ffi_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_u8(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_u8(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun ffi_blink_ffi_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_i8(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_i8(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun ffi_blink_ffi_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_u16(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_u16(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Short
+fun ffi_blink_ffi_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_i16(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_i16(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Short
+fun ffi_blink_ffi_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_u32(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_u32(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+fun ffi_blink_ffi_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_i32(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_i32(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+fun ffi_blink_ffi_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_u64(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_u64(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+fun ffi_blink_ffi_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_i64(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_i64(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+fun ffi_blink_ffi_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_f32(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_f32(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Float
+fun ffi_blink_ffi_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_f64(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_f64(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Double
+fun ffi_blink_ffi_rust_future_poll_pointer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_pointer(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_pointer(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Pointer
+fun ffi_blink_ffi_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_rust_buffer(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_rust_buffer(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun ffi_blink_ffi_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_cancel_void(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_free_void(`handle`: Long,
+): Unit
+fun ffi_blink_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+
 }
 
-private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
+private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
     // Get the bindings contract version from our ComponentInterface
-    val bindings_contract_version = 26
+    val bindings_contract_version = 29
     // Get the scaffolding contract version by calling the into the dylib
     val scaffolding_contract_version = lib.ffi_blink_ffi_uniffi_contract_version()
     if (bindings_contract_version != scaffolding_contract_version) {
         throw RuntimeException("UniFFI contract version mismatch: try cleaning and rebuilding your project")
     }
 }
-
 @Suppress("UNUSED_PARAMETER")
-private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename() != 45716.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1799,6 +1841,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     }
 }
 
+/**
+ * @suppress
+ */
+public fun uniffiEnsureInitialized() {
+    UniffiLib.INSTANCE
+}
+
 // Async support
 
 // Public interface members begin here.
@@ -1816,8 +1865,33 @@ interface Disposable {
     fun destroy()
     companion object {
         fun destroy(vararg args: Any?) {
-            args.filterIsInstance<Disposable>()
-                .forEach(Disposable::destroy)
+            for (arg in args) {
+                when (arg) {
+                    is Disposable -> arg.destroy()
+                    is ArrayList<*> -> {
+                        for (idx in arg.indices) {
+                            val element = arg[idx]
+                            if (element is Disposable) {
+                                element.destroy()
+                            }
+                        }
+                    }
+                    is Map<*, *> -> {
+                        for (element in arg.values) {
+                            if (element is Disposable) {
+                                element.destroy()
+                            }
+                        }
+                    }
+                    is Iterable<*> -> {
+                        for (element in arg) {
+                            if (element is Disposable) {
+                                element.destroy()
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1842,7 +1916,102 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
  *
  * @suppress
  * */
-object NoPointer
+object NoPointer// Magic number for the Rust proxy to call using the same mechanism as every other method,
+// to free the callback once it's dropped by Rust.
+internal const val IDX_CALLBACK_FREE = 0
+// Callback return codes
+internal const val UNIFFI_CALLBACK_SUCCESS = 0
+internal const val UNIFFI_CALLBACK_ERROR = 1
+internal const val UNIFFI_CALLBACK_UNEXPECTED_ERROR = 2
+
+/**
+ * @suppress
+ */
+public abstract class FfiConverterCallbackInterface<CallbackInterface: Any>: FfiConverter<CallbackInterface, Long> {
+    internal val handleMap = UniffiHandleMap<CallbackInterface>()
+
+    internal fun drop(handle: Long) {
+        handleMap.remove(handle)
+    }
+
+    override fun lift(value: Long): CallbackInterface {
+        return handleMap.get(value)
+    }
+
+    override fun read(buf: ByteBuffer) = lift(buf.getLong())
+
+    override fun lower(value: CallbackInterface) = handleMap.insert(value)
+
+    override fun allocationSize(value: CallbackInterface) = 8UL
+
+    override fun write(value: CallbackInterface, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+/**
+ * The cleaner interface for Object finalization code to run.
+ * This is the entry point to any implementation that we're using.
+ *
+ * The cleaner registers objects and returns cleanables, so now we are
+ * defining a `UniffiCleaner` with a `UniffiClenaer.Cleanable` to abstract the
+ * different implmentations available at compile time.
+ *
+ * @suppress
+ */
+interface UniffiCleaner {
+    interface Cleanable {
+        fun clean()
+    }
+
+    fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable
+
+    companion object
+}
+
+// The fallback Jna cleaner, which is available for both Android, and the JVM.
+private class UniffiJnaCleaner : UniffiCleaner {
+    private val cleaner = com.sun.jna.internal.Cleaner.getCleaner()
+
+    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
+        UniffiJnaCleanable(cleaner.register(value, cleanUpTask))
+}
+
+private class UniffiJnaCleanable(
+    private val cleanable: com.sun.jna.internal.Cleaner.Cleanable,
+) : UniffiCleaner.Cleanable {
+    override fun clean() = cleanable.clean()
+}
+
+
+// We decide at uniffi binding generation time whether we were
+// using Android or not.
+// There are further runtime checks to chose the correct implementation
+// of the cleaner.
+private fun UniffiCleaner.Companion.create(): UniffiCleaner =
+    try {
+        // For safety's sake: if the library hasn't been run in android_cleaner = true
+        // mode, but is being run on Android, then we still need to think about
+        // Android API versions.
+        // So we check if java.lang.ref.Cleaner is there, and use that…
+        java.lang.Class.forName("java.lang.ref.Cleaner")
+        JavaLangRefCleaner()
+    } catch (e: ClassNotFoundException) {
+        // … otherwise, fallback to the JNA cleaner.
+        UniffiJnaCleaner()
+    }
+
+private class JavaLangRefCleaner : UniffiCleaner {
+    val cleaner = java.lang.ref.Cleaner.create()
+
+    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
+        JavaLangRefCleanable(cleaner.register(value, cleanUpTask))
+}
+
+private class JavaLangRefCleanable(
+    val cleanable: java.lang.ref.Cleaner.Cleanable
+) : UniffiCleaner.Cleanable {
+    override fun clean() = cleanable.clean()
+}
 
 /**
  * @suppress
@@ -2157,69 +2326,6 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
 //
 
 
-/**
- * The cleaner interface for Object finalization code to run.
- * This is the entry point to any implementation that we're using.
- *
- * The cleaner registers objects and returns cleanables, so now we are
- * defining a `UniffiCleaner` with a `UniffiClenaer.Cleanable` to abstract the
- * different implmentations available at compile time.
- *
- * @suppress
- */
-interface UniffiCleaner {
-    interface Cleanable {
-        fun clean()
-    }
-
-    fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable
-
-    companion object
-}
-
-// The fallback Jna cleaner, which is available for both Android, and the JVM.
-private class UniffiJnaCleaner : UniffiCleaner {
-    private val cleaner = com.sun.jna.internal.Cleaner.getCleaner()
-
-    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
-        UniffiJnaCleanable(cleaner.register(value, cleanUpTask))
-}
-
-private class UniffiJnaCleanable(
-    private val cleanable: com.sun.jna.internal.Cleaner.Cleanable,
-) : UniffiCleaner.Cleanable {
-    override fun clean() = cleanable.clean()
-}
-
-// We decide at uniffi binding generation time whether we were
-// using Android or not.
-// There are further runtime checks to chose the correct implementation
-// of the cleaner.
-private fun UniffiCleaner.Companion.create(): UniffiCleaner =
-    try {
-        // For safety's sake: if the library hasn't been run in android_cleaner = true
-        // mode, but is being run on Android, then we still need to think about
-        // Android API versions.
-        // So we check if java.lang.ref.Cleaner is there, and use that…
-        java.lang.Class.forName("java.lang.ref.Cleaner")
-        JavaLangRefCleaner()
-    } catch (e: ClassNotFoundException) {
-        // … otherwise, fallback to the JNA cleaner.
-        UniffiJnaCleaner()
-    }
-
-private class JavaLangRefCleaner : UniffiCleaner {
-    val cleaner = java.lang.ref.Cleaner.create()
-
-    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
-        JavaLangRefCleanable(cleaner.register(value, cleanUpTask))
-}
-
-private class JavaLangRefCleanable(
-    val cleanable: java.lang.ref.Cleaner.Cleanable
-) : UniffiCleaner.Cleanable {
-    override fun clean() = cleanable.clean()
-}
 public interface FfiBlinkClientInterface {
     
     fun `addReaction`(`msgId`: kotlin.ByteArray, `emoji`: kotlin.String)
@@ -2401,7 +2507,8 @@ public interface FfiBlinkClientInterface {
     companion object
 }
 
-open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface {
+open class FfiBlinkClient: Disposable, AutoCloseable, FfiBlinkClientInterface
+{
 
     constructor(pointer: Pointer) {
         this.pointer = pointer
@@ -6233,38 +6340,7 @@ public interface FfiBlinkEventListener {
     companion object
 }
 
-// Magic number for the Rust proxy to call using the same mechanism as every other method,
-// to free the callback once it's dropped by Rust.
-internal const val IDX_CALLBACK_FREE = 0
-// Callback return codes
-internal const val UNIFFI_CALLBACK_SUCCESS = 0
-internal const val UNIFFI_CALLBACK_ERROR = 1
-internal const val UNIFFI_CALLBACK_UNEXPECTED_ERROR = 2
 
-/**
- * @suppress
- */
-public abstract class FfiConverterCallbackInterface<CallbackInterface: Any>: FfiConverter<CallbackInterface, Long> {
-    internal val handleMap = UniffiHandleMap<CallbackInterface>()
-
-    internal fun drop(handle: Long) {
-        handleMap.remove(handle)
-    }
-
-    override fun lift(value: Long): CallbackInterface {
-        return handleMap.get(value)
-    }
-
-    override fun read(buf: ByteBuffer) = lift(buf.getLong())
-
-    override fun lower(value: CallbackInterface) = handleMap.insert(value)
-
-    override fun allocationSize(value: CallbackInterface) = 8UL
-
-    override fun write(value: CallbackInterface, buf: ByteBuffer) {
-        buf.putLong(lower(value))
-    }
-}
 
 // Put the implementation in an object so we don't pollute the top-level namespace
 internal object uniffiCallbackInterfaceFfiBlinkEventListener {

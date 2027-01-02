@@ -281,7 +281,7 @@ private func makeRustCall<T, E: Swift.Error>(
     _ callback: (UnsafeMutablePointer<RustCallStatus>) -> T,
     errorHandler: ((RustBuffer) throws -> E)?
 ) throws -> T {
-    uniffiEnsureInitialized()
+    uniffiEnsureBlinkFfiInitialized()
     var callStatus = RustCallStatus.init()
     let returnedVal = callback(&callStatus)
     try uniffiCheckCallStatus(callStatus: callStatus, errorHandler: errorHandler)
@@ -352,9 +352,10 @@ private func uniffiTraitInterfaceCallWithError<T, E>(
         callStatus.pointee.errorBuf = FfiConverterString.lower(String(describing: error))
     }
 }
-fileprivate class UniffiHandleMap<T> {
-    private var map: [UInt64: T] = [:]
+fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
+    // All mutation happens with this lock held, which is why we implement @unchecked Sendable.
     private let lock = NSLock()
+    private var map: [UInt64: T] = [:]
     private var currentHandle: UInt64 = 1
 
     func insert(obj: T) -> UInt64 {
@@ -394,7 +395,13 @@ fileprivate class UniffiHandleMap<T> {
 
 
 // Public interface members begin here.
-
+// Magic number for the Rust proxy to call using the same mechanism as every other method,
+// to free the callback once it's dropped by Rust.
+private let IDX_CALLBACK_FREE: Int32 = 0
+// Callback return codes
+private let UNIFFI_CALLBACK_SUCCESS: Int32 = 0
+private let UNIFFI_CALLBACK_ERROR: Int32 = 1
+private let UNIFFI_CALLBACK_UNEXPECTED_ERROR: Int32 = 2
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -562,7 +569,7 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 
 
-public protocol FfiBlinkClientProtocol : AnyObject {
+public protocol FfiBlinkClientProtocol: AnyObject, Sendable {
     
     func addReaction(msgId: Data, emoji: String) throws 
     
@@ -741,9 +748,7 @@ public protocol FfiBlinkClientProtocol : AnyObject {
     func writeClipboardText(text: String) throws 
     
 }
-
-open class FfiBlinkClient:
-    FfiBlinkClientProtocol {
+open class FfiBlinkClient: FfiBlinkClientProtocol, @unchecked Sendable {
     fileprivate let pointer: UnsafeMutableRawPointer!
 
     /// Used to instantiate a [FFIObject] without an actual pointer, for fakes in tests, mostly.
@@ -757,6 +762,9 @@ open class FfiBlinkClient:
     // TODO: We'd like this to be `private` but for Swifty reasons,
     // we can't implement `FfiConverter` without making this `required` and we can't
     // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
     required public init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) {
         self.pointer = pointer
     }
@@ -790,18 +798,18 @@ open class FfiBlinkClient:
     }
 
     
-public static func start(config: FfiBlinkConfig, adapters: FfiPlatformAdapters)throws  -> FfiBlinkClient {
-    return try  FfiConverterTypeFfiBlinkClient.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+public static func start(config: FfiBlinkConfig, adapters: FfiPlatformAdapters)throws  -> FfiBlinkClient  {
+    return try  FfiConverterTypeFfiBlinkClient_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_constructor_ffiblinkclient_start(
-        FfiConverterTypeFfiBlinkConfig.lower(config),
-        FfiConverterCallbackInterfaceFfiPlatformAdapters.lower(adapters),$0
+        FfiConverterTypeFfiBlinkConfig_lower(config),
+        FfiConverterCallbackInterfaceFfiPlatformAdapters_lower(adapters),$0
     )
 })
 }
     
 
     
-open func addReaction(msgId: Data, emoji: String)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func addReaction(msgId: Data, emoji: String)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_add_reaction(self.uniffiClonePointer(),
         FfiConverterData.lower(msgId),
         FfiConverterString.lower(emoji),$0
@@ -809,8 +817,8 @@ open func addReaction(msgId: Data, emoji: String)throws  {try rustCallWithError(
 }
 }
     
-open func addTotpFromUri(uri: String, issuerOverride: String?, accountOverride: String?, note: String)throws  -> FfiTotpCodeView {
-    return try  FfiConverterTypeFfiTotpCodeView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func addTotpFromUri(uri: String, issuerOverride: String?, accountOverride: String?, note: String)throws  -> FfiTotpCodeView  {
+    return try  FfiConverterTypeFfiTotpCodeView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_from_uri(self.uniffiClonePointer(),
         FfiConverterString.lower(uri),
         FfiConverterOptionString.lower(issuerOverride),
@@ -820,13 +828,13 @@ open func addTotpFromUri(uri: String, issuerOverride: String?, accountOverride: 
 })
 }
     
-open func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: FfiTotpAlgorithm, digits: UInt8, period: UInt32, note: String)throws  -> FfiTotpCodeView {
-    return try  FfiConverterTypeFfiTotpCodeView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func addTotpManual(issuer: String, account: String, secretBase32: String, algorithm: FfiTotpAlgorithm, digits: UInt8, period: UInt32, note: String)throws  -> FfiTotpCodeView  {
+    return try  FfiConverterTypeFfiTotpCodeView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_add_totp_manual(self.uniffiClonePointer(),
         FfiConverterString.lower(issuer),
         FfiConverterString.lower(account),
         FfiConverterString.lower(secretBase32),
-        FfiConverterTypeFfiTotpAlgorithm.lower(algorithm),
+        FfiConverterTypeFfiTotpAlgorithm_lower(algorithm),
         FfiConverterUInt8.lower(digits),
         FfiConverterUInt32.lower(period),
         FfiConverterString.lower(note),$0
@@ -834,22 +842,22 @@ open func addTotpManual(issuer: String, account: String, secretBase32: String, a
 })
 }
     
-open func autoClipboardSync() -> Bool {
+open func autoClipboardSync() -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_auto_clipboard_sync(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func blobStorageStats()throws  -> FfiBlobStorageStats {
-    return try  FfiConverterTypeFfiBlobStorageStats.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func blobStorageStats()throws  -> FfiBlobStorageStats  {
+    return try  FfiConverterTypeFfiBlobStorageStats_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_blob_storage_stats(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func cancelDownload(blake3Hash: Data, keepPartial: Bool)throws  -> Bool {
-    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func cancelDownload(blake3Hash: Data, keepPartial: Bool)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_download(self.uniffiClonePointer(),
         FfiConverterData.lower(blake3Hash),
         FfiConverterBool.lower(keepPartial),$0
@@ -857,40 +865,40 @@ open func cancelDownload(blake3Hash: Data, keepPartial: Bool)throws  -> Bool {
 })
 }
     
-open func cancelPairing(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func cancelPairing(deviceId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
     )
 }
 }
     
-open func cancelPairingQr() {try! rustCall() {
+open func cancelPairingQr()  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_pairing_qr(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func cancelQuickDrop(sessionId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func cancelQuickDrop(sessionId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_quick_drop(self.uniffiClonePointer(),
         FfiConverterData.lower(sessionId),$0
     )
 }
 }
     
-open func cancelSelfUpgrade(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func cancelSelfUpgrade(deviceId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_self_upgrade(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
     )
 }
 }
     
-open func cancelUpdateDownload() {try! rustCall() {
+open func cancelUpdateDownload()  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cancel_update_download(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func checkForUpdates(manual: Bool, currentVersion: String, currentVersionCode: UInt32?)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func checkForUpdates(manual: Bool, currentVersion: String, currentVersionCode: UInt32?)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_check_for_updates(self.uniffiClonePointer(),
         FfiConverterBool.lower(manual),
         FfiConverterString.lower(currentVersion),
@@ -899,7 +907,7 @@ open func checkForUpdates(manual: Bool, currentVersion: String, currentVersionCo
 }
 }
     
-open func cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UInt32?) {try! rustCall() {
+open func cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UInt32?)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_cleanup_updates_on_startup(self.uniffiClonePointer(),
         FfiConverterString.lower(currentVersion),
         FfiConverterOptionUInt32.lower(currentVersionCode),$0
@@ -907,19 +915,19 @@ open func cleanupUpdatesOnStartup(currentVersion: String, currentVersionCode: UI
 }
 }
     
-open func clearPendingUpdate() {try! rustCall() {
+open func clearPendingUpdate()  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_clear_pending_update(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func clearQuickDropHistory() {try! rustCall() {
+open func clearQuickDropHistory()  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_clear_quick_drop_history(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_confirm_pairing(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),
         FfiConverterString.lower(pin),
@@ -928,8 +936,8 @@ open func confirmPairing(deviceId: Data, pin: String, markAsSelf: Bool)throws  {
 }
 }
     
-open func connectAndPairViaUri(uri: String, markAsSelf: Bool)throws  -> Data {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func connectAndPairViaUri(uri: String, markAsSelf: Bool)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_connect_and_pair_via_uri(self.uniffiClonePointer(),
         FfiConverterString.lower(uri),
         FfiConverterBool.lower(markAsSelf),$0
@@ -937,15 +945,15 @@ open func connectAndPairViaUri(uri: String, markAsSelf: Bool)throws  -> Data {
 })
 }
     
-open func connectManualAddress(ipPort: String)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func connectManualAddress(ipPort: String)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_connect_manual_address(self.uniffiClonePointer(),
         FfiConverterString.lower(ipPort),$0
     )
 }
 }
     
-open func createGroup(title: String, memberIds: [Data])throws  -> FfiConversationSummary {
-    return try  FfiConverterTypeFfiConversationSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func createGroup(title: String, memberIds: [Data])throws  -> FfiConversationSummary  {
+    return try  FfiConverterTypeFfiConversationSummary_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_create_group(self.uniffiClonePointer(),
         FfiConverterString.lower(title),
         FfiConverterSequenceData.lower(memberIds),$0
@@ -953,8 +961,8 @@ open func createGroup(title: String, memberIds: [Data])throws  -> FfiConversatio
 })
 }
     
-open func createPairingQr(addrOverride: String?, allowSelf: Bool)throws  -> String {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func createPairingQr(addrOverride: String?, allowSelf: Bool)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_create_pairing_qr(self.uniffiClonePointer(),
         FfiConverterOptionString.lower(addrOverride),
         FfiConverterBool.lower(allowSelf),$0
@@ -962,61 +970,61 @@ open func createPairingQr(addrOverride: String?, allowSelf: Bool)throws  -> Stri
 })
 }
     
-open func defaultQuickDropDir() -> String {
+open func defaultQuickDropDir() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_default_quick_drop_dir(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func deleteConversation(convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func deleteConversation(convId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_delete_conversation(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),$0
     )
 }
 }
     
-open func deleteTotpEntry(id: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func deleteTotpEntry(id: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_delete_totp_entry(self.uniffiClonePointer(),
         FfiConverterData.lower(id),$0
     )
 }
 }
     
-open func deviceName() -> String {
+open func deviceName() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_device_name(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func exportAppBackupToFile(outputPath: String, passphrase: String, options: FfiAppBackupOptions)throws  -> FfiAppBackupSummary {
-    return try  FfiConverterTypeFfiAppBackupSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func exportAppBackupToFile(outputPath: String, passphrase: String, options: FfiAppBackupOptions)throws  -> FfiAppBackupSummary  {
+    return try  FfiConverterTypeFfiAppBackupSummary_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_export_app_backup_to_file(self.uniffiClonePointer(),
         FfiConverterString.lower(outputPath),
         FfiConverterString.lower(passphrase),
-        FfiConverterTypeFfiAppBackupOptions.lower(options),$0
+        FfiConverterTypeFfiAppBackupOptions_lower(options),$0
     )
 })
 }
     
-open func exportTotpUris()throws  -> [String] {
-    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func exportTotpUris()throws  -> [String]  {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_export_totp_uris(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func findBlob(hash: Data)throws  -> FfiBlobRecord? {
-    return try  FfiConverterOptionTypeFfiBlobRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func findBlob(hash: Data)throws  -> FfiBlobRecord?  {
+    return try  FfiConverterOptionTypeFfiBlobRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_find_blob(self.uniffiClonePointer(),
         FfiConverterData.lower(hash),$0
     )
 })
 }
     
-open func forwardMessage(msgId: Data, targetConvId: Data)throws  -> FfiMessageView {
-    return try  FfiConverterTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func forwardMessage(msgId: Data, targetConvId: Data)throws  -> FfiMessageView  {
+    return try  FfiConverterTypeFfiMessageView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_forward_message(self.uniffiClonePointer(),
         FfiConverterData.lower(msgId),
         FfiConverterData.lower(targetConvId),$0
@@ -1024,38 +1032,38 @@ open func forwardMessage(msgId: Data, targetConvId: Data)throws  -> FfiMessageVi
 })
 }
     
-open func getPendingUpdate() -> FfiPendingUpdate? {
+open func getPendingUpdate() -> FfiPendingUpdate?  {
     return try!  FfiConverterOptionTypeFfiPendingUpdate.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_get_pending_update(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func getUpdateStatus() -> FfiUpdateStatusSnapshot {
-    return try!  FfiConverterTypeFfiUpdateStatusSnapshot.lift(try! rustCall() {
+open func getUpdateStatus() -> FfiUpdateStatusSnapshot  {
+    return try!  FfiConverterTypeFfiUpdateStatusSnapshot_lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_get_update_status(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func importGoogleAuthenticatorMigration(uri: String)throws  -> FfiTotpImportReport {
-    return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func importGoogleAuthenticatorMigration(uri: String)throws  -> FfiTotpImportReport  {
+    return try  FfiConverterTypeFfiTotpImportReport_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_import_google_authenticator_migration(self.uniffiClonePointer(),
         FfiConverterString.lower(uri),$0
     )
 })
 }
     
-open func importTotpUris(uris: [String])throws  -> FfiTotpImportReport {
-    return try  FfiConverterTypeFfiTotpImportReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func importTotpUris(uris: [String])throws  -> FfiTotpImportReport  {
+    return try  FfiConverterTypeFfiTotpImportReport_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_import_totp_uris(self.uniffiClonePointer(),
         FfiConverterSequenceString.lower(uris),$0
     )
 })
 }
     
-open func inspectAppBackupFile(inputPath: String, passphrase: String)throws  -> FfiAppBackupSummary {
-    return try  FfiConverterTypeFfiAppBackupSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func inspectAppBackupFile(inputPath: String, passphrase: String)throws  -> FfiAppBackupSummary  {
+    return try  FfiConverterTypeFfiAppBackupSummary_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_inspect_app_backup_file(self.uniffiClonePointer(),
         FfiConverterString.lower(inputPath),
         FfiConverterString.lower(passphrase),$0
@@ -1063,8 +1071,8 @@ open func inspectAppBackupFile(inputPath: String, passphrase: String)throws  -> 
 })
 }
     
-open func inviteToGroup(convId: Data, memberIds: [Data])throws  -> [Data] {
-    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func inviteToGroup(convId: Data, memberIds: [Data])throws  -> [Data]  {
+    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_invite_to_group(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterSequenceData.lower(memberIds),$0
@@ -1072,53 +1080,53 @@ open func inviteToGroup(convId: Data, memberIds: [Data])throws  -> [Data] {
 })
 }
     
-open func leaveGroup(convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func leaveGroup(convId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_leave_group(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),$0
     )
 }
 }
     
-open func listBlobs(limit: UInt32)throws  -> [FfiBlobRecord] {
-    return try  FfiConverterSequenceTypeFfiBlobRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func listBlobs(limit: UInt32)throws  -> [FfiBlobRecord]  {
+    return try  FfiConverterSequenceTypeFfiBlobRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_blobs(self.uniffiClonePointer(),
         FfiConverterUInt32.lower(limit),$0
     )
 })
 }
     
-open func listClipboardItems(limit: UInt32)throws  -> [FfiClipboardItemRecord] {
-    return try  FfiConverterSequenceTypeFfiClipboardItemRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func listClipboardItems(limit: UInt32)throws  -> [FfiClipboardItemRecord]  {
+    return try  FfiConverterSequenceTypeFfiClipboardItemRecord.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_clipboard_items(self.uniffiClonePointer(),
         FfiConverterUInt32.lower(limit),$0
     )
 })
 }
     
-open func listConversationMembers(convId: Data)throws  -> [Data] {
-    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func listConversationMembers(convId: Data)throws  -> [Data]  {
+    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_conversation_members(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),$0
     )
 })
 }
     
-open func listConversations()throws  -> [FfiConversationSummary] {
-    return try  FfiConverterSequenceTypeFfiConversationSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func listConversations()throws  -> [FfiConversationSummary]  {
+    return try  FfiConverterSequenceTypeFfiConversationSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_conversations(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func listDiscoveredDevices() -> [FfiDeviceInfo] {
+open func listDiscoveredDevices() -> [FfiDeviceInfo]  {
     return try!  FfiConverterSequenceTypeFfiDeviceInfo.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_discovered_devices(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func listMessages(convId: Data, beforeHlc: UInt64?, limit: UInt32)throws  -> [FfiMessageView] {
-    return try  FfiConverterSequenceTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func listMessages(convId: Data, beforeHlc: UInt64?, limit: UInt32)throws  -> [FfiMessageView]  {
+    return try  FfiConverterSequenceTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_messages(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterOptionUInt64.lower(beforeHlc),
@@ -1127,14 +1135,14 @@ open func listMessages(convId: Data, beforeHlc: UInt64?, limit: UInt32)throws  -
 })
 }
     
-open func listQuickDropSessions() -> [FfiQuickDropSessionView] {
+open func listQuickDropSessions() -> [FfiQuickDropSessionView]  {
     return try!  FfiConverterSequenceTypeFfiQuickDropSessionView.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_quick_drop_sessions(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func listTotpCodes(nowSecs: UInt64) -> [FfiTotpCodeView] {
+open func listTotpCodes(nowSecs: UInt64) -> [FfiTotpCodeView]  {
     return try!  FfiConverterSequenceTypeFfiTotpCodeView.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_list_totp_codes(self.uniffiClonePointer(),
         FfiConverterUInt64.lower(nowSecs),$0
@@ -1142,14 +1150,14 @@ open func listTotpCodes(nowSecs: UInt64) -> [FfiTotpCodeView] {
 })
 }
     
-open func localPort() -> UInt16 {
+open func localPort() -> UInt16  {
     return try!  FfiConverterUInt16.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_local_port(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func markRead(convId: Data, upToHlc: UInt64)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func markRead(convId: Data, upToHlc: UInt64)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_mark_read(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterUInt64.lower(upToHlc),$0
@@ -1157,8 +1165,8 @@ open func markRead(convId: Data, upToHlc: UInt64)throws  {try rustCallWithError(
 }
 }
     
-open func mergeAppBackupFile(inputPath: String, passphrase: String)throws  -> FfiAppRestoreReport {
-    return try  FfiConverterTypeFfiAppRestoreReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func mergeAppBackupFile(inputPath: String, passphrase: String)throws  -> FfiAppRestoreReport  {
+    return try  FfiConverterTypeFfiAppRestoreReport_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_merge_app_backup_file(self.uniffiClonePointer(),
         FfiConverterString.lower(inputPath),
         FfiConverterString.lower(passphrase),$0
@@ -1166,29 +1174,29 @@ open func mergeAppBackupFile(inputPath: String, passphrase: String)throws  -> Ff
 })
 }
     
-open func onAppLifecycle(state: FfiAppLifecycleState) {try! rustCall() {
+open func onAppLifecycle(state: FfiAppLifecycleState)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_on_app_lifecycle(self.uniffiClonePointer(),
-        FfiConverterTypeFfiAppLifecycleState.lower(state),$0
+        FfiConverterTypeFfiAppLifecycleState_lower(state),$0
     )
 }
 }
     
-open func onNetworkChanged() {try! rustCall() {
+open func onNetworkChanged()  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_on_network_changed(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func openDirectChat(peerDeviceId: Data)throws  -> FfiConversationSummary {
-    return try  FfiConverterTypeFfiConversationSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func openDirectChat(peerDeviceId: Data)throws  -> FfiConversationSummary  {
+    return try  FfiConverterTypeFfiConversationSummary_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_open_direct_chat(self.uniffiClonePointer(),
         FfiConverterData.lower(peerDeviceId),$0
     )
 })
 }
     
-open func prepareVerifiedUpdateInstall(currentVersion: String, currentVersionCode: UInt32?)throws  -> FfiPendingUpdate {
-    return try  FfiConverterTypeFfiPendingUpdate.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func prepareVerifiedUpdateInstall(currentVersion: String, currentVersionCode: UInt32?)throws  -> FfiPendingUpdate  {
+    return try  FfiConverterTypeFfiPendingUpdate_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_prepare_verified_update_install(self.uniffiClonePointer(),
         FfiConverterString.lower(currentVersion),
         FfiConverterOptionUInt32.lower(currentVersionCode),$0
@@ -1196,8 +1204,8 @@ open func prepareVerifiedUpdateInstall(currentVersion: String, currentVersionCod
 })
 }
     
-open func previewTotpUri(uri: String, nowSecs: UInt64)throws  -> FfiTotpParsedPreview {
-    return try  FfiConverterTypeFfiTotpParsedPreview.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func previewTotpUri(uri: String, nowSecs: UInt64)throws  -> FfiTotpParsedPreview  {
+    return try  FfiConverterTypeFfiTotpParsedPreview_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_preview_totp_uri(self.uniffiClonePointer(),
         FfiConverterString.lower(uri),
         FfiConverterUInt64.lower(nowSecs),$0
@@ -1205,52 +1213,52 @@ open func previewTotpUri(uri: String, nowSecs: UInt64)throws  -> FfiTotpParsedPr
 })
 }
     
-open func pushClipboard(convId: Data)throws  -> FfiMessageView {
-    return try  FfiConverterTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func pushClipboard(convId: Data)throws  -> FfiMessageView  {
+    return try  FfiConverterTypeFfiMessageView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_push_clipboard(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),$0
     )
 })
 }
     
-open func quickDropReceivePolicy() -> FfiQuickDropReceivePolicy {
-    return try!  FfiConverterTypeFfiQuickDropReceivePolicy.lift(try! rustCall() {
+open func quickDropReceivePolicy() -> FfiQuickDropReceivePolicy  {
+    return try!  FfiConverterTypeFfiQuickDropReceivePolicy_lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_quick_drop_receive_policy(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func readClipboardFullText(hash: Data)throws  -> String? {
-    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func readClipboardFullText(hash: Data)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_read_clipboard_full_text(self.uniffiClonePointer(),
         FfiConverterData.lower(hash),$0
     )
 })
 }
     
-open func recallMessage(msgId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func recallMessage(msgId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_recall_message(self.uniffiClonePointer(),
         FfiConverterData.lower(msgId),$0
     )
 }
 }
     
-open func recordUpdateInstallError(err: String) {try! rustCall() {
+open func recordUpdateInstallError(err: String)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_record_update_install_error(self.uniffiClonePointer(),
         FfiConverterString.lower(err),$0
     )
 }
 }
     
-open func removeDevice(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func removeDevice(deviceId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_remove_device(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
     )
 }
 }
     
-open func removeGroupMember(convId: Data, targetId: Data)throws  -> [Data] {
-    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func removeGroupMember(convId: Data, targetId: Data)throws  -> [Data]  {
+    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_remove_group_member(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterData.lower(targetId),$0
@@ -1258,8 +1266,8 @@ open func removeGroupMember(convId: Data, targetId: Data)throws  -> [Data] {
 })
 }
     
-open func requestFileDownload(peerId: Data, blake3Hash: Data, fileName: String, sizeBytes: UInt64, totalChunks: UInt32, fileKey: Data, destDir: String)throws  -> String {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func requestFileDownload(peerId: Data, blake3Hash: Data, fileName: String, sizeBytes: UInt64, totalChunks: UInt32, fileKey: Data, destDir: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_file_download(self.uniffiClonePointer(),
         FfiConverterData.lower(peerId),
         FfiConverterData.lower(blake3Hash),
@@ -1272,21 +1280,21 @@ open func requestFileDownload(peerId: Data, blake3Hash: Data, fileName: String, 
 })
 }
     
-open func requestMessageDownload(msgId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func requestMessageDownload(msgId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_message_download(self.uniffiClonePointer(),
         FfiConverterData.lower(msgId),$0
     )
 }
 }
     
-open func requestSelfUpgrade(deviceId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func requestSelfUpgrade(deviceId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_self_upgrade(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
     )
 }
 }
     
-open func requestSync(peerId: Data, convId: Data)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func requestSync(peerId: Data, convId: Data)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_request_sync(self.uniffiClonePointer(),
         FfiConverterData.lower(peerId),
         FfiConverterData.lower(convId),$0
@@ -1294,8 +1302,8 @@ open func requestSync(peerId: Data, convId: Data)throws  {try rustCallWithError(
 }
 }
     
-open func respondQuickDrop(sessionId: Data, accept: Bool, saveDir: String?)throws  -> FfiQuickDropSessionView {
-    return try  FfiConverterTypeFfiQuickDropSessionView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func respondQuickDrop(sessionId: Data, accept: Bool, saveDir: String?)throws  -> FfiQuickDropSessionView  {
+    return try  FfiConverterTypeFfiQuickDropSessionView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_respond_quick_drop(self.uniffiClonePointer(),
         FfiConverterData.lower(sessionId),
         FfiConverterBool.lower(accept),
@@ -1304,7 +1312,7 @@ open func respondQuickDrop(sessionId: Data, accept: Bool, saveDir: String?)throw
 })
 }
     
-open func respondSelfUpgrade(deviceId: Data, accept: Bool)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func respondSelfUpgrade(deviceId: Data, accept: Bool)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_respond_self_upgrade(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),
         FfiConverterBool.lower(accept),$0
@@ -1312,16 +1320,16 @@ open func respondSelfUpgrade(deviceId: Data, accept: Bool)throws  {try rustCallW
 }
 }
     
-open func rotateGroupKey(convId: Data)throws  -> UInt64 {
-    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func rotateGroupKey(convId: Data)throws  -> UInt64  {
+    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_rotate_group_key(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),$0
     )
 })
 }
     
-open func runBlobGc(maxManagedBytes: UInt64, minOrphanAgeSecs: UInt64)throws  -> FfiBlobGcReport {
-    return try  FfiConverterTypeFfiBlobGcReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func runBlobGc(maxManagedBytes: UInt64, minOrphanAgeSecs: UInt64)throws  -> FfiBlobGcReport  {
+    return try  FfiConverterTypeFfiBlobGcReport_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_run_blob_gc(self.uniffiClonePointer(),
         FfiConverterUInt64.lower(maxManagedBytes),
         FfiConverterUInt64.lower(minOrphanAgeSecs),$0
@@ -1329,8 +1337,8 @@ open func runBlobGc(maxManagedBytes: UInt64, minOrphanAgeSecs: UInt64)throws  ->
 })
 }
     
-open func searchMessages(query: String, limit: UInt32)throws  -> [FfiSearchHit] {
-    return try  FfiConverterSequenceTypeFfiSearchHit.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func searchMessages(query: String, limit: UInt32)throws  -> [FfiSearchHit]  {
+    return try  FfiConverterSequenceTypeFfiSearchHit.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_search_messages(self.uniffiClonePointer(),
         FfiConverterString.lower(query),
         FfiConverterUInt32.lower(limit),$0
@@ -1338,22 +1346,22 @@ open func searchMessages(query: String, limit: UInt32)throws  -> [FfiSearchHit] 
 })
 }
     
-open func selfDeviceId() -> Data {
+open func selfDeviceId() -> Data  {
     return try!  FfiConverterData.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_self_device_id(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func selfFingerprint() -> String {
+open func selfFingerprint() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_self_fingerprint(self.uniffiClonePointer(),$0
     )
 })
 }
     
-open func sendFile(convId: Data, filePath: String)throws  -> FfiMessageView {
-    return try  FfiConverterTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func sendFile(convId: Data, filePath: String)throws  -> FfiMessageView  {
+    return try  FfiConverterTypeFfiMessageView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_send_file(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterString.lower(filePath),$0
@@ -1361,8 +1369,8 @@ open func sendFile(convId: Data, filePath: String)throws  -> FfiMessageView {
 })
 }
     
-open func sendQuickDrop(targetDeviceId: Data, paths: [String])throws  -> FfiQuickDropSessionView {
-    return try  FfiConverterTypeFfiQuickDropSessionView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func sendQuickDrop(targetDeviceId: Data, paths: [String])throws  -> FfiQuickDropSessionView  {
+    return try  FfiConverterTypeFfiQuickDropSessionView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_send_quick_drop(self.uniffiClonePointer(),
         FfiConverterData.lower(targetDeviceId),
         FfiConverterSequenceString.lower(paths),$0
@@ -1370,8 +1378,8 @@ open func sendQuickDrop(targetDeviceId: Data, paths: [String])throws  -> FfiQuic
 })
 }
     
-open func sendText(convId: Data, text: String, replyTo: Data?, mentions: [Data])throws  -> FfiMessageView {
-    return try  FfiConverterTypeFfiMessageView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func sendText(convId: Data, text: String, replyTo: Data?, mentions: [Data])throws  -> FfiMessageView  {
+    return try  FfiConverterTypeFfiMessageView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_send_text(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterString.lower(text),
@@ -1381,7 +1389,7 @@ open func sendText(convId: Data, text: String, replyTo: Data?, mentions: [Data])
 })
 }
     
-open func sendTyping(convId: Data, isTyping: Bool)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func sendTyping(convId: Data, isTyping: Bool)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_send_typing(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterBool.lower(isTyping),$0
@@ -1389,15 +1397,15 @@ open func sendTyping(convId: Data, isTyping: Bool)throws  {try rustCallWithError
 }
 }
     
-open func setAutoClipboardSync(enabled: Bool) {try! rustCall() {
+open func setAutoClipboardSync(enabled: Bool)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_auto_clipboard_sync(self.uniffiClonePointer(),
         FfiConverterBool.lower(enabled),$0
     )
 }
 }
     
-open func setConversationPinned(convId: Data, pinned: Bool)throws  -> FfiConversationSummary {
-    return try  FfiConverterTypeFfiConversationSummary.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func setConversationPinned(convId: Data, pinned: Bool)throws  -> FfiConversationSummary  {
+    return try  FfiConverterTypeFfiConversationSummary_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_conversation_pinned(self.uniffiClonePointer(),
         FfiConverterData.lower(convId),
         FfiConverterBool.lower(pinned),$0
@@ -1405,84 +1413,84 @@ open func setConversationPinned(convId: Data, pinned: Bool)throws  -> FfiConvers
 })
 }
     
-open func setDeviceName(name: String?)throws  -> String {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func setDeviceName(name: String?)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_device_name(self.uniffiClonePointer(),
         FfiConverterOptionString.lower(name),$0
     )
 })
 }
     
-open func setQuickDropReceivePolicy(policy: FfiQuickDropReceivePolicy) {try! rustCall() {
+open func setQuickDropReceivePolicy(policy: FfiQuickDropReceivePolicy)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_receive_policy(self.uniffiClonePointer(),
-        FfiConverterTypeFfiQuickDropReceivePolicy.lower(policy),$0
+        FfiConverterTypeFfiQuickDropReceivePolicy_lower(policy),$0
     )
 }
 }
     
-open func setQuickDropSaveDir(dir: String?) {try! rustCall() {
+open func setQuickDropSaveDir(dir: String?)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_quick_drop_save_dir(self.uniffiClonePointer(),
         FfiConverterOptionString.lower(dir),$0
     )
 }
 }
     
-open func setUpdateLocale(locale: String) {try! rustCall() {
+open func setUpdateLocale(locale: String)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_locale(self.uniffiClonePointer(),
         FfiConverterString.lower(locale),$0
     )
 }
 }
     
-open func setUpdateManifestUrl(url: String?) {try! rustCall() {
+open func setUpdateManifestUrl(url: String?)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_set_update_manifest_url(self.uniffiClonePointer(),
         FfiConverterOptionString.lower(url),$0
     )
 }
 }
     
-open func shutdown() {try! rustCall() {
+open func shutdown()  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_shutdown(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func startPairing(deviceId: Data)throws  -> String {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func startPairing(deviceId: Data)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_start_pairing(self.uniffiClonePointer(),
         FfiConverterData.lower(deviceId),$0
     )
 })
 }
     
-open func startUpdateDownload()throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func startUpdateDownload()throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_start_update_download(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func subscribeEvents(listener: FfiBlinkEventListener) {try! rustCall() {
+open func subscribeEvents(listener: FfiBlinkEventListener)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_subscribe_events(self.uniffiClonePointer(),
-        FfiConverterCallbackInterfaceFfiBlinkEventListener.lower(listener),$0
+        FfiConverterCallbackInterfaceFfiBlinkEventListener_lower(listener),$0
     )
 }
 }
     
-open func suppressClipboardSyncText(text: String) {try! rustCall() {
+open func suppressClipboardSyncText(text: String)  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_suppress_clipboard_sync_text(self.uniffiClonePointer(),
         FfiConverterString.lower(text),$0
     )
 }
 }
     
-open func syncTotpVaultNow() {try! rustCall() {
+open func syncTotpVaultNow()  {try! rustCall() {
     uniffi_blink_ffi_fn_method_ffiblinkclient_sync_totp_vault_now(self.uniffiClonePointer(),$0
     )
 }
 }
     
-open func updateTotpEntry(id: Data, issuer: String, account: String, note: String, pinned: Bool)throws  -> FfiTotpCodeView {
-    return try  FfiConverterTypeFfiTotpCodeView.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func updateTotpEntry(id: Data, issuer: String, account: String, note: String, pinned: Bool)throws  -> FfiTotpCodeView  {
+    return try  FfiConverterTypeFfiTotpCodeView_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_update_totp_entry(self.uniffiClonePointer(),
         FfiConverterData.lower(id),
         FfiConverterString.lower(issuer),
@@ -1493,7 +1501,7 @@ open func updateTotpEntry(id: Data, issuer: String, account: String, note: Strin
 })
 }
     
-open func writeClipboardText(text: String)throws  {try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+open func writeClipboardText(text: String)throws   {try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_method_ffiblinkclient_write_clipboard_text(self.uniffiClonePointer(),
         FfiConverterString.lower(text),$0
     )
@@ -1502,6 +1510,7 @@ open func writeClipboardText(text: String)throws  {try rustCallWithError(FfiConv
     
 
 }
+
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -1538,8 +1547,6 @@ public struct FfiConverterTypeFfiBlinkClient: FfiConverter {
 }
 
 
-
-
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -1553,6 +1560,8 @@ public func FfiConverterTypeFfiBlinkClient_lift(_ pointer: UnsafeMutableRawPoint
 public func FfiConverterTypeFfiBlinkClient_lower(_ value: FfiBlinkClient) -> UnsafeMutableRawPointer {
     return FfiConverterTypeFfiBlinkClient.lower(value)
 }
+
+
 
 
 public struct FfiAppBackupOptions {
@@ -1569,6 +1578,9 @@ public struct FfiAppBackupOptions {
     }
 }
 
+#if compiler(>=6)
+extension FfiAppBackupOptions: Sendable {}
+#endif
 
 
 extension FfiAppBackupOptions: Equatable, Hashable {
@@ -1591,6 +1603,7 @@ extension FfiAppBackupOptions: Equatable, Hashable {
         hasher.combine(includeClipboard)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -1667,6 +1680,9 @@ public struct FfiAppBackupSummary {
     }
 }
 
+#if compiler(>=6)
+extension FfiAppBackupSummary: Sendable {}
+#endif
 
 
 extension FfiAppBackupSummary: Equatable, Hashable {
@@ -1737,6 +1753,7 @@ extension FfiAppBackupSummary: Equatable, Hashable {
         hasher.combine(archiveSizeBytes)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -1827,6 +1844,9 @@ public struct FfiAppRestoreReport {
     }
 }
 
+#if compiler(>=6)
+extension FfiAppRestoreReport: Sendable {}
+#endif
 
 
 extension FfiAppRestoreReport: Equatable, Hashable {
@@ -1877,6 +1897,7 @@ extension FfiAppRestoreReport: Equatable, Hashable {
         hasher.combine(restartRequired)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -1945,6 +1966,9 @@ public struct FfiBlinkConfig {
     }
 }
 
+#if compiler(>=6)
+extension FfiBlinkConfig: Sendable {}
+#endif
 
 
 extension FfiBlinkConfig: Equatable, Hashable {
@@ -1971,6 +1995,7 @@ extension FfiBlinkConfig: Equatable, Hashable {
         hasher.combine(autoDownloadLimit)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2029,6 +2054,9 @@ public struct FfiBlobGcReport {
     }
 }
 
+#if compiler(>=6)
+extension FfiBlobGcReport: Sendable {}
+#endif
 
 
 extension FfiBlobGcReport: Equatable, Hashable {
@@ -2059,6 +2087,7 @@ extension FfiBlobGcReport: Equatable, Hashable {
         hasher.combine(freedBytes)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2123,6 +2152,9 @@ public struct FfiBlobRecord {
     }
 }
 
+#if compiler(>=6)
+extension FfiBlobRecord: Sendable {}
+#endif
 
 
 extension FfiBlobRecord: Equatable, Hashable {
@@ -2161,6 +2193,7 @@ extension FfiBlobRecord: Equatable, Hashable {
         hasher.combine(totalChunks)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2229,6 +2262,9 @@ public struct FfiBlobStorageStats {
     }
 }
 
+#if compiler(>=6)
+extension FfiBlobStorageStats: Sendable {}
+#endif
 
 
 extension FfiBlobStorageStats: Equatable, Hashable {
@@ -2267,6 +2303,7 @@ extension FfiBlobStorageStats: Equatable, Hashable {
         hasher.combine(orphanManagedBytes)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2335,6 +2372,9 @@ public struct FfiClipboardItemRecord {
     }
 }
 
+#if compiler(>=6)
+extension FfiClipboardItemRecord: Sendable {}
+#endif
 
 
 extension FfiClipboardItemRecord: Equatable, Hashable {
@@ -2373,6 +2413,7 @@ extension FfiClipboardItemRecord: Equatable, Hashable {
         hasher.combine(createdAt)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2443,6 +2484,9 @@ public struct FfiConversationSummary {
     }
 }
 
+#if compiler(>=6)
+extension FfiConversationSummary: Sendable {}
+#endif
 
 
 extension FfiConversationSummary: Equatable, Hashable {
@@ -2485,6 +2529,7 @@ extension FfiConversationSummary: Equatable, Hashable {
         hasher.combine(lastPreview)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2559,6 +2604,9 @@ public struct FfiDeviceInfo {
     }
 }
 
+#if compiler(>=6)
+extension FfiDeviceInfo: Sendable {}
+#endif
 
 
 extension FfiDeviceInfo: Equatable, Hashable {
@@ -2605,6 +2653,7 @@ extension FfiDeviceInfo: Equatable, Hashable {
         hasher.combine(online)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2675,6 +2724,9 @@ public struct FfiImageAttachment {
     }
 }
 
+#if compiler(>=6)
+extension FfiImageAttachment: Sendable {}
+#endif
 
 
 extension FfiImageAttachment: Equatable, Hashable {
@@ -2697,6 +2749,7 @@ extension FfiImageAttachment: Equatable, Hashable {
         hasher.combine(localPath)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2769,6 +2822,9 @@ public struct FfiMessageView {
     }
 }
 
+#if compiler(>=6)
+extension FfiMessageView: Sendable {}
+#endif
 
 
 extension FfiMessageView: Equatable, Hashable {
@@ -2831,6 +2887,7 @@ extension FfiMessageView: Equatable, Hashable {
         hasher.combine(file)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -2915,6 +2972,9 @@ public struct FfiPendingUpdate {
     }
 }
 
+#if compiler(>=6)
+extension FfiPendingUpdate: Sendable {}
+#endif
 
 
 extension FfiPendingUpdate: Equatable, Hashable {
@@ -2961,6 +3021,7 @@ extension FfiPendingUpdate: Equatable, Hashable {
         hasher.combine(lastError)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3031,6 +3092,9 @@ public struct FfiQuickDropFileMeta {
     }
 }
 
+#if compiler(>=6)
+extension FfiQuickDropFileMeta: Sendable {}
+#endif
 
 
 extension FfiQuickDropFileMeta: Equatable, Hashable {
@@ -3065,6 +3129,7 @@ extension FfiQuickDropFileMeta: Equatable, Hashable {
         hasher.combine(blake3Verified)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3147,6 +3212,9 @@ public struct FfiQuickDropSessionView {
     }
 }
 
+#if compiler(>=6)
+extension FfiQuickDropSessionView: Sendable {}
+#endif
 
 
 extension FfiQuickDropSessionView: Equatable, Hashable {
@@ -3217,6 +3285,7 @@ extension FfiQuickDropSessionView: Equatable, Hashable {
         hasher.combine(updatedAtMs)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3295,6 +3364,9 @@ public struct FfiSearchHit {
     }
 }
 
+#if compiler(>=6)
+extension FfiSearchHit: Sendable {}
+#endif
 
 
 extension FfiSearchHit: Equatable, Hashable {
@@ -3321,6 +3393,7 @@ extension FfiSearchHit: Equatable, Hashable {
         hasher.combine(hlcTs)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3393,6 +3466,9 @@ public struct FfiTotpCodeView {
     }
 }
 
+#if compiler(>=6)
+extension FfiTotpCodeView: Sendable {}
+#endif
 
 
 extension FfiTotpCodeView: Equatable, Hashable {
@@ -3451,6 +3527,7 @@ extension FfiTotpCodeView: Equatable, Hashable {
         hasher.combine(remainingSecs)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3523,6 +3600,9 @@ public struct FfiTotpImportReport {
     }
 }
 
+#if compiler(>=6)
+extension FfiTotpImportReport: Sendable {}
+#endif
 
 
 extension FfiTotpImportReport: Equatable, Hashable {
@@ -3549,6 +3629,7 @@ extension FfiTotpImportReport: Equatable, Hashable {
         hasher.combine(hasIdentity)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3615,6 +3696,9 @@ public struct FfiTotpParsedPreview {
     }
 }
 
+#if compiler(>=6)
+extension FfiTotpParsedPreview: Sendable {}
+#endif
 
 
 extension FfiTotpParsedPreview: Equatable, Hashable {
@@ -3661,6 +3745,7 @@ extension FfiTotpParsedPreview: Equatable, Hashable {
         hasher.combine(duplicateLabel)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3733,6 +3818,9 @@ public struct FfiUpdateReleaseInfo {
     }
 }
 
+#if compiler(>=6)
+extension FfiUpdateReleaseInfo: Sendable {}
+#endif
 
 
 extension FfiUpdateReleaseInfo: Equatable, Hashable {
@@ -3771,6 +3859,7 @@ extension FfiUpdateReleaseInfo: Equatable, Hashable {
         hasher.combine(versionCode)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3839,6 +3928,9 @@ public struct FfiUpdateStatusSnapshot {
     }
 }
 
+#if compiler(>=6)
+extension FfiUpdateStatusSnapshot: Sendable {}
+#endif
 
 
 extension FfiUpdateStatusSnapshot: Equatable, Hashable {
@@ -3877,6 +3969,7 @@ extension FfiUpdateStatusSnapshot: Equatable, Hashable {
         hasher.combine(errorMessage)
     }
 }
+
 
 
 #if swift(>=5.8)
@@ -3933,6 +4026,10 @@ public enum FfiAppLifecycleState {
 }
 
 
+#if compiler(>=6)
+extension FfiAppLifecycleState: Sendable {}
+#endif
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -3988,8 +4085,10 @@ public func FfiConverterTypeFfiAppLifecycleState_lower(_ value: FfiAppLifecycleS
 }
 
 
-
 extension FfiAppLifecycleState: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4002,6 +4101,10 @@ public enum FfiAppRestoreMode {
     case mergeIntoCurrent
 }
 
+
+#if compiler(>=6)
+extension FfiAppRestoreMode: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4052,13 +4155,15 @@ public func FfiConverterTypeFfiAppRestoreMode_lower(_ value: FfiAppRestoreMode) 
 }
 
 
-
 extension FfiAppRestoreMode: Equatable, Hashable {}
 
 
 
 
-public enum FfiBlinkError {
+
+
+
+public enum FfiBlinkError: Swift.Error {
 
     
     
@@ -4184,13 +4289,34 @@ public struct FfiConverterTypeFfiBlinkError: FfiConverterRustBuffer {
 }
 
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiBlinkError_lift(_ buf: RustBuffer) throws -> FfiBlinkError {
+    return try FfiConverterTypeFfiBlinkError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiBlinkError_lower(_ value: FfiBlinkError) -> RustBuffer {
+    return FfiConverterTypeFfiBlinkError.lower(value)
+}
+
+
 extension FfiBlinkError: Equatable, Hashable {}
+
+
+
 
 extension FfiBlinkError: Foundation.LocalizedError {
     public var errorDescription: String? {
         String(reflecting: self)
     }
 }
+
+
+
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
@@ -4242,6 +4368,10 @@ public enum FfiBlinkEvent {
     )
 }
 
+
+#if compiler(>=6)
+extension FfiBlinkEvent: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4473,8 +4603,10 @@ public func FfiConverterTypeFfiBlinkEvent_lower(_ value: FfiBlinkEvent) -> RustB
 }
 
 
-
 extension FfiBlinkEvent: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4488,6 +4620,10 @@ public enum FfiClipboardContentType {
     case fileRef
 }
 
+
+#if compiler(>=6)
+extension FfiClipboardContentType: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4544,8 +4680,10 @@ public func FfiConverterTypeFfiClipboardContentType_lower(_ value: FfiClipboardC
 }
 
 
-
 extension FfiClipboardContentType: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4559,6 +4697,10 @@ public enum FfiConversationType {
     case selfCluster
 }
 
+
+#if compiler(>=6)
+extension FfiConversationType: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4615,8 +4757,10 @@ public func FfiConverterTypeFfiConversationType_lower(_ value: FfiConversationTy
 }
 
 
-
 extension FfiConversationType: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4632,6 +4776,10 @@ public enum FfiDeliveryState {
     case failed
 }
 
+
+#if compiler(>=6)
+extension FfiDeliveryState: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4700,8 +4848,10 @@ public func FfiConverterTypeFfiDeliveryState_lower(_ value: FfiDeliveryState) ->
 }
 
 
-
 extension FfiDeliveryState: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4722,6 +4872,10 @@ public enum FfiMdBlock {
     )
 }
 
+
+#if compiler(>=6)
+extension FfiMdBlock: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4804,8 +4958,10 @@ public func FfiConverterTypeFfiMdBlock_lower(_ value: FfiMdBlock) -> RustBuffer 
 }
 
 
-
 extension FfiMdBlock: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4824,6 +4980,10 @@ public enum FfiMdSpan {
     )
 }
 
+
+#if compiler(>=6)
+extension FfiMdSpan: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4898,8 +5058,10 @@ public func FfiConverterTypeFfiMdSpan_lower(_ value: FfiMdSpan) -> RustBuffer {
 }
 
 
-
 extension FfiMdSpan: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4915,6 +5077,10 @@ public enum FfiMsgType {
     case system
 }
 
+
+#if compiler(>=6)
+extension FfiMsgType: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -4983,8 +5149,10 @@ public func FfiConverterTypeFfiMsgType_lower(_ value: FfiMsgType) -> RustBuffer 
 }
 
 
-
 extension FfiMsgType: Equatable, Hashable {}
+
+
+
 
 
 
@@ -4997,6 +5165,10 @@ public enum FfiQuickDropDirection {
     case receiving
 }
 
+
+#if compiler(>=6)
+extension FfiQuickDropDirection: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5047,8 +5219,10 @@ public func FfiConverterTypeFfiQuickDropDirection_lower(_ value: FfiQuickDropDir
 }
 
 
-
 extension FfiQuickDropDirection: Equatable, Hashable {}
+
+
+
 
 
 
@@ -5062,6 +5236,10 @@ public enum FfiQuickDropReceivePolicy {
     case alwaysAsk
 }
 
+
+#if compiler(>=6)
+extension FfiQuickDropReceivePolicy: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5118,8 +5296,10 @@ public func FfiConverterTypeFfiQuickDropReceivePolicy_lower(_ value: FfiQuickDro
 }
 
 
-
 extension FfiQuickDropReceivePolicy: Equatable, Hashable {}
+
+
+
 
 
 
@@ -5136,6 +5316,10 @@ public enum FfiQuickDropStatus {
     case failed
 }
 
+
+#if compiler(>=6)
+extension FfiQuickDropStatus: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5210,8 +5394,10 @@ public func FfiConverterTypeFfiQuickDropStatus_lower(_ value: FfiQuickDropStatus
 }
 
 
-
 extension FfiQuickDropStatus: Equatable, Hashable {}
+
+
+
 
 
 
@@ -5225,6 +5411,10 @@ public enum FfiTotpAlgorithm {
     case sha512
 }
 
+
+#if compiler(>=6)
+extension FfiTotpAlgorithm: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5281,8 +5471,10 @@ public func FfiConverterTypeFfiTotpAlgorithm_lower(_ value: FfiTotpAlgorithm) ->
 }
 
 
-
 extension FfiTotpAlgorithm: Equatable, Hashable {}
+
+
+
 
 
 
@@ -5296,6 +5488,10 @@ public enum FfiTrustLevel {
     case selfCluster
 }
 
+
+#if compiler(>=6)
+extension FfiTrustLevel: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5352,8 +5548,10 @@ public func FfiConverterTypeFfiTrustLevel_lower(_ value: FfiTrustLevel) -> RustB
 }
 
 
-
 extension FfiTrustLevel: Equatable, Hashable {}
+
+
+
 
 
 
@@ -5368,6 +5566,10 @@ public enum FfiUpdatePlatform {
     case androidUniversal
 }
 
+
+#if compiler(>=6)
+extension FfiUpdatePlatform: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5430,8 +5632,10 @@ public func FfiConverterTypeFfiUpdatePlatform_lower(_ value: FfiUpdatePlatform) 
 }
 
 
-
 extension FfiUpdatePlatform: Equatable, Hashable {}
+
+
+
 
 
 
@@ -5448,6 +5652,10 @@ public enum FfiUpdateStateKind {
     case failed
 }
 
+
+#if compiler(>=6)
+extension FfiUpdateStateKind: Sendable {}
+#endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5522,7 +5730,6 @@ public func FfiConverterTypeFfiUpdateStateKind_lower(_ value: FfiUpdateStateKind
 }
 
 
-
 extension FfiUpdateStateKind: Equatable, Hashable {}
 
 
@@ -5530,26 +5737,25 @@ extension FfiUpdateStateKind: Equatable, Hashable {}
 
 
 
-public protocol FfiBlinkEventListener : AnyObject {
+
+
+
+public protocol FfiBlinkEventListener: AnyObject, Sendable {
     
     func onEvent(event: FfiBlinkEvent) 
     
 }
 
-// Magic number for the Rust proxy to call using the same mechanism as every other method,
-// to free the callback once it's dropped by Rust.
-private let IDX_CALLBACK_FREE: Int32 = 0
-// Callback return codes
-private let UNIFFI_CALLBACK_SUCCESS: Int32 = 0
-private let UNIFFI_CALLBACK_ERROR: Int32 = 1
-private let UNIFFI_CALLBACK_UNEXPECTED_ERROR: Int32 = 2
 
 // Put the implementation in a struct so we don't pollute the top-level namespace
 fileprivate struct UniffiCallbackInterfaceFfiBlinkEventListener {
 
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
-    static var vtable: UniffiVTableCallbackInterfaceFfiBlinkEventListener = UniffiVTableCallbackInterfaceFfiBlinkEventListener(
+    //
+    // This creates 1-element array, since this seems to be the only way to construct a const
+    // pointer that we can pass to the Rust code.
+    static let vtable: [UniffiVTableCallbackInterfaceFfiBlinkEventListener] = [UniffiVTableCallbackInterfaceFfiBlinkEventListener(
         onEvent: { (
             uniffiHandle: UInt64,
             event: RustBuffer,
@@ -5562,7 +5768,7 @@ fileprivate struct UniffiCallbackInterfaceFfiBlinkEventListener {
                     throw UniffiInternalError.unexpectedStaleHandle
                 }
                 return uniffiObj.onEvent(
-                     event: try FfiConverterTypeFfiBlinkEvent.lift(event)
+                     event: try FfiConverterTypeFfiBlinkEvent_lift(event)
                 )
             }
 
@@ -5580,11 +5786,11 @@ fileprivate struct UniffiCallbackInterfaceFfiBlinkEventListener {
                 print("Uniffi callback interface FfiBlinkEventListener: handle missing in uniffiFree")
             }
         }
-    )
+    )]
 }
 
 private func uniffiCallbackInitFfiBlinkEventListener() {
-    uniffi_blink_ffi_fn_init_callback_vtable_ffiblinkeventlistener(&UniffiCallbackInterfaceFfiBlinkEventListener.vtable)
+    uniffi_blink_ffi_fn_init_callback_vtable_ffiblinkeventlistener(UniffiCallbackInterfaceFfiBlinkEventListener.vtable)
 }
 
 // FfiConverter protocol for callback interfaces
@@ -5592,7 +5798,7 @@ private func uniffiCallbackInitFfiBlinkEventListener() {
 @_documentation(visibility: private)
 #endif
 fileprivate struct FfiConverterCallbackInterfaceFfiBlinkEventListener {
-    fileprivate static var handleMap = UniffiHandleMap<FfiBlinkEventListener>()
+    fileprivate static let handleMap = UniffiHandleMap<FfiBlinkEventListener>()
 }
 
 #if swift(>=5.8)
@@ -5633,9 +5839,24 @@ extension FfiConverterCallbackInterfaceFfiBlinkEventListener : FfiConverter {
 }
 
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceFfiBlinkEventListener_lift(_ handle: UInt64) throws -> FfiBlinkEventListener {
+    return try FfiConverterCallbackInterfaceFfiBlinkEventListener.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceFfiBlinkEventListener_lower(_ v: FfiBlinkEventListener) -> UInt64 {
+    return FfiConverterCallbackInterfaceFfiBlinkEventListener.lower(v)
+}
 
 
-public protocol FfiPlatformAdapters : AnyObject {
+
+
+public protocol FfiPlatformAdapters: AnyObject, Sendable {
     
     func loadIdentitySecret()  -> Data?
     
@@ -5648,13 +5869,15 @@ public protocol FfiPlatformAdapters : AnyObject {
 }
 
 
-
 // Put the implementation in a struct so we don't pollute the top-level namespace
 fileprivate struct UniffiCallbackInterfaceFfiPlatformAdapters {
 
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
-    static var vtable: UniffiVTableCallbackInterfaceFfiPlatformAdapters = UniffiVTableCallbackInterfaceFfiPlatformAdapters(
+    //
+    // This creates 1-element array, since this seems to be the only way to construct a const
+    // pointer that we can pass to the Rust code.
+    static let vtable: [UniffiVTableCallbackInterfaceFfiPlatformAdapters] = [UniffiVTableCallbackInterfaceFfiPlatformAdapters(
         loadIdentitySecret: { (
             uniffiHandle: UInt64,
             uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
@@ -5699,7 +5922,7 @@ fileprivate struct UniffiCallbackInterfaceFfiPlatformAdapters {
                 callStatus: uniffiCallStatus,
                 makeCall: makeCall,
                 writeReturn: writeReturn,
-                lowerError: FfiConverterTypeFfiBlinkError.lower
+                lowerError: FfiConverterTypeFfiBlinkError_lower
             )
         },
         readClipboardText: { (
@@ -5722,7 +5945,7 @@ fileprivate struct UniffiCallbackInterfaceFfiPlatformAdapters {
                 callStatus: uniffiCallStatus,
                 makeCall: makeCall,
                 writeReturn: writeReturn,
-                lowerError: FfiConverterTypeFfiBlinkError.lower
+                lowerError: FfiConverterTypeFfiBlinkError_lower
             )
         },
         writeClipboardText: { (
@@ -5747,7 +5970,7 @@ fileprivate struct UniffiCallbackInterfaceFfiPlatformAdapters {
                 callStatus: uniffiCallStatus,
                 makeCall: makeCall,
                 writeReturn: writeReturn,
-                lowerError: FfiConverterTypeFfiBlinkError.lower
+                lowerError: FfiConverterTypeFfiBlinkError_lower
             )
         },
         uniffiFree: { (uniffiHandle: UInt64) -> () in
@@ -5756,11 +5979,11 @@ fileprivate struct UniffiCallbackInterfaceFfiPlatformAdapters {
                 print("Uniffi callback interface FfiPlatformAdapters: handle missing in uniffiFree")
             }
         }
-    )
+    )]
 }
 
 private func uniffiCallbackInitFfiPlatformAdapters() {
-    uniffi_blink_ffi_fn_init_callback_vtable_ffiplatformadapters(&UniffiCallbackInterfaceFfiPlatformAdapters.vtable)
+    uniffi_blink_ffi_fn_init_callback_vtable_ffiplatformadapters(UniffiCallbackInterfaceFfiPlatformAdapters.vtable)
 }
 
 // FfiConverter protocol for callback interfaces
@@ -5768,7 +5991,7 @@ private func uniffiCallbackInitFfiPlatformAdapters() {
 @_documentation(visibility: private)
 #endif
 fileprivate struct FfiConverterCallbackInterfaceFfiPlatformAdapters {
-    fileprivate static var handleMap = UniffiHandleMap<FfiPlatformAdapters>()
+    fileprivate static let handleMap = UniffiHandleMap<FfiPlatformAdapters>()
 }
 
 #if swift(>=5.8)
@@ -5806,6 +6029,21 @@ extension FfiConverterCallbackInterfaceFfiPlatformAdapters : FfiConverter {
     public static func write(_ v: SwiftType, into buf: inout [UInt8]) {
         writeInt(&buf, lower(v))
     }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceFfiPlatformAdapters_lift(_ handle: UInt64) throws -> FfiPlatformAdapters {
+    return try FfiConverterCallbackInterfaceFfiPlatformAdapters.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceFfiPlatformAdapters_lower(_ v: FfiPlatformAdapters) -> UInt64 {
+    return FfiConverterCallbackInterfaceFfiPlatformAdapters.lower(v)
 }
 
 #if swift(>=5.8)
@@ -6327,7 +6565,7 @@ fileprivate struct FfiConverterSequenceTypeFfiMdSpan: FfiConverterRustBuffer {
 /**
  * Generate a collision-free UTC default `.blinkbackup` filename for file save pickers.
  */
-public func ffiDefaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt64) -> String {
+public func ffiDefaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt64) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(
         FfiConverterOptionString.lower(deviceName),
@@ -6338,7 +6576,7 @@ public func ffiDefaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt6
 /**
  * Convert rich clipboard HTML into BlinkIM's basic Markdown subset, falling back to `plain_fallback`.
  */
-public func ffiHtmlToMarkdown(html: String, plainFallback: String) -> String {
+public func ffiHtmlToMarkdown(html: String, plainFallback: String) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_blink_ffi_fn_func_ffi_html_to_markdown(
         FfiConverterString.lower(html),
@@ -6349,7 +6587,7 @@ public func ffiHtmlToMarkdown(html: String, plainFallback: String) -> String {
 /**
  * Parse chat message text into unified cross-platform Markdown blocks.
  */
-public func ffiParseMarkdown(text: String) -> [FfiMdBlock] {
+public func ffiParseMarkdown(text: String) -> [FfiMdBlock]  {
     return try!  FfiConverterSequenceTypeFfiMdBlock.lift(try! rustCall() {
     uniffi_blink_ffi_fn_func_ffi_parse_markdown(
         FfiConverterString.lower(text),$0
@@ -6360,13 +6598,13 @@ public func ffiParseMarkdown(text: String) -> [FfiMdBlock] {
  * Offline full-identity restore (`ReplaceIdentity`). Must be called after `shutdown()`
  * and before starting a new `FfiBlinkClient`.
  */
-public func ffiRestoreAppBackupReplaceIdentity(dataDir: String, archivePath: String, passphrase: String, adapters: FfiPlatformAdapters)throws  -> FfiAppRestoreReport {
-    return try  FfiConverterTypeFfiAppRestoreReport.lift(try rustCallWithError(FfiConverterTypeFfiBlinkError.lift) {
+public func ffiRestoreAppBackupReplaceIdentity(dataDir: String, archivePath: String, passphrase: String, adapters: FfiPlatformAdapters)throws  -> FfiAppRestoreReport  {
+    return try  FfiConverterTypeFfiAppRestoreReport_lift(try rustCallWithError(FfiConverterTypeFfiBlinkError_lift) {
     uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(
         FfiConverterString.lower(dataDir),
         FfiConverterString.lower(archivePath),
         FfiConverterString.lower(passphrase),
-        FfiConverterCallbackInterfaceFfiPlatformAdapters.lower(adapters),$0
+        FfiConverterCallbackInterfaceFfiPlatformAdapters_lower(adapters),$0
     )
 })
 }
@@ -6378,9 +6616,9 @@ private enum InitializationResult {
 }
 // Use a global variable to perform the versioning checks. Swift ensures that
 // the code inside is only computed once.
-private var initializationResult: InitializationResult = {
+private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 26
+    let bindings_contract_version = 29
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_blink_ffi_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
@@ -6686,7 +6924,9 @@ private var initializationResult: InitializationResult = {
     return InitializationResult.ok
 }()
 
-private func uniffiEnsureInitialized() {
+// Make the ensure init function public so that other modules which have external type references to
+// our types can call it.
+public func uniffiEnsureBlinkFfiInitialized() {
     switch initializationResult {
     case .ok:
         break

@@ -134,11 +134,10 @@ impl BlinkClient {
         let net = self.net.clone();
         let weak = self.self_weak.get().cloned();
         self.runtime.spawn(async move {
-            if let Err(e) = net.send_control(addr, &frame).await {
-                if let Some(client) = weak.and_then(|w| w.upgrade()) {
+            if let Err(e) = net.send_control(addr, &frame).await
+                && let Some(client) = weak.and_then(|w| w.upgrade()) {
                     client.fail_quick_drop_session(session_id, format!("send offer failed: {e}"));
                 }
-            }
         });
 
         Ok(view)
@@ -311,12 +310,11 @@ impl BlinkClient {
                 return;
             }
         };
-        if let Some(parent) = dest_path.parent() {
-            if let Err(e) = std::fs::create_dir_all(parent) {
+        if let Some(parent) = dest_path.parent()
+            && let Err(e) = std::fs::create_dir_all(parent) {
                 self.fail_quick_drop_session(session_id, format!("create folder failed: {e}"));
                 return;
             }
-        }
         if meta.size_bytes == 0 {
             if let Err(e) = File::create(&dest_path) {
                 self.fail_quick_drop_session(session_id, format!("create empty file failed: {e}"));

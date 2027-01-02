@@ -193,8 +193,8 @@ async fn handle_propfind<W: tokio::io::AsyncWrite + Unpin>(
             });
             if include_children {
                 for share in shares {
-                    if let Ok(meta) = std::fs::metadata(&share.root_path) {
-                        if meta.is_dir() {
+                    if let Ok(meta) = std::fs::metadata(&share.root_path)
+                        && meta.is_dir() {
                             entries.push(DavEntry {
                                 href: encode_href(std::slice::from_ref(&share.alias), true),
                                 display_name: share.alias.clone(),
@@ -205,7 +205,6 @@ async fn handle_propfind<W: tokio::io::AsyncWrite + Unpin>(
                                 etag: None,
                             });
                         }
-                    }
                 }
             }
         }
@@ -225,8 +224,8 @@ async fn handle_propfind<W: tokio::io::AsyncWrite + Unpin>(
             let display_name = full_segs.last().cloned().unwrap_or_default();
             entries.push(entry_from_meta(&full_segs, display_name, &fs_path, &meta));
 
-            if meta.is_dir() && include_children {
-                if let Ok(rd) = std::fs::read_dir(&fs_path) {
+            if meta.is_dir() && include_children
+                && let Ok(rd) = std::fs::read_dir(&fs_path) {
                     let mut child_names: Vec<(String, PathBuf)> = rd
                         .flatten()
                         .filter_map(|e| {
@@ -248,7 +247,6 @@ async fn handle_propfind<W: tokio::io::AsyncWrite + Unpin>(
                         }
                     }
                 }
-            }
         }
     }
 

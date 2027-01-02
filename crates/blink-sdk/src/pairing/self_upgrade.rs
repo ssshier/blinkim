@@ -187,8 +187,8 @@ impl BlinkClient {
         let Some(entry) = self.pending_self_upgrades.lock().remove(&device_id) else {
             return;
         };
-        if entry.outgoing {
-            if let Some(addr) = self.net.peer_addr(device_id) {
+        if entry.outgoing
+            && let Some(addr) = self.net.peer_addr(device_id) {
                 let self_id = self.self_device_id();
                 let sig_bytes = self_upgrade_resp_bytes(self_id, device_id, &entry.nonce, false);
                 let frame = ControlFrame::SelfUpgradeResponse {
@@ -203,7 +203,6 @@ impl BlinkClient {
                     let _ = net.send_control(addr, &frame).await;
                 });
             }
-        }
     }
 
     pub(crate) fn elevate_device_trust(&self, device_id: DeviceId, mark_as_self: bool) -> BlinkResult<()> {

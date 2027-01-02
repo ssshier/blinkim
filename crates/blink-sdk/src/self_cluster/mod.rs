@@ -131,26 +131,22 @@ impl BlinkClient {
         device_id: DeviceId,
         fallback_nick: Option<&str>,
     ) -> String {
-        if let Ok(Some(name)) = self.store.device_name_override(device_id) {
-            if !name.trim().is_empty() {
+        if let Ok(Some(name)) = self.store.device_name_override(device_id)
+            && !name.trim().is_empty() {
                 return name;
             }
-        }
-        if let Some(dev) = self.discovered.read().get(&device_id) {
-            if !dev.nickname.trim().is_empty() {
+        if let Some(dev) = self.discovered.read().get(&device_id)
+            && !dev.nickname.trim().is_empty() {
                 return dev.nickname.clone();
             }
-        }
-        if let Ok(Some(dev)) = self.store.get_device(device_id) {
-            if !dev.nickname.trim().is_empty() {
+        if let Ok(Some(dev)) = self.store.get_device(device_id)
+            && !dev.nickname.trim().is_empty() {
                 return dev.nickname;
             }
-        }
-        if let Some(nick) = fallback_nick {
-            if !nick.trim().is_empty() {
+        if let Some(nick) = fallback_nick
+            && !nick.trim().is_empty() {
                 return nick.trim().to_string();
             }
-        }
         device_id.short_fingerprint()
     }
 

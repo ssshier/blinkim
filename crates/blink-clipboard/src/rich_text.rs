@@ -73,7 +73,7 @@ fn read_windows_clipboard_html() -> Option<String> {
     const MAX_CLIP_HTML_BYTES: usize = 4 * 1024 * 1024;
 
     #[link(name = "user32")]
-    extern "system" {
+    unsafe extern "system" {
         fn RegisterClipboardFormatW(lpsz_format: *const u16) -> u32;
         fn IsClipboardFormatAvailable(format: u32) -> i32;
         fn OpenClipboard(h_wnd_new_owner: *mut c_void) -> i32;
@@ -82,7 +82,7 @@ fn read_windows_clipboard_html() -> Option<String> {
     }
 
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn GlobalLock(h_mem: *mut c_void) -> *const u8;
         fn GlobalUnlock(h_mem: *mut c_void) -> i32;
         fn GlobalSize(h_mem: *mut c_void) -> usize;

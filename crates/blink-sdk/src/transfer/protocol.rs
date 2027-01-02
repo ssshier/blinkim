@@ -98,11 +98,10 @@ impl BlinkClient {
                         return None;
                     }
                     let offset = (chunk_index as u64).checked_mul(DEFAULT_CHUNK_SIZE as u64)?;
-                    if let Some(max_size) = expected_size {
-                        if offset.saturating_add(ciphertext.len() as u64) > max_size {
+                    if let Some(max_size) = expected_size
+                        && offset.saturating_add(ciphertext.len() as u64) > max_size {
                             return None;
                         }
-                    }
                     write_chunk_at(&part_file, offset, &ciphertext)
                         .ok()
                         .map(|()| ciphertext.len() as u64)
@@ -289,13 +288,12 @@ impl BlinkClient {
                             let _ = tokio::task::spawn_blocking(move || {
                                 if let Ok(bytes) = std::fs::read(&dest_path) {
                                     guard.record_remote_write(blake3_hash, sender_id);
-                                    if adapters.write_clipboard_image_png(&bytes).is_ok() {
-                                        if let Some(fp) =
+                                    if adapters.write_clipboard_image_png(&bytes).is_ok()
+                                        && let Some(fp) =
                                             adapters.read_clipboard_image_fingerprint()
                                         {
                                             guard.record_remote_write(fp, sender_id);
                                         }
-                                    }
                                 }
                             })
                             .await;

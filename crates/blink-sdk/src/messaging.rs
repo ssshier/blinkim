@@ -151,17 +151,15 @@ impl BlinkClient {
         let discovered_map = self.discovered.read();
         let mut targets = Vec::with_capacity(member_ids.len());
         for mid in member_ids {
-            if let Some(dev) = discovered_map.get(&mid).cloned() {
-                if dev.ed25519_pub != [0u8; 32] {
+            if let Some(dev) = discovered_map.get(&mid).cloned()
+                && dev.ed25519_pub != [0u8; 32] {
                     targets.push(dev);
                     continue;
                 }
-            }
-            if let Ok(Some(dev)) = self.store.get_device(mid) {
-                if dev.ed25519_pub != [0u8; 32] {
+            if let Ok(Some(dev)) = self.store.get_device(mid)
+                && dev.ed25519_pub != [0u8; 32] {
                     targets.push(dev);
                 }
-            }
         }
         if conv_id == self.self_conversation_id() {
             targets.retain(|dev| dev.trust_level == TrustLevel::SelfCluster);
@@ -292,13 +290,12 @@ impl BlinkClient {
     }
 
     pub fn recall_message(&self, msg_id: MessageId) -> BlinkResult<()> {
-        if let Some(orig_sender) = self.store.get_message_sender(msg_id)? {
-            if orig_sender != self.identity.device_id() {
+        if let Some(orig_sender) = self.store.get_message_sender(msg_id)?
+            && orig_sender != self.identity.device_id() {
                 return Err(BlinkError::PermissionDenied(
                     "only the original sender can recall a message".into(),
                 ));
             }
-        }
         if let Some(conv_id) = self.store.recall_message(msg_id)? {
             let _ = self
                 .events_tx

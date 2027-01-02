@@ -131,11 +131,10 @@ use tokio::sync::broadcast;
         client_b.runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(3), async {
                 loop {
-                    if let Ok(BlinkEvent::ConversationUpdated(c)) = rx_b.recv().await {
-                        if c.conv_id == group.conv_id {
+                    if let Ok(BlinkEvent::ConversationUpdated(c)) = rx_b.recv().await
+                        && c.conv_id == group.conv_id {
                             return;
                         }
-                    }
                 }
             })
             .await
@@ -167,11 +166,10 @@ use tokio::sync::broadcast;
         let synced = client_b.runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(3), async {
                 loop {
-                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
-                        if m.msg_id == offline_msg.msg_id {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await
+                        && m.msg_id == offline_msg.msg_id {
                             return m;
                         }
-                    }
                 }
             })
             .await

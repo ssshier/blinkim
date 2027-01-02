@@ -159,13 +159,12 @@ impl QuickDropState {
             }) else {
                 break;
             };
-            if let Some(evicted) = self.order.remove(pos) {
-                if let Some(rec) = self.sessions.remove(&evicted) {
+            if let Some(evicted) = self.order.remove(pos)
+                && let Some(rec) = self.sessions.remove(&evicted) {
                     for tid in rec.active_transfer_ids {
                         self.send_sources.remove(&tid);
                     }
                 }
-            }
         }
     }
 }
@@ -199,20 +198,19 @@ impl BlinkClient {
         }
         #[cfg(target_os = "windows")]
         {
-            if let Ok(profile) = std::env::var("USERPROFILE") {
-                if !profile.is_empty() {
-                    return PathBuf::from(profile).join("Downloads").join("BlinkIM");
-                }
+            if let Ok(profile) = std::env::var("USERPROFILE")
+                && !profile.is_empty()
+            {
+                return PathBuf::from(profile).join("Downloads").join("BlinkIM");
             }
             return self.downloads_dir().join("QuickDrop");
         }
         #[cfg(all(unix, not(target_os = "android")))]
         {
-            if let Ok(home) = std::env::var("HOME") {
-                if !home.is_empty() {
+            if let Ok(home) = std::env::var("HOME")
+                && !home.is_empty() {
                     return PathBuf::from(home).join("Downloads").join("BlinkIM");
                 }
-            }
             self.downloads_dir().join("QuickDrop")
         }
     }

@@ -270,13 +270,12 @@ impl BlinkNetNode {
     pub fn peer_addr(&self, device_id: DeviceId) -> Option<SocketAddr> {
         // A NAT can translate the advertised UDP port. Prefer the live QUIC route
         // even when periodic discovery refreshes the advertised address.
-        if let Some(addr) = self.active_routes.read().get(&device_id).copied() {
-            if self.connections.read().get(&addr).is_some_and(|entry| {
+        if let Some(addr) = self.active_routes.read().get(&device_id).copied()
+            && self.connections.read().get(&addr).is_some_and(|entry| {
                 entry.heartbeat_peer == Some(device_id) && entry.conn.close_reason().is_none()
             }) {
                 return Some(addr);
             }
-        }
         self.peers.read().get(&device_id).copied()
     }
 
@@ -377,11 +376,10 @@ impl BlinkNetNode {
             }
         };
         let mut locks = self.connect_locks.lock();
-        if let Some(cur) = locks.get(&addr) {
-            if Arc::ptr_eq(cur, &addr_lock) && Arc::strong_count(cur) == 2 {
+        if let Some(cur) = locks.get(&addr)
+            && Arc::ptr_eq(cur, &addr_lock) && Arc::strong_count(cur) == 2 {
                 locks.remove(&addr);
             }
-        }
         result
     }
 

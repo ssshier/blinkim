@@ -98,13 +98,12 @@ pub(crate) async fn drain_request_body<R: AsyncRead + Unpin>(
         stream_chunked_body(reader, &mut sink).await?;
         return Ok(());
     }
-    if let Some(len) = req.content_length() {
-        if len > 0 {
+    if let Some(len) = req.content_length()
+        && len > 0 {
             let mut limited = reader.take(len);
             let mut sink = tokio::io::sink();
             tokio::io::copy(&mut limited, &mut sink).await?;
         }
-    }
     Ok(())
 }
 

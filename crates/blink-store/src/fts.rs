@@ -233,13 +233,12 @@ impl BlinkStore {
                 let Some(plain) = open_bytes_with_cipher(cipher, &raw_body) else {
                     continue;
                 };
-                if let Ok(body) = serde_json::from_slice::<MessageBody>(&plain) {
-                    if !matches!(body, MessageBody::Recalled) {
+                if let Ok(body) = serde_json::from_slice::<MessageBody>(&plain)
+                    && !matches!(body, MessageBody::Recalled) {
                         let text = body.plain_text();
                         let cjk = build_cjk_index_tokens(&text);
                         let _ = fts_stmt.execute(params![mid_b, cid_b, text, cjk]);
                     }
-                }
             }
         }
         fts_tx

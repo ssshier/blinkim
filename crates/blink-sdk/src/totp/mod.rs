@@ -121,11 +121,10 @@ impl BlinkClient {
     pub(crate) fn insert_totp_cache_lww(&self, entry: TotpEntry) {
         let mut cache = self.totp_cache.write();
         let incoming = (entry.updated_at.as_u64(), entry.updated_by);
-        if let Some(cur) = cache.get(&entry.id) {
-            if incoming <= (cur.updated_at.as_u64(), cur.updated_by) {
+        if let Some(cur) = cache.get(&entry.id)
+            && incoming <= (cur.updated_at.as_u64(), cur.updated_by) {
                 return;
             }
-        }
         cache.insert(entry.id, entry);
     }
 

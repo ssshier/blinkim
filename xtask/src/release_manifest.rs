@@ -323,14 +323,13 @@ fn parse_localized_notes(raw: &str) -> BTreeMap<String, String> {
 
     for line in raw.lines() {
         let trimmed = line.trim();
-        if let Some(heading) = trimmed.strip_prefix("## ") {
-            if let Some(loc) = normalize_notes_locale(heading.trim()) {
+        if let Some(heading) = trimmed.strip_prefix("## ")
+            && let Some(loc) = normalize_notes_locale(heading.trim()) {
                 flush(&mut out, current_locale, &mut buf);
                 current_locale = Some(loc);
                 saw_locale_heading = true;
                 continue;
             }
-        }
         if current_locale.is_some() {
             buf.push(line);
         }

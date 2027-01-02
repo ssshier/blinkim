@@ -151,8 +151,8 @@ impl BlinkClient {
                             let req_indices = batch.to_vec();
                             let weak_s = weak.clone();
                             c.runtime.spawn(async move {
-                                if net.send_blob(addr, &req).await.is_err() {
-                                    if let Some(c) = weak_s.upgrade() {
+                                if net.send_blob(addr, &req).await.is_err()
+                                    && let Some(c) = weak_s.upgrade() {
                                         let mut downloads = c.active_downloads.lock();
                                         if let Some(dl) = downloads.get_mut(&blake3_hash) {
                                             for idx in req_indices {
@@ -162,7 +162,6 @@ impl BlinkClient {
                                             }
                                         }
                                     }
-                                }
                             });
                         }
                     } else {
@@ -195,13 +194,11 @@ impl BlinkClient {
             if let Some(pos) = cache
                 .iter()
                 .position(|(h, p, _)| *h == blake3_hash && p.as_path() == path)
-            {
-                if let Some(entry) = cache.remove(pos) {
+                && let Some(entry) = cache.remove(pos) {
                     let file = entry.2.clone();
                     cache.push_back(entry);
                     return Ok(file);
                 }
-            }
         }
         let file = Arc::new(File::open(path)?);
         let mut cache = self.send_file_cache.lock();
@@ -236,11 +233,10 @@ impl BlinkClient {
         if chunk_indices.is_empty() {
             return;
         }
-        if let Some(conn_peer) = self.net.connected_peer(peer_addr) {
-            if conn_peer != requester_id {
+        if let Some(conn_peer) = self.net.connected_peer(peer_addr)
+            && conn_peer != requester_id {
                 return;
             }
-        }
         let (quick_drop_sid, local_path, size_bytes, total_chunks) = if let Some((sid, path, sz, tc)) =
             self.find_quick_drop_send_source(requester_id, &blake3_hash, &file_key)
         {

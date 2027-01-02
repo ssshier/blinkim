@@ -37,15 +37,14 @@ impl BlinkClient {
         self.net.set_device_name(effective.clone());
         let hb = self.build_heartbeat();
         for id in self.discovered.read().keys() {
-            if let Some(addr) = self.net.peer_addr(*id) {
-                if self.net.connected_peer(addr) == Some(*id) {
+            if let Some(addr) = self.net.peer_addr(*id)
+                && self.net.connected_peer(addr) == Some(*id) {
                     let net = self.net.clone();
                     let hb = hb.clone();
                     self.runtime.spawn(async move {
                         let _ = net.send_control(addr, &hb).await;
                     });
                 }
-            }
         }
         Ok(effective)
     }

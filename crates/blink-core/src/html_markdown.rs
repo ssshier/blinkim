@@ -249,8 +249,8 @@ impl Converter {
         }
         if self.in_pre > 0 {
             if tag == "code" {
-                if let Some(lang) = extract_code_lang(attrs) {
-                    if let Some(Frame {
+                if let Some(lang) = extract_code_lang(attrs)
+                    && let Some(Frame {
                         kind: FrameKind::Pre { lang: slot },
                         ..
                     }) = self
@@ -258,12 +258,9 @@ impl Converter {
                         .iter_mut()
                         .rev()
                         .find(|f| matches!(f.kind, FrameKind::Pre { .. }))
-                    {
-                        if slot.is_none() {
+                        && slot.is_none() {
                             *slot = Some(lang);
                         }
-                    }
-                }
             } else if matches!(tag, "div" | "p")
                 && !self.buf_mut().is_empty()
                 && !self.buf_mut().ends_with('\n')
@@ -361,13 +358,12 @@ impl Converter {
                 self.push_frame(tag, FrameKind::Link(href));
             }
             "span" if !self_closing => {
-                if let Some(style) = extract_attr(attrs, "style") {
-                    if let Some((bold, italic, strike)) =
+                if let Some(style) = extract_attr(attrs, "style")
+                    && let Some((bold, italic, strike)) =
                         detect_inline_style(&style, self.in_heading > 0)
                     {
                         self.push_frame(tag, FrameKind::Styled { bold, italic, strike });
                     }
-                }
             }
             _ => {}
         }

@@ -126,13 +126,12 @@ fn parse_inline_into(text: &str, flags: StyleFlags, depth: usize, out: &mut Vec<
             continue;
         }
 
-        if b == b'!' && bytes.get(i + 1) == Some(&b'[') {
-            if let Some(end) = match_bracket_paren_end(text, i + 1) {
+        if b == b'!' && bytes.get(i + 1) == Some(&b'[')
+            && let Some(end) = match_bracket_paren_end(text, i + 1) {
                 push_styled(out, &text[i..end], flags);
                 i = end;
                 continue;
             }
-        }
 
         if b == b'`' {
             let ticks = bytes[i..].iter().take_while(|&&c| c == b'`').count();
@@ -183,8 +182,7 @@ fn parse_inline_into(text: &str, flags: StyleFlags, depth: usize, out: &mut Vec<
 
         if matches!(b, b'h' | b'H' | b'm' | b'M')
             && !text[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric())
-        {
-            if let Some((url, next_i)) = parse_autolink(text, i) {
+            && let Some((url, next_i)) = parse_autolink(text, i) {
                 out.push(MdSpan::Link {
                     label: url.to_string(),
                     url: url.to_string(),
@@ -192,7 +190,6 @@ fn parse_inline_into(text: &str, flags: StyleFlags, depth: usize, out: &mut Vec<
                 i = next_i;
                 continue;
             }
-        }
 
         if matches!(b, b'*' | b'_' | b'~') {
             let run = bytes[i..].iter().take_while(|&&c| c == b).count();

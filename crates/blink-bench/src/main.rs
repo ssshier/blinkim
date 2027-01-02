@@ -49,27 +49,24 @@ fn main() {
     };
 
     if let Some(ref path) = cli.json_out {
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty() {
                 let _ = std::fs::create_dir_all(parent);
             }
-        }
         std::fs::write(path, serde_json::to_string_pretty(&report).unwrap()).unwrap();
         println!("\nWrote JSON report to {}", path.display());
     }
     if let Some(ref path) = cli.markdown_out {
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty() {
                 let _ = std::fs::create_dir_all(parent);
             }
-        }
         std::fs::write(path, render_markdown(&report)).unwrap();
         println!("Wrote Markdown report to {}", path.display());
     }
-    if let Some(ref base) = cli.compare {
-        if compare_baseline(base, &report.results, cli.threshold_pct) {
+    if let Some(ref base) = cli.compare
+        && compare_baseline(base, &report.results, cli.threshold_pct) {
             eprintln!("\nBenchmark regression detected (> {:.1}%).", cli.threshold_pct);
             std::process::exit(2);
         }
-    }
 }

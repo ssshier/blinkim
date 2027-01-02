@@ -97,20 +97,20 @@ pub(super) fn init(open_label: &str, quit_label: &str) {
 pub(super) fn update_labels(open_label: &str, quit_label: &str) {
     let open = open_label.to_string();
     let quit = quit_label.to_string();
-    if let Ok(g) = handle_slot().lock() {
-        if let Some(handle) = g.as_ref() {
-            let _ = handle.update(move |tray| {
-                tray.open_label = open;
-                tray.quit_label = quit;
-            });
-        }
+    if let Ok(g) = handle_slot().lock()
+        && let Some(handle) = g.as_ref()
+    {
+        let _ = handle.update(move |tray| {
+            tray.open_label = open;
+            tray.quit_label = quit;
+        });
     }
 }
 
 pub(super) fn shutdown() {
-    if let Ok(mut g) = handle_slot().lock() {
-        if let Some(handle) = g.take() {
-            handle.shutdown();
-        }
+    if let Ok(mut g) = handle_slot().lock()
+        && let Some(handle) = g.take()
+    {
+        handle.shutdown();
     }
 }

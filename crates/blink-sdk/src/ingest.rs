@@ -200,8 +200,8 @@ impl BlinkClient {
         } else {
             None
         };
-        if let Some(ref ex) = existing_direct {
-            if ex.conv_type == ConversationType::Group {
+        if let Some(ref ex) = existing_direct
+            && ex.conv_type == ConversationType::Group {
                 let members = self
                     .store
                     .list_conversation_members(envelope.conv_id)
@@ -212,7 +212,6 @@ impl BlinkClient {
                     return;
                 }
             }
-        }
         let key = if envelope.epoch > 0 {
             match self.group_keys.key_for_epoch(envelope.conv_id, envelope.epoch) {
                 Some(k) => k,
@@ -253,17 +252,15 @@ impl BlinkClient {
         {
             return;
         }
-        if envelope.epoch > 0 {
-            if let Some((cur_ep, _)) = self.group_keys.current_epoch(envelope.conv_id) {
-                if envelope.epoch < cur_ep {
+        if envelope.epoch > 0
+            && let Some((cur_ep, _)) = self.group_keys.current_epoch(envelope.conv_id)
+                && envelope.epoch < cur_ep {
                     self.maybe_push_latest_group_key(
                         envelope.conv_id,
                         envelope.sender_id,
                         reply_ack_to,
                     );
                 }
-            }
-        }
         let merged_hlc = self.clock.receive(msg.hlc_ts);
         // A lost ack must not repeat side effects, unread increments or FTS entries.
         if let Ok(Some(sender)) = self.store.get_message_sender(msg.msg_id) {

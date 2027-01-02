@@ -40,16 +40,13 @@ impl BlinkClient {
         // Serialize cache checks and registration with active transfer state.
         let mut downloads = self.active_downloads.lock();
         let existing = self.store.find_blob(&blake3_hash)?;
-        if let Some(ref rec) = existing {
-            if rec.total_chunks > 0 && rec.received_chunks >= rec.total_chunks {
-                if let Some(ref lp) = rec.local_path {
-                    if std::fs::metadata(lp).is_ok_and(|m| m.is_file() && m.len() == size_bytes) {
+        if let Some(ref rec) = existing
+            && rec.total_chunks > 0 && rec.received_chunks >= rec.total_chunks
+                && let Some(ref lp) = rec.local_path
+                    && std::fs::metadata(lp).is_ok_and(|m| m.is_file() && m.len() == size_bytes) {
                         let _ = self.store.touch_blob_access(&blake3_hash);
                         return Ok(PathBuf::from(lp));
                     }
-                }
-            }
-        }
         if self.net.peer_addr(peer_id).is_none() {
             return Err(BlinkError::Network("peer address unknown".into()));
         }
@@ -94,8 +91,8 @@ impl BlinkClient {
                 let mut received_count = 0u32;
                 let part_matches = std::fs::metadata(&part_path)
                     .is_ok_and(|m| m.is_file() && m.len() == size_bytes);
-                if let Some(bm) = saved_bm {
-                    if part_matches && bm.len() == expected_bm_len {
+                if let Some(bm) = saved_bm
+                    && part_matches && bm.len() == expected_bm_len {
                         let mut candidate = bm;
                         bitmap_clear_trailing(&mut candidate, total_chunks);
                         let cnt = bitmap_count(&candidate, total_chunks);
@@ -105,7 +102,6 @@ impl BlinkClient {
                             resumed = true;
                         }
                     }
-                }
                 let file = (|| -> std::io::Result<File> {
                     if resumed {
                         OpenOptions::new().read(true).write(true).open(&part_path)
@@ -187,30 +183,26 @@ impl BlinkClient {
         blake3_hash: [u8; 32],
         auto_write_clipboard: bool,
     ) -> BlinkResult<PathBuf> {
-        if let Some(existing) = self.store.find_blob(&blake3_hash)? {
-            if existing.total_chunks > 0 && existing.received_chunks >= existing.total_chunks {
-                if let Some(lp) = existing.local_path {
+        if let Some(existing) = self.store.find_blob(&blake3_hash)?
+            && existing.total_chunks > 0 && existing.received_chunks >= existing.total_chunks
+                && let Some(lp) = existing.local_path {
                     let p = PathBuf::from(&lp);
                     if p.exists() {
                         let _ = self.store.touch_blob_access(&blake3_hash);
-                        if auto_write_clipboard && self.auto_clipboard_sync() {
-                            if let Ok(bytes) = std::fs::read(&p) {
+                        if auto_write_clipboard && self.auto_clipboard_sync()
+                            && let Ok(bytes) = std::fs::read(&p) {
                                 self.clipboard_guard
                                     .record_remote_write(blake3_hash, peer_id);
-                                if self.adapters.write_clipboard_image_png(&bytes).is_ok() {
-                                    if let Some(fp) =
+                                if self.adapters.write_clipboard_image_png(&bytes).is_ok()
+                                    && let Some(fp) =
                                         self.adapters.read_clipboard_image_fingerprint()
                                     {
                                         self.clipboard_guard.record_remote_write(fp, peer_id);
                                     }
-                                }
                             }
-                        }
                         return Ok(p);
                     }
                 }
-            }
-        }
         if self.net.peer_addr(peer_id).is_none() {
             return Err(BlinkError::Network("peer address unknown".into()));
         }
@@ -417,8 +409,8 @@ impl BlinkClient {
             }
             return Ok(true);
         }
-        if !keep_partial {
-            if let Some(rec) = self.store.find_blob(&blake3_hash)? {
+        if !keep_partial
+            && let Some(rec) = self.store.find_blob(&blake3_hash)? {
                 let incomplete = rec.total_chunks == 0 || rec.received_chunks < rec.total_chunks;
                 if incomplete {
                     if let Some(lp) = rec.local_path {
@@ -427,7 +419,6 @@ impl BlinkClient {
                     let _ = self.store.update_blob_chunk_bitmap(&blake3_hash, None);
                 }
             }
-        }
         Ok(false)
     }
 

@@ -114,15 +114,14 @@ impl UpdateManifest {
         if let Some(note) = self.release_notes.get(locale) {
             return note.clone();
         }
-        if let Some(prefix) = locale.split('-').next() {
-            if let Some((_, note)) = self
+        if let Some(prefix) = locale.split('-').next()
+            && let Some((_, note)) = self
                 .release_notes
                 .iter()
                 .find(|(k, _)| k.starts_with(prefix))
             {
                 return note.clone();
             }
-        }
         self.release_notes
             .get("en-US")
             .or_else(|| self.release_notes.values().next())
@@ -273,11 +272,10 @@ pub fn is_newer_release(
     if ver_ord != Ordering::Greater {
         return false;
     }
-    if let (Some(cur_code), Some(cand_code)) = (current_version_code, candidate_version_code) {
-        if cand_code <= cur_code {
+    if let (Some(cur_code), Some(cand_code)) = (current_version_code, candidate_version_code)
+        && cand_code <= cur_code {
             return false;
         }
-    }
     true
 }
 

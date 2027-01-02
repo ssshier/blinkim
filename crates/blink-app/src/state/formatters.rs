@@ -139,7 +139,7 @@ pub(crate) fn local_utc_offset_secs(unix_secs: i64) -> i64 {
 
         #[cfg(all(unix, target_pointer_width = "64"))]
         let ok = {
-            extern "C" {
+            unsafe extern "C" {
                 fn localtime_r(timep: *const i64, result: *mut CTm) -> *mut CTm;
             }
             // SAFETY: Both pointers are valid and aligned; `CTm` starts with the 9 ISO C `int`
@@ -149,7 +149,7 @@ pub(crate) fn local_utc_offset_secs(unix_secs: i64) -> i64 {
 
         #[cfg(windows)]
         let ok = {
-            extern "C" {
+            unsafe extern "C" {
                 fn _localtime64_s(result: *mut CTm, timep: *const i64) -> i32;
             }
             // SAFETY: Both pointers are valid and aligned; `_localtime64_s` writes ISO C `tm`.

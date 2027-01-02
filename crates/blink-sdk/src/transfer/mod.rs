@@ -98,11 +98,10 @@ pub(super) fn bitmap_count(bitmap: &[u8], total_chunks: u32) -> u32 {
     let full_bytes = (total_chunks / 8) as usize;
     let mut count: u32 = bitmap.iter().take(full_bytes).map(|b| b.count_ones()).sum();
     let rem = (total_chunks % 8) as u8;
-    if rem > 0 {
-        if let Some(&b) = bitmap.get(full_bytes) {
+    if rem > 0
+        && let Some(&b) = bitmap.get(full_bytes) {
             count += (b & ((1u8 << rem) - 1)).count_ones();
         }
-    }
     count
 }
 

@@ -44,11 +44,10 @@ use tokio::sync::broadcast;
         let received = client_b.runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(3), async {
                 loop {
-                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
-                        if m.msg_id == sent.msg_id {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await
+                        && m.msg_id == sent.msg_id {
                             return m;
                         }
-                    }
                 }
             })
             .await
@@ -61,11 +60,10 @@ use tokio::sync::broadcast;
         client_b.runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(3), async {
                 loop {
-                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
-                        if matches!(m.body, MessageBody::Clipboard { .. }) {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await
+                        && matches!(m.body, MessageBody::Clipboard { .. }) {
                             return;
                         }
-                    }
                 }
             })
             .await
@@ -180,11 +178,10 @@ use tokio::sync::broadcast;
         bob.runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(3), async {
                 loop {
-                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await {
-                        if m.msg_id == sent.msg_id {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_b.recv().await
+                        && m.msg_id == sent.msg_id {
                             return;
                         }
-                    }
                 }
             })
             .await
@@ -195,11 +192,10 @@ use tokio::sync::broadcast;
         let charlie_got_msg = charlie.runtime.block_on(async {
             tokio::time::timeout(Duration::from_millis(350), async {
                 loop {
-                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_c.recv().await {
-                        if m.msg_id == sent.msg_id {
+                    if let Ok(BlinkEvent::MessageReceived(m)) = rx_c.recv().await
+                        && m.msg_id == sent.msg_id {
                             return true;
                         }
-                    }
                 }
             })
             .await
@@ -260,11 +256,9 @@ use tokio::sync::broadcast;
                         received_chunks,
                         total_chunks,
                     }) = rx_b.recv().await
-                    {
-                        if blake3_hash == expected_hash && received_chunks >= total_chunks {
+                        && blake3_hash == expected_hash && received_chunks >= total_chunks {
                             return;
                         }
-                    }
                 }
             })
             .await
