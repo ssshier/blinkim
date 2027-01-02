@@ -80,10 +80,9 @@ fn register_aumid() {
         .ok()
         .and_then(|p| p.parent().map(|dir| dir.join("BlinkIM.ico")))
         .filter(|p| p.is_file())
+        && let Some(icon_str) = icon_path.to_str()
     {
-        if let Some(icon_str) = icon_path.to_str() {
-            set_reg_sz(AUMID_REG_SUBKEY, "IconUri", icon_str);
-        }
+        set_reg_sz(AUMID_REG_SUBKEY, "IconUri", icon_str);
     }
 }
 

@@ -43,9 +43,11 @@ struct ChatRichTextInput: View {
     }
 }
 
-private final class BlinkPasteTextView: UITextView {
+internal final class BlinkPasteTextView: UITextView {
+    var pasteboard: UIPasteboard = .general
+
     override func paste(_ sender: Any?) {
-        if let markdown = blinkReadRichPasteOverride(from: .general) {
+        if let markdown = blinkReadRichPasteOverride(from: pasteboard) {
             insertText(markdown)
             return
         }
