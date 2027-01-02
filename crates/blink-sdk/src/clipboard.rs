@@ -7,14 +7,22 @@ use blink_core::{
 use blink_crypto::FileChunkCipher;
 
 impl BlinkClient {
+    pub fn read_clipboard_html(&self) -> Option<String> {
+        self.adapters.read_clipboard_html()
+    }
+
     pub fn push_clipboard(&self, conv_id: ConversationId) -> BlinkResult<MessageView> {
         let (content_type, preview_text, raw_bytes, mime_type) = match self.adapters.read_clipboard_text() {
-            Ok(text) if !text.trim().is_empty() => (
-                ClipboardContentType::Text,
-                Self::clipboard_text_preview(&text),
-                text.into_bytes(),
-                "text/plain",
-            ),
+            Ok(text) if !text.trim().is_empty() => {
+                let html = self.adapters.read_clipboard_html();
+                let resolved = blink_core::resolve_rich_clipboard_text(html.as_deref(), &text);
+                (
+                    ClipboardContentType::Text,
+                    Self::clipboard_text_preview(&resolved),
+                    resolved.into_bytes(),
+                    "text/plain",
+                )
+            }
             _ => match self.adapters.read_clipboard_image_png() {
                 Ok(png) if !png.is_empty() => (
                     ClipboardContentType::Image,
@@ -115,4 +123,35 @@ impl BlinkClient {
     }
     text[..end].to_string()
 }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{BlinkClient, BlinkConfig, MemoryAdapters};
+    use std::sync::Arc;
+
+    #[test]
+    fn push_clipboard_converts_rich_html_to_markdown() {
+        let adapters = Arc::new(MemoryAdapters::default());
+        adapters.set_clipboard_rich(
+            "<h2>Checklist</h2><ul><li>Run <code>cargo test</code></li><li><strong>Ship</strong></li></ul>",
+            "Checklist\nRun cargo test\nShip",
+        );
+        let client = BlinkClient::start(
+            BlinkConfig {
+                data_dir: ":memory:".into(),
+                enable_lan_discovery: false,
+                ..Default::default()
+            },
+            adapters,
+        )
+        .expect("start client");
+        let conv_id = client.self_conversation_id();
+        let msg = client.push_clipboard(conv_id).expect("push clipboard");
+        let text = msg.body.plain_text();
+        assert!(text.contains("## Checklist"), "got:\n{text}");
+        assert!(text.contains("- Run `cargo test`"), "got:\n{text}");
+        assert!(text.contains("- **Ship**"), "got:\n{text}");
+        client.shutdown();
+    }
 }

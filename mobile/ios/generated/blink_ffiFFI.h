@@ -775,6 +775,11 @@ void uniffi_blink_ffi_fn_init_callback_vtable_ffiplatformadapters(UniffiVTableCa
 RustBuffer uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(RustBuffer device_name, uint64_t exported_at_ms, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_FUNC_FFI_HTML_TO_MARKDOWN
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_FUNC_FFI_HTML_TO_MARKDOWN
+RustBuffer uniffi_blink_ffi_fn_func_ffi_html_to_markdown(RustBuffer html, RustBuffer plain_fallback, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_FUNC_FFI_PARSE_MARKDOWN
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_FN_FUNC_FFI_PARSE_MARKDOWN
 RustBuffer uniffi_blink_ffi_fn_func_ffi_parse_markdown(RustBuffer text, RustCallStatus *_Nonnull out_status
@@ -1068,6 +1073,12 @@ void ffi_blink_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_N
 #ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_FUNC_FFI_DEFAULT_APP_BACKUP_FILENAME
 #define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_FUNC_FFI_DEFAULT_APP_BACKUP_FILENAME
 uint16_t uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_FUNC_FFI_HTML_TO_MARKDOWN
+#define UNIFFI_FFIDEF_UNIFFI_BLINK_FFI_CHECKSUM_FUNC_FFI_HTML_TO_MARKDOWN
+uint16_t uniffi_blink_ffi_checksum_func_ffi_html_to_markdown(void
     
 );
 #endif

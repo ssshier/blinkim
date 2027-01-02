@@ -117,4 +117,16 @@ class ChatMarkdownHelperTest {
         assertEquals("a🚀", clipMarkdownPreview("a🚀b", maxLines = 6, maxChars = 2))
         assertEquals("🚀🎉", clipMarkdownPreview("🚀🎉🔥", maxLines = 6, maxChars = 2))
     }
+
+    @Test
+    fun resolveAndroidRichPasteSkipsBlankHtmlAndDelegatesRichHtml() {
+        assertEquals("plain text", resolveAndroidRichPaste(null, "plain text") { _, _ -> "unused" })
+        assertEquals("plain text", resolveAndroidRichPaste("   ", "plain text") { _, _ -> "unused" })
+        val converted = resolveAndroidRichPaste("<b>Bold</b>", "Bold") { html, plain ->
+            assertEquals("<b>Bold</b>", html)
+            assertEquals("Bold", plain)
+            "**Bold**"
+        }
+        assertEquals("**Bold**", converted)
+    }
 }

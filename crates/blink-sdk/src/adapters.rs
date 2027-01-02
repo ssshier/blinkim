@@ -108,6 +108,9 @@ pub trait PlatformAdapters: Send + Sync {
     fn load_identity_secret(&self) -> Option<Vec<u8>>;
     fn save_identity_secret(&self, bytes: &[u8]) -> BlinkResult<()>;
     fn read_clipboard_text(&self) -> BlinkResult<String>;
+    fn read_clipboard_html(&self) -> Option<String> {
+        None
+    }
     fn write_clipboard_text(&self, text: &str) -> BlinkResult<()>;
     fn read_clipboard_image_fingerprint(&self) -> Option<[u8; 32]> {
         None
@@ -161,6 +164,10 @@ impl PlatformAdapters for DesktopAdapters {
         SystemClipboard::read_text()
     }
 
+    fn read_clipboard_html(&self) -> Option<String> {
+        SystemClipboard::read_html()
+    }
+
     fn write_clipboard_text(&self, text: &str) -> BlinkResult<()> {
         SystemClipboard::write_text(text)
     }
@@ -183,12 +190,20 @@ impl PlatformAdapters for DesktopAdapters {
 pub struct MemoryAdapters {
     secret: Mutex<Option<Vec<u8>>>,
     clipboard: Mutex<String>,
+    clipboard_html: Mutex<Option<String>>,
     clipboard_image: Mutex<Option<Vec<u8>>>,
 }
 
 impl MemoryAdapters {
     pub fn set_clipboard(&self, text: impl Into<String>) {
         *self.clipboard.lock() = text.into();
+        *self.clipboard_html.lock() = None;
+        *self.clipboard_image.lock() = None;
+    }
+
+    pub fn set_clipboard_rich(&self, html: impl Into<String>, plain: impl Into<String>) {
+        *self.clipboard.lock() = plain.into();
+        *self.clipboard_html.lock() = Some(html.into());
         *self.clipboard_image.lock() = None;
     }
 
@@ -214,6 +229,10 @@ impl PlatformAdapters for MemoryAdapters {
 
     fn read_clipboard_text(&self) -> BlinkResult<String> {
         Ok(self.clipboard.lock().clone())
+    }
+
+    fn read_clipboard_html(&self) -> Option<String> {
+        self.clipboard_html.lock().clone()
     }
 
     fn write_clipboard_text(&self, text: &str) -> BlinkResult<()> {

@@ -124,6 +124,14 @@ pub struct ImagePreviewState {
 
 pub(crate) type FileDownloadRequest = (DeviceId, [u8; 32], String, u64, u32, [u8; 32]);
 
+#[derive(Clone, Debug)]
+pub(crate) struct ComposerPasteAction {
+    pub prev_composer: String,
+    pub clip_image_png: Option<Vec<u8>>,
+    pub clip_plain: Option<String>,
+    pub shift_held: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct UiActions {
     pub select_conv: Option<ConversationId>,
@@ -146,7 +154,7 @@ pub(crate) struct UiActions {
     pub trigger_send: bool,
     pub request_clip_confirmation: bool,
     pub send_clip: Option<ConversationId>,
-    pub handle_composer_paste: Option<(String, Option<Vec<u8>>)>,
+    pub handle_composer_paste: Option<ComposerPasteAction>,
     pub remove_attachment: Option<(ConversationId, usize)>,
     pub forward_clip_text: Option<(Option<[u8; 32]>, String)>,
     pub copy_text: Option<String>,

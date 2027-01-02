@@ -1,6 +1,6 @@
 //! UniFFI bindings for BlinkIM's unified Markdown parser (`blink_core::markdown`).
 
-use blink_core::{parse_markdown, MdBlock, MdSpan};
+use blink_core::{html_to_markdown, parse_markdown, MdBlock, MdSpan};
 
 #[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq)]
 pub enum FfiMdSpan {
@@ -99,6 +99,12 @@ pub fn ffi_parse_markdown(text: String) -> Vec<FfiMdBlock> {
     parse_markdown(&text).into_iter().map(map_block).collect()
 }
 
+/// Convert rich clipboard HTML into BlinkIM's basic Markdown subset, falling back to `plain_fallback`.
+#[uniffi::export]
+pub fn ffi_html_to_markdown(html: String, plain_fallback: String) -> String {
+    html_to_markdown(&html, &plain_fallback)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,5 +188,16 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn t8_ffi_html_to_markdown_converts_and_guards() {
+        let md = ffi_html_to_markdown(
+            "<h2>Title</h2><p>See <strong>bold</strong> and <a href=\"https://blinkim.local\">docs</a></p>".into(),
+            "Title\nSee bold and docs".into(),
+        );
+        assert_eq!(md, "## Title\n\nSee **bold** and [docs](https://blinkim.local)");
+        let plain = ffi_html_to_markdown("<div>plain</div>".into(), "plain".into());
+        assert_eq!(plain, "plain");
     }
 }

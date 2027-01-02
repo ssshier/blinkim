@@ -461,6 +461,21 @@ final class BlinkStoresTests: XCTestCase {
             highlightMentions: true
         )
         XCTAssertTrue(mentioned.runs.contains { String(mentioned[$0.range].characters) == "@Alice" && $0.foregroundColor == .blue })
+
+        let htmlData = "<h2>Note</h2><p>See <strong>bold</strong> &amp; <a href=\"https://blinkim.local\">docs</a></p>".data(using: .utf8)
+        let richMd = blinkConvertRichPasteItem(htmlData: htmlData, rtfData: nil, plainText: "Note\nSee bold & docs")
+        XCTAssertEqual(richMd, "## Note\n\nSee **bold** & [docs](https://blinkim.local)")
+
+        let rtfAttr = NSMutableAttributedString(string: "BoldRTF and ItalicRTF")
+        rtfAttr.addAttribute(.font, value: UIFont.boldSystemFont(ofSize: 15), range: NSRange(location: 0, length: 7))
+        rtfAttr.addAttribute(.font, value: UIFont.italicSystemFont(ofSize: 15), range: NSRange(location: 12, length: 9))
+        let rtf = try? rtfAttr.data(
+            from: NSRange(location: 0, length: rtfAttr.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+        )
+        let rtfMd = blinkConvertRichPasteItem(htmlData: nil, rtfData: rtf, plainText: "BoldRTF and ItalicRTF")
+        XCTAssertTrue(rtfMd.contains("**BoldRTF**"), "unexpected RTF markdown: \(rtfMd)")
+        XCTAssertTrue(rtfMd.contains("*ItalicRTF*"), "unexpected RTF markdown: \(rtfMd)")
     }
 }
 #endif

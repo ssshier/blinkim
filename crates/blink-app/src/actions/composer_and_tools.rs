@@ -13,19 +13,35 @@ use cpui::{TextScale, Ui};
 
 impl BlinkApp {
     pub(super) fn apply_composer_and_tool_actions(&mut self, ui: &mut Ui<'_>, act: UiActions) {
-        if let Some((prev_composer, clip_image_png)) = act.handle_composer_paste {
+        if let Some(paste) = act.handle_composer_paste {
             let pasted_files = read_system_clipboard_files();
             if !pasted_files.is_empty() {
                 // Undo any bare filename text inserted by OS pasteboard alongside file URLs
-                self.composer_text = prev_composer;
+                self.composer_text = paste.prev_composer;
                 self.sync_active_draft();
                 for path in pasted_files {
                     self.stage_file(path);
                 }
-            } else if let Some(png_bytes) = clip_image_png.filter(|b| !b.is_empty()) {
-                self.composer_text = prev_composer;
+            } else if let Some(png_bytes) = paste.clip_image_png.filter(|b| !b.is_empty()) {
+                self.composer_text = paste.prev_composer;
                 self.sync_active_draft();
                 self.stage_pasted_image(&png_bytes);
+            } else if !paste.shift_held {
+                if let Some(html) = self.client.read_clipboard_html() {
+                    let plain = paste.clip_plain.unwrap_or_default();
+                    let md = blink_core::html_to_markdown(&html, &plain);
+                    if !md.is_empty() && md != plain {
+                        if let Some(updated) = replace_pasted_segment(
+                            &paste.prev_composer,
+                            &self.composer_text,
+                            &plain,
+                            &md,
+                        ) {
+                            self.composer_text = updated;
+                            self.sync_active_draft();
+                        }
+                    }
+                }
             }
         }
         if let Some((cid, idx)) = act.remove_attachment {
@@ -352,5 +368,77 @@ impl BlinkApp {
         if act.clear_toast || self.toast_msg.is_some() {
             ui.request_repaint();
         }
+    }
+}
+
+/// Replaces the newly pasted plain-text slice between `prev` and `current` with converted Markdown.
+pub(crate) fn replace_pasted_segment(
+    prev: &str,
+    current: &str,
+    plain: &str,
+    markdown: &str,
+) -> Option<String> {
+    if prev == current {
+        return None;
+    }
+    let mut prefix = 0usize;
+    for (a, b) in prev.chars().zip(current.chars()) {
+        if a != b {
+            break;
+        }
+        prefix += a.len_utf8();
+    }
+    let mut suffix = 0usize;
+    for (a, b) in prev[prefix..].chars().rev().zip(current[prefix..].chars().rev()) {
+        if a != b {
+            break;
+        }
+        suffix += a.len_utf8();
+    }
+    let ins_end = current.len().saturating_sub(suffix);
+    let inserted = &current[prefix..ins_end];
+    if inserted.is_empty() {
+        return None;
+    }
+    let norm_ins = inserted.replace("\r\n", "\n").replace('\r', "\n");
+    let norm_plain = plain.replace("\r\n", "\n").replace('\r', "\n");
+    let (rep_start, rep_end) = if norm_plain.is_empty() || norm_ins == norm_plain {
+        (prefix, ins_end)
+    } else if norm_ins.trim() == norm_plain.trim() {
+        let lead = inserted.len() - inserted.trim_start().len();
+        let trail = inserted.len() - inserted.trim_end().len();
+        (prefix + lead, ins_end.saturating_sub(trail))
+    } else {
+        return None;
+    };
+    let mut out = String::with_capacity(current.len() - (rep_end - rep_start) + markdown.len());
+    out.push_str(&current[..rep_start]);
+    out.push_str(markdown);
+    out.push_str(&current[rep_end..]);
+    Some(out)
+}
+
+#[cfg(test)]
+mod paste_tests {
+    use super::replace_pasted_segment;
+
+    #[test]
+    fn replaces_pasted_rich_segment_in_empty_middle_and_selection() {
+        assert_eq!(
+            replace_pasted_segment("", "Hello bold", "Hello bold", "Hello **bold**"),
+            Some("Hello **bold**".into())
+        );
+        assert_eq!(
+            replace_pasted_segment("前面 后面", "前面 粗体 后面", "粗体", "**粗体**"),
+            Some("前面 **粗体** 后面".into())
+        );
+        assert_eq!(
+            replace_pasted_segment("old text!", "new bold!", "new bold", "**new bold**"),
+            Some("**new bold**!".into())
+        );
+        assert_eq!(
+            replace_pasted_segment("abc", "abc", "x", "**x**"),
+            None
+        );
     }
 }

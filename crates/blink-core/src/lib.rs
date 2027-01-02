@@ -5,6 +5,9 @@ pub mod backup;
 pub mod chat;
 pub mod device;
 pub mod error;
+pub mod html_markdown;
+#[cfg(test)]
+mod html_markdown_tests;
 pub mod ids;
 pub mod markdown;
 pub mod protocol;
@@ -16,6 +19,7 @@ pub use backup::*;
 pub use chat::*;
 pub use device::*;
 pub use error::*;
+pub use html_markdown::*;
 pub use ids::*;
 pub use markdown::*;
 pub use protocol::*;

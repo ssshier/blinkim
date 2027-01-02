@@ -15,6 +15,7 @@ import android.os.PersistableBundle
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import dev.blinkim.android.ui.screens.resolveAndroidRichPaste
 import uniffi.blink_ffi.FfiPlatformAdapters
 import java.io.File
 import java.security.KeyStore
@@ -125,11 +126,9 @@ class BlinkAndroidAdapters(private val context: Context) : FfiPlatformAdapters {
     override fun readClipboardText(): String {
         return runOnMainBlocking("") {
             val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cm?.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)
-                ?.coerceToText(appContext)
-                ?.toString()
-                .orEmpty()
+            val item = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+            val plain = item?.coerceToText(appContext)?.toString().orEmpty()
+            resolveAndroidRichPaste(item?.htmlText, plain)
         }
     }
 

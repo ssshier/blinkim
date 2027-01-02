@@ -1,6 +1,9 @@
 //! `blink-clipboard`: Cross-platform clipboard capture, 16-entry anti-loop ring buffer,
 //! and 10 MiB automatic downgrade to on-demand file card.
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod rich_text;
+
 use blink_core::{
     current_wall_ms, ClipboardContentType, ClipboardItemRecord, DeviceId,
     CLIPBOARD_INLINE_LIMIT, CLIPBOARD_PREVIEW_MAX_BYTES,
@@ -152,6 +155,12 @@ impl SystemClipboard {
             .map_err(|e| BlinkError::Clipboard(format!("clipboard unavailable: {e}")))?;
         cb.get_text()
             .map_err(|e| BlinkError::Clipboard(format!("read clipboard text failed: {e}")))
+    }
+
+    /// Reads optional HTML (or RTF converted to HTML on macOS) from the OS clipboard.
+    /// Intended for explicit user paste / clipboard push actions rather than background polling.
+    pub fn read_html() -> Option<String> {
+        rich_text::read_system_clipboard_html()
     }
 
     pub fn write_text(text: &str) -> BlinkResult<()> {

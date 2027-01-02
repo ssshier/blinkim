@@ -961,6 +961,8 @@ internal open class UniffiVTableCallbackInterfaceFfiPlatformAdapters(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1170,6 +1172,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(`deviceName`: RustBuffer.ByValue,`exportedAtMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_blink_ffi_fn_func_ffi_html_to_markdown(`html`: RustBuffer.ByValue,`plainFallback`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_func_ffi_parse_markdown(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_blink_ffi_fn_func_ffi_restore_app_backup_replace_identity(`dataDir`: RustBuffer.ByValue,`archivePath`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`adapters`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1287,6 +1291,8 @@ internal interface UniffiLib : Library {
     fun ffi_blink_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename(
+    ): Short
+    fun uniffi_blink_ffi_checksum_func_ffi_html_to_markdown(
     ): Short
     fun uniffi_blink_ffi_checksum_func_ffi_parse_markdown(
     ): Short
@@ -1498,6 +1504,9 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename() != 45716.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_blink_ffi_checksum_func_ffi_html_to_markdown() != 63053.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_blink_ffi_checksum_func_ffi_parse_markdown() != 2795.toShort()) {
@@ -7034,6 +7043,18 @@ public object FfiConverterSequenceTypeFfiMdSpan: FfiConverterRustBuffer<List<Ffi
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_blink_ffi_fn_func_ffi_default_app_backup_filename(
         FfiConverterOptionalString.lower(`deviceName`),FfiConverterULong.lower(`exportedAtMs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Convert rich clipboard HTML into BlinkIM's basic Markdown subset, falling back to `plain_fallback`.
+         */ fun `ffiHtmlToMarkdown`(`html`: kotlin.String, `plainFallback`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_blink_ffi_fn_func_ffi_html_to_markdown(
+        FfiConverterString.lower(`html`),FfiConverterString.lower(`plainFallback`),_status)
 }
     )
     }

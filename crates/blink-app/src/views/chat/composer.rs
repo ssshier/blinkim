@@ -2,10 +2,12 @@
 
 use super::helpers::clipboard_send_button;
 use crate::icons::{self, BlinkIcon};
-use crate::state::{file_type_icon_kind, format_bytes, BlinkApp, PendingAttachment, UiActions};
+use crate::state::{
+    file_type_icon_kind, format_bytes, BlinkApp, ComposerPasteAction, PendingAttachment, UiActions,
+};
 use crate::theme::DshPalette;
 use blink_core::ConversationId;
-use cpui::{FileDialog, Key, Rect, Ui};
+use cpui::{FileDialog, Key, Rect, Shortcut, Ui};
 
 const STAGED_NAME_MAX_W: f32 = 200.0;
 
@@ -219,7 +221,14 @@ impl BlinkApp {
                 let composer_changed = self.composer_text != prev_composer;
                 if input_resp.pasted() {
                     let clip_image_png = ui.clipboard_image().map(|img| img.png().to_vec());
-                    act.handle_composer_paste = Some((prev_composer, clip_image_png));
+                    let clip_plain = ui.clipboard_text();
+                    let shift_held = ui.shortcut_pressed(Shortcut::command('v').shift());
+                    act.handle_composer_paste = Some(ComposerPasteAction {
+                        prev_composer,
+                        clip_image_png,
+                        clip_plain,
+                        shift_held,
+                    });
                 }
                 if composer_changed {
                     self.sync_active_draft();

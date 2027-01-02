@@ -6336,6 +6336,17 @@ public func ffiDefaultAppBackupFilename(deviceName: String?, exportedAtMs: UInt6
 })
 }
 /**
+ * Convert rich clipboard HTML into BlinkIM's basic Markdown subset, falling back to `plain_fallback`.
+ */
+public func ffiHtmlToMarkdown(html: String, plainFallback: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_blink_ffi_fn_func_ffi_html_to_markdown(
+        FfiConverterString.lower(html),
+        FfiConverterString.lower(plainFallback),$0
+    )
+})
+}
+/**
  * Parse chat message text into unified cross-platform Markdown blocks.
  */
 public func ffiParseMarkdown(text: String) -> [FfiMdBlock] {
@@ -6376,6 +6387,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_blink_ffi_checksum_func_ffi_default_app_backup_filename() != 45716) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_blink_ffi_checksum_func_ffi_html_to_markdown() != 63053) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_blink_ffi_checksum_func_ffi_parse_markdown() != 2795) {

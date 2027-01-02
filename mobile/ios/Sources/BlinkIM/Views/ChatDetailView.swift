@@ -31,7 +31,7 @@ public struct ChatDetailView: View {
     @State private var isTrackingScroll = false
     @State private var hasRestoredScroll = false
     @State private var restoreTask: Task<Void, Never>?
-    @FocusState private var isComposerFocused: Bool
+    @State private var isComposerFocused = false
 
     private struct MessageTailKey: Equatable {
         let count: Int
@@ -451,12 +451,15 @@ public struct ChatDetailView: View {
             }
             .accessibilityLabel(strings.sendPhotoAction)
 
-            TextField(strings.messagePlaceholder, text: $draft, axis: .vertical)
-                .focused($isComposerFocused)
-                .lineLimit(1...4)
-                .font(.system(size: BlinkType.body))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 6)
+            ChatRichTextInput(
+                text: $draft,
+                isFocused: $isComposerFocused,
+                placeholder: strings.messagePlaceholder,
+                fontSize: BlinkType.body,
+                textColor: pal.onSurface,
+                placeholderColor: pal.onSurfaceVariant.opacity(0.65),
+                tintColor: pal.primary
+            )
 
             Button {
                 vm.sendText(convId: convId, text: draft, replyTo: replyTo?.msgId)
