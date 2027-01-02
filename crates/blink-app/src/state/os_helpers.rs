@@ -22,25 +22,7 @@ pub(crate) fn read_system_clipboard_files() -> Vec<std::path::PathBuf> {
     }
     #[cfg(target_os = "windows")]
     {
-        if let Ok(output) = std::process::Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                "Get-Clipboard -Format FileDropList | ForEach-Object { $_.FullName }",
-            ])
-            .output()
-        {
-            if output.status.success() {
-                return String::from_utf8_lossy(&output.stdout)
-                    .lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty())
-                    .map(std::path::PathBuf::from)
-                    .filter(|p| p.is_file())
-                    .collect();
-            }
-        }
-        Vec::new()
+        read_windows_clipboard_files()
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
@@ -67,6 +49,81 @@ pub(crate) fn read_system_clipboard_files() -> Vec<std::path::PathBuf> {
             .filter(|p| p.is_file())
             .collect()
     }
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_clipboard_files() -> Vec<std::path::PathBuf> {
+    use std::ffi::{c_void, OsString};
+    use std::os::windows::ffi::OsStringExt;
+
+    const CF_HDROP: u32 = 15;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn IsClipboardFormatAvailable(format: u32) -> i32;
+        fn OpenClipboard(h_wnd_new_owner: *mut c_void) -> i32;
+        fn GetClipboardData(u_format: u32) -> *mut c_void;
+        fn CloseClipboard() -> i32;
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn DragQueryFileW(
+            h_drop: *mut c_void,
+            i_file: u32,
+            lpsz_file: *mut u16,
+            cch: u32,
+        ) -> u32;
+    }
+
+    struct ClipboardGuard;
+    impl Drop for ClipboardGuard {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = CloseClipboard();
+            }
+        }
+    }
+
+    let raw_paths = unsafe {
+        if IsClipboardFormatAvailable(CF_HDROP) == 0 {
+            return Vec::new();
+        }
+        let mut opened = false;
+        for _ in 0..5 {
+            if OpenClipboard(std::ptr::null_mut()) != 0 {
+                opened = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(4));
+        }
+        if !opened {
+            return Vec::new();
+        }
+        let _guard = ClipboardGuard;
+        let hdrop = GetClipboardData(CF_HDROP);
+        if hdrop.is_null() {
+            return Vec::new();
+        }
+        let count = DragQueryFileW(hdrop, 0xFFFF_FFFF, std::ptr::null_mut(), 0).min(4096);
+        let mut raw = Vec::with_capacity(count as usize);
+        for i in 0..count {
+            let len = DragQueryFileW(hdrop, i, std::ptr::null_mut(), 0);
+            if len == 0 || len > 32_768 {
+                continue;
+            }
+            let mut buf = vec![0u16; (len as usize) + 1];
+            let written = DragQueryFileW(hdrop, i, buf.as_mut_ptr(), buf.len() as u32);
+            let n = (written as usize).min(buf.len());
+            if n > 0 {
+                raw.push(std::path::PathBuf::from(OsString::from_wide(&buf[..n])));
+            }
+        }
+        raw
+    };
+    // Perform filesystem `is_file()` checks after releasing the system clipboard lock
+    // so slow network shares never block clipboard access for other apps.
+    raw_paths.into_iter().filter(|p| p.is_file()).collect()
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]

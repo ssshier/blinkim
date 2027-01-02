@@ -53,19 +53,94 @@ fn read_macos_pasteboard_html() -> Option<String> {
 
 #[cfg(target_os = "windows")]
 fn read_windows_clipboard_html() -> Option<String> {
-    let output = std::process::Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-Command",
-            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -TextFormatType Html",
-        ])
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
+    use std::ffi::c_void;
+
+    // "HTML Format\0" encoded as UTF-16LE for RegisterClipboardFormatW.
+    const HTML_FORMAT_W: [u16; 12] = [
+        b'H' as u16,
+        b'T' as u16,
+        b'M' as u16,
+        b'L' as u16,
+        b' ' as u16,
+        b'F' as u16,
+        b'o' as u16,
+        b'r' as u16,
+        b'm' as u16,
+        b'a' as u16,
+        b't' as u16,
+        0,
+    ];
+    const MAX_CLIP_HTML_BYTES: usize = 4 * 1024 * 1024;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn RegisterClipboardFormatW(lpsz_format: *const u16) -> u32;
+        fn IsClipboardFormatAvailable(format: u32) -> i32;
+        fn OpenClipboard(h_wnd_new_owner: *mut c_void) -> i32;
+        fn GetClipboardData(u_format: u32) -> *mut c_void;
+        fn CloseClipboard() -> i32;
     }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    (!text.is_empty()).then_some(text)
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GlobalLock(h_mem: *mut c_void) -> *const u8;
+        fn GlobalUnlock(h_mem: *mut c_void) -> i32;
+        fn GlobalSize(h_mem: *mut c_void) -> usize;
+    }
+
+    struct ClipboardGuard;
+    impl Drop for ClipboardGuard {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = CloseClipboard();
+            }
+        }
+    }
+
+    struct GlobalLockGuard(*mut c_void);
+    impl Drop for GlobalLockGuard {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = GlobalUnlock(self.0);
+            }
+        }
+    }
+
+    unsafe {
+        let fmt = RegisterClipboardFormatW(HTML_FORMAT_W.as_ptr());
+        if fmt == 0 || IsClipboardFormatAvailable(fmt) == 0 {
+            return None;
+        }
+        let mut opened = false;
+        for _ in 0..5 {
+            if OpenClipboard(std::ptr::null_mut()) != 0 {
+                opened = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(4));
+        }
+        if !opened {
+            return None;
+        }
+        let _clip = ClipboardGuard;
+        let handle = GetClipboardData(fmt);
+        if handle.is_null() {
+            return None;
+        }
+        let size = GlobalSize(handle);
+        if size == 0 || size > MAX_CLIP_HTML_BYTES {
+            return None;
+        }
+        let ptr = GlobalLock(handle);
+        if ptr.is_null() {
+            return None;
+        }
+        let _lock = GlobalLockGuard(handle);
+        let bytes = std::slice::from_raw_parts(ptr, size);
+        let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+        let text = String::from_utf8_lossy(&bytes[..end]).trim().to_string();
+        (!text.is_empty()).then_some(text)
+    }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
